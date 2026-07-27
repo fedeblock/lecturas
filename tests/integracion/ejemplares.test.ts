@@ -116,6 +116,17 @@ describe('préstamos', () => {
     expect(historial[0].hasta).not.toBeNull();
   });
 
+  it('devolver deja el ejemplar y el préstamo coherentes', async () => {
+    const { fede, ana, ej } = await contexto();
+    await prestar(fede, ej.id, { usuarioId: ana.id });
+    await devolver(fede, ej.id);
+
+    const [prestamoTras] = await db.select().from(prestamo).where(eq(prestamo.ejemplarId, ej.id));
+    const [ejemplarTras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(prestamoTras.hasta).not.toBeNull();
+    expect(ejemplarTras.estado).toBe('disponible');
+  });
+
   it('permite prestar de nuevo tras la devolución y conserva ambos', async () => {
     const { fede, ana, ej } = await contexto();
     await prestar(fede, ej.id, { usuarioId: ana.id });

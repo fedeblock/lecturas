@@ -21,29 +21,38 @@ export async function prestar(
   if (actual.tipo !== 'fisico') throw new Error('Los ebooks no se prestan.');
   if (actual.estado === 'prestado') throw new Error('Ese ejemplar ya está prestado.');
 
-  // El índice único parcial es la garantía real: si hay una carrera, es el
-  // motor el que rechaza el segundo préstamo abierto, no esta comprobación.
-  const [creado] = await db.insert(prestamo).values({
-    ejemplarId,
-    aUsuarioId: destino.usuarioId ?? null,
-    aTexto: destino.texto?.trim() ?? null,
-    nota: nota ?? null
-  }).returning();
+  // El préstamo y el cambio de estado son un solo hecho: si uno se escribe
+  // sin el otro, el ejemplar queda incoherente. La transacción los ata.
+  return db.transaction(async (tx) => {
+    // El índice único parcial es la garantía real: si hay una carrera, es el
+    // motor el que rechaza el segundo préstamo abierto, no esta comprobación.
+    const [creado] = await tx.insert(prestamo).values({
+      ejemplarId,
+      aUsuarioId: destino.usuarioId ?? null,
+      aTexto: destino.texto?.trim() ?? null,
+      nota: nota ?? null
+    }).returning();
 
-  await db.update(ejemplar).set({ estado: 'prestado' }).where(eq(ejemplar.id, ejemplarId));
-  return creado;
+    await tx.update(ejemplar).set({ estado: 'prestado' }).where(eq(ejemplar.id, ejemplarId));
+    return creado;
+  });
 }
 
 export async function devolver(u: Usuario, ejemplarId: number) {
   await exigirModificarEjemplar(u, ejemplarId);
 
-  // Cerrar es escribir "hasta". El historial nunca se borra.
-  const cerrados = await db.update(prestamo).set({ hasta: new Date() })
-    .where(and(eq(prestamo.ejemplarId, ejemplarId), isNull(prestamo.hasta)))
-    .returning({ id: prestamo.id });
+  // El cierre del préstamo y el cambio de estado son un solo hecho: si uno
+  // se escribe sin el otro, el ejemplar queda incoherente (o, peor, inservible
+  // desde la API). La transacción los ata.
+  await db.transaction(async (tx) => {
+    // Cerrar es escribir "hasta". El historial nunca se borra.
+    const cerrados = await tx.update(prestamo).set({ hasta: new Date() })
+      .where(and(eq(prestamo.ejemplarId, ejemplarId), isNull(prestamo.hasta)))
+      .returning({ id: prestamo.id });
 
-  if (cerrados.length === 0) throw new Error('Ese ejemplar no está prestado.');
-  await db.update(ejemplar).set({ estado: 'disponible' }).where(eq(ejemplar.id, ejemplarId));
+    if (cerrados.length === 0) throw new Error('Ese ejemplar no está prestado.');
+    await tx.update(ejemplar).set({ estado: 'disponible' }).where(eq(ejemplar.id, ejemplarId));
+  });
 }
 
 /** Todos los préstamos abiertos de la familia, para la pantalla de préstamos. */
