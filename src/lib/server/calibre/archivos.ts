@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { existsSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, copyFileSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -11,6 +11,11 @@ import { tmpdir } from 'node:os';
  * caracteres y además se comprueba que la ruta resultante siga dentro de la
  * biblioteca. Sin esa segunda comprobación, un formato como '../../etc/passwd'
  * serviría cualquier fichero del servidor.
+ *
+ * La comprobación lexical (resolve() + startsWith()) rechaza la mayoría de
+ * intentos, pero no protege contra enlaces simbólicos que apuntan fuera de la
+ * biblioteca. Por eso resolvemos también los enlaces simbólicos: validamos
+ * que la ruta *real* sigue dentro de la biblioteca, no solo la aparente.
  */
 export async function rutaEbook(
   rutaLibreria: string,
@@ -39,8 +44,31 @@ export async function rutaEbook(
     const candidata = resolve(base, fila.carpeta, `${fila.nombre}.${formato.toLowerCase()}`);
 
     // Defensa en profundidad: la ruta final debe seguir dentro de la biblioteca.
+    // Capa 1: comprobación lexical (barata, rechaza los casos obvios)
     if (!candidata.startsWith(base + sep)) return null;
+
+    // Capa 2: los enlaces simbólicos deben permanecer dentro de la biblioteca.
+    // El formato llega desde la URL, así que resolve() rechaza caracteres especiales,
+    // pero un enlace simbólico dentro de la biblioteca podría apuntar fuera.
+    // Resolvemos ambas rutas para verificar que el enlace simbólico sigue
+    // apuntando a un archivo dentro de la biblioteca.
     if (!existsSync(candidata)) return null;
+
+    let baseReal: string;
+    try {
+      baseReal = realpathSync(base);
+    } catch {
+      return null;
+    }
+
+    let candidataReal: string;
+    try {
+      candidataReal = realpathSync(candidata);
+    } catch {
+      return null;
+    }
+
+    if (!candidataReal.startsWith(baseReal + sep)) return null;
 
     return candidata;
   } finally {

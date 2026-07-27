@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, unlinkSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import Database from 'better-sqlite3';
@@ -51,5 +51,19 @@ describe('rutaEbook', () => {
   it('rechaza intentos de escapar del directorio de la biblioteca', async () => {
     const dir = libreriaConFichero();
     expect(await rutaEbook(dir, 1, '../../../etc/passwd')).toBeNull();
+  });
+
+  // Un enlace simbólico dentro de la biblioteca que apunta fuera debe ser rechazado.
+  it('rechaza un enlace simbólico que apunta fuera de la biblioteca', async () => {
+    const dir = libreriaConFichero();
+    const exterior = mkdtempSync(join(tmpdir(), 'exterior-'));
+    const ficheroExterior = join(exterior, 'contenido-externo.epub');
+    writeFileSync(ficheroExterior, 'contenido externo');
+
+    const ruta = join(dir, 'Frank Herbert', 'Dune (1)', 'Dune - Frank Herbert.epub');
+    unlinkSync(ruta);
+    symlinkSync(ficheroExterior, ruta);
+
+    expect(await rutaEbook(dir, 1, 'EPUB')).toBeNull();
   });
 });
