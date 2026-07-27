@@ -2,7 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { usuario } from '$lib/server/db/schema';
-import { verificarPassword } from '$lib/server/auth/password';
+import { verificarPassword, hashSenuelo } from '$lib/server/auth/password';
 import { crearSesion, COOKIE_SESION } from '$lib/server/auth/session';
 import type { Actions } from './$types';
 
@@ -18,9 +18,14 @@ export const actions: Actions = {
 
     const [u] = await db.select().from(usuario).where(eq(usuario.email, email)).limit(1);
 
-    // Mismo mensaje para usuario inexistente y contraseña incorrecta: no
-    // revelamos qué emails tienen cuenta.
-    if (!u || !u.activo || !(await verificarPassword(u.hashPassword, password))) {
+    // Verificamos siempre contra un hash real de argon2 — el del usuario si
+    // existe y está activo, o uno señuelo si no — para pagar el mismo costo
+    // en ambos casos. Así ni el mensaje (idéntico) ni el tiempo de respuesta
+    // revelan qué emails tienen cuenta.
+    const hashObjetivo = u && u.activo ? u.hashPassword : await hashSenuelo();
+    const passwordCorrecta = await verificarPassword(hashObjetivo, password);
+
+    if (!u || !u.activo || !passwordCorrecta) {
       return fail(400, { error: 'Email o contraseña incorrectos.', email });
     }
 

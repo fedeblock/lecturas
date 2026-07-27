@@ -15,3 +15,15 @@ export async function verificarPassword(hashGuardado: string, plano: string): Pr
     return false;
   }
 }
+
+// Hash contra el que se verifica cuando no hay usuario (o no puede iniciar
+// sesión) para que el intento pague el mismo costo de argon2 que un login
+// real y no delate por temporización qué emails existen. Se calcula una
+// sola vez con hashearPassword — nunca un literal fijo — para no
+// desincronizarse si OPCIONES cambia.
+let hashSenueloPromise: Promise<string> | null = null;
+
+export function hashSenuelo(): Promise<string> {
+  if (!hashSenueloPromise) hashSenueloPromise = hashearPassword('contraseña-señuelo-sin-uso-real');
+  return hashSenueloPromise;
+}

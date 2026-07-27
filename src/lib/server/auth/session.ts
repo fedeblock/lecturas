@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { eq, and, gt, lt } from 'drizzle-orm';
 import { db } from '../db';
 import { sesion, usuario } from '../db/schema';
@@ -11,10 +12,17 @@ function nuevoId(): string {
   return crypto.randomUUID() + crypto.randomUUID().replaceAll('-', '');
 }
 
+// El id que viaja en la cookie nunca se guarda tal cual: si alguien lee la
+// tabla `sesion` (un backup filtrado, una inyección SQL futura en otra
+// consulta) no se lleva tokens de sesión utilizables directamente.
+function hashId(id: string): string {
+  return createHash('sha256').update(id).digest('hex');
+}
+
 export async function crearSesion(usuarioId: number) {
   const id = nuevoId();
   const expira = new Date(Date.now() + DURACION_MS);
-  await db.insert(sesion).values({ id, usuarioId, expira });
+  await db.insert(sesion).values({ id: hashId(id), usuarioId, expira });
   return { id, expira };
 }
 
@@ -23,7 +31,7 @@ export async function validarSesion(id: string): Promise<{ usuario: Usuario } | 
     .select({ u: usuario, expira: sesion.expira })
     .from(sesion)
     .innerJoin(usuario, eq(usuario.id, sesion.usuarioId))
-    .where(and(eq(sesion.id, id), gt(sesion.expira, new Date()), eq(usuario.activo, true)))
+    .where(and(eq(sesion.id, hashId(id)), gt(sesion.expira, new Date()), eq(usuario.activo, true)))
     .limit(1);
 
   if (filas.length === 0) return null;
@@ -31,7 +39,7 @@ export async function validarSesion(id: string): Promise<{ usuario: Usuario } | 
 }
 
 export async function invalidarSesion(id: string) {
-  await db.delete(sesion).where(eq(sesion.id, id));
+  await db.delete(sesion).where(eq(sesion.id, hashId(id)));
 }
 
 // Se llama al arrancar la aplicación. Las sesiones caducadas no rompen nada,

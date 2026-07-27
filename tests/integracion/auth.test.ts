@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario } from '../../src/lib/server/db/schema';
-import { hashearPassword, verificarPassword } from '../../src/lib/server/auth/password';
+import { hogar, usuario, sesion } from '../../src/lib/server/db/schema';
+import { hashearPassword, verificarPassword, hashSenuelo } from '../../src/lib/server/auth/password';
 import { crearSesion, validarSesion, invalidarSesion } from '../../src/lib/server/auth/session';
 import { limpiarTablas } from '../ayudas/db';
 
@@ -21,6 +21,11 @@ describe('contraseñas', () => {
     expect(hash).not.toBe('secreto123');
     expect(await verificarPassword(hash, 'secreto123')).toBe(true);
     expect(await verificarPassword(hash, 'otra')).toBe(false);
+  });
+
+  it('el hash señuelo nunca verifica y no lanza', async () => {
+    const senuelo = await hashSenuelo();
+    await expect(verificarPassword(senuelo, 'cualquier-cosa')).resolves.toBe(false);
   });
 });
 
@@ -49,6 +54,21 @@ describe('sesiones', () => {
     const u = await usuarioDePrueba();
     const s = await crearSesion(u.id);
     await db.update(usuario).set({ activo: false }).where(eq(usuario.id, u.id));
+    expect(await validarSesion(s.id)).toBeNull();
+  });
+
+  it('guarda el id de sesión hasheado, no en texto plano, y sigue funcionando', async () => {
+    const u = await usuarioDePrueba();
+    const s = await crearSesion(u.id);
+
+    const [fila] = await db.select().from(sesion).where(eq(sesion.usuarioId, u.id)).limit(1);
+    expect(fila.id).not.toBe(s.id);
+    expect(fila.id).toMatch(/^[0-9a-f]{64}$/);
+
+    const resultado = await validarSesion(s.id);
+    expect(resultado?.usuario.email).toBe('fede@ejemplo.com');
+
+    await invalidarSesion(s.id);
     expect(await validarSesion(s.id)).toBeNull();
   });
 });
