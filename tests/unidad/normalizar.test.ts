@@ -32,7 +32,7 @@ describe('normalizarTitulo', () => {
     expect(normalizarTitulo('Charlie Y La Fábrica De Chocolate by Roald Dahl'))
       .toBe(normalizarTitulo('Charlie y la fábrica de chocolate'));
     expect(normalizarTitulo('Agujeros negros y pequenos/ Dark and Small Holes'))
-      .toBe(normalizarTitulo('Agujeros negros y pequenos/ Dark and Small Holes'));
+      .toBe('agujeros negros y pequenos dark and small holes');
   });
 
   // El caso que motivó exigir igualdad exacta: seis tomos distintos comparten
@@ -47,6 +47,10 @@ describe('normalizarTitulo', () => {
   // Si descartáramos el subtítulo, Dune y Dune: Messiah serían el mismo libro.
   it('NO descarta el subtítulo', () => {
     expect(normalizarTitulo('Dune')).not.toBe(normalizarTitulo('Dune: Messiah'));
+  });
+
+  it('NO descarta " by" cuando forma parte del título', () => {
+    expect(normalizarTitulo('Stand by Me')).not.toBe(normalizarTitulo('Stand'));
   });
 });
 

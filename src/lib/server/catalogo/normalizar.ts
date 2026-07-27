@@ -25,7 +25,14 @@ function limpiarPuntuacion(t: string): string {
 export function normalizarTitulo(bruto: string): string {
   let t = base(bruto);
   t = t.replace(/\s*\([^)]*\)\s*$/, '');        // "(Spanish Edition)"
-  t = t.replace(/\s+by\s+[^,;:]+$/, '');        // "… by Roald Dahl"
+  // El sufijo " by <autor>" solo se descarta si lo que queda delante conserva
+  // tres palabras o más. Así "charlie y la fabrica de chocolate by roald dahl"
+  // se limpia, pero "stand by me" no se convierte en "stand" y deja de poder
+  // fundirse con un libro titulado "Stand".
+  const conSufijoAutor = t.match(/^(.*)\s+by\s+[^,;:]+$/);
+  if (conSufijoAutor && conSufijoAutor[1].trim().split(/\s+/).length >= 3) {
+    t = conSufijoAutor[1];
+  }
   t = t.replace(ARTICULO_INICIAL, '');
   return limpiarPuntuacion(t);
 }
