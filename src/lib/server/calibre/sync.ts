@@ -1,11 +1,11 @@
-import { eq, and, notInArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { ejemplar } from '../db/schema';
 import { resolver, altaLibro } from '../catalogo/resolver';
 import { leerLibrosCalibre } from './leer-metadata';
 
 export type ResumenSync = {
-  leidos: number; nuevos: number; existentes: number; enRevision: number; ausentes: number;
+  leidos: number; nuevos: number; existentes: number; enRevision: number;
 };
 
 export async function sincronizarCalibre(opciones: {
@@ -15,23 +15,23 @@ export async function sincronizarCalibre(opciones: {
   const libros = leerLibrosCalibre(opciones.rutaLibreria);
 
   // Guarda contra un montaje a medias o una ruta mal configurada: una lectura
-  // vacía no debe traducirse en "vaciar Calibre marca todo el catálogo
-  // ausente". Si de verdad no hay nada que sincronizar, tampoco hay nada que
-  // hacer, así que abortar antes de escribir no cuesta nada; lo que sí evita
-  // es que la etapa de "ausentes" de más abajo, al no tener ningún
-  // calibre_book_id vigente, marque ausente cada ejemplar digital del hogar.
+  // vacía no distingue "de verdad no hay nada que sincronizar" de "el volumen
+  // no está montado o la ruta está mal". Como los ejemplares digitales ya no
+  // se marcan ausentes al desaparecer (los ebooks de esta biblioteca son
+  // DRM-free y no se pierden), un sync sobre una biblioteca vacía no tiene
+  // ningún otro efecto que reportar "0 libros, nada que hacer" en silencio.
+  // Esta guarda es la única señal de que algo está mal montado.
   // No quitar esta guarda para "simplificar": es la única razón por la que
-  // ese caso no ocurre.
+  // ese caso no pasa inadvertido.
   if (libros.length === 0) {
     throw new Error(
       `La biblioteca de Calibre en "${opciones.rutaLibreria}" no devolvió ningún libro. ` +
-      'Se aborta la sincronización para no marcar ausente todo el catálogo: ' +
-      'comprobá que la ruta es correcta y que el volumen está montado.'
+      'Se aborta la sincronización: comprobá que la ruta es correcta y que el volumen está montado.'
     );
   }
 
   const resumen: ResumenSync = {
-    leidos: libros.length, nuevos: 0, existentes: 0, enRevision: 0, ausentes: 0
+    leidos: libros.length, nuevos: 0, existentes: 0, enRevision: 0
   };
 
   for (const libro of libros) {
@@ -39,10 +39,6 @@ export async function sincronizarCalibre(opciones: {
       .where(eq(ejemplar.calibreBookId, libro.calibreBookId)).limit(1);
 
     if (ya) {
-      // Un libro que había desaparecido y volvió: se reactiva.
-      if (ya.estado === 'ausente') {
-        await db.update(ejemplar).set({ estado: 'disponible' }).where(eq(ejemplar.id, ya.id));
-      }
       resumen.existentes++;
       continue;
     }
@@ -65,21 +61,11 @@ export async function sincronizarCalibre(opciones: {
     resumen.nuevos++;
   }
 
-  // Los que ya no están en Calibre se marcan ausentes, nunca se borran:
-  // pueden tener lecturas y notas colgando.
-  // La guarda de arriba ya descartó libros.length === 0, así que ids
-  // siempre tiene al menos un elemento acá: no hace falta el caso
-  // "sin ids" que dejaría el notInArray afuera del and().
-  const ids = libros.map((l) => l.calibreBookId);
-  const desaparecidos = await db.update(ejemplar)
-    .set({ estado: 'ausente' })
-    .where(and(
-      eq(ejemplar.tipo, 'digital'),
-      notInArray(ejemplar.calibreBookId, ids),
-      notInArray(ejemplar.estado, ['ausente'])
-    ))
-    .returning({ id: ejemplar.id });
-
-  resumen.ausentes = desaparecidos.length;
+  // Los libros que desaparecen de Calibre ya no se marcan de ninguna forma:
+  // los ebooks de esta biblioteca son DRM-free y no se pierden. Si algún
+  // día un libro sí desaparece, su ejemplar queda tal cual, apuntando a un
+  // calibre_book_id que ya no resuelve — con sus lecturas y notas intactas.
+  // Lo único que deja de funcionar es la descarga, que devuelve 404. No hay
+  // nada que marcar ni que borrar aquí a propósito.
   return resumen;
 }

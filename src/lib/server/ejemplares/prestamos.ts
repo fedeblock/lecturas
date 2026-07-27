@@ -18,6 +18,9 @@ export async function prestar(
 
   const [actual] = await db.select().from(ejemplar).where(eq(ejemplar.id, ejemplarId)).limit(1);
   if (!actual) throw new Error('No existe ese ejemplar.');
+  // No es que un ebook prestado quedara indisponible: es DRM-free, así que
+  // "prestarlo" sería copiarlo, no moverlo. No hay nada que salga del
+  // estante ni que vuelva, así que no hay nada que trackear.
   if (actual.tipo !== 'fisico') throw new Error('Los ebooks no se prestan.');
   if (actual.estado === 'prestado') throw new Error('Ese ejemplar ya está prestado.');
 

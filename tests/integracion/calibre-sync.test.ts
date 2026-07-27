@@ -85,7 +85,7 @@ describe('sincronizarCalibre', () => {
     expect(pendientes[0].motivo).toContain('ISBN');
   });
 
-  it('marca ausente el ejemplar de un libro que desapareció de Calibre', async () => {
+  it('conserva el ejemplar de un libro que desapareció de Calibre', async () => {
     const p = await propietario();
     const conDos = crearLibreriaFixture([
       { id: 1, title: 'Dune', author: 'Frank Herbert' },
@@ -96,14 +96,23 @@ describe('sincronizarCalibre', () => {
     const conUno = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
     const resumen = await sincronizarCalibre({ rutaLibreria: conUno, propietarioId: p });
 
-    expect(resumen.ausentes).toBe(1);
+    // El libro que desapareció no cuenta como nuevo ni como existente: la
+    // segunda sync ni siquiera lo mira, porque ya no aparece en la lectura
+    // de Calibre. Los ebooks de esta biblioteca son DRM-free y no se
+    // pierden, así que no hay nada que marcar.
+    expect(resumen).toMatchObject({ leidos: 1, nuevos: 0, existentes: 1, enRevision: 0 });
+
     const [huerfano] = await db.select().from(ejemplar).where(eq(ejemplar.calibreBookId, 2));
-    expect(huerfano.estado).toBe('ausente');
-    // No se borra: puede tener lecturas y notas colgando.
+    // No se borra ni se marca: sigue "disponible", con sus lecturas y
+    // notas intactas. Solo su descarga dejaría de resolver.
     expect(huerfano).toBeDefined();
+    expect(huerfano.estado).toBe('disponible');
+
+    const ejemplares = await db.select().from(ejemplar);
+    expect(ejemplares).toHaveLength(2);
   });
 
-  it('se niega a sincronizar una biblioteca vacía en vez de marcar todo ausente', async () => {
+  it('se niega a sincronizar una biblioteca vacía', async () => {
     const p = await propietario();
     const conDos = crearLibreriaFixture([
       { id: 1, title: 'Dune', author: 'Frank Herbert' },

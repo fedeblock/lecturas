@@ -7,7 +7,7 @@ import { edicion } from './catalogo';
 import { loteImport } from './importacion';
 
 export const tipoEjemplar = pgEnum('tipo_ejemplar', ['fisico', 'digital']);
-export const estadoEjemplar = pgEnum('estado_ejemplar', ['disponible', 'prestado', 'ausente']);
+export const estadoEjemplar = pgEnum('estado_ejemplar', ['disponible', 'prestado']);
 
 // Un ejemplar es una copia concreta. Aquí vive el "dónde está".
 // Las restricciones CHECK están en la base de datos y no en la aplicación
