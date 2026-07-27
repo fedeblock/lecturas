@@ -419,7 +419,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "to_tsvector('spanish',\n      coalesce(\"edicion\".\"titulo\", '') || ' ' ||\n      coalesce(\"edicion\".\"editorial\", '') || ' ' ||\n      coalesce(\"edicion\".\"sinopsis\", ''))",
+            "as": "to_tsvector('spanish',\n      coalesce(\"titulo\", '') || ' ' ||\n      coalesce(\"editorial\", '') || ' ' ||\n      coalesce(\"sinopsis\", ''))",
             "type": "stored"
           }
         }

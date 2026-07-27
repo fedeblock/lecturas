@@ -65,11 +65,19 @@ export const edicion = pgTable('edicion', {
   actualizado: timestamp('actualizado', { withTimezone: true }).notNull().defaultNow(),
   // Índice de texto mantenido por Postgres, no por la aplicación: así no hay
   // forma de que una ruta olvide actualizarlo y deje libros invisibles.
+  //
+  // Los nombres de columna van como identificadores literales, no como
+  // referencias `${edicion.titulo}`: Drizzle traduciría eso a
+  // `"edicion"."titulo"`, y Postgres rechaza referencias con tabla
+  // calificada dentro de un GENERATED ALWAYS AS. La contrapartida es que
+  // perdemos el enlace en tiempo de compilación con los nombres de columna:
+  // si alguna de estas tres columnas se renombra, hay que actualizar este
+  // texto a mano.
   busqueda: tsvector('busqueda').generatedAlwaysAs(
     (): SQL => sql`to_tsvector('spanish',
-      coalesce(${edicion.titulo}, '') || ' ' ||
-      coalesce(${edicion.editorial}, '') || ' ' ||
-      coalesce(${edicion.sinopsis}, ''))`
+      coalesce("titulo", '') || ' ' ||
+      coalesce("editorial", '') || ' ' ||
+      coalesce("sinopsis", ''))`
   )
 }, (t) => [
   uniqueIndex('edicion_isbn13_uq').on(t.isbn13),
