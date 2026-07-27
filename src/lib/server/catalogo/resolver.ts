@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { edicion, obra, obraAutor, autor, revisionDuplicado } from '../db/schema';
 import { normalizarTitulo, normalizarAutor, normalizarIsbn } from './normalizar';
@@ -112,33 +112,33 @@ export async function resolver(e: LibroEntrante): Promise<Resolucion> {
 
 /** Registra un caso ambiguo. El libro no entra al catálogo hasta que se resuelva. */
 export async function encolarRevision(e: LibroEntrante, motivo: string, candidatos: Candidato[]) {
-  const isbn = normalizarIsbn(e.isbn);
-  const autores = e.autores.join('; ');
+  const isbnNorm = normalizarIsbn(e.isbn);
+  const autoresTexto = e.autores.join('; ');
 
-  // Un caso sin resolver no recibe ejemplar, así que el sincronizador de
-  // Calibre (y el importador CSV) lo vuelve a traer en cada corrida. Sin
-  // esta guarda cada corrida añadiría otra fila para el mismo caso y la
-  // cola de revisión se llenaría de duplicados del propio duplicado. Antes
-  // de insertar, buscamos si ya hay una fila sin resolver para el mismo
-  // caso (mismo ISBN, o mismo título+autores cuando no hay ISBN) y, si la
-  // hay, no insertamos otra.
-  const yaEncolado = isbn
-    ? await db.select({ id: revisionDuplicado.id }).from(revisionDuplicado)
-        .where(and(eq(revisionDuplicado.resuelto, false), eq(revisionDuplicado.isbn, isbn)))
-        .limit(1)
-    : await db.select({ id: revisionDuplicado.id }).from(revisionDuplicado)
-        .where(and(
-          eq(revisionDuplicado.resuelto, false),
-          eq(revisionDuplicado.titulo, e.titulo),
-          eq(revisionDuplicado.autores, autores)
-        ))
-        .limit(1);
-  if (yaEncolado.length > 0) return;
+  // Un caso ya encolado es el MISMO libro entrante: mismo título, mismos autores
+  // y mismo ISBN. Deduplicar solo por ISBN sería catastrófico — los seis tomos de
+  // La comédie humaine comparten uno, y todos menos el primero desaparecerían:
+  // ni en el catálogo ni en la cola. Un duplicado en la cola es barato; un libro
+  // que no está en ninguna parte, no.
+  const [yaEncolado] = await db
+    .select({ id: revisionDuplicado.id })
+    .from(revisionDuplicado)
+    .where(and(
+      eq(revisionDuplicado.resuelto, false),
+      eq(revisionDuplicado.titulo, e.titulo),
+      eq(revisionDuplicado.autores, autoresTexto),
+      isbnNorm === null
+        ? isNull(revisionDuplicado.isbn)
+        : eq(revisionDuplicado.isbn, isbnNorm)
+    ))
+    .limit(1);
+
+  if (yaEncolado) return;
 
   await db.insert(revisionDuplicado).values({
     titulo: e.titulo,
-    autores,
-    isbn,
+    autores: autoresTexto,
+    isbn: isbnNorm,
     motivo,
     candidatos,
     payload: e

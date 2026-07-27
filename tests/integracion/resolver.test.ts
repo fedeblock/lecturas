@@ -155,4 +155,28 @@ describe('resolver', () => {
     expect(filas).toHaveLength(1);
     expect(filas[0].id).toBe(original.id);
   });
+
+  // El caso crítico de la guarda: deduplicar solo por ISBN haría desaparecer
+  // los tomos 3 a 6 de La comédie humaine sin dejar rastro ni en el catálogo
+  // ni en la cola.
+  it('encola cada tomo que comparte ISBN, no solo el primero', async () => {
+    const tomo1: LibroEntrante = {
+      titulo: 'La comédie humaine Livre 1, Tome 1', autores: ['Honoré de Balzac'],
+      idioma: 'fra', isbn: '1412175275', fuente: 'calibre'
+    };
+    await sembrar(tomo1);
+
+    const tomo4: LibroEntrante = { ...tomo1, titulo: 'La comédie humaine Livre 4' };
+    const tomo5: LibroEntrante = { ...tomo1, titulo: 'La comédie humaine Livre 5' };
+    await sembrar(tomo4);
+    await sembrar(tomo5);
+    await sembrar(tomo5); // el mismo tomo 5 otra vez, mismo ISBN: no debe duplicarse
+
+    const filas = await db.select().from(revisionDuplicado);
+    expect(filas).toHaveLength(2);
+    const titulos = filas.map((f) => (f.payload as LibroEntrante).titulo).sort();
+    expect(titulos).toEqual(['La comédie humaine Livre 4', 'La comédie humaine Livre 5']);
+
+    expect(await db.select().from(edicion)).toHaveLength(1);
+  });
 });
