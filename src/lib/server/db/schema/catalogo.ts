@@ -1,0 +1,92 @@
+import {
+  pgTable, serial, text, integer, timestamp, primaryKey, uniqueIndex, index, customType
+} from 'drizzle-orm/pg-core';
+import { sql, type SQL } from 'drizzle-orm';
+
+// Drizzle no trae un tipo tsvector incorporado: lo declaramos a mano para
+// que la columna generada abajo tenga el tipo real de Postgres y no un
+// `text` que `@@ plainto_tsquery(...)` no podría usar.
+const tsvector = customType<{ data: string; driverData: string }>({
+  dataType: () => 'tsvector'
+});
+
+export const autor = pgTable('autor', {
+  id: serial('id').primaryKey(),
+  nombre: text('nombre').notNull(),
+  nombreNorm: text('nombre_norm').notNull()
+}, (t) => [
+  uniqueIndex('autor_norm_uq').on(t.nombreNorm),
+  index('autor_norm_trgm').using('gin', sql`${t.nombreNorm} gin_trgm_ops`)
+]);
+
+export const serie = pgTable('serie', {
+  id: serial('id').primaryKey(),
+  nombre: text('nombre').notNull(),
+  nombreNorm: text('nombre_norm').notNull()
+}, (t) => [uniqueIndex('serie_norm_uq').on(t.nombreNorm)]);
+
+// La obra es el libro como creación: es a este nivel que apuntan listas,
+// comentarios y recomendaciones, porque a nadie le importa qué edición
+// concreta le recomiendan.
+export const obra = pgTable('obra', {
+  id: serial('id').primaryKey(),
+  tituloCanonico: text('titulo_canonico').notNull(),
+  tituloNorm: text('titulo_norm').notNull(),
+  serieId: integer('serie_id').references(() => serie.id),
+  serieNum: text('serie_num')
+}, (t) => [
+  index('obra_norm_idx').on(t.tituloNorm),
+  index('obra_norm_trgm').using('gin', sql`${t.tituloNorm} gin_trgm_ops`)
+]);
+
+export const obraAutor = pgTable('obra_autor', {
+  obraId: integer('obra_id').notNull().references(() => obra.id, { onDelete: 'cascade' }),
+  autorId: integer('autor_id').notNull().references(() => autor.id),
+  orden: integer('orden').notNull().default(0)
+}, (t) => [primaryKey({ columns: [t.obraId, t.autorId] })]);
+
+// La edición es el libro como objeto publicado. La española y la inglesa
+// son filas distintas de la misma obra.
+export const edicion = pgTable('edicion', {
+  id: serial('id').primaryKey(),
+  obraId: integer('obra_id').notNull().references(() => obra.id, { onDelete: 'cascade' }),
+  titulo: text('titulo').notNull(),
+  tituloNorm: text('titulo_norm').notNull(),
+  idioma: text('idioma').notNull().default('spa'),
+  isbn13: text('isbn13'),
+  isbn10: text('isbn10'),
+  editorial: text('editorial'),
+  anio: integer('anio'),
+  paginas: integer('paginas'),
+  portadaRuta: text('portada_ruta'),
+  sinopsis: text('sinopsis'),
+  fuenteMetadatos: text('fuente_metadatos').notNull().default('manual'),
+  creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow(),
+  actualizado: timestamp('actualizado', { withTimezone: true }).notNull().defaultNow(),
+  // Índice de texto mantenido por Postgres, no por la aplicación: así no hay
+  // forma de que una ruta olvide actualizarlo y deje libros invisibles.
+  busqueda: tsvector('busqueda').generatedAlwaysAs(
+    (): SQL => sql`to_tsvector('spanish',
+      coalesce(${edicion.titulo}, '') || ' ' ||
+      coalesce(${edicion.editorial}, '') || ' ' ||
+      coalesce(${edicion.sinopsis}, ''))`
+  )
+}, (t) => [
+  uniqueIndex('edicion_isbn13_uq').on(t.isbn13),
+  index('edicion_obra_idx').on(t.obraId),
+  index('edicion_norm_idx').on(t.tituloNorm),
+  index('edicion_busqueda_idx').using('gin', t.busqueda)
+]);
+
+export const tag = pgTable('tag', {
+  id: serial('id').primaryKey(),
+  nombre: text('nombre').notNull()
+}, (t) => [uniqueIndex('tag_nombre_uq').on(t.nombre)]);
+
+export const edicionTag = pgTable('edicion_tag', {
+  edicionId: integer('edicion_id').notNull().references(() => edicion.id, { onDelete: 'cascade' }),
+  tagId: integer('tag_id').notNull().references(() => tag.id, { onDelete: 'cascade' })
+}, (t) => [primaryKey({ columns: [t.edicionId, t.tagId] })]);
+
+export type Obra = typeof obra.$inferSelect;
+export type Edicion = typeof edicion.$inferSelect;
