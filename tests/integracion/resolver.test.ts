@@ -1,0 +1,107 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { db } from '../../src/lib/server/db';
+import { edicion, obra } from '../../src/lib/server/db/schema';
+import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
+import { limpiarTablas } from '../ayudas/db';
+
+const dune: LibroEntrante = {
+  titulo: 'Dune', autores: ['Frank Herbert'], idioma: 'spa',
+  isbn: '9788497596428', fuente: 'calibre'
+};
+
+async function sembrar(libro: LibroEntrante) {
+  const r = await resolver(libro);
+  return altaLibro(libro, r);
+}
+
+describe('resolver', () => {
+  beforeEach(limpiarTablas);
+
+  it('un catálogo vacío devuelve nuevo', async () => {
+    expect((await resolver(dune)).tipo).toBe('nuevo');
+  });
+
+  it('mismo ISBN y mismo título normalizado devuelve la edición existente', async () => {
+    const alta = await sembrar(dune);
+    const r = await resolver({ ...dune, titulo: 'DUNE' });
+    expect(r).toMatchObject({ tipo: 'edicion-existente', edicionId: alta!.edicionId });
+  });
+
+  it('funde El libro del cementerio con su variante (Spanish Edition)', async () => {
+    const original: LibroEntrante = {
+      titulo: 'El libro del cementerio', autores: ['Neil Gaiman'],
+      idioma: 'spa', isbn: '9788499180304', fuente: 'calibre'
+    };
+    const alta = await sembrar(original);
+    const r = await resolver({ ...original, titulo: 'El Libro Del Cementerio (Spanish Edition)' });
+    expect(r).toMatchObject({ tipo: 'edicion-existente', edicionId: alta!.edicionId });
+  });
+
+  // El caso crítico: seis tomos con el mismo ISBN NO deben fundirse.
+  it('manda a revisión dos tomos distintos que comparten ISBN', async () => {
+    const tomo1: LibroEntrante = {
+      titulo: 'La comédie humaine Livre 1, Tome 1', autores: ['Honoré de Balzac'],
+      idioma: 'fra', isbn: '1412175275', fuente: 'calibre'
+    };
+    await sembrar(tomo1);
+    const r = await resolver({ ...tomo1, titulo: 'La comédie humaine Livre 4' });
+    expect(r.tipo).toBe('revisar');
+    if (r.tipo === 'revisar') {
+      expect(r.motivo).toContain('ISBN');
+      expect(r.candidatos).toHaveLength(1);
+    }
+  });
+
+  it('un caso enviado a revisión no crea ninguna edición', async () => {
+    const tomo1: LibroEntrante = {
+      titulo: 'La comédie humaine Livre 1, Tome 1', autores: ['Honoré de Balzac'],
+      idioma: 'fra', isbn: '1412175275', fuente: 'calibre'
+    };
+    await sembrar(tomo1);
+    await sembrar({ ...tomo1, titulo: 'La comédie humaine Livre 4' });
+    expect(await db.select().from(edicion)).toHaveLength(1);
+  });
+
+  it('mismo título y autor sin ISBN devuelve la edición existente', async () => {
+    const sinIsbn: LibroEntrante = {
+      titulo: 'Rayuela', autores: ['Julio Cortázar'], idioma: 'spa', isbn: null, fuente: 'csv'
+    };
+    const alta = await sembrar(sinIsbn);
+    const r = await resolver({ ...sinIsbn, titulo: 'RAYUELA' });
+    expect(r).toMatchObject({ tipo: 'edicion-existente', edicionId: alta!.edicionId });
+  });
+
+  it('mismo título y autor en otro idioma es una edición nueva de la misma obra', async () => {
+    const es: LibroEntrante = {
+      titulo: 'Dune', autores: ['Frank Herbert'], idioma: 'spa', isbn: null, fuente: 'csv'
+    };
+    const alta = await sembrar(es);
+    const r = await resolver({ ...es, idioma: 'eng', isbn: '9780441172719' });
+    expect(r).toMatchObject({ tipo: 'obra-existente', obraId: alta!.obraId });
+
+    const segunda = await altaLibro({ ...es, idioma: 'eng', isbn: '9780441172719' }, r);
+    expect(segunda!.obraId).toBe(alta!.obraId);
+    expect(segunda!.edicionId).not.toBe(alta!.edicionId);
+    expect(await db.select().from(obra)).toHaveLength(1);
+  });
+
+  it('un título muy parecido sin ISBN va a revisión, no se funde', async () => {
+    await sembrar({
+      titulo: 'Cien años de soledad', autores: ['Gabriel García Márquez'],
+      idioma: 'spa', isbn: null, fuente: 'csv'
+    });
+    const r = await resolver({
+      titulo: 'Cien anos de soledad edicion conmemorativa',
+      autores: ['Gabriel Garcia Marquez'], idioma: 'spa', isbn: null, fuente: 'csv'
+    });
+    expect(r.tipo).toBe('revisar');
+  });
+
+  it('NO funde Dune con Dune: Messiah', async () => {
+    await sembrar({ titulo: 'Dune', autores: ['Frank Herbert'], idioma: 'eng', isbn: null, fuente: 'csv' });
+    const r = await resolver({
+      titulo: 'Dune: Messiah', autores: ['Frank Herbert'], idioma: 'eng', isbn: null, fuente: 'csv'
+    });
+    expect(r.tipo).not.toBe('edicion-existente');
+  });
+});
