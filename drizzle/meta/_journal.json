@@ -57,6 +57,13 @@
       "when": 1785182135715,
       "tag": "0007_sin_ausente",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1785183081572,
+      "tag": "0008_listas",
+      "breakpoints": true
     }
   ]
 }
