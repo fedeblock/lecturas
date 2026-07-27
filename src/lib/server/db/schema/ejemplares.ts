@@ -38,7 +38,7 @@ export const ejemplar = pgTable('ejemplar', {
 // préstamo es escribir "hasta", no borrar la fila.
 export const prestamo = pgTable('prestamo', {
   id: serial('id').primaryKey(),
-  ejemplarId: integer('ejemplar_id').notNull().references(() => ejemplar.id, { onDelete: 'cascade' }),
+  ejemplarId: integer('ejemplar_id').notNull().references(() => ejemplar.id, { onDelete: 'restrict' }),
   aUsuarioId: integer('a_usuario_id').references(() => usuario.id),
   aTexto: text('a_texto'),
   desde: timestamp('desde', { withTimezone: true }).notNull().defaultNow(),
@@ -47,7 +47,9 @@ export const prestamo = pgTable('prestamo', {
 }, (t) => [
   // Índice único parcial: como máximo un préstamo abierto por ejemplar.
   uniqueIndex('prestamo_abierto_uq').on(t.ejemplarId).where(sql`${t.hasta} is null`),
-  index('prestamo_ejemplar_idx').on(t.ejemplarId)
+  index('prestamo_ejemplar_idx').on(t.ejemplarId),
+  // Un préstamo debe tener al menos un destinatario: usuario conocido o texto libre
+  check('prestamo_destinatario_ck', sql`${t.aUsuarioId} is not null or ${t.aTexto} is not null`)
 ]);
 
 export type Ejemplar = typeof ejemplar.$inferSelect;

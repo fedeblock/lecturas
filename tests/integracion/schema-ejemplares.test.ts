@@ -96,4 +96,32 @@ describe('esquema de ejemplares', () => {
     // El histórico se conserva: dos filas, no una pisada.
     expect(await db.select().from(prestamo)).toHaveLength(2);
   });
+
+  it('no deja borrar un ejemplar con préstamos en el historial', async () => {
+    const { u, sitio, ed } = await contexto();
+    const [ej] = await db.insert(ejemplar).values({
+      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', ubicacionId: sitio.id
+    }).returning();
+
+    // Crear un préstamo y cerrarlo
+    const [p] = await db.insert(prestamo)
+      .values({ ejemplarId: ej.id, aTexto: 'Ana', desde: new Date() }).returning();
+    await db.update(prestamo).set({ hasta: new Date() }).where(eq(prestamo.id, p.id));
+
+    // Intentar borrar el ejemplar debe fallar por la restricción de clave foránea
+    const err = await db.delete(ejemplar).where(eq(ejemplar.id, ej.id)).catch((e: any) => e);
+    // Verificar que es un error de restricción de clave foránea (código 23503)
+    expect(err.cause.code).toBe('23503');
+  });
+
+  it('rechaza un préstamo sin destinatario', async () => {
+    const { u, sitio, ed } = await contexto();
+    const [ej] = await db.insert(ejemplar).values({
+      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', ubicacionId: sitio.id
+    }).returning();
+
+    const err = await db.insert(prestamo).values({ ejemplarId: ej.id, desde: new Date() }).catch((e: any) => e);
+    // Verificar que es un error de restricción CHECK (código 23514)
+    expect(err.cause.code).toBe('23514');
+  });
 });

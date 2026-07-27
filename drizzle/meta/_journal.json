@@ -29,6 +29,13 @@
       "when": 1785166588053,
       "tag": "0003_ejemplares",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1785169472736,
+      "tag": "0004_prestamos_integridad",
+      "breakpoints": true
     }
   ]
 }
