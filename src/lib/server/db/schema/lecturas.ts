@@ -11,7 +11,7 @@ export const visibilidad = pgEnum('visibilidad', ['privada', 'familia']);
 export const lectura = pgTable('lectura', {
   id: serial('id').primaryKey(),
   usuarioId: integer('usuario_id').notNull().references(() => usuario.id, { onDelete: 'cascade' }),
-  edicionId: integer('edicion_id').notNull().references(() => edicion.id, { onDelete: 'cascade' }),
+  edicionId: integer('edicion_id').notNull().references(() => edicion.id, { onDelete: 'restrict' }),
   estado: estadoLectura('estado').notNull().default('pendiente'),
   inicio: timestamp('inicio', { withTimezone: true }),
   fin: timestamp('fin', { withTimezone: true }),

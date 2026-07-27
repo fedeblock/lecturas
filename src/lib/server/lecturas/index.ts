@@ -27,11 +27,23 @@ export async function marcarEstado(
   if (abierta) {
     const [actualizada] = await db.update(lectura).set({
       estado,
-      inicio: abierta.inicio ?? (estado === 'leyendo' ? ahora : abierta.inicio),
+      inicio: abierta.inicio ?? (cierra ? ahora : null),
       fin: cierra ? ahora : null,
       progresoPct: estado === 'terminado' ? 100 : abierta.progresoPct
     }).where(eq(lectura.id, abierta.id)).returning();
     return actualizada;
+  }
+
+  // Idempotencia: si no hay lectura abierta, el estado cierra una,
+  // y la más reciente ya está en ese estado, devolverla sin crear una nueva.
+  if (cierra) {
+    const [ultima] = await db.select().from(lectura)
+      .where(and(eq(lectura.usuarioId, usuarioId), eq(lectura.edicionId, edicionId)))
+      .orderBy(desc(lectura.id))
+      .limit(1);
+    if (ultima && ultima.estado === estado) {
+      return ultima;
+    }
   }
 
   const [nueva] = await db.insert(lectura).values({

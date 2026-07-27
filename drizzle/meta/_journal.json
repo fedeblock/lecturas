@@ -43,6 +43,13 @@
       "when": 1785173768555,
       "tag": "0005_lecturas",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1785178617456,
+      "tag": "0006_lecturas_integridad",
+      "breakpoints": true
     }
   ]
 }

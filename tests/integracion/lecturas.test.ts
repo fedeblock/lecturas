@@ -69,6 +69,36 @@ describe('lecturas', () => {
     const l = await marcarEstado(fede.id, ed.id, 'leyendo');
     await expect(actualizarProgreso(l.id, ana.id, 50)).rejects.toThrow();
   });
+
+  it('una lectura cerrada siempre tiene inicio, aunque nunca pasara por leyendo', async () => {
+    const { fede, ed } = await contexto();
+    await marcarEstado(fede.id, ed.id, 'pendiente');
+    const l = await marcarEstado(fede.id, ed.id, 'terminado');
+    expect(l.inicio).not.toBeNull();
+    expect(l.fin).not.toBeNull();
+  });
+
+  it('marcar terminado dos veces no crea una lectura fantasma', async () => {
+    const { fede, ed } = await contexto();
+    const primera = await marcarEstado(fede.id, ed.id, 'terminado');
+    const segunda = await marcarEstado(fede.id, ed.id, 'terminado');
+
+    expect(segunda.id).toBe(primera.id);
+    expect(await db.select().from(lectura)).toHaveLength(1);
+  });
+
+  it('no deja borrar una edición con lecturas', async () => {
+    const { fede, ed } = await contexto();
+    await marcarEstado(fede.id, ed.id, 'leyendo');
+
+    try {
+      await db.delete(edicion).where(eq(edicion.id, ed.id));
+      expect.fail('Debería haber rechazado la eliminación');
+    } catch (err: unknown) {
+      const error = err as any;
+      expect(error.cause?.code).toBe('23503');
+    }
+  });
 });
 
 describe('notas', () => {
