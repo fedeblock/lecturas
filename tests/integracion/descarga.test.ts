@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, unlinkSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, unlinkSync, symlinkSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import Database from 'better-sqlite3';
@@ -28,7 +28,8 @@ describe('rutaEbook', () => {
   it('localiza el fichero de un formato existente', async () => {
     const dir = libreriaConFichero();
     const ruta = await rutaEbook(dir, 1, 'EPUB');
-    expect(ruta).toBe(join(dir, 'Frank Herbert/Dune (1)', 'Dune - Frank Herbert.epub'));
+    const esperada = realpathSync(join(dir, 'Frank Herbert/Dune (1)', 'Dune - Frank Herbert.epub'));
+    expect(ruta).toBe(esperada);
   });
 
   it('acepta el formato en minúsculas', async () => {

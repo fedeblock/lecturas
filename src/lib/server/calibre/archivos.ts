@@ -47,13 +47,14 @@ export async function rutaEbook(
     // Capa 1: comprobación lexical (barata, rechaza los casos obvios)
     if (!candidata.startsWith(base + sep)) return null;
 
-    // Capa 2: los enlaces simbólicos deben permanecer dentro de la biblioteca.
-    // El formato llega desde la URL, así que resolve() rechaza caracteres especiales,
-    // pero un enlace simbólico dentro de la biblioteca podría apuntar fuera.
-    // Resolvemos ambas rutas para verificar que el enlace simbólico sigue
-    // apuntando a un archivo dentro de la biblioteca.
     if (!existsSync(candidata)) return null;
 
+    // Capa 2: los enlaces simbólicos deben permanecer dentro de la biblioteca.
+    // Un enlace simbólico dentro de la biblioteca podría apuntar fuera.
+    // Resolvemos ambas rutas para verificar que el enlace simbólico sigue
+    // apuntando a un archivo dentro de la biblioteca. Devolvemos la ruta
+    // resuelta para cerrar la ventana de carrera: entre la validación y el
+    // `createReadStream`, el enlace simbólico no puede ser intercambiado.
     let baseReal: string;
     try {
       baseReal = realpathSync(base);
@@ -70,7 +71,7 @@ export async function rutaEbook(
 
     if (!candidataReal.startsWith(baseReal + sep)) return null;
 
-    return candidata;
+    return candidataReal;
   } finally {
     rmSync(temporal, { recursive: true, force: true });
   }
