@@ -1,0 +1,54 @@
+import {
+  pgTable, serial, text, integer, timestamp, pgEnum, uniqueIndex, index, check
+} from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { usuario, ubicacion } from './auth';
+import { edicion } from './catalogo';
+import { loteImport } from './importacion';
+
+export const tipoEjemplar = pgEnum('tipo_ejemplar', ['fisico', 'digital']);
+export const estadoEjemplar = pgEnum('estado_ejemplar', ['disponible', 'prestado', 'ausente']);
+
+// Un ejemplar es una copia concreta. Aquí vive el "dónde está".
+// Las restricciones CHECK están en la base de datos y no en la aplicación
+// a propósito: son invariantes del modelo, y una ruta que las olvide debe
+// fallar en el motor, no producir datos incoherentes.
+export const ejemplar = pgTable('ejemplar', {
+  id: serial('id').primaryKey(),
+  edicionId: integer('edicion_id').notNull().references(() => edicion.id, { onDelete: 'cascade' }),
+  propietarioId: integer('propietario_id').notNull().references(() => usuario.id),
+  tipo: tipoEjemplar('tipo').notNull(),
+  ubicacionId: integer('ubicacion_id').references(() => ubicacion.id),
+  calibreBookId: integer('calibre_book_id'),
+  formatos: text('formatos'),
+  estado: estadoEjemplar('estado').notNull().default('disponible'),
+  notaEjemplar: text('nota_ejemplar'),
+  loteId: integer('lote_id').references(() => loteImport.id),
+  creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow()
+}, (t) => [
+  check('ejemplar_fisico_ck', sql`${t.tipo} <> 'fisico' or (${t.calibreBookId} is null)`),
+  check('ejemplar_digital_ck', sql`${t.tipo} <> 'digital' or (${t.ubicacionId} is null and ${t.calibreBookId} is not null)`),
+  uniqueIndex('ejemplar_calibre_uq').on(t.calibreBookId),
+  index('ejemplar_edicion_idx').on(t.edicionId),
+  index('ejemplar_ubicacion_idx').on(t.ubicacionId),
+  index('ejemplar_lote_idx').on(t.loteId)
+]);
+
+// El préstamo es un historial que se agrega, nunca se pisa. Cerrar un
+// préstamo es escribir "hasta", no borrar la fila.
+export const prestamo = pgTable('prestamo', {
+  id: serial('id').primaryKey(),
+  ejemplarId: integer('ejemplar_id').notNull().references(() => ejemplar.id, { onDelete: 'cascade' }),
+  aUsuarioId: integer('a_usuario_id').references(() => usuario.id),
+  aTexto: text('a_texto'),
+  desde: timestamp('desde', { withTimezone: true }).notNull().defaultNow(),
+  hasta: timestamp('hasta', { withTimezone: true }),
+  nota: text('nota')
+}, (t) => [
+  // Índice único parcial: como máximo un préstamo abierto por ejemplar.
+  uniqueIndex('prestamo_abierto_uq').on(t.ejemplarId).where(sql`${t.hasta} is null`),
+  index('prestamo_ejemplar_idx').on(t.ejemplarId)
+]);
+
+export type Ejemplar = typeof ejemplar.$inferSelect;
+export type Prestamo = typeof prestamo.$inferSelect;
