@@ -112,10 +112,33 @@ export async function resolver(e: LibroEntrante): Promise<Resolucion> {
 
 /** Registra un caso ambiguo. El libro no entra al catálogo hasta que se resuelva. */
 export async function encolarRevision(e: LibroEntrante, motivo: string, candidatos: Candidato[]) {
+  const isbn = normalizarIsbn(e.isbn);
+  const autores = e.autores.join('; ');
+
+  // Un caso sin resolver no recibe ejemplar, así que el sincronizador de
+  // Calibre (y el importador CSV) lo vuelve a traer en cada corrida. Sin
+  // esta guarda cada corrida añadiría otra fila para el mismo caso y la
+  // cola de revisión se llenaría de duplicados del propio duplicado. Antes
+  // de insertar, buscamos si ya hay una fila sin resolver para el mismo
+  // caso (mismo ISBN, o mismo título+autores cuando no hay ISBN) y, si la
+  // hay, no insertamos otra.
+  const yaEncolado = isbn
+    ? await db.select({ id: revisionDuplicado.id }).from(revisionDuplicado)
+        .where(and(eq(revisionDuplicado.resuelto, false), eq(revisionDuplicado.isbn, isbn)))
+        .limit(1)
+    : await db.select({ id: revisionDuplicado.id }).from(revisionDuplicado)
+        .where(and(
+          eq(revisionDuplicado.resuelto, false),
+          eq(revisionDuplicado.titulo, e.titulo),
+          eq(revisionDuplicado.autores, autores)
+        ))
+        .limit(1);
+  if (yaEncolado.length > 0) return;
+
   await db.insert(revisionDuplicado).values({
     titulo: e.titulo,
-    autores: e.autores.join('; '),
-    isbn: normalizarIsbn(e.isbn),
+    autores,
+    isbn,
     motivo,
     candidatos,
     payload: e

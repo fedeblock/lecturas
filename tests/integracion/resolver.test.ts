@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../../src/lib/server/db';
-import { edicion, obra } from '../../src/lib/server/db/schema';
+import { edicion, obra, revisionDuplicado } from '../../src/lib/server/db/schema';
 import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
 import { limpiarTablas } from '../ayudas/db';
 
@@ -103,5 +103,56 @@ describe('resolver', () => {
       titulo: 'Dune: Messiah', autores: ['Frank Herbert'], idioma: 'eng', isbn: null, fuente: 'csv'
     });
     expect(r.tipo).not.toBe('edicion-existente');
+  });
+
+  it('un caso con ISBN duplicado queda encolado con motivo, candidato y payload correctos', async () => {
+    const tomo1: LibroEntrante = {
+      titulo: 'La comédie humaine Livre 1, Tome 1', autores: ['Honoré de Balzac'],
+      idioma: 'fra', isbn: '1412175275', fuente: 'calibre'
+    };
+    const alta = await sembrar(tomo1);
+    await sembrar({ ...tomo1, titulo: 'La comédie humaine Livre 4' });
+
+    const filas = await db.select().from(revisionDuplicado);
+    expect(filas).toHaveLength(1);
+    const [fila] = filas;
+    expect(fila.motivo).toContain('ISBN');
+    expect(fila.candidatos).toHaveLength(1);
+    expect(fila.candidatos[0].edicionId).toBe(alta!.edicionId);
+    expect((fila.payload as LibroEntrante).titulo).toBe('La comédie humaine Livre 4');
+  });
+
+  it('un caso de la vía difusa queda encolado con el candidato correcto', async () => {
+    const alta = await sembrar({
+      titulo: 'Cien años de soledad', autores: ['Gabriel García Márquez'],
+      idioma: 'spa', isbn: null, fuente: 'csv'
+    });
+    await sembrar({
+      titulo: 'Cien anos de soledad edicion conmemorativa',
+      autores: ['Gabriel Garcia Marquez'], idioma: 'spa', isbn: null, fuente: 'csv'
+    });
+
+    const filas = await db.select().from(revisionDuplicado);
+    expect(filas).toHaveLength(1);
+    expect(filas[0].candidatos[0].edicionId).toBe(alta!.edicionId);
+    expect(filas[0].candidatos[0].titulo).toBe('Cien años de soledad');
+  });
+
+  it('un caso sin resolver no se vuelve a encolar en corridas repetidas', async () => {
+    const tomo1: LibroEntrante = {
+      titulo: 'La comédie humaine Livre 1, Tome 1', autores: ['Honoré de Balzac'],
+      idioma: 'fra', isbn: '1412175275', fuente: 'calibre'
+    };
+    await sembrar(tomo1);
+    const conflictivo: LibroEntrante = { ...tomo1, titulo: 'La comédie humaine Livre 4' };
+
+    await sembrar(conflictivo);
+    const [original] = await db.select().from(revisionDuplicado);
+
+    await sembrar(conflictivo);
+    const filas = await db.select().from(revisionDuplicado);
+
+    expect(filas).toHaveLength(1);
+    expect(filas[0].id).toBe(original.id);
   });
 });
