@@ -99,6 +99,16 @@ describe('lecturas', () => {
       expect(error.cause?.code).toBe('23503');
     }
   });
+
+  it('pasar de pendiente a leyendo registra el inicio', async () => {
+    const { fede, ed } = await contexto();
+    await marcarEstado(fede.id, ed.id, 'pendiente');
+    const l = await marcarEstado(fede.id, ed.id, 'leyendo');
+
+    expect(l.inicio).not.toBeNull();
+    expect(l.fin).toBeNull();
+    expect(await db.select().from(lectura)).toHaveLength(1);
+  });
 });
 
 describe('notas', () => {

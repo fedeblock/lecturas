@@ -27,7 +27,7 @@ export async function marcarEstado(
   if (abierta) {
     const [actualizada] = await db.update(lectura).set({
       estado,
-      inicio: abierta.inicio ?? (cierra ? ahora : null),
+      inicio: abierta.inicio ?? (estado === 'leyendo' || cierra ? ahora : null),
       fin: cierra ? ahora : null,
       progresoPct: estado === 'terminado' ? 100 : abierta.progresoPct
     }).where(eq(lectura.id, abierta.id)).returning();
