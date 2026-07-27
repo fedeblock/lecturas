@@ -13,6 +13,23 @@ export async function sincronizarCalibre(opciones: {
   propietarioId: number;
 }): Promise<ResumenSync> {
   const libros = leerLibrosCalibre(opciones.rutaLibreria);
+
+  // Guarda contra un montaje a medias o una ruta mal configurada: una lectura
+  // vacía no debe traducirse en "vaciar Calibre marca todo el catálogo
+  // ausente". Si de verdad no hay nada que sincronizar, tampoco hay nada que
+  // hacer, así que abortar antes de escribir no cuesta nada; lo que sí evita
+  // es que la etapa de "ausentes" de más abajo, al no tener ningún
+  // calibre_book_id vigente, marque ausente cada ejemplar digital del hogar.
+  // No quitar esta guarda para "simplificar": es la única razón por la que
+  // ese caso no ocurre.
+  if (libros.length === 0) {
+    throw new Error(
+      `La biblioteca de Calibre en "${opciones.rutaLibreria}" no devolvió ningún libro. ` +
+      'Se aborta la sincronización para no marcar ausente todo el catálogo: ' +
+      'comprobá que la ruta es correcta y que el volumen está montado.'
+    );
+  }
+
   const resumen: ResumenSync = {
     leidos: libros.length, nuevos: 0, existentes: 0, enRevision: 0, ausentes: 0
   };
@@ -50,12 +67,15 @@ export async function sincronizarCalibre(opciones: {
 
   // Los que ya no están en Calibre se marcan ausentes, nunca se borran:
   // pueden tener lecturas y notas colgando.
+  // La guarda de arriba ya descartó libros.length === 0, así que ids
+  // siempre tiene al menos un elemento acá: no hace falta el caso
+  // "sin ids" que dejaría el notInArray afuera del and().
   const ids = libros.map((l) => l.calibreBookId);
   const desaparecidos = await db.update(ejemplar)
     .set({ estado: 'ausente' })
     .where(and(
       eq(ejemplar.tipo, 'digital'),
-      ids.length > 0 ? notInArray(ejemplar.calibreBookId, ids) : undefined,
+      notInArray(ejemplar.calibreBookId, ids),
       notInArray(ejemplar.estado, ['ausente'])
     ))
     .returning({ id: ejemplar.id });

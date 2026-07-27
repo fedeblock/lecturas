@@ -102,4 +102,21 @@ describe('sincronizarCalibre', () => {
     // No se borra: puede tener lecturas y notas colgando.
     expect(huerfano).toBeDefined();
   });
+
+  it('se niega a sincronizar una biblioteca vacía en vez de marcar todo ausente', async () => {
+    const p = await propietario();
+    const conDos = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: conDos, propietarioId: p });
+
+    const vacia = crearLibreriaFixture([]);
+    await expect(sincronizarCalibre({ rutaLibreria: vacia, propietarioId: p })).rejects.toThrow();
+
+    // Lo importante no es solo que rechace: es que no tocó el catálogo.
+    const ejemplares = await db.select().from(ejemplar);
+    expect(ejemplares).toHaveLength(2);
+    expect(ejemplares.every((e) => e.estado === 'disponible')).toBe(true);
+  });
 });
