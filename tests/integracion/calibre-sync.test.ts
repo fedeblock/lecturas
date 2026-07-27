@@ -1,0 +1,105 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { db } from '../../src/lib/server/db';
+import { hogar, usuario, edicion, ejemplar, revisionDuplicado } from '../../src/lib/server/db/schema';
+import { leerLibrosCalibre } from '../../src/lib/server/calibre/leer-metadata';
+import { sincronizarCalibre } from '../../src/lib/server/calibre/sync';
+import { crearLibreriaFixture } from '../ayudas/calibre-fixture';
+import { limpiarTablas } from '../ayudas/db';
+
+async function propietario() {
+  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [u] = await db.insert(usuario).values({
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', rol: 'admin', hogarId: casa.id
+  }).returning();
+  return u.id;
+}
+
+describe('lectura de metadata.db', () => {
+  it('extrae título, autor, idioma, ISBN, sinopsis y formatos', () => {
+    const dir = crearLibreriaFixture([{
+      id: 1, title: 'Dune', author: 'Herbert, Frank', lang: 'spa',
+      isbn: '9788497596428', comments: 'Arrakis.', formats: ['EPUB', 'MOBI'],
+      publisher: 'Debolsillo'
+    }]);
+    const libros = leerLibrosCalibre(dir);
+    expect(libros).toHaveLength(1);
+    expect(libros[0]).toMatchObject({
+      calibreBookId: 1, titulo: 'Dune', autores: ['Herbert, Frank'],
+      idioma: 'spa', isbn: '9788497596428', editorial: 'Debolsillo', fuente: 'calibre'
+    });
+    expect(libros[0].formatos.sort()).toEqual(['EPUB', 'MOBI']);
+  });
+
+  it('separa varios autores sin partir por la coma de "Apellido, Nombre"', () => {
+    const dir = crearLibreriaFixture([{
+      id: 1, title: 'Good Omens', author: 'Gaiman, Neil',
+      authors: ['Gaiman, Neil', 'Pratchett, Terry']
+    }]);
+    const libros = leerLibrosCalibre(dir);
+    expect(libros[0].autores).toEqual(['Gaiman, Neil', 'Pratchett, Terry']);
+  });
+});
+
+describe('sincronizarCalibre', () => {
+  beforeEach(limpiarTablas);
+
+  it('da de alta cada libro con su ejemplar digital', async () => {
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', isbn: '9788497596428' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: await propietario() });
+
+    expect(resumen).toMatchObject({ leidos: 2, nuevos: 2, enRevision: 0 });
+    expect(await db.select().from(edicion)).toHaveLength(2);
+
+    const ejemplares = await db.select().from(ejemplar);
+    expect(ejemplares).toHaveLength(2);
+    expect(ejemplares.every((e) => e.tipo === 'digital')).toBe(true);
+    expect(ejemplares.map((e) => e.calibreBookId).sort()).toEqual([1, 2]);
+  });
+
+  it('es idempotente: correrlo dos veces no duplica nada', async () => {
+    const dir = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    const p = await propietario();
+    await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
+    const segundo = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
+
+    expect(segundo.nuevos).toBe(0);
+    expect(segundo.existentes).toBe(1);
+    expect(await db.select().from(ejemplar)).toHaveLength(1);
+  });
+
+  it('encola los tomos que comparten ISBN en vez de fundirlos', async () => {
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'La comédie humaine Livre 1, Tome 1', author: 'Honoré de Balzac', lang: 'fra', isbn: '1412175275' },
+      { id: 2, title: 'La comédie humaine Livre 4', author: 'Honoré de Balzac', lang: 'fra', isbn: '1412175275' }
+    ]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: await propietario() });
+
+    expect(resumen.enRevision).toBe(1);
+    expect(await db.select().from(edicion)).toHaveLength(1);
+    const pendientes = await db.select().from(revisionDuplicado);
+    expect(pendientes).toHaveLength(1);
+    expect(pendientes[0].motivo).toContain('ISBN');
+  });
+
+  it('marca ausente el ejemplar de un libro que desapareció de Calibre', async () => {
+    const p = await propietario();
+    const conDos = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: conDos, propietarioId: p });
+
+    const conUno = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: conUno, propietarioId: p });
+
+    expect(resumen.ausentes).toBe(1);
+    const [huerfano] = await db.select().from(ejemplar).where(eq(ejemplar.calibreBookId, 2));
+    expect(huerfano.estado).toBe('ausente');
+    // No se borra: puede tener lecturas y notas colgando.
+    expect(huerfano).toBeDefined();
+  });
+});
