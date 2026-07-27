@@ -19,6 +19,12 @@ export async function crearLista(
   return creada;
 }
 
+/**
+ * Determina si un usuario puede ver los detalles de una lista. Los admins
+ * pueden abrir listas privadas directamente, pero NO aparecen en listasVisibles.
+ * Esta asimetría es deliberada: acceso directo para moderación, sin exponer
+ * listas privadas en índices navegables.
+ */
 function puedeVer(l: Lista, u: Usuario): boolean {
   return l.propietarioId === u.id || l.visibilidad === 'familia' || u.rol === 'admin';
 }
@@ -50,6 +56,8 @@ export async function agregarALista(u: Usuario, listaId: number, obraId: number,
 
 export async function quitarDeLista(u: Usuario, listaId: number, obraId: number) {
   const l = await cargar(listaId);
+  if (!puedeVer(l, u)) throw new Error('No existe esa lista.');
+
   const [item] = await db.select().from(listaItem)
     .where(and(eq(listaItem.listaId, listaId), eq(listaItem.obraId, obraId))).limit(1);
   if (!item) throw new Error('Ese libro no está en la lista.');

@@ -96,4 +96,30 @@ describe('listas', () => {
     const l = await crearLista(fede.id, 'Secreta');
     expect(await verLista(ana, l.id)).toBeNull();
   });
+
+  it('no revela si un libro está en una lista privada ajena', async () => {
+    const { fede, ana, dune, rayuela } = await contexto();
+    const l = await crearLista(fede.id, 'Privada');
+    await agregarALista(fede, l.id, dune.id);
+
+    // Intenta quitar un libro que SÍ existe y uno que NO existe.
+    // Ambos deben fallar con el MISMO mensaje, sin revelar si existe.
+    let errorExistente: string | undefined;
+    let errorInexistente: string | undefined;
+
+    try {
+      await quitarDeLista(ana, l.id, dune.id);
+    } catch (e) {
+      errorExistente = (e as Error).message;
+    }
+
+    try {
+      await quitarDeLista(ana, l.id, rayuela.id);
+    } catch (e) {
+      errorInexistente = (e as Error).message;
+    }
+
+    // El mismo error en ambos casos verifica que no hay oráculo de pertenencia.
+    expect(errorExistente).toBe(errorInexistente);
+  });
 });
