@@ -383,7 +383,12 @@ test('no hay scroll horizontal a 320px', async ({ page }) => {
 
   for (const ruta of [
     '/', '/explorar', '/explorar/autor', '/explorar/etiqueta', '/explorar/anio',
-    '/explorar/titulo', '/explorar/idioma', '/explorar/idioma/spa', ficha!
+    // Editorial es la de más riesgo: los nombres son las cadenas más largas
+    // sin espacios del catálogo («Amazon Digital Services LLC - KDP Print US»),
+    // y es contra eso que el índice lleva `overflow-wrap: anywhere`.
+    '/explorar/editorial',
+    '/explorar/titulo', '/explorar/titulo/%23',
+    '/explorar/idioma', '/explorar/idioma/spa', ficha!
   ]) {
     await page.goto(ruta);
     const desborda = await page.evaluate(
