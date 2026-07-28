@@ -66,6 +66,11 @@ export const edicion = pgTable('edicion', {
   // Índice de texto mantenido por Postgres, no por la aplicación: así no hay
   // forma de que una ruta olvide actualizarlo y deje libros invisibles.
   //
+  // 'espanol_sin_acentos' es una configuración de búsqueda propia (creada en
+  // la migración 0009, copia de 'spanish' con la capa unaccent agregada):
+  // la configuración 'spanish' de Postgres no quita acentos, así que
+  // "Cien años" solo indexaba 'años', nunca 'anos'.
+  //
   // Los nombres de columna van como identificadores literales, no como
   // referencias `${edicion.titulo}`: Drizzle traduciría eso a
   // `"edicion"."titulo"`, y Postgres rechaza referencias con tabla
@@ -74,7 +79,7 @@ export const edicion = pgTable('edicion', {
   // si alguna de estas tres columnas se renombra, hay que actualizar este
   // texto a mano.
   busqueda: tsvector('busqueda').generatedAlwaysAs(
-    (): SQL => sql`to_tsvector('spanish',
+    (): SQL => sql`to_tsvector('espanol_sin_acentos',
       coalesce("titulo", '') || ' ' ||
       coalesce("editorial", '') || ' ' ||
       coalesce("sinopsis", ''))`

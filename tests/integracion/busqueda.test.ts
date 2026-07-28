@@ -1,0 +1,118 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { db } from '../../src/lib/server/db';
+import { hogar, usuario, ejemplar } from '../../src/lib/server/db/schema';
+import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
+import { buscarTexto } from '../../src/lib/server/busqueda/texto';
+import { limpiarTablas } from '../ayudas/db';
+
+async function sembrar(libro: LibroEntrante) {
+  return altaLibro(libro, await resolver(libro));
+}
+
+async function biblioteca() {
+  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [u] = await db.insert(usuario).values({
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', hogarId: casa.id
+  }).returning();
+
+  const cien = await sembrar({
+    titulo: 'Cien años de soledad', autores: ['Gabriel García Márquez'], idioma: 'spa',
+    sinopsis: 'La saga de los Buendía en el pueblo de Macondo.', fuente: 'csv'
+  });
+  await sembrar({
+    titulo: 'Rayuela', autores: ['Julio Cortázar'], idioma: 'spa',
+    sinopsis: 'La Maga y Oliveira en París.', fuente: 'csv'
+  });
+  const dune = await sembrar({
+    titulo: 'Dune', autores: ['Frank Herbert'], idioma: 'eng',
+    sinopsis: 'Paul Atreides on the desert planet Arrakis.', fuente: 'calibre'
+  });
+
+  await db.insert(ejemplar).values({
+    edicionId: cien!.edicionId, propietarioId: u.id, tipo: 'fisico'
+  });
+  await db.insert(ejemplar).values({
+    edicionId: dune!.edicionId, propietarioId: u.id, tipo: 'digital', calibreBookId: 1
+  });
+
+  return { u, cien, dune };
+}
+
+describe('buscarTexto', () => {
+  beforeEach(limpiarTablas);
+
+  it('encuentra por título', async () => {
+    await biblioteca();
+    const r = await buscarTexto('rayuela');
+    expect(r).toHaveLength(1);
+    expect(r[0].titulo).toBe('Rayuela');
+  });
+
+  it('encuentra por una palabra de la sinopsis', async () => {
+    await biblioteca();
+    const r = await buscarTexto('Macondo');
+    expect(r[0].titulo).toBe('Cien años de soledad');
+  });
+
+  it('ignora acentos y mayúsculas de la consulta', async () => {
+    await biblioteca();
+    expect(await buscarTexto('MACONDO')).toHaveLength(1);
+    expect((await buscarTexto('anos')).length).toBeGreaterThan(0);
+  });
+
+  it('aplica el stemming del español', async () => {
+    await biblioteca();
+    // "pueblos" debe encontrar "pueblo" por la configuración spanish.
+    expect(await buscarTexto('pueblos')).toHaveLength(1);
+  });
+
+  it('indica qué formatos hay de cada resultado', async () => {
+    await biblioteca();
+    const [cien] = await buscarTexto('Macondo');
+    expect(cien.tieneFisico).toBe(true);
+    expect(cien.tieneDigital).toBe(false);
+
+    const [dune] = await buscarTexto('Arrakis');
+    expect(dune.tieneDigital).toBe(true);
+    expect(dune.tieneFisico).toBe(false);
+  });
+
+  it('incluye los autores en el resultado', async () => {
+    await biblioteca();
+    const [r] = await buscarTexto('Rayuela');
+    expect(r.autores).toContain('Cortázar');
+  });
+
+  it('devuelve vacío sin error para una consulta vacía o sin resultados', async () => {
+    await biblioteca();
+    expect(await buscarTexto('')).toEqual([]);
+    expect(await buscarTexto('   ')).toEqual([]);
+    expect(await buscarTexto('zzzzqqq')).toEqual([]);
+  });
+
+  it('no revienta con caracteres especiales', async () => {
+    await biblioteca();
+    await expect(buscarTexto("' | & ! :*")).resolves.toBeDefined();
+  });
+
+  it('respeta el límite', async () => {
+    await biblioteca();
+
+    // Los tres libros de biblioteca() no comparten ninguna palabra de
+    // contenido, así que ninguna consulta real distingue el límite del
+    // tamaño del corpus. Se siembran dos libros más con una palabra
+    // inventada en común, para que haya más de un resultado que limitar.
+    const palabra = 'zorlindria';
+    await sembrar({
+      titulo: 'Ensayo Uno', autores: ['Autor Uno'], idioma: 'spa',
+      sinopsis: `Un estudio sobre la ${palabra} en la literatura.`, fuente: 'csv'
+    });
+    await sembrar({
+      titulo: 'Ensayo Dos', autores: ['Autor Dos'], idioma: 'spa',
+      sinopsis: `Otra mirada sobre la ${palabra} y sus efectos.`, fuente: 'csv'
+    });
+
+    expect(await buscarTexto(palabra)).toHaveLength(2);
+    expect(await buscarTexto(palabra, { limite: 1 })).toHaveLength(1);
+  });
+});
