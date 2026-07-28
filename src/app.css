@@ -301,6 +301,15 @@ ul.lista-simple {
   font-weight: 600;
 }
 
+/* La sinopsis se guarda ya en texto plano (ver `aTextoPlano` en
+   calibre/leer-metadata.ts): los párrafos del HTML de Calibre llegan como
+   saltos de línea. `pre-line` es lo que los hace visibles, y además colapsa
+   los espacios repetidos, así que una sinopsis escrita a mano con sangrías
+   tampoco se descuadra. */
+.sinopsis {
+  white-space: pre-line;
+}
+
 .fila {
   display: flex;
   align-items: center;

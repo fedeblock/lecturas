@@ -25,7 +25,7 @@
     <p class="subtitulo">
       {e.idioma}{#if e.anio} · {e.anio}{/if}{#if e.editorial} · {e.editorial}{/if}
     </p>
-    {#if e.sinopsis}<p>{e.sinopsis}</p>{/if}
+    {#if e.sinopsis}<p class="sinopsis">{e.sinopsis}</p>{/if}
 
     <h3>Ejemplares</h3>
     {#if e.ejemplares.length === 0}

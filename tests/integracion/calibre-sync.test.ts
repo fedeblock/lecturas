@@ -31,6 +31,15 @@ describe('lectura de metadata.db', () => {
     expect(libros[0].formatos.sort()).toEqual(['EPUB', 'MOBI']);
   });
 
+  it('devuelve la sinopsis ya en texto plano', () => {
+    const dir = crearLibreriaFixture([{
+      id: 1, title: 'Divergente', author: 'Roth, Veronica',
+      comments: '<p>El libro <i>Divergente</i> de Roth.</p><p>Tom &amp; Jerry.</p>'
+    }]);
+    expect(leerLibrosCalibre(dir)[0].sinopsis)
+      .toBe('El libro Divergente de Roth.\nTom & Jerry.');
+  });
+
   it('separa varios autores sin partir por la coma de "Apellido, Nombre"', () => {
     const dir = crearLibreriaFixture([{
       id: 1, title: 'Good Omens', author: 'Gaiman, Neil',
@@ -69,6 +78,18 @@ describe('sincronizarCalibre', () => {
     expect(segundo.nuevos).toBe(0);
     expect(segundo.existentes).toBe(1);
     expect(await db.select().from(ejemplar)).toHaveLength(1);
+  });
+
+  it('guarda la sinopsis en texto plano, sin etiquetas HTML', async () => {
+    const dir = crearLibreriaFixture([{
+      id: 1, title: 'Divergente', author: 'Veronica Roth',
+      comments: '<p>Una sola opci&#243;n puede <i>transformarte</i>.</p><p>O destruirte.</p>'
+    }]);
+    await sincronizarCalibre({ rutaLibreria: dir, propietarioId: await propietario() });
+
+    const [e] = await db.select().from(edicion);
+    expect(e.sinopsis).toBe('Una sola opción puede transformarte.\nO destruirte.');
+    expect(e.sinopsis).not.toContain('<');
   });
 
   it('encola los tomos que comparten ISBN en vez de fundirlos', async () => {
