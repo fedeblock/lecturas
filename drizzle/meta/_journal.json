@@ -78,6 +78,13 @@
       "when": 1785227941919,
       "tag": "0010_autores_en_busqueda",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1785241900155,
+      "tag": "0011_formatos_jsonb",
+      "breakpoints": true
     }
   ]
 }

@@ -56,4 +56,45 @@ export async function sembrarE2E() {
     propietarioId: fede.id,
     tipo: 'fisico'
   });
+
+  // Un libro con tres formatos, como El castillo de los Cárpatos en la
+  // biblioteca real — el único de los 2056 que tiene tres. Es el caso que
+  // justifica el selector: con un solo enlace, quien pulsaba "Descargar"
+  // recibía el primer formato de la lista y no podía elegir otro.
+  //
+  // El EPUB va con `bytes: null` a propósito: así esta prueba también cubre
+  // el estado en que quedan las 1846 filas migradas hasta el primer sync.
+  // El caso común, con tamaño conocido: enlace directo, sin desplegable.
+  const tituloUnico = 'Rayuela digital';
+  const [obraUnica] = await db.insert(obra).values({
+    tituloCanonico: tituloUnico, tituloNorm: normalizarTitulo(tituloUnico)
+  }).returning();
+  const [edicionUnica] = await db.insert(edicion).values({
+    obraId: obraUnica.id, titulo: tituloUnico,
+    tituloNorm: normalizarTitulo(tituloUnico), idioma: 'spa'
+  }).returning();
+  await db.insert(ejemplar).values({
+    edicionId: edicionUnica.id, propietarioId: fede.id, tipo: 'digital',
+    calibreBookId: 4243, formatos: [{ formato: 'EPUB', bytes: 239899 }]
+  });
+
+  const tituloDigital = 'El castillo de los Cárpatos';
+  const [obraDigital] = await db.insert(obra).values({
+    tituloCanonico: tituloDigital, tituloNorm: normalizarTitulo(tituloDigital)
+  }).returning();
+  const [edicionDigital] = await db.insert(edicion).values({
+    obraId: obraDigital.id, titulo: tituloDigital,
+    tituloNorm: normalizarTitulo(tituloDigital), idioma: 'spa'
+  }).returning();
+  await db.insert(ejemplar).values({
+    edicionId: edicionDigital.id,
+    propietarioId: fede.id,
+    tipo: 'digital',
+    calibreBookId: 4242,
+    formatos: [
+      { formato: 'EPUB', bytes: null },
+      { formato: 'PDF', bytes: 499106 },
+      { formato: 'DOC', bytes: 390144 }
+    ]
+  });
 }

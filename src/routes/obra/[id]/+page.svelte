@@ -1,8 +1,14 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { formatearTamano } from '$lib/tamano';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
+
+  // Un ebook sin tamaño conocido sigue siendo descargable: lo que no se sabe
+  // es cuánto ocupa, así que se dice, en vez de callarlo o inventar un 0 B.
+  const etiquetaTamano = (bytes: number | null) =>
+    formatearTamano(bytes) ?? 'tamaño desconocido';
 
   const ESTADOS: { valor: string; etiqueta: string }[] = [
     { valor: 'pendiente', etiqueta: 'Pendiente' },
@@ -46,7 +52,31 @@
             </div>
 
             {#if ej.tipo === 'digital'}
-              <a href="/ebook/{ej.id}/{(ej.formatos ?? '').split(',')[0]}">Descargar</a>
+              {@const formatos = ej.formatos ?? []}
+              <!--
+                Los 2004 libros de un solo formato son el caso común, y ahí un
+                desplegable estorba: se ofrece el enlace directo. El <details>
+                solo aparece cuando hay algo que elegir, y es el mismo idioma
+                que usa "Prestar" más abajo — sin JavaScript.
+              -->
+              {#if formatos.length === 1}
+                <a href="/ebook/{ej.id}/{formatos[0].formato}">
+                  Descargar {formatos[0].formato} ({etiquetaTamano(formatos[0].bytes)})
+                </a>
+              {:else if formatos.length > 1}
+                <details>
+                  <summary>Descargar</summary>
+                  <ul class="lista-simple">
+                    {#each formatos as f (f.formato)}
+                      <li>
+                        <a href="/ebook/{ej.id}/{f.formato}">
+                          {f.formato} ({etiquetaTamano(f.bytes)})
+                        </a>
+                      </li>
+                    {/each}
+                  </ul>
+                </details>
+              {/if}
             {:else}
               <div class="fila">
                 {#if ej.estado === 'prestado'}

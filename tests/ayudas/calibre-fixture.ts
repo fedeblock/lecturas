@@ -3,10 +3,19 @@ import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
+/**
+ * Un formato del libro. La forma corta ('EPUB') sirve cuando la prueba no
+ * mira el tamaño; la larga permite fijarlo, incluido el 0 que trae de verdad
+ * una fila de la biblioteca real.
+ */
+export type FormatoFixture = string | { formato: string; bytes: number };
+
 export type LibroFixture = {
   id: number; title: string; author: string; authors?: string[]; lang?: string;
-  isbn?: string; comments?: string; formats?: string[]; publisher?: string;
+  isbn?: string; comments?: string; formats?: FormatoFixture[]; publisher?: string;
 };
+
+const BYTES_POR_DEFECTO = 1024;
 
 /** Crea una metadata.db mínima con la forma real del esquema de Calibre. */
 export function crearLibreriaFixture(libros: LibroFixture[]): string {
@@ -22,7 +31,11 @@ export function crearLibreriaFixture(libros: LibroFixture[]): string {
     create table books_languages_link (book integer, lang_code integer);
     create table identifiers (id integer primary key, book integer, type text, val text);
     create table comments (id integer primary key, book integer, text text);
-    create table data (id integer primary key, book integer, format text, name text);
+    create table data (
+      id integer primary key, book integer, format text,
+      uncompressed_size integer not null, name text,
+      unique(book, format)
+    );
     create table publishers (id integer primary key, name text);
     create table books_publishers_link (book integer, publisher integer);
     create table tags (id integer primary key, name text);
@@ -49,7 +62,9 @@ export function crearLibreriaFixture(libros: LibroFixture[]): string {
       db.prepare('insert into books_publishers_link (book, publisher) values (?, ?)').run(l.id, l.id);
     }
     for (const f of l.formats ?? ['EPUB']) {
-      db.prepare('insert into data (book, format, name) values (?, ?, ?)').run(l.id, f, l.title);
+      const { formato, bytes } = typeof f === 'string' ? { formato: f, bytes: BYTES_POR_DEFECTO } : f;
+      db.prepare('insert into data (book, format, uncompressed_size, name) values (?, ?, ?, ?)')
+        .run(l.id, formato, bytes, l.title);
     }
   }
 

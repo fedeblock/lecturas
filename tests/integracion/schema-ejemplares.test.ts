@@ -29,7 +29,8 @@ describe('esquema de ejemplares', () => {
     }).returning();
     const [digital] = await db.insert(ejemplar).values({
       edicionId: ed.id, propietarioId: u.id, tipo: 'digital',
-      calibreBookId: 1234, formatos: 'EPUB,MOBI'
+      calibreBookId: 1234,
+      formatos: [{ formato: 'EPUB', bytes: 1024 }, { formato: 'MOBI', bytes: 2048 }]
     }).returning();
 
     expect(fisico.ubicacionId).toBe(sitio.id);

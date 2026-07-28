@@ -119,3 +119,34 @@ test('la búsqueda encuentra por sinopsis, incluso sin la tilde', async ({ page 
   await page.goto('/buscar?q=fantastico');
   await expect(page.getByRole('link', { name: /Crónicas de un pueblo lejano/ })).toBeVisible();
 });
+
+// El defecto que motivó el selector: la ficha ofrecía un enlace único a
+// formatos[0], así que de los tres ficheros de este libro solo uno era
+// alcanzable, y cuál dependía del orden de inserción en Calibre.
+test('la ficha de un libro multiformato deja elegir formato y muestra el tamaño', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/buscar?q=Carpatos');
+  await page.getByRole('link', { name: /castillo de los Cárpatos/ }).click();
+
+  await page.getByRole('group').filter({ hasText: 'Descargar' }).getByText('Descargar').click();
+
+  await expect(page.getByRole('link', { name: 'PDF (487 KB)' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'DOC (381 KB)' })).toBeVisible();
+  // Sin tamaño en la base: no puede pintarse como "0 B".
+  await expect(page.getByRole('link', { name: 'EPUB (tamaño desconocido)' })).toBeVisible();
+
+  await expect(page.getByRole('link', { name: /^PDF/ }))
+    .toHaveAttribute('href', /\/ebook\/\d+\/PDF$/);
+});
+
+// El caso común: 2004 de los 2056 libros tienen un único formato, y ahí un
+// desplegable sería un clic de más para una decisión que no existe.
+test('la ficha de un libro de un solo formato ofrece el enlace directo', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/buscar?q=Rayuela digital');
+  await page.getByRole('link', { name: /Rayuela digital/ }).click();
+
+  await expect(page.getByRole('link', { name: 'Descargar EPUB (234 KB)' }))
+    .toHaveAttribute('href', /\/ebook\/\d+\/EPUB$/);
+  await expect(page.getByRole('group').filter({ hasText: 'Descargar' })).toHaveCount(0);
+});

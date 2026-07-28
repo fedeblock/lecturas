@@ -1,6 +1,7 @@
 import { eq, asc, and, inArray, isNull } from 'drizzle-orm';
 import { db } from '../db';
 import { obra, obraAutor, autor, edicion, ejemplar, ubicacion, prestamo, usuario } from '../db/schema';
+import type { FormatoEjemplar } from '../calibre/leer-metadata';
 
 export type EjemplarFicha = {
   id: number;
@@ -9,7 +10,7 @@ export type EjemplarFicha = {
   estado: 'disponible' | 'prestado';
   propietarioId: number;
   ubicacionNombre: string | null;
-  formatos: string | null;
+  formatos: FormatoEjemplar[] | null;
   // A quién está prestado ahora mismo, o null si está disponible. La ficha es
   // la pantalla donde se confirma un préstamo recién hecho, así que necesita
   // mostrar el destinatario, no solo el chip "Prestado".

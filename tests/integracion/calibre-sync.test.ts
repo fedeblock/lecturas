@@ -30,7 +30,38 @@ describe('lectura de metadata.db', () => {
       calibreBookId: 1, titulo: 'Dune', autores: ['Herbert, Frank'],
       idioma: 'spa', isbn: '9788497596428', editorial: 'Debolsillo', fuente: 'calibre'
     });
-    expect(libros[0].formatos.sort()).toEqual(['EPUB', 'MOBI']);
+    expect(libros[0].formatos.map((f) => f.formato)).toEqual(['EPUB', 'MOBI']);
+  });
+
+  it('devuelve el tamaño de cada formato', () => {
+    const dir = crearLibreriaFixture([{
+      id: 1, title: 'El castillo de los Cárpatos', author: 'Verne, Julio',
+      formats: [{ formato: 'EPUB', bytes: 239899 }, { formato: 'PDF', bytes: 499106 }]
+    }]);
+    expect(leerLibrosCalibre(dir)[0].formatos).toEqual([
+      { formato: 'EPUB', bytes: 239899 },
+      { formato: 'PDF', bytes: 499106 }
+    ]);
+  });
+
+  // Calibre los devuelve en orden de inserción, que no es ningún orden útil.
+  // Antes la ficha descargaba formatos[0] a ciegas, así que el orden decide
+  // qué recibe quien pulsa "Descargar" sin elegir.
+  it('ordena los formatos por preferencia de lectura, no como los trae Calibre', () => {
+    const dir = crearLibreriaFixture([{
+      id: 1, title: 'El castillo de los Cárpatos', author: 'Verne, Julio',
+      formats: ['DOC', 'PDF', 'EPUB']
+    }]);
+    expect(leerLibrosCalibre(dir)[0].formatos.map((f) => f.formato))
+      .toEqual(['EPUB', 'PDF', 'DOC']);
+  });
+
+  it('conserva la fila de tamaño cero que trae la biblioteca real', () => {
+    const dir = crearLibreriaFixture([{
+      id: 1, title: 'M. El hombre de la providencia', author: 'Scurati, Antonio',
+      formats: [{ formato: 'EPUB', bytes: 0 }]
+    }]);
+    expect(leerLibrosCalibre(dir)[0].formatos).toEqual([{ formato: 'EPUB', bytes: 0 }]);
   });
 
   it('devuelve la sinopsis ya en texto plano', () => {
@@ -222,7 +253,24 @@ describe('sincronizarCalibre', () => {
 
     expect(r.actualizados).toBe(1);
     const [ej] = await db.select().from(ejemplar);
-    expect((ej.formatos ?? '').split(',').sort()).toEqual(['EPUB', 'MOBI']);
+    expect((ej.formatos ?? []).map((f) => f.formato).sort()).toEqual(['EPUB', 'MOBI']);
+  });
+
+  it('refleja un fichero reemplazado en Calibre por otro de distinto tamaño', async () => {
+    const p = await propietario();
+    const antes = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', formats: [{ formato: 'EPUB', bytes: 100 }] }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: antes, propietarioId: p });
+
+    const despues = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', formats: [{ formato: 'EPUB', bytes: 250 }] }
+    ]);
+    const r = await sincronizarCalibre({ rutaLibreria: despues, propietarioId: p });
+
+    expect(r.actualizados).toBe(1);
+    const [ej] = await db.select().from(ejemplar);
+    expect(ej.formatos).toEqual([{ formato: 'EPUB', bytes: 250 }]);
   });
 
   it('no cuenta como cambio que Calibre devuelva los formatos en otro orden', async () => {
@@ -239,10 +287,12 @@ describe('sincronizarCalibre', () => {
     const r = await sincronizarCalibre({ rutaLibreria: despues, propietarioId: p });
 
     expect(r).toMatchObject({ actualizados: 0, existentes: 1 });
-    // No se reescribe: el primer formato de la lista es el que ofrece el
-    // enlace de descarga de la ficha, y reordenarlo lo cambiaría sin motivo.
+    // No se reescribe: el primer formato de la lista es el que recibe quien
+    // descarga sin elegir, y reordenarlo lo cambiaría sin motivo. Desde que
+    // `ordenarFormatos` impone el orden al leer Calibre, esto se cumple ya en
+    // la lectura; la comparación de `huellaFormatos` es la segunda defensa.
     const [ej] = await db.select().from(ejemplar);
-    expect(ej.formatos).toBe(original.formatos);
+    expect(ej.formatos).toEqual(original.formatos);
   });
 
   it('actualiza autores_texto sin reestructurar la autoría de la obra', async () => {

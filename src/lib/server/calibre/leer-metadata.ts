@@ -4,7 +4,34 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { LibroEntrante } from '../catalogo/resolver';
 
-export type LibroCalibre = LibroEntrante & { calibreBookId: number; formatos: string[] };
+/**
+ * Un fichero descargable del libro. `bytes` sale de `data.uncompressed_size`,
+ * que en Calibre es NOT NULL pero admite 0 — la biblioteca real tiene una fila
+ * así. Se acepta null porque las filas migradas desde la columna de texto
+ * antigua no tienen tamaño hasta el primer sync posterior.
+ */
+export type FormatoEjemplar = { formato: string; bytes: number | null };
+
+export type LibroCalibre = LibroEntrante & {
+  calibreBookId: number;
+  formatos: FormatoEjemplar[];
+};
+
+// Orden de preferencia de lectura. Calibre devuelve los formatos en orden de
+// inserción, que no significa nada; como la ficha ofrece el primero como
+// descarga directa cuando solo hay uno, el orden tiene que decidirlo la
+// aplicación. Lo que no esté en la lista va al final, alfabético.
+const PREFERENCIA = ['EPUB', 'AZW3', 'MOBI', 'PDF', 'DOC'];
+
+function ordenarFormatos(formatos: FormatoEjemplar[]): FormatoEjemplar[] {
+  const rango = (f: string) => {
+    const i = PREFERENCIA.indexOf(f.toUpperCase());
+    return i === -1 ? PREFERENCIA.length : i;
+  };
+  return [...formatos].sort(
+    (a, b) => rango(a.formato) - rango(b.formato) || a.formato.localeCompare(b.formato)
+  );
+}
 
 // Calibre guarda los nombres de autor como "Apellido, Nombre", así que no se
 // puede juntar la lista con group_concat(distinct ...) separada por comas:
@@ -35,10 +62,18 @@ const CONSULTA = `
        join publishers p on p.id = bp.publisher
       where bp.book = b.id limit 1)                  as editorial,
     (select group_concat(distinct t.name) from books_tags_link bt
-       join tags t on t.id = bt.tag where bt.book = b.id) as tags,
-    (select group_concat(distinct d.format) from data d where d.book = b.id) as formatos
+       join tags t on t.id = bt.tag where bt.book = b.id) as tags
   from books b
   order by b.id
+`;
+
+// Los formatos van en una consulta aparte y no en una subconsulta escalar: el
+// tamaño hace que cada formato sean dos valores, y concatenarlos en una cadena
+// para volver a partirla es un códec artesanal esperando a romperse con un
+// nombre de formato raro. Una sola consulta para toda la biblioteca (2109
+// filas sobre 2056 libros) se agrupa en memoria sin coste apreciable.
+const CONSULTA_FORMATOS = `
+  select book, format, uncompressed_size from data
 `;
 
 // Las entidades nombradas que aparecen de verdad en la biblioteca (medidas
@@ -131,7 +166,17 @@ export function leerLibrosCalibre(rutaLibreria: string): LibroCalibre[] {
     copyFileSync(join(rutaLibreria, 'metadata.db'), copia);
     const db = new Database(copia, { readonly: true });
     const filas = db.prepare(CONSULTA).all() as Record<string, string | number | null>[];
+    const filasFormato = db.prepare(CONSULTA_FORMATOS).all() as {
+      book: number; format: string; uncompressed_size: number | null;
+    }[];
     db.close();
+
+    const porLibro = new Map<number, FormatoEjemplar[]>();
+    for (const f of filasFormato) {
+      const lista = porLibro.get(f.book) ?? [];
+      lista.push({ formato: String(f.format).toUpperCase(), bytes: f.uncompressed_size });
+      porLibro.set(f.book, lista);
+    }
 
     return filas.map((f) => ({
       calibreBookId: Number(f.id),
@@ -149,7 +194,7 @@ export function leerLibrosCalibre(rutaLibreria: string): LibroCalibre[] {
       // aquí; se acepta como limitación conocida (no ocurre con etiquetas
       // típicas de Calibre).
       tags: f.tags ? String(f.tags).split(',').map((s) => s.trim()).filter(Boolean) : [],
-      formatos: f.formatos ? String(f.formatos).split(',').map((s) => s.trim()).filter(Boolean) : [],
+      formatos: ordenarFormatos(porLibro.get(Number(f.id)) ?? []),
       fuente: 'calibre'
     }));
   } finally {

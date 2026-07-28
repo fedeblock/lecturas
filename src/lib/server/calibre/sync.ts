@@ -20,7 +20,7 @@ import { db } from '../db';
 import { edicion, ejemplar, type Ejemplar } from '../db/schema';
 import { normalizarTitulo } from '../catalogo/normalizar';
 import { resolver, altaLibro } from '../catalogo/resolver';
-import { leerLibrosCalibre, type LibroCalibre } from './leer-metadata';
+import { leerLibrosCalibre, type LibroCalibre, type FormatoEjemplar } from './leer-metadata';
 
 export type ResumenSync = {
   leidos: number;
@@ -52,9 +52,22 @@ function aporta<T>(entrante: T | null | undefined, guardado: T | null): boolean 
   return entrante !== guardado;
 }
 
-/** Los formatos como conjunto ordenado, para comparar sin depender del orden. */
-function conjuntoFormatos(lista: string[]): string[] {
-  return [...new Set(lista.map((f) => f.trim().toUpperCase()).filter(Boolean))].sort();
+/**
+ * Los formatos como texto comparable, ordenado por nombre para no depender del
+ * orden de la lista. Incluye el tamaño: un fichero reemplazado en Calibre
+ * conserva el formato y cambia de tamaño, y eso es un cambio real que la ficha
+ * muestra.
+ *
+ * Un tamaño ausente se compara como cadena vacía, no como cero: así una fila
+ * migrada sin tamaño se distingue del EPUB de 0 bytes que existe de verdad en
+ * la biblioteca.
+ */
+function huellaFormatos(lista: FormatoEjemplar[] | null): string {
+  return [...(lista ?? [])]
+    .map((f) => `${f.formato.trim().toUpperCase()}:${f.bytes ?? ''}`)
+    .filter((s) => !s.startsWith(':'))
+    .sort()
+    .join(',');
 }
 
 /**
@@ -130,14 +143,14 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
 
   // Los formatos viven en el ejemplar, no en la edición: añadir un MOBI a un
   // libro que entró como EPUB solo se notaba dando de alta el ejemplar.
-  const entrantes = conjuntoFormatos(libro.formatos);
-  const guardados = conjuntoFormatos((ya.formatos ?? '').split(','));
-  const formatosCambian = entrantes.length > 0 && entrantes.join(',') !== guardados.join(',');
+  const entrantes = huellaFormatos(libro.formatos);
+  const formatosCambian = entrantes !== '' && entrantes !== huellaFormatos(ya.formatos);
   if (formatosCambian) {
-    // Se guarda en el orden que trae Calibre, no ordenado: el primero de la
-    // lista es el que ofrece el enlace de descarga de la ficha.
+    // Se guarda en el orden que fijó `ordenarFormatos` al leer Calibre, no
+    // ordenado por nombre: ese orden es el que ofrece la ficha, y el primero
+    // es el que recibe quien descarga sin elegir.
     await db.update(ejemplar)
-      .set({ formatos: libro.formatos.join(',') })
+      .set({ formatos: libro.formatos })
       .where(eq(ejemplar.id, ya.id));
   }
 
@@ -199,7 +212,7 @@ export async function sincronizarCalibre(opciones: {
           propietarioId: opciones.propietarioId,
           tipo: 'digital',
           calibreBookId: libro.calibreBookId,
-          formatos: libro.formatos.join(',')
+          formatos: libro.formatos
         });
         resumen.nuevos++;
       }

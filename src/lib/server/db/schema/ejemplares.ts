@@ -1,10 +1,11 @@
 import {
-  pgTable, serial, text, integer, timestamp, pgEnum, uniqueIndex, index, check
+  pgTable, serial, text, integer, timestamp, pgEnum, uniqueIndex, index, check, jsonb
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { usuario, ubicacion } from './auth';
 import { edicion } from './catalogo';
 import { loteImport } from './importacion';
+import type { FormatoEjemplar } from '../../calibre/leer-metadata';
 
 export const tipoEjemplar = pgEnum('tipo_ejemplar', ['fisico', 'digital']);
 export const estadoEjemplar = pgEnum('estado_ejemplar', ['disponible', 'prestado']);
@@ -30,7 +31,11 @@ export const ejemplar = pgTable('ejemplar', {
   tipo: tipoEjemplar('tipo').notNull(),
   ubicacionId: integer('ubicacion_id').references(() => ubicacion.id),
   calibreBookId: integer('calibre_book_id'),
-  formatos: text('formatos'),
+  // Formato y tamaño juntos en una sola columna, no en dos paralelas: dos
+  // columnas pueden desincronizarse entre sí, una no. El orden de la lista es
+  // significativo — lo fija `ordenarFormatos` al leer Calibre, y es el que
+  // ofrece la ficha.
+  formatos: jsonb('formatos').$type<FormatoEjemplar[]>(),
   estado: estadoEjemplar('estado').notNull().default('disponible'),
   notaEjemplar: text('nota_ejemplar'),
   loteId: integer('lote_id').references(() => loteImport.id),
