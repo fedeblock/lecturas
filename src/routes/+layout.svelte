@@ -7,9 +7,7 @@
 </script>
 
 <div class="app">
-  <!-- div, no <main>: /entrar ya trae su propio <main class="entrar"> y un
-       documento no debería anidar dos landmarks <main>. -->
-  <div class="contenido">{@render children()}</div>
+  <main class="contenido">{@render children()}</main>
 
   {#if data.usuario}
     <nav aria-label="Principal">

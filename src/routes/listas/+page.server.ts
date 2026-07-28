@@ -12,7 +12,7 @@ export const actions: Actions = {
     const datos = await request.formData();
     const nombre = String(datos.get('nombre') ?? '');
     const descripcion = String(datos.get('descripcion') ?? '').trim() || undefined;
-    const visibilidad = datos.get('visibilidad') === 'familia' ? 'familia' : 'privada';
+    const visibilidad = datos.get('visibleFamilia') === 'on' ? 'familia' : 'privada';
     const colaborativa = datos.get('colaborativa') === 'on';
 
     try {

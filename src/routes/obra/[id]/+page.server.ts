@@ -22,9 +22,18 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+// Mismo problema que idPositivo pero para un porcentaje: Number(null) es 0,
+// que es un 0-100 válido, así que un campo `pct` ausente pondría en silencio
+// el progreso de lectura del usuario en cero en vez de rechazar el envío.
+function pctValido(valor: FormDataEntryValue | null): number | null {
+  if (valor === null) return null;
+  const n = Number(valor);
+  return Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
+}
+
 export const load: PageServerLoad = async ({ params, locals }) => {
-  const obraId = Number(params.id);
-  if (!Number.isInteger(obraId)) error(400, 'Obra inválida.');
+  const obraId = idPositivo(params.id);
+  if (obraId === null) error(400, 'Obra inválida.');
 
   const ficha = await obtenerFicha(obraId);
   if (!ficha) error(404, 'No encontramos ese libro.');
@@ -87,7 +96,8 @@ export const actions: Actions = {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
     const datos = await request.formData();
     const edicionId = idPositivo(datos.get('edicionId'));
-    const pct = Number(datos.get('pct'));
+    const pct = pctValido(datos.get('pct'));
+    if (pct === null) return fail(400, { error: 'El progreso debe ser un entero entre 0 y 100.' });
 
     const abierta = edicionId !== null ? await lecturaAbierta(locals.usuario.id, edicionId) : null;
     if (!abierta) return fail(400, { error: 'No hay una lectura en curso para actualizar.' });

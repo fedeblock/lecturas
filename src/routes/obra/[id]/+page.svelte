@@ -57,13 +57,14 @@
                     <form method="POST" action="?/prestar" use:enhance>
                       <input type="hidden" name="ejemplarId" value={ej.id} />
                       <div class="campo">
-                        <label for="destino-{ej.id}">A quién (de la familia)</label>
+                        <label for="destino-{ej.id}">¿A quién?</label>
                         <select id="destino-{ej.id}" name="destinoUsuarioId">
                           <option value="">— Otra persona —</option>
                           {#each data.miembros as m (m.id)}
                             <option value={m.id}>{m.nombre}</option>
                           {/each}
                         </select>
+                        <span class="subtitulo">De la familia, o escribí un nombre abajo</span>
                       </div>
                       <div class="campo">
                         <label for="destino-texto-{ej.id}">O escribí un nombre</label>
@@ -73,7 +74,7 @@
                         <label for="nota-prestamo-{ej.id}">Nota (opcional)</label>
                         <input id="nota-prestamo-{ej.id}" name="nota" type="text" />
                       </div>
-                      <button type="submit">Prestar</button>
+                      <button type="submit">Confirmar préstamo</button>
                     </form>
                   </details>
                 {/if}
@@ -103,14 +104,17 @@
     <h3>Tu lectura</h3>
     <form method="POST" action="?/marcarLectura" class="en-linea" use:enhance>
       <input type="hidden" name="edicionId" value={e.id} />
-      <select name="estado" aria-label="Estado de lectura">
-        {#each ESTADOS as opcion (opcion.valor)}
-          <option value={opcion.valor} selected={data.lecturas[e.id]?.estado === opcion.valor}>
-            {opcion.etiqueta}
-          </option>
-        {/each}
-      </select>
-      <button type="submit" class="secundario">Actualizar</button>
+      {#each ESTADOS as opcion (opcion.valor)}
+        <button
+          type="submit"
+          name="estado"
+          value={opcion.valor}
+          class="secundario"
+          class:activo={data.lecturas[e.id]?.estado === opcion.valor}
+        >
+          {opcion.etiqueta}
+        </button>
+      {/each}
     </form>
 
     {#if data.lecturas[e.id] && data.lecturas[e.id]?.estado === 'leyendo'}

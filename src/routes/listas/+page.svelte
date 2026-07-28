@@ -3,6 +3,7 @@
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
+  let mostrarFormulario = $state(false);
 </script>
 
 <svelte:head><title>Listas · Lecturas</title></svelte:head>
@@ -32,24 +33,28 @@
 <hr class="separador" />
 
 <h2>Crear lista</h2>
-<form method="POST" action="?/crear" use:enhance>
-  <div class="campo">
-    <label for="nombre">Nombre</label>
-    <input id="nombre" name="nombre" type="text" required />
-  </div>
-  <div class="campo">
-    <label for="descripcion">Descripción (opcional)</label>
-    <input id="descripcion" name="descripcion" type="text" />
-  </div>
-  <div class="campo">
-    <label for="visibilidad">Quién la ve</label>
-    <select id="visibilidad" name="visibilidad">
-      <option value="privada">Solo yo</option>
-      <option value="familia">Toda la familia</option>
-    </select>
-  </div>
-  <label>
-    <input name="colaborativa" type="checkbox" /> Colaborativa (la familia puede agregar libros)
-  </label>
-  <button type="submit">Crear</button>
-</form>
+{#if !mostrarFormulario}
+  <button type="button" onclick={() => (mostrarFormulario = true)}>Nueva lista</button>
+{:else}
+  <form method="POST" action="?/crear" use:enhance>
+    <div class="campo">
+      <label for="nombre">Nombre</label>
+      <input id="nombre" name="nombre" type="text" required />
+    </div>
+    <div class="campo">
+      <label for="descripcion">Descripción (opcional)</label>
+      <input id="descripcion" name="descripcion" type="text" />
+    </div>
+    <label class="campo-check">
+      <input name="visibleFamilia" type="checkbox" />
+      <span>Visible para la familia</span>
+    </label>
+    <p class="subtitulo">Si no la marcás, solo vos la ves.</p>
+    <label class="campo-check">
+      <input name="colaborativa" type="checkbox" />
+      <span>Colaborativa</span>
+    </label>
+    <p class="subtitulo">La familia puede agregar libros a la lista.</p>
+    <button type="submit">Crear</button>
+  </form>
+{/if}

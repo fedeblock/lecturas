@@ -33,6 +33,20 @@ export function proponerMapeo(cabeceras: string[]): Mapeo {
       if (c !== isbn13 && c.trim().toLowerCase() === 'isbn') m[c] = 'ignorar';
     }
   }
+  // Un export real de Goodreads trae "Year Published" (el año de esta
+  // edición) Y "Original Publication Year" (el de la obra original): ambos
+  // se reconocen como "anio", y sin este desempate validarMapeo rechazaría
+  // el CSV real por "dos columnas para el mismo campo" antes de que el
+  // usuario tocara nada. Mismo criterio que ISBN13 sobre ISBN: gana la
+  // columna del año de esta edición.
+  const yearPublished = cabeceras.find((c) => c.trim().toLowerCase() === 'year published');
+  if (yearPublished) {
+    for (const c of cabeceras) {
+      if (c !== yearPublished && c.trim().toLowerCase() === 'original publication year') {
+        m[c] = 'ignorar';
+      }
+    }
+  }
   return m;
 }
 

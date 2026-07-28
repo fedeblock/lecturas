@@ -15,7 +15,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
   const pagina = Number(url.searchParams.get('pagina')) || 1;
   const { filas, total, totalPaginas } = await revisionesPendientesPagina(pagina);
-  return { casos: filas, total, totalPaginas, pagina: Math.min(Math.max(pagina, 1), totalPaginas) };
+  // `pagina` puede llegar fraccionaria o fuera de rango desde el query
+  // string (?pagina=1.7): se sanea con el mismo criterio que usó el offset
+  // de la consulta, para no mostrar "Página 1.7 de N" con links a 0.7/2.7.
+  const paginaSegura = Math.min(Math.max(Math.trunc(pagina), 1), totalPaginas);
+  return { casos: filas, total, totalPaginas, pagina: paginaSegura };
 };
 
 export const actions: Actions = {

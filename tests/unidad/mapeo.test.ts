@@ -56,6 +56,25 @@ describe('proponerMapeo', () => {
   it('marca ignorar lo que no reconoce', () => {
     expect(proponerMapeo(['columna rarísima'])['columna rarísima']).toBe('ignorar');
   });
+
+  it('un export real de Goodreads, con "Year Published" y "Original Publication Year" a la vez, valida a la primera', () => {
+    // Cabecera real de una exportación de Goodreads (biblioteca > Export
+    // Library): trae ambas columnas de año. Sin el desempate, proponerMapeo
+    // mandaría las dos a "anio" y validarMapeo rechazaría el CSV real del
+    // usuario antes de que hiciera nada.
+    const cabeceras = [
+      'Book Id', 'Title', 'Author', 'Author l-f', 'Additional Authors', 'ISBN', 'ISBN13',
+      'My Rating', 'Average Rating', 'Publisher', 'Binding', 'Number of Pages',
+      'Year Published', 'Original Publication Year', 'Date Read', 'Date Added',
+      'Bookshelves', 'Bookshelves with positions', 'Exclusive Shelf', 'My Review',
+      'Spoiler', 'Private Notes', 'Read Count', 'Owned Copies'
+    ];
+    const m = proponerMapeo(cabeceras);
+
+    expect(m['Year Published']).toBe('anio');
+    expect(m['Original Publication Year']).toBe('ignorar');
+    expect(validarMapeo(m).valido).toBe(true);
+  });
 });
 
 describe('validarMapeo', () => {

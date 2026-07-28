@@ -60,7 +60,7 @@
     <input type="hidden" name="nombreArchivo" value={form.nombreArchivo} />
     <input type="hidden" name="cabeceras" value={JSON.stringify(form.cabeceras)} />
     <input type="hidden" name="filas" value={JSON.stringify(form.filas)} />
-    <input type="hidden" name="mapeo" value={JSON.stringify(mapeoEditable)} />
+    <input type="hidden" name="mapeo" value={JSON.stringify({ ...form.mapeo, ...mapeoEditable })} />
 
     <div style="overflow-x:auto">
       <table>
@@ -73,7 +73,7 @@
               <td>{columna}</td>
               <td>
                 <select
-                  value={mapeoEditable[columna] ?? 'ignorar'}
+                  value={mapeoEditable[columna] ?? form.mapeo[columna] ?? 'ignorar'}
                   onchange={(e) => (mapeoEditable[columna] = e.currentTarget.value)}
                 >
                   {#each CAMPOS as c (c.valor)}

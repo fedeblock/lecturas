@@ -13,6 +13,11 @@
   <span class="subtitulo">{data.totalRevisiones} caso{data.totalRevisiones === 1 ? '' : 's'} pendiente{data.totalRevisiones === 1 ? '' : 's'}</span>
 </a>
 
+<a class="tarjeta" href="/importar" style="margin-top:0.6rem">
+  <strong>Importar catálogo</strong>
+  <span class="subtitulo">Subir un CSV de Goodreads, StoryGraph o similar</span>
+</a>
+
 <h2 style="margin-top:1.5rem">Ediciones sin ejemplares</h2>
 <p class="subtitulo">
   Quedan de un lote de importación revertido: la obra y la edición se conservan, pero ninguna

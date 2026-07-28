@@ -157,6 +157,24 @@ label {
   gap: 0.3rem;
 }
 
+.campo-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+
+.campo-check input {
+  min-height: auto;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+button.activo {
+  background: var(--color-tinta);
+  color: var(--color-fondo);
+}
+
 input,
 select,
 textarea,

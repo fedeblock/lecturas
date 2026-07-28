@@ -5,7 +5,7 @@
 
 <svelte:head><title>Entrar · Lecturas</title></svelte:head>
 
-<main class="entrar">
+<div class="entrar">
   <h1>Lecturas</h1>
   <form method="POST" use:enhance>
     <label for="email">Email</label>
@@ -17,4 +17,4 @@
     {#if form?.error}<p class="error">{form.error}</p>{/if}
     <button type="submit">Entrar</button>
   </form>
-</main>
+</div>
