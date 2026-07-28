@@ -2,7 +2,7 @@
   import { enhance } from '$app/forms';
   import type { PageProps } from './$types';
 
-  let { form }: PageProps = $props();
+  let { data, form }: PageProps = $props();
 
   // Duplicado a propósito: CAMPOS_DESTINO vive en $lib/server/importacion/mapeo,
   // y los módulos de $lib/server no se pueden importar desde un componente
@@ -129,5 +129,44 @@
     <li>Para revisar a mano: {form.resumen.enRevision}</li>
     <li>Inválidas: {form.resumen.invalidas}</li>
   </ul>
-  <a href="/importar">Importar otro fichero</a>
+
+  <h2>¿Dónde quedan estos libros?</h2>
+  <p class="subtitulo">
+    Ningún CSV exporta en qué estante está cada libro, así que el lote entró sin ubicación. Acá se
+    le puede poner una a todo el lote de una vez; después se ajustan los casos sueltos desde la
+    ficha de cada libro.
+  </p>
+
+  {#if data.ubicaciones.length === 0}
+    <p class="vacio">
+      Todavía no hay ninguna ubicación en tu casa.
+      <a href="/ubicaciones">Creá la primera en «Ubicaciones»</a> y volvé a esta pantalla desde el
+      lote #{form.loteId}.
+    </p>
+  {:else}
+    <form method="POST" action="?/ubicar" class="en-linea" use:enhance>
+      <input type="hidden" name="loteId" value={form.loteId} />
+      <label for="ubicacion-lote">Ubicación</label>
+      <select id="ubicacion-lote" name="ubicacionId" required>
+        {#each data.ubicaciones as u (u.id)}
+          <option value={u.id}>{u.nombre}</option>
+        {/each}
+      </select>
+      <button type="submit">Ubicar todo el lote</button>
+    </form>
+  {/if}
+
+  <p><a href="/importar">Importar otro fichero</a></p>
+{:else if form.paso === 'ubicado'}
+  <p class="exito">
+    {form.movidos} de {form.deLote} ejemplar{form.deLote === 1 ? '' : 'es'} del lote
+    #{form.loteId} quedaron ubicados.
+  </p>
+  {#if form.movidos < form.deLote}
+    <p class="subtitulo">
+      Los que no se movieron son ejemplares digitales, o de otra persona: solo se puede ubicar lo
+      propio y lo físico.
+    </p>
+  {/if}
+  <p><a href="/importar">Importar otro fichero</a></p>
 {/if}

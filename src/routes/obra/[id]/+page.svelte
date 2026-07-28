@@ -131,6 +131,25 @@
       {/each}
     </form>
 
+    {#if data.lecturas[e.id]}
+      <form method="POST" action="?/valorar" class="en-linea" use:enhance>
+        <input type="hidden" name="edicionId" value={e.id} />
+        <label for="valoracion-{e.id}">Valoración</label>
+        <select id="valoracion-{e.id}" name="valoracion">
+          <option value="0" selected={!data.lecturas[e.id]?.valoracion}>Sin valorar</option>
+          {#each [1, 2, 3, 4, 5] as n (n)}
+            <option value={n} selected={data.lecturas[e.id]?.valoracion === n}>
+              {'★'.repeat(n)} ({n})
+            </option>
+          {/each}
+        </select>
+        <button type="submit" class="secundario">Guardar valoración</button>
+      </form>
+      {#if data.lecturas[e.id]?.valoracion}
+        <p class="subtitulo">Tu valoración: {'★'.repeat(data.lecturas[e.id]!.valoracion!)}</p>
+      {/if}
+    {/if}
+
     {#if data.lecturas[e.id] && data.lecturas[e.id]?.estado === 'leyendo'}
       <form method="POST" action="?/progreso" class="en-linea" use:enhance>
         <input type="hidden" name="edicionId" value={e.id} />

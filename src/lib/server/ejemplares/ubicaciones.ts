@@ -39,6 +39,20 @@ export async function ubicacionesConConteo(hogarId: number) {
     .orderBy(asc(ubicacion.orden), asc(ubicacion.nombre));
 }
 
+/**
+ * Si una ubicación existe y es del hogar indicado. Lo usan las pantallas que
+ * reciben un `ubicacionId` por formulario: un id de otra casa pasa cualquier
+ * validación de "entero positivo" y dejaría libros apuntando a un estante
+ * ajeno. Es correctitud, no seguridad: todas las cuentas ven todas las
+ * ubicaciones, pero un libro de esta casa no está en el estante de otra.
+ */
+export async function esUbicacionDelHogar(hogarId: number, ubicacionId: number): Promise<boolean> {
+  const [fila] = await db.select({ id: ubicacion.id }).from(ubicacion)
+    .where(and(eq(ubicacion.id, ubicacionId), eq(ubicacion.hogarId, hogarId)))
+    .limit(1);
+  return Boolean(fila);
+}
+
 function nombreValido(nombre: string): string {
   const limpio = nombre.trim().replace(/\s+/g, ' ');
   if (!limpio) throw new Error('La ubicación necesita un nombre.');

@@ -3,7 +3,9 @@ import { eq, asc } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { usuario, type EstadoLectura, type Visibilidad } from '$lib/server/db/schema';
 import { obtenerFicha } from '$lib/server/catalogo/ficha';
-import { lecturaAbierta, marcarEstado, actualizarProgreso } from '$lib/server/lecturas';
+import {
+  lecturaAbierta, ultimaLectura, marcarEstado, actualizarProgreso, valorar
+} from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
 import { moverEjemplar, ubicacionesDelHogar } from '$lib/server/ejemplares/ubicaciones';
 import { prestar, devolver } from '$lib/server/ejemplares/prestamos';
@@ -42,10 +44,14 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
   // Estado de lectura y notas por edición: pocas ediciones por obra, así que
   // una consulta por edición es más simple que forzar un JOIN masivo.
-  const lecturas: Record<number, Awaited<ReturnType<typeof lecturaAbierta>>> = {};
+  // La ÚLTIMA lectura, no la abierta: marcar "terminado" escribe `fin`, así
+  // que con `lecturaAbierta` un libro recién terminado se mostraba idéntico a
+  // uno que nadie tocó nunca — ningún botón de estado marcado y ninguna
+  // valoración a la vista.
+  const lecturas: Record<number, Awaited<ReturnType<typeof ultimaLectura>>> = {};
   const notas: Record<number, Awaited<ReturnType<typeof notasVisibles>>> = {};
   for (const e of ficha.ediciones) {
-    lecturas[e.id] = await lecturaAbierta(u.id, e.id);
+    lecturas[e.id] = await ultimaLectura(u.id, e.id);
     notas[e.id] = await notasVisibles(e.id, u.id);
   }
 
@@ -102,6 +108,25 @@ export const actions: Actions = {
       await actualizarProgreso(abierta.id, locals.usuario.id, pct);
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo actualizar.' });
+    }
+  },
+
+  valorar: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const edicionId = idPositivo(datos.get('edicionId'));
+    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+
+    // El 0 del desplegable es "sin valorar": se traduce a null, que es lo que
+    // el CHECK de la base acepta como ausencia. `idPositivo` devuelve null
+    // tanto para el 0 como para un campo ausente, y las dos cosas significan
+    // lo mismo acá.
+    const valoracion = idPositivo(datos.get('valoracion'));
+
+    try {
+      await valorar(locals.usuario.id, edicionId, valoracion);
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la valoración.' });
     }
   },
 

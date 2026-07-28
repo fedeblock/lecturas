@@ -1,3 +1,20 @@
+/**
+ * Sincronizado de la biblioteca de Calibre.
+ *
+ * ⚠️ NINGUNA función de este módulo comprueba quién la llama. `sincronizarCalibre`
+ * confía por completo en su invocante: da de alta ejemplares digitales a nombre
+ * del `propietarioId` que le pasen y lee la ruta que le pasen. **Toda ruta que
+ * la invoque tiene que poner su propia guarda**, y tiene que ponerla DENTRO de
+ * la acción: en un POST el `load` de la página no corre, así que un `error(403)`
+ * en el `load` no protege nada.
+ *
+ * El patrón es el de `src/routes/admin/revision/+page.server.ts`:
+ *
+ *     if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+ *
+ * Esta advertencia vive acá, junto al código que se apoya en ella, y no solo
+ * en un comentario de una ruta suelta que nadie lee al escribir la siguiente.
+ */
 import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { ejemplar } from '../db/schema';

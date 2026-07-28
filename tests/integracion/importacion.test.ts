@@ -2,10 +2,15 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, obra, edicion, ejemplar, loteImport, revisionDuplicado } from '../../src/lib/server/db/schema';
+import {
+  hogar, usuario, ubicacion, obra, edicion, ejemplar, loteImport, revisionDuplicado
+} from '../../src/lib/server/db/schema';
 import { parsearCsv } from '../../src/lib/server/importacion/csv';
 import { proponerMapeo } from '../../src/lib/server/importacion/mapeo';
-import { previsualizar, confirmarImportacion, revertirLote } from '../../src/lib/server/importacion/ejecutar';
+import {
+  previsualizar, confirmarImportacion, revertirLote, lotesReversibles, ejemplaresDelLote
+} from '../../src/lib/server/importacion/ejecutar';
+import { asignarUbicacionEnBloque } from '../../src/lib/server/ejemplares/ubicaciones';
 import { marcarEstado } from '../../src/lib/server/lecturas';
 import { prestar } from '../../src/lib/server/ejemplares/prestamos';
 import { limpiarTablas } from '../ayudas/db';
@@ -141,5 +146,65 @@ describe('revertirLote', () => {
     });
     await revertirLote(loteId);
     await expect(revertirLote(loteId)).rejects.toThrow();
+  });
+});
+
+describe('lo que necesitan las pantallas de importación', () => {
+  beforeEach(limpiarTablas);
+
+  it('lista los lotes sin revertir, del más nuevo al más viejo', async () => {
+    const p = await propietario();
+    const { filas, mapeo } = preparar();
+    const primero = await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'uno.csv', origen: 'goodreads', filas, mapeo
+    });
+    const segundo = await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'dos.csv', origen: 'goodreads', filas, mapeo
+    });
+
+    expect((await lotesReversibles()).map((l) => l.id))
+      .toEqual([segundo.loteId, primero.loteId]);
+
+    // Un lote revertido deja de ofrecerse: revertirlo de nuevo solo daría el
+    // error de "ya fue revertido".
+    await revertirLote(primero.loteId);
+    expect((await lotesReversibles()).map((l) => l.id)).toEqual([segundo.loteId]);
+  });
+
+  it('devuelve los ids de los ejemplares de un lote, y solo de ese lote', async () => {
+    const p = await propietario();
+    const { filas, mapeo } = preparar();
+    const uno = await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'uno.csv', origen: 'goodreads', filas, mapeo
+    });
+    const dos = await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'dos.csv', origen: 'goodreads', filas, mapeo
+    });
+
+    const deUno = await ejemplaresDelLote(uno.loteId);
+    const deDos = await ejemplaresDelLote(dos.loteId);
+    expect(deUno).toHaveLength(3);
+    expect(deUno.some((id) => deDos.includes(id))).toBe(false);
+  });
+
+  it('ubicar en bloque un lote entero mueve todos sus ejemplares', async () => {
+    const p = await propietario();
+    const [u] = await db.select().from(usuario).where(eq(usuario.id, p));
+    const [casa] = await db.select().from(hogar).limit(1);
+    const [estante] = await db.insert(ubicacion)
+      .values({ hogarId: casa.id, nombre: 'Living' }).returning();
+
+    const { filas, mapeo } = preparar();
+    const { loteId } = await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'g.csv', origen: 'goodreads', filas, mapeo
+    });
+
+    // Es el camino exacto que recorre la acción `?/ubicar` de /importar: los
+    // ids salen del lote en el servidor, no del formulario.
+    const movidos = await asignarUbicacionEnBloque(u, await ejemplaresDelLote(loteId), estante.id);
+    expect(movidos).toBe(3);
+
+    const tras = await db.select().from(ejemplar).where(eq(ejemplar.loteId, loteId));
+    expect(tras.every((e) => e.ubicacionId === estante.id)).toBe(true);
   });
 });

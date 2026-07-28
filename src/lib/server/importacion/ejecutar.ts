@@ -1,4 +1,21 @@
-import { eq, inArray } from 'drizzle-orm';
+/**
+ * Previsualización, confirmación y reversión de lotes de importación.
+ *
+ * ⚠️ `revertirLote` NO comprueba quién la llama: borra los ejemplares de un
+ * lote cualquiera por id, sin mirar de quién es. **Toda ruta que la invoque
+ * tiene que poner su propia guarda**, y tiene que ponerla DENTRO de la acción:
+ * en un POST el `load` de la página no corre, así que un `error(403)` en el
+ * `load` no protege nada.
+ *
+ * El patrón es el de `src/routes/admin/revision/+page.server.ts`:
+ *
+ *     if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+ *
+ * Lo que `revertirLote` sí comprueba son los dos casos en los que revertir
+ * destruiría un hecho real (lecturas, o un ejemplar que estuvo prestado), y
+ * los rechaza con un mensaje en español pensado para mostrarse tal cual.
+ */
+import { desc, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '../db';
 import { ejemplar, loteImport, lectura, prestamo } from '../db/schema';
 import { resolver, altaLibro } from '../catalogo/resolver';
@@ -89,6 +106,38 @@ export async function confirmarImportacion(opciones: {
   }
 
   return { loteId: lote.id, resumen };
+}
+
+/**
+ * Los lotes que todavía se pueden intentar revertir, del más nuevo al más
+ * viejo. "Todavía no revertido" es lo único que se filtra acá: si el lote
+ * tiene lecturas o préstamos, `revertirLote` lo dirá con su propio mensaje.
+ * Repetir esas dos comprobaciones en el listado sería duplicar la regla en
+ * dos sitios que pueden desincronizarse.
+ */
+export function lotesReversibles() {
+  return db.select({
+    id: loteImport.id,
+    origen: loteImport.origen,
+    nombreArchivo: loteImport.nombreArchivo,
+    filas: loteImport.filas,
+    creado: loteImport.creado
+  })
+    .from(loteImport)
+    .where(isNull(loteImport.revertido))
+    .orderBy(desc(loteImport.id));
+}
+
+/**
+ * Los ids de los ejemplares que creó un lote. Es lo que necesita el paso de
+ * "ponerle ubicación a todo lo que acabo de importar": los ids se buscan acá,
+ * en el servidor, y no viajan por el formulario — un lote de 3000 libros son
+ * 3000 ids en el DOM, muy por encima del límite de cuerpo de `adapter-node`.
+ */
+export async function ejemplaresDelLote(loteId: number): Promise<number[]> {
+  const filas = await db.select({ id: ejemplar.id })
+    .from(ejemplar).where(eq(ejemplar.loteId, loteId));
+  return filas.map((f) => f.id);
 }
 
 /**
