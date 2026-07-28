@@ -68,8 +68,21 @@ test('marcar como leído y escribir una nota privada', async ({ page }) => {
   await page.goto('/buscar?q=Rayuela');
   await page.getByRole('link', { name: /Rayuela/ }).first().click();
 
-  await page.getByRole('button', { name: 'Terminado' }).click();
-  await expect(page.getByText('Terminado')).toBeVisible();
+  // Antes esto era `expect(page.getByText('Terminado')).toBeVisible()`, y no
+  // podía fallar: "Terminado" es uno de los cuatro botones de estado y se
+  // renderiza siempre, así que la aserción ya era cierta ANTES del clic y
+  // seguía siéndolo si `marcarEstado` reventaba y la acción fallaba en
+  // silencio. Lo que hay que comprobar es el ESTADO resultante, no la
+  // etiqueta: el botón lleva `class:activo` atado a
+  // `data.lecturas[e.id]?.estado === opcion.valor`, así que la clase es el
+  // único reflejo en el DOM de que la lectura quedó de verdad en terminado.
+  //
+  // La expresión regular con \b es a propósito: el elemento renderiza
+  // class="secundario activo", y `toHaveClass('activo')` con una cadena exige
+  // que el atributo entero sea exactamente eso.
+  const terminado = page.getByRole('button', { name: 'Terminado' });
+  await terminado.click();
+  await expect(terminado).toHaveClass(/\bactivo\b/);
 
   await page.getByLabel('Nueva nota').fill('El capítulo 68 es un idioma inventado.');
   await page.getByRole('button', { name: 'Guardar nota' }).click();
