@@ -24,6 +24,14 @@ describe('parsearCsv', () => {
     const { cabeceras } = parsearCsv('﻿titulo,autor\nDune,Herbert');
     expect(cabeceras[0]).toBe('titulo');
   });
+
+  it('detecta el punto y coma aunque haya comas dentro de comillas', () => {
+    const { cabeceras, filas } = parsearCsv(
+      'id;"Apellido, Nombre";"Ciudad, Provincia"\n1;"Herbert, Frank";"Rosario, Santa Fe"'
+    );
+    expect(cabeceras).toEqual(['id', 'Apellido, Nombre', 'Ciudad, Provincia']);
+    expect(filas[0]['Apellido, Nombre']).toBe('Herbert, Frank');
+  });
 });
 
 describe('proponerMapeo', () => {

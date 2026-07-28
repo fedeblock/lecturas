@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, edicion, ejemplar, loteImport } from '../../src/lib/server/db/schema';
+import { hogar, usuario, obra, edicion, ejemplar, loteImport, revisionDuplicado } from '../../src/lib/server/db/schema';
 import { parsearCsv } from '../../src/lib/server/importacion/csv';
 import { proponerMapeo } from '../../src/lib/server/importacion/mapeo';
 import { previsualizar, confirmarImportacion, revertirLote } from '../../src/lib/server/importacion/ejecutar';
@@ -35,6 +35,12 @@ describe('previsualizar', () => {
     expect(p.total).toBe(3);
     expect(p.nuevos).toBe(3);
     expect(await db.select().from(edicion)).toHaveLength(0);
+    expect(await db.select().from(ejemplar)).toHaveLength(0);
+    expect(await db.select().from(obra)).toHaveLength(0);
+    // Si una regresión hiciera pasar la previsualización por altaLibro, un
+    // caso que el resolvedor quiere revisar dejaría rastro acá: es el punto
+    // más sensible para detectar que "no escribe nada" se rompió de verdad.
+    expect(await db.select().from(revisionDuplicado)).toHaveLength(0);
   });
 
   it('detecta los que ya existen en el catálogo', async () => {
