@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { db } from '../db';
 import { autor, edicion, obra, obraAutor, tag, edicionTag } from '../db/schema';
 import { normalizarTitulo, normalizarAutor, normalizarIsbn } from './normalizar';
@@ -21,14 +21,40 @@ async function aplicarTags(edicionId: number, nombres: string[]) {
   }
 }
 
+// Acepta tanto `db` como una transacción: `resolverRevision` crea la obra,
+// sus autores y la edición dentro de un `db.transaction`, y necesita leer sus
+// propias escrituras.
+type Ejecutor = Pick<typeof db, 'select'>;
+
 /**
- * Los autores aplanados, tal cual se escriben en `edicion.autores_texto` para
- * que la columna generada `busqueda` los indexe. Se guardan SIN normalizar —
- * con sus tildes y mayúsculas — porque la configuración
- * 'espanol_sin_acentos' ya pliega los acentos al indexar y al consultar.
+ * Los autores de una obra aplanados a texto, tal cual se escriben en
+ * `edicion.autores_texto` para que la columna generada `busqueda` los indexe.
+ *
+ * Se leen de `obra_autor`/`autor` y NO de los `autores` del libro entrante, a
+ * propósito y con la misma regla exacta que usa el relleno de la migración
+ * 0010 (`string_agg(a.nombre, ', ' ORDER BY oa.orden, a.id)`). El motivo es la
+ * rama `obra-existente` de `altaLibro`: ahí la edición se cuelga de una obra
+ * que YA tiene autores y no se inserta ningún `obra_autor` nuevo, así que los
+ * autores del libro entrante pueden ser un subconjunto de los de la obra —
+ * pasa cada vez que entra la traducción de un libro coescrito citando a un
+ * solo autor. Escribir `e.autores` ahí indexaba unos autores y `buscarTexto`
+ * mostraba otros (esa consulta saca la columna `autores` del join con
+ * `obra_autor`), y encima hacía que la aplicación y el relleno de la
+ * migración siguieran reglas distintas.
+ *
+ * Se guardan SIN normalizar —con sus tildes y mayúsculas— porque la
+ * configuración 'espanol_sin_acentos' ya pliega los acentos al indexar y al
+ * consultar.
  */
-export function autoresTexto(autores: string[]): string | null {
-  const texto = autores.map((a) => a.trim()).filter(Boolean).join(', ');
+export async function autoresDeObra(obraId: number, ejecutor: Ejecutor = db): Promise<string | null> {
+  const filas = await ejecutor
+    .select({ nombre: autor.nombre })
+    .from(obraAutor)
+    .innerJoin(autor, eq(autor.id, obraAutor.autorId))
+    .where(eq(obraAutor.obraId, obraId))
+    .orderBy(asc(obraAutor.orden), asc(autor.id));
+
+  const texto = filas.map((f) => f.nombre.trim()).filter(Boolean).join(', ');
   return texto || null;
 }
 
@@ -45,8 +71,9 @@ async function crearEdicion(e: LibroEntrante, obraId: number) {
     sinopsis: e.sinopsis ?? null,
     // Se escribe acá, en la única función que crea ediciones desde este
     // módulo, para que las dos ramas de `altaLibro` (obra existente y obra
-    // nueva) la cubran sin duplicar el cálculo.
-    autoresTexto: autoresTexto(e.autores),
+    // nueva) la cubran sin duplicar el cálculo. Sale de la obra, no de `e`:
+    // ver el comentario de `autoresDeObra`.
+    autoresTexto: await autoresDeObra(obraId),
     fuenteMetadatos: e.fuente
   }).returning();
   if (e.tags?.length) await aplicarTags(nueva.id, e.tags);

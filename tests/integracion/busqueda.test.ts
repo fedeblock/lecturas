@@ -106,6 +106,34 @@ describe('buscarTexto', () => {
     expect(await buscarTexto('Julio Cortazar')).toHaveLength(1);
   });
 
+  it('una edición colgada de una obra existente indexa TODOS los autores de la obra', async () => {
+    await biblioteca();
+
+    // La rama `obra-existente` de `altaLibro` (título y autor iguales, idioma
+    // distinto: la traducción de un libro que ya está) NO inserta filas en
+    // `obra_autor`: la edición nueva se cuelga de la obra que ya los tiene. Si
+    // `autores_texto` se escribiera desde los autores del libro ENTRANTE, una
+    // traducción citando a un solo autor indexaría solo a ése, mientras
+    // `buscarTexto` seguiría mostrando los dos (esa columna sale del join con
+    // `obra_autor`). Se indexaría una cosa y se mostraría otra, y la
+    // aplicación seguiría una regla distinta de la del relleno de la
+    // migración 0010.
+    const coescrito: LibroEntrante = {
+      titulo: 'Manual de zoología fantástica',
+      autores: ['Jorge Luis Borges', 'Margarita Guerrero'],
+      idioma: 'spa', fuente: 'csv'
+    };
+    await sembrar(coescrito);
+
+    // Misma obra, otro idioma, citando a un solo autor.
+    await sembrar({ ...coescrito, autores: ['Jorge Luis Borges'], idioma: 'eng' });
+
+    // Las DOS ediciones tienen que aparecer al buscar a la coautora.
+    const r = await buscarTexto('Guerrero');
+    expect(r).toHaveLength(2);
+    expect(r.every((f) => f.autores.includes('Margarita Guerrero'))).toBe(true);
+  });
+
   it('incluye los autores en el resultado', async () => {
     await biblioteca();
     const [r] = await buscarTexto('Rayuela');
