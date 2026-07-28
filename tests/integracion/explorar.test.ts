@@ -1,0 +1,193 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { db } from '../../src/lib/server/db';
+import { hogar, usuario, ejemplar, tag, edicionTag } from '../../src/lib/server/db/schema';
+import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
+import {
+  inicialesDeTitulo, inicialesDeAutor, autoresPorInicial, etiquetasPorFrecuencia,
+  aniosPorDecada, idiomasPorFrecuencia, edicionesPor, contarEdicionesPor, acotar
+} from '../../src/lib/server/explorar/consultas';
+import { limpiarTablas } from '../ayudas/db';
+
+async function sembrar(libro: LibroEntrante) {
+  return altaLibro(libro, await resolver(libro));
+}
+
+async function etiquetar(edicionId: number, nombres: string[]) {
+  for (const nombre of nombres) {
+    const [t] = await db.insert(tag).values({ nombre })
+      .onConflictDoUpdate({ target: tag.nombre, set: { nombre } }).returning();
+    await db.insert(edicionTag).values({ edicionId, tagId: t.id }).onConflictDoNothing();
+  }
+}
+
+async function biblioteca() {
+  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [u] = await db.insert(usuario).values({
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', hogarId: casa.id
+  }).returning();
+
+  const cien = await sembrar({
+    titulo: 'Cien años de soledad', autores: ['Gabriel García Márquez'],
+    idioma: 'spa', editorial: 'Sudamericana', anio: 1967, fuente: 'csv'
+  });
+  const rayuela = await sembrar({
+    titulo: 'Rayuela', autores: ['Julio Cortázar'],
+    idioma: 'spa', editorial: 'Sudamericana', anio: 1963, fuente: 'csv'
+  });
+  const dune = await sembrar({
+    titulo: 'Dune', autores: ['Frank Herbert'],
+    idioma: 'eng', editorial: 'Chilton', anio: 1965, fuente: 'calibre'
+  });
+  // Empieza con tilde: `titulo_norm` la pliega, así que va en la U, no en un
+  // cajón propio.
+  const ultimos = await sembrar({
+    titulo: 'Últimos testigos', autores: ['Svetlana Alexievich'],
+    idioma: 'spa', anio: 1985, fuente: 'csv'
+  });
+  // Empieza con cifra: va al cajón '#'.
+  await sembrar({
+    titulo: '1984', autores: ['George Orwell'], idioma: 'spa', anio: 1949, fuente: 'csv'
+  });
+
+  await etiquetar(cien!.edicionId, ['Novela', 'Realismo mágico']);
+  await etiquetar(rayuela!.edicionId, ['Novela']);
+  await etiquetar(dune!.edicionId, ['Ciencia ficción']);
+
+  await db.insert(ejemplar).values({
+    edicionId: cien!.edicionId, propietarioId: u.id, tipo: 'fisico'
+  });
+
+  return { u, cien, rayuela, dune, ultimos };
+}
+
+describe('índices de Explorar', () => {
+  beforeEach(limpiarTablas);
+
+  it('agrupa los títulos por inicial, plegando acentos', async () => {
+    await biblioteca();
+    const i = await inicialesDeTitulo();
+    const porValor = Object.fromEntries(i.map((e) => [e.valor, e.conteo]));
+    expect(porValor['c']).toBe(1);   // Cien años
+    expect(porValor['u']).toBe(1);   // Últimos testigos, plegada a la U
+    expect(porValor['#']).toBe(1);   // 1984
+  });
+
+  it('archiva por la primera palabra significativa, no por el artículo', async () => {
+    // `titulo_norm` sale de `normalizarTitulo`, que ya descarta el artículo
+    // inicial en los cinco idiomas de la biblioteca (normalizar.ts:36). Como
+    // el índice se construye sobre esa columna, hereda gratis la convención de
+    // biblioteca: «El nombre del viento» se archiva en la N.
+    await biblioteca();
+    await sembrar({ titulo: 'El nombre del viento', autores: ['P R'], idioma: 'spa', fuente: 'csv' });
+    await sembrar({ titulo: 'The Left Hand of Darkness', autores: ['U L'], idioma: 'eng', fuente: 'csv' });
+    const porValor = Object.fromEntries((await inicialesDeTitulo()).map((e) => [e.valor, e.conteo]));
+    expect(porValor['n']).toBe(1);
+    expect(porValor['l']).toBe(1);
+    expect(porValor['e']).toBeUndefined();
+    expect(porValor['t']).toBeUndefined();
+  });
+
+  it('agrupa los autores por la inicial del nombre tal como se muestra', async () => {
+    await biblioteca();
+    const porValor = Object.fromEntries((await inicialesDeAutor()).map((e) => [e.valor, e.conteo]));
+    // Julio Cortázar va en la J, no en la C: están guardados nombre primero.
+    expect(porValor['j']).toBe(1);
+    expect(porValor['g']).toBe(2);   // Gabriel García Márquez y George Orwell
+    expect(porValor['f']).toBe(1);   // Frank Herbert
+  });
+
+  it('lista los autores de una inicial con su cantidad de libros', async () => {
+    await biblioteca();
+    const a = await autoresPorInicial('j');
+    expect(a).toHaveLength(1);
+    expect(a[0].etiqueta).toBe('Julio Cortázar');
+    expect(a[0].conteo).toBe(1);
+  });
+
+  it('ordena las etiquetas por cantidad, no alfabéticamente', async () => {
+    await biblioteca();
+    const e = await etiquetasPorFrecuencia();
+    expect(e[0].etiqueta).toBe('Novela');
+    expect(e[0].conteo).toBe(2);
+  });
+
+  it('devuelve un año por entrada, con su década, y omite las ediciones sin año', async () => {
+    await biblioteca();
+    await sembrar({ titulo: 'Sin año', autores: ['X X'], idioma: 'spa', fuente: 'csv' });
+    const d = await aniosPorDecada();
+
+    // Una entrada por AÑO: la década es solo el encabezado con el que la
+    // plantilla las agrupa, porque /explorar/anio/1967 filtra por año exacto.
+    expect(d.map((x) => x.valor)).toEqual(['1985', '1967', '1965', '1963', '1949']);
+    expect(d.filter((x) => x.decada === '1960')).toHaveLength(3);
+    expect(d.find((x) => x.valor === '1949')?.decada).toBe('1940');
+    expect(d.every((x) => x.conteo === 1)).toBe(true);
+
+    // La edición sin año no aparece en ninguna década.
+    expect(d.reduce((n, x) => n + x.conteo, 0)).toBe(5);
+  });
+
+  it('cuenta los idiomas', async () => {
+    await biblioteca();
+    const i = await idiomasPorFrecuencia();
+    expect(i[0]).toMatchObject({ valor: 'spa', conteo: 4 });
+    expect(i.find((x) => x.valor === 'eng')?.conteo).toBe(1);
+  });
+});
+
+describe('resultados de Explorar', () => {
+  beforeEach(limpiarTablas);
+
+  it('devuelve las ediciones de un autor por su id', async () => {
+    await biblioteca();
+    const [cortazar] = await autoresPorInicial('j');
+    const r = await edicionesPor('autor', cortazar.valor);
+    expect(r.map((x) => x.titulo)).toEqual(['Rayuela']);
+    // La forma es la misma que devuelve `buscarTexto`, para que la tarjeta de
+    // resultado sea una sola en toda la aplicación.
+    expect(r[0]).toHaveProperty('tienePortada');
+    expect(r[0]).toHaveProperty('tieneFisico');
+  });
+
+  it('devuelve las ediciones de una etiqueta', async () => {
+    await biblioteca();
+    const [novela] = await etiquetasPorFrecuencia();
+    const r = await edicionesPor('etiqueta', novela.valor);
+    expect(r.map((x) => x.titulo).sort()).toEqual(['Cien años de soledad', 'Rayuela']);
+  });
+
+  it('devuelve las ediciones de un año, una editorial y un idioma', async () => {
+    await biblioteca();
+    expect((await edicionesPor('anio', '1967')).map((x) => x.titulo)).toEqual(['Cien años de soledad']);
+    expect((await edicionesPor('editorial', 'Sudamericana'))).toHaveLength(2);
+    expect((await edicionesPor('idioma', 'eng')).map((x) => x.titulo)).toEqual(['Dune']);
+  });
+
+  it('devuelve las ediciones de una inicial de título', async () => {
+    await biblioteca();
+    expect((await edicionesPor('inicialTitulo', 'u')).map((x) => x.titulo)).toEqual(['Últimos testigos']);
+    expect((await edicionesPor('inicialTitulo', '#')).map((x) => x.titulo)).toEqual(['1984']);
+  });
+
+  it('cuenta el total aparte del límite, para poder paginar', async () => {
+    await biblioteca();
+    expect(await contarEdicionesPor('editorial', 'Sudamericana')).toBe(2);
+    expect(await edicionesPor('editorial', 'Sudamericana', { limite: 1 })).toHaveLength(1);
+  });
+
+  it('acota límite y desplazamiento fuera de rango en vez de fallar', async () => {
+    // Los dos llegan de un query string: un negativo o un NaN no puede
+    // convertirse en un LIMIT inválido para Postgres.
+    expect(acotar({ limite: -1 }).limite).toBeGreaterThan(0);
+    expect(acotar({ limite: Number.NaN }).limite).toBeGreaterThan(0);
+    expect(acotar({ desplazamiento: -5 }).desplazamiento).toBe(0);
+    expect(acotar({ limite: 99999 }).limite).toBeLessThanOrEqual(200);
+  });
+
+  it('devuelve vacío, sin error, para un valor que no existe', async () => {
+    await biblioteca();
+    expect(await edicionesPor('etiqueta', '999999')).toEqual([]);
+    expect(await edicionesPor('anio', 'no-es-un-año')).toEqual([]);
+    expect(await edicionesPor('editorial', "'; drop table edicion; --")).toEqual([]);
+  });
+});
