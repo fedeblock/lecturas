@@ -1,0 +1,85 @@
+import { eq, asc, inArray } from 'drizzle-orm';
+import { db } from '../db';
+import { obra, obraAutor, autor, edicion, ejemplar, ubicacion } from '../db/schema';
+
+export type EjemplarFicha = {
+  id: number;
+  edicionId: number;
+  tipo: 'fisico' | 'digital';
+  estado: 'disponible' | 'prestado';
+  propietarioId: number;
+  ubicacionNombre: string | null;
+  formatos: string | null;
+};
+
+export type EdicionFicha = {
+  id: number;
+  titulo: string;
+  idioma: string;
+  anio: number | null;
+  editorial: string | null;
+  sinopsis: string | null;
+  ejemplares: EjemplarFicha[];
+};
+
+export type Ficha = {
+  obraId: number;
+  titulo: string;
+  // Alfabético, no de autoría: tanto el lector de Calibre como la búsqueda
+  // agregan autores ordenados, así que aquí tampoco hay "el" autor principal.
+  autores: string[];
+  ediciones: EdicionFicha[];
+};
+
+/** Lectura compuesta de una obra para la ficha: obra + autores + ediciones + ejemplares. */
+export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
+  const [o] = await db.select().from(obra).where(eq(obra.id, obraId)).limit(1);
+  if (!o) return null;
+
+  const filasAutores = await db
+    .select({ nombre: autor.nombre })
+    .from(obraAutor)
+    .innerJoin(autor, eq(autor.id, obraAutor.autorId))
+    .where(eq(obraAutor.obraId, obraId))
+    .orderBy(asc(autor.nombre));
+
+  const ediciones = await db
+    .select({
+      id: edicion.id,
+      titulo: edicion.titulo,
+      idioma: edicion.idioma,
+      anio: edicion.anio,
+      editorial: edicion.editorial,
+      sinopsis: edicion.sinopsis
+    })
+    .from(edicion)
+    .where(eq(edicion.obraId, obraId))
+    .orderBy(asc(edicion.idioma), asc(edicion.titulo));
+
+  const edicionIds = ediciones.map((e) => e.id);
+  const ejemplares = edicionIds.length
+    ? await db
+        .select({
+          id: ejemplar.id,
+          edicionId: ejemplar.edicionId,
+          tipo: ejemplar.tipo,
+          estado: ejemplar.estado,
+          propietarioId: ejemplar.propietarioId,
+          ubicacionNombre: ubicacion.nombre,
+          formatos: ejemplar.formatos
+        })
+        .from(ejemplar)
+        .leftJoin(ubicacion, eq(ubicacion.id, ejemplar.ubicacionId))
+        .where(inArray(ejemplar.edicionId, edicionIds))
+    : [];
+
+  return {
+    obraId: o.id,
+    titulo: o.tituloCanonico,
+    autores: filasAutores.map((f) => f.nombre),
+    ediciones: ediciones.map((e) => ({
+      ...e,
+      ejemplares: ejemplares.filter((ej) => ej.edicionId === e.id)
+    }))
+  };
+}

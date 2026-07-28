@@ -1,0 +1,188 @@
+import { error, fail } from '@sveltejs/kit';
+import { eq, asc } from 'drizzle-orm';
+import { db } from '$lib/server/db';
+import { usuario, ubicacion, type EstadoLectura, type Visibilidad } from '$lib/server/db/schema';
+import { obtenerFicha } from '$lib/server/catalogo/ficha';
+import { lecturaAbierta, marcarEstado, actualizarProgreso } from '$lib/server/lecturas';
+import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
+import { moverEjemplar } from '$lib/server/ejemplares/ubicaciones';
+import { prestar, devolver } from '$lib/server/ejemplares/prestamos';
+import { agregarALista, listasVisibles } from '$lib/server/social/listas';
+import type { Actions, PageServerLoad } from './$types';
+
+const ESTADOS_LECTURA: EstadoLectura[] = ['pendiente', 'leyendo', 'terminado', 'abandonado'];
+const VISIBILIDADES: Visibilidad[] = ['privada', 'familia'];
+
+// Number(null) es 0, y Number.isInteger(0) es true: un campo AUSENTE pasaría
+// un chequeo que solo pidiera "es un entero". Todos los ids de esta página
+// son seriales de Postgres, que empiezan en 1, así que exigir > 0 descarta
+// ausente, '0' y negativos de una sola vez.
+function idPositivo(valor: FormDataEntryValue | null): number | null {
+  const n = Number(valor);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+export const load: PageServerLoad = async ({ params, locals }) => {
+  const obraId = Number(params.id);
+  if (!Number.isInteger(obraId)) error(400, 'Obra inválida.');
+
+  const ficha = await obtenerFicha(obraId);
+  if (!ficha) error(404, 'No encontramos ese libro.');
+
+  const u = locals.usuario!;
+
+  // Estado de lectura y notas por edición: pocas ediciones por obra, así que
+  // una consulta por edición es más simple que forzar un JOIN masivo.
+  const lecturas: Record<number, Awaited<ReturnType<typeof lecturaAbierta>>> = {};
+  const notas: Record<number, Awaited<ReturnType<typeof notasVisibles>>> = {};
+  for (const e of ficha.ediciones) {
+    lecturas[e.id] = await lecturaAbierta(u.id, e.id);
+    notas[e.id] = await notasVisibles(e.id, u.id);
+  }
+
+  // Listas para picklists de formularios: proyectadas explícitamente, nunca
+  // la fila completa de `usuario` (traería el hash de la contraseña).
+  const miembros = await db
+    .select({ id: usuario.id, nombre: usuario.nombre })
+    .from(usuario)
+    .where(eq(usuario.hogarId, u.hogarId))
+    .orderBy(asc(usuario.nombre));
+
+  const ubicaciones = await db
+    .select({ id: ubicacion.id, nombre: ubicacion.nombre })
+    .from(ubicacion)
+    .where(eq(ubicacion.hogarId, u.hogarId))
+    .orderBy(asc(ubicacion.orden), asc(ubicacion.nombre));
+
+  // listasVisibles trae toda lista familiar visible, pero agregarALista solo
+  // deja escribir al dueño o, en una colaborativa familiar, a cualquiera. Si
+  // el desplegable ofreciera las demás, elegirlas terminaría en un error de
+  // permisos — mejor no ofrecerlas.
+  const listas = (await listasVisibles(u.id)).filter(
+    (l) => l.propietarioId === u.id || (l.colaborativa && l.visibilidad === 'familia')
+  );
+
+  return { ficha, lecturas, notas, miembros, ubicaciones, listas };
+};
+
+export const actions: Actions = {
+  marcarLectura: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const edicionId = idPositivo(datos.get('edicionId'));
+    const estado = String(datos.get('estado'));
+
+    if (edicionId === null || !ESTADOS_LECTURA.includes(estado as EstadoLectura)) {
+      return fail(400, { error: 'Estado de lectura inválido.' });
+    }
+
+    try {
+      await marcarEstado(locals.usuario.id, edicionId, estado as EstadoLectura);
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo actualizar.' });
+    }
+  },
+
+  progreso: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const edicionId = idPositivo(datos.get('edicionId'));
+    const pct = Number(datos.get('pct'));
+
+    const abierta = edicionId !== null ? await lecturaAbierta(locals.usuario.id, edicionId) : null;
+    if (!abierta) return fail(400, { error: 'No hay una lectura en curso para actualizar.' });
+
+    try {
+      await actualizarProgreso(abierta.id, locals.usuario.id, pct);
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo actualizar.' });
+    }
+  },
+
+  nota: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const edicionId = idPositivo(datos.get('edicionId'));
+    const texto = String(datos.get('texto') ?? '');
+    const visibilidadCruda = String(datos.get('visibilidad') ?? 'privada');
+    const visibilidad = VISIBILIDADES.includes(visibilidadCruda as Visibilidad)
+      ? (visibilidadCruda as Visibilidad)
+      : 'privada';
+
+    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+
+    try {
+      await escribirNota(locals.usuario.id, edicionId, texto, { visibilidad });
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la nota.' });
+    }
+  },
+
+  mover: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const ejemplarId = idPositivo(datos.get('ejemplarId'));
+    const ubicacionId = idPositivo(datos.get('ubicacionId'));
+
+    if (ejemplarId === null || ubicacionId === null) {
+      return fail(400, { error: 'Ejemplar o ubicación inválidos.' });
+    }
+
+    try {
+      await moverEjemplar(locals.usuario, ejemplarId, ubicacionId);
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo mover el ejemplar.' });
+    }
+  },
+
+  prestar: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const ejemplarId = idPositivo(datos.get('ejemplarId'));
+    if (ejemplarId === null) return fail(400, { error: 'Ejemplar inválido.' });
+
+    // idPositivo exige > 0, así que un destino vacío o inválido da null en
+    // vez del 0 que dejaría pasar `Number('')`: sin esto, un 0 llegaría a la
+    // fila como a_usuario_id y violaría la clave foránea.
+    const usuarioId = idPositivo(datos.get('destinoUsuarioId')) ?? undefined;
+    const texto = String(datos.get('destinoTexto') ?? '').trim() || undefined;
+    const nota = String(datos.get('nota') ?? '').trim() || undefined;
+
+    try {
+      await prestar(locals.usuario, ejemplarId, { usuarioId, texto }, nota);
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo prestar el ejemplar.' });
+    }
+  },
+
+  devolver: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const ejemplarId = idPositivo(datos.get('ejemplarId'));
+    if (ejemplarId === null) return fail(400, { error: 'Ejemplar inválido.' });
+
+    try {
+      await devolver(locals.usuario, ejemplarId);
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo devolver el ejemplar.' });
+    }
+  },
+
+  agregarLista: async ({ request, locals, params }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const listaId = idPositivo(datos.get('listaId'));
+    const obraId = idPositivo(params.id);
+    const comentario = String(datos.get('comentario') ?? '').trim() || undefined;
+
+    if (listaId === null || obraId === null) {
+      return fail(400, { error: 'Lista u obra inválida.' });
+    }
+
+    try {
+      await agregarALista(locals.usuario, listaId, obraId, comentario);
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo agregar a la lista.' });
+    }
+  }
+};

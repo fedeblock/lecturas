@@ -1,0 +1,342 @@
+/*
+ * Lecturas — paleta de la fase 2 (Task 16 fija el mismo par en el manifest
+ * PWA): papel cálido de fondo, tinta marrón oscura. Sin librería de
+ * componentes ni fuente de iconos: tipografía del sistema, objetivos de
+ * toque generosos, restraint sobre todo.
+ */
+
+:root {
+  --color-fondo: #faf7f2;
+  --color-fondo-alterno: #f1ebe0;
+  --color-tinta: #3d3226;
+  --color-tinta-suave: #6b5d4c;
+  --color-borde: #ddd2bf;
+  --color-acento: #8a5a3a;
+  --color-acento-suave: #f0e2d3;
+  --color-error: #a3342a;
+  --color-error-fondo: #fbe9e7;
+  --color-exito: #3d6b3d;
+  --color-exito-fondo: #e9f2e6;
+  --radio: 0.6rem;
+  --espacio: 1rem;
+  --alto-nav: 3.75rem;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-fondo: #211b14;
+    --color-fondo-alterno: #2b2319;
+    --color-tinta: #efe6d8;
+    --color-tinta-suave: #c9bba5;
+    --color-borde: #4a3d2c;
+    --color-acento: #d9a066;
+    --color-acento-suave: #3a2e1e;
+    --color-error: #e0776d;
+    --color-error-fondo: #3a2320;
+    --color-exito: #8fc98f;
+    --color-exito-fondo: #223a22;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--color-fondo);
+  color: var(--color-tinta);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--color-acento);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 0 0 0.75rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+h2 {
+  font-size: 1.2rem;
+}
+h3 {
+  font-size: 1.05rem;
+}
+
+p {
+  margin: 0 0 0.75rem;
+}
+
+/* Estructura de página: contenido arriba, navegación fija abajo, donde
+   llega el pulgar sosteniendo el teléfono con una mano. */
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.contenido {
+  flex: 1;
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--espacio) var(--espacio) calc(var(--alto-nav) + var(--espacio));
+}
+
+nav[aria-label='Principal'] {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-around;
+  align-items: stretch;
+  height: var(--alto-nav);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  background: var(--color-fondo-alterno);
+  border-top: 1px solid var(--color-borde);
+}
+
+nav[aria-label='Principal'] a {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  color: var(--color-tinta-suave);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+nav[aria-label='Principal'] a.activo {
+  color: var(--color-acento);
+  font-weight: 700;
+}
+
+/* Formularios */
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+form.en-linea {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-tinta-suave);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+select,
+textarea {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  background: var(--color-fondo);
+  min-height: 2.75rem;
+}
+
+textarea {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-acento);
+  outline-offset: 2px;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.65rem 1.25rem;
+  border: none;
+  border-radius: var(--radio);
+  background: var(--color-acento);
+  color: var(--color-fondo);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.secundario {
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+}
+
+button.peligro {
+  background: var(--color-error);
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Mensajes de estado */
+.error {
+  padding: 0.75rem;
+  border-radius: var(--radio);
+  background: var(--color-error-fondo);
+  color: var(--color-error);
+  font-size: 0.9rem;
+}
+
+.exito {
+  padding: 0.75rem;
+  border-radius: var(--radio);
+  background: var(--color-exito-fondo);
+  color: var(--color-exito);
+  font-size: 0.9rem;
+}
+
+.vacio {
+  color: var(--color-tinta-suave);
+  font-style: italic;
+  list-style: none;
+  padding: 1rem 0;
+}
+
+/* Listas de resultados y tarjetas genéricas */
+ul.lista-simple {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.tarjeta {
+  display: block;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  background: var(--color-fondo-alterno);
+  text-decoration: none;
+  color: inherit;
+}
+
+.tarjeta strong {
+  display: block;
+  margin-bottom: 0.15rem;
+}
+
+.tarjeta .autores,
+.subtitulo {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--color-tinta-suave);
+}
+
+.chip {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  margin-right: 0.35rem;
+  margin-top: 0.35rem;
+  border-radius: 999px;
+  background: var(--color-acento-suave);
+  color: var(--color-acento);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.conteo {
+  color: var(--color-tinta-suave);
+  font-size: 0.9rem;
+}
+
+.separador {
+  border: none;
+  border-top: 1px solid var(--color-borde);
+  margin: 1.25rem 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.5rem 0.4rem;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.paginacion {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+/* Pantalla de entrar: centrada, sin nav */
+.entrar {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100dvh;
+  max-width: 24rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a,
+  button {
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+}
