@@ -77,13 +77,18 @@ test('marcar como leído y escribir una nota privada', async ({ page }) => {
   // `data.lecturas[e.id]?.estado === opcion.valor`, así que la clase es el
   // único reflejo en el DOM de que la lectura quedó de verdad en terminado.
   //
-  // La expresión regular con \b es a propósito: el elemento renderiza
-  // class="secundario activo", y `toHaveClass('activo')` con una cadena exige
-  // que el atributo entero sea exactamente eso.
+  // La expresión regular con \b es a propósito: el elemento renderiza varias
+  // clases juntas (la de estado más la del ámbito de Svelte), y
+  // `toHaveClass('activo')` con una cadena exige que el atributo entero sea
+  // exactamente eso.
   const terminado = page.getByRole('button', { name: 'Terminado' });
   await terminado.click();
   await expect(terminado).toHaveClass(/\bactivo\b/);
 
+  // El alta de notas vive dentro de un <details>: leer las notas es lo
+  // frecuente y escribir una es lo ocasional, así que el formulario está
+  // colapsado hasta que se lo pide.
+  await page.locator('summary', { hasText: 'Escribir una nota' }).first().click();
   await page.getByLabel('Nueva nota').fill('El capítulo 68 es un idioma inventado.');
   await page.getByRole('button', { name: 'Guardar nota' }).click();
   await expect(page.getByText('El capítulo 68')).toBeVisible();
@@ -311,4 +316,79 @@ test('desactivar una cuenta echa a quien ya tenía la sesión abierta', async ({
 
   await deAna.close();
   await deAdmin.close();
+});
+
+// Explorar: el recorrido completo del hub, hub → índice → resultados. Se hace
+// por HTTP y no contra la base porque lo que importa es que los tres niveles
+// se enlacen entre sí, no que las consultas devuelvan filas.
+test('se puede hojear el catálogo por autor y llegar a un libro', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/explorar');
+  await page.getByRole('link', { name: /Por autor/ }).click();
+  await expect(page.getByRole('heading', { name: 'Autor' })).toBeVisible();
+
+  await page.locator('.indice a').first().click();
+  await expect(page.getByRole('heading', { name: 'Elena Ríos' })).toBeVisible();
+
+  await page.locator('.tarjeta').first().click();
+  await expect(page).toHaveURL(/\/obra\/\d+/);
+});
+
+test('cada metadato de la ficha lleva a su lista', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+
+  // Autor, año, editorial y etiqueta: los cuatro que pedía el encargo.
+  for (const [enlace, encabezado] of [
+    ['Elena Ríos', 'Elena Ríos'],
+    ['1994', '1994'],
+    ['Editorial del Sur', 'Editorial del Sur'],
+    ['Realismo mágico', 'Realismo mágico']
+  ] as const) {
+    await page.getByRole('link', { name: enlace, exact: true }).click();
+    await expect(page.getByRole('heading', { name: encabezado })).toBeVisible();
+    // La tarjeta trae el título dos veces —el lomo lo compone y el <strong>
+    // lo repite—, así que se mira la lista, no el documento entero.
+    await expect(
+      page.locator('.lista-simple').getByText('Crónicas de un pueblo lejano').first()
+    ).toBeVisible();
+    await page.goBack();
+  }
+});
+
+test('el idioma se lee traducido, no como código de Calibre', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/explorar/idioma/spa');
+  await expect(page.getByRole('heading', { name: 'Español' })).toBeVisible();
+});
+
+test('un valor que no existe da 404 en vez de una lista vacía', async ({ page }) => {
+  await entrar(page);
+  // Sin esto, /explorar/autor/99999 respondía con el título en blanco y cero
+  // resultados, que se lee como «este autor no tiene libros».
+  const r = await page.goto('/explorar/autor/99999');
+  expect(r?.status()).toBe(404);
+});
+
+test('no hay scroll horizontal a 320px', async ({ page }) => {
+  // El sistema no tiene media queries de ancho: la columna de 38rem es un
+  // max-width y lo nuevo tiene que envolver, no desbordar. Esta prueba es la
+  // que atrapa un grid de columnas fijas o un control que no se pliega.
+  await entrar(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+
+  await page.goto('/buscar?q=Macondo');
+  const ficha = await page.locator('.tarjeta').first().getAttribute('href');
+
+  for (const ruta of [
+    '/', '/explorar', '/explorar/autor', '/explorar/etiqueta', '/explorar/anio',
+    '/explorar/titulo', '/explorar/idioma', '/explorar/idioma/spa', ficha!
+  ]) {
+    await page.goto(ruta);
+    const desborda = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(desborda, `${ruta} desborda a 320px`).toBe(false);
+  }
 });

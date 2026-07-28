@@ -1,6 +1,6 @@
 import { db } from '../../src/lib/server/db';
 import {
-  hogar, usuario, ubicacion, obra, edicion, autor, obraAutor, ejemplar
+  hogar, usuario, ubicacion, obra, edicion, autor, obraAutor, ejemplar, tag, edicionTag
 } from '../../src/lib/server/db/schema';
 import { hashearPassword } from '../../src/lib/server/auth/password';
 import { normalizarTitulo, normalizarAutor } from '../../src/lib/server/catalogo/normalizar';
@@ -43,13 +43,23 @@ export async function sembrarE2E() {
   }).returning();
   await db.insert(obraAutor).values({ obraId: obraSinopsis.id, autorId: autorSinopsis.id, orden: 0 });
 
+  // Año, editorial y etiquetas van solo en esta edición: son los cuatro
+  // metadatos que la ficha vuelve navegables, y tenerlos en un único libro
+  // hace que cada faceta de Explorar tenga exactamente un resultado esperado.
   const [edicionSinopsis] = await db.insert(edicion).values({
     obraId: obraSinopsis.id,
     titulo: tituloSinopsis,
     tituloNorm: normalizarTitulo(tituloSinopsis),
     idioma: 'spa',
+    editorial: 'Editorial del Sur',
+    anio: 1994,
     sinopsis: 'Un recorrido por Macondo y otros pueblos fantásticos de la memoria colectiva.'
   }).returning();
+
+  for (const nombre of ['Novela', 'Realismo mágico']) {
+    const [t] = await db.insert(tag).values({ nombre }).returning();
+    await db.insert(edicionTag).values({ edicionId: edicionSinopsis.id, tagId: t.id });
+  }
 
   await db.insert(ejemplar).values({
     edicionId: edicionSinopsis.id,
