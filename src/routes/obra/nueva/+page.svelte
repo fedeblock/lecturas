@@ -29,8 +29,8 @@
       id="idioma"
       name="idioma"
       type="text"
-      value={form?.idioma ?? 'es'}
-      placeholder="es"
+      value={form?.idioma ?? 'spa'}
+      placeholder="spa"
     />
   </div>
 

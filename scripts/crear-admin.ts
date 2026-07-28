@@ -5,6 +5,13 @@
 // Se ejecuta con `docker compose exec web node --experimental-strip-types
 // scripts/crear-admin.ts <nombre> <email> <password> [hogar]`.
 //
+// `[hogar]` es un id numérico o un nombre. Antes SIEMPRE creaba un hogar
+// nuevo, así que dar de alta a la segunda persona de la familia producía en
+// silencio dos casas en vez de sumarla a la que ya existía. Ahora:
+//   - número  -> se une a ese hogar; si no existe, el script falla.
+//   - nombre  -> se une al hogar que se llame así; si no hay ninguno, lo crea.
+//   - ausente -> crea "Casa de <nombre>", como antes.
+//
 // Este script es autocontenido a propósito y no importa nada de src/lib:
 // scripts/ vive fuera de src/, y sin bundler Node resuelve los módulos ES
 // de forma estricta (no infiere extensión de archivo ni index de
@@ -42,15 +49,46 @@ if (!url) {
 const sql = postgres(url, { max: 1 });
 
 const hashPassword = await hash(password, OPCIONES_ARGON2);
-const [casa] = await sql<{ id: number; nombre: string }[]>`
-  insert into hogar (nombre) values (${nombreHogar ?? `Casa de ${nombre}`})
-  returning id, nombre
-`;
+
+async function resolverHogar(): Promise<{ id: number; nombre: string; creado: boolean }> {
+  // Un id: se une al hogar existente, y si no existe se aborta en vez de
+  // crear uno con "12" de nombre.
+  if (nombreHogar !== undefined && /^\d+$/.test(nombreHogar)) {
+    const [casa] = await sql<{ id: number; nombre: string }[]>`
+      select id, nombre from hogar where id = ${Number(nombreHogar)}
+    `;
+    if (!casa) {
+      console.error(`No existe el hogar con id ${nombreHogar}. Hogares disponibles:`);
+      const todos = await sql<{ id: number; nombre: string }[]>`select id, nombre from hogar order by id`;
+      for (const h of todos) console.error(`  ${h.id}  ${h.nombre}`);
+      await sql.end();
+      process.exit(1);
+    }
+    return { ...casa, creado: false };
+  }
+
+  // Un nombre: se une al hogar que ya se llame así, o lo crea.
+  const buscado = nombreHogar ?? `Casa de ${nombre}`;
+  const [existente] = await sql<{ id: number; nombre: string }[]>`
+    select id, nombre from hogar where nombre = ${buscado}
+  `;
+  if (existente) return { ...existente, creado: false };
+
+  const [nueva] = await sql<{ id: number; nombre: string }[]>`
+    insert into hogar (nombre) values (${buscado}) returning id, nombre
+  `;
+  return { ...nueva, creado: true };
+}
+
+const casa = await resolverHogar();
 await sql`
   insert into usuario (nombre, email, hash_password, rol, hogar_id)
   values (${nombre}, ${email.toLowerCase()}, ${hashPassword}, 'admin', ${casa.id})
 `;
 
-console.log(`Administrador ${email.toLowerCase()} creado en el hogar "${casa.nombre}".`);
+console.log(
+  `Administrador ${email.toLowerCase()} creado en el hogar "${casa.nombre}" (id ${casa.id})` +
+  `${casa.creado ? ', recién creado' : ', que ya existía'}.`
+);
 await sql.end();
 process.exit(0);

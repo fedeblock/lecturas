@@ -32,7 +32,11 @@ export const actions: Actions = {
 
     const titulo = String(datos.get('titulo') ?? '').trim();
     const autorNombre = String(datos.get('autor') ?? '').trim();
-    const idioma = String(datos.get('idioma') ?? '').trim() || 'es';
+    // 'spa', no 'es': es el código que usan el esquema (`edicion.idioma` por
+    // defecto), el lector de Calibre y el mapeo del CSV. El resolvedor compara
+    // `idioma` por igualdad exacta, así que un alta manual en 'es' nunca
+    // reconocería su gemelo de Calibre y crearía una edición duplicada.
+    const idioma = String(datos.get('idioma') ?? '').trim() || 'spa';
     const isbn = String(datos.get('isbn') ?? '').trim() || null;
     const ubicacionId = idPositivo(datos.get('ubicacionId'));
 

@@ -47,6 +47,19 @@ async function cargar(listaId: number): Promise<Lista> {
 
 export async function agregarALista(u: Usuario, listaId: number, obraId: number, comentario?: string) {
   const l = await cargar(listaId);
+
+  // Dos negativas distintas a propósito, en este orden:
+  //
+  // 1. Si ni siquiera podés VER la lista (privada y ajena), la respuesta es la
+  //    misma que si el id no existiera — igual que en `quitarDeLista`. Un
+  //    mensaje propio para "existe pero no es tuya" convertía esta función en
+  //    un oráculo de existencia de ids: probando 1, 2, 3… se podía averiguar
+  //    cuántas listas privadas hay en el sistema.
+  // 2. Si la lista SÍ es visible (familiar, o propia) pero no acepta
+  //    escrituras tuyas porque no es colaborativa, ahí el mensaje concreto es
+  //    lo correcto: su existencia ya es pública para vos (aparece en
+  //    `listasVisibles`), y esconderla detrás de "no existe" sería mentir.
+  if (!puedeVer(l, u)) throw new Error('No existe esa lista.');
   if (!puedeAgregar(l, u)) throw new Error('No podés agregar libros a esa lista.');
 
   await db.insert(listaItem)

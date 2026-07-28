@@ -21,9 +21,20 @@ export async function verificarPassword(hashGuardado: string, plano: string): Pr
 // real y no delate por temporización qué emails existen. Se calcula una
 // sola vez con hashearPassword — nunca un literal fijo — para no
 // desincronizarse si OPCIONES cambia.
+//
+// Si el primer cálculo falla, la promesa cacheada queda rechazada para
+// siempre: sin el `catch` de abajo, un único fallo transitorio de argon2
+// convertiría cada login con un email inexistente en un 500 hasta reiniciar
+// el proceso. Al limpiar la caché en el fallo, el siguiente intento vuelve a
+// calcularlo.
 let hashSenueloPromise: Promise<string> | null = null;
 
 export function hashSenuelo(): Promise<string> {
-  if (!hashSenueloPromise) hashSenueloPromise = hashearPassword('contraseña-señuelo-sin-uso-real');
+  if (!hashSenueloPromise) {
+    hashSenueloPromise = hashearPassword('contraseña-señuelo-sin-uso-real');
+    hashSenueloPromise.catch(() => {
+      hashSenueloPromise = null;
+    });
+  }
   return hashSenueloPromise;
 }
