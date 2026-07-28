@@ -611,6 +611,92 @@ a.tarjeta:hover {
   margin-top: 1rem;
 }
 
+/* Explorar
+   -------------------------------------------------------------------------
+   La fila de iniciales y el índice de entradas. Los dos envuelven solos: no
+   hay media queries de ancho en este sistema, la columna de 38rem es un
+   max-width, y a 320px lo nuevo tiene que plegarse en vez de desbordar. */
+.letras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.letras a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--toque-min);
+  min-height: var(--toque-min);
+  border: var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie-ficha);
+  color: var(--texto-cuerpo);
+  font-family: var(--fuente-catalogo);
+  font-size: var(--texto-menor);
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: var(--transicion-props);
+}
+
+.letras a:hover {
+  border-color: var(--linea-fuerte);
+  background: var(--superficie-hundida);
+}
+
+/* La inicial abierta va en tinta plena, como cualquier elegido de un grupo. */
+.letras a.activo {
+  background: var(--accion-fondo);
+  border-color: var(--accion-fondo);
+  color: var(--accion-texto);
+}
+
+/* auto-fit y no un número fijo de columnas: a 320px queda una sola columna y
+   a 38rem entran dos, sin ningún punto de quiebre declarado. */
+.indice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.indice li {
+  border-bottom: var(--borde);
+}
+
+.indice a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: var(--toque-min);
+  padding: 0.5rem 0.25rem;
+  color: var(--texto-cuerpo);
+  text-decoration: none;
+  transition: var(--transicion-props);
+}
+
+.indice a:hover {
+  background: var(--superficie-hundida);
+}
+
+/* El nombre puede ser largo («Society and social sciences»): se parte en vez
+   de empujar el conteo fuera de la caja. */
+.indice .nombre {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* El encabezado de década ocupa la fila entera de la rejilla: si compartiera
+   columna con una entrada, la lista quedaría descolgada. */
+.indice .encabezado-grupo {
+  grid-column: 1 / -1;
+  border-bottom: none;
+}
+
 /* Armazón
    -------------------------------------------------------------------------
    En el sistema de diseño esto vive en los componentes Armazon y

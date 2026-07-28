@@ -165,6 +165,20 @@ export function aTextoPlano(html: string): string {
 const ANIOS_CENTINELA = new Set([100, 101]);
 
 /**
+ * Un libro que ya está en la biblioteca no puede haberse publicado el año que
+ * viene. Cuatro libros de esta biblioteca traen 2072, 2059, 2045 y 2027, que
+ * son desbordes de año de dos cifras en el origen: «Los lanzallamas» es de
+ * 1931 y Calibre lo guarda como 2071. Se descartan como año desconocido —que
+ * es lo que son— en vez de encabezar el índice de años con basura.
+ *
+ * El margen de un año deja pasar las fechas de publicación adelantadas, que
+ * son legítimas y frecuentes en los últimos meses del año.
+ */
+function anioImposible(anio: number, ahora: number): boolean {
+  return anio > ahora + 1;
+}
+
+/**
  * El año de publicación a partir del `pubdate` de Calibre.
  *
  * Dos correcciones, y las dos son necesarias contra la biblioteca real:
@@ -180,7 +194,7 @@ const ANIOS_CENTINELA = new Set([100, 101]);
  *    tarde en adelante: es decir, únicamente dentro de las 12 horas previas
  *    al cambio de año, así que no puede alterar ninguna otra fecha.
  */
-function anioDePubdate(pubdate: unknown): number | null {
+function anioDePubdate(pubdate: unknown, ahora = new Date().getFullYear()): number | null {
   if (typeof pubdate !== 'string') return null;
   const m = /^(-?\d{1,6})-(\d{2})-(\d{2})[ T](\d{2})/.exec(pubdate.trim());
   if (!m) return null;
@@ -191,7 +205,11 @@ function anioDePubdate(pubdate: unknown): number | null {
   const hora = Number(m[4]);
 
   if (!Number.isInteger(anio) || ANIOS_CENTINELA.has(anio)) return null;
-  return mes === 12 && dia === 31 && hora >= 12 ? anio + 1 : anio;
+
+  // La corrección de zona horaria va antes del descarte: un '2071-12-31 16:00'
+  // vale 2072, y es ese valor —no el crudo— el que hay que juzgar.
+  const corregido = mes === 12 && dia === 31 && hora >= 12 ? anio + 1 : anio;
+  return anioImposible(corregido, ahora) ? null : corregido;
 }
 
 /**

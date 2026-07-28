@@ -145,6 +145,30 @@ describe('lectura de metadata.db', () => {
     expect(leerLibrosCalibre(dir).map((l) => l.anio)).toEqual([2010, 2010, 2010]);
   });
 
+  it('descarta un año de publicación futuro, que siempre es un error de origen', () => {
+    // Cuatro libros de esta biblioteca traen 2072, 2059, 2045 y 2027: son
+    // desbordes de año de dos cifras en Calibre («Los lanzallamas», de 1931,
+    // figura como 2071). Sin descartarlos, encabezan el índice de años.
+    const proximo = new Date().getFullYear() + 5;
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Futuro', author: 'A, A', pubdate: `${proximo}-05-04 23:00:00+00:00` },
+      // El desborde llega justo al borde: '12-31 16:00' del año anterior se
+      // corrige a `proximo` y recién ahí se descarta.
+      { id: 2, title: 'Borde', author: 'B, B', pubdate: `${proximo - 1}-12-31 16:00:00+00:00` }
+    ]);
+    expect(leerLibrosCalibre(dir).map((l) => l.anio)).toEqual([null, null]);
+  });
+
+  it('acepta una fecha de publicación adelantada dentro del año que viene', () => {
+    // Publicar en los últimos meses del año con fecha del siguiente es
+    // legítimo y frecuente: el margen de un año lo deja pasar.
+    const queViene = new Date().getFullYear() + 1;
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Adelantado', author: 'A, A', pubdate: `${queViene}-03-01 12:00:00+00:00` }
+    ]);
+    expect(leerLibrosCalibre(dir)[0].anio).toBe(queViene);
+  });
+
   it('deja el año en null si pubdate falta o es ilegible', () => {
     const dir = crearLibreriaFixture([
       { id: 1, title: 'Sin nada', author: 'A, A' },
