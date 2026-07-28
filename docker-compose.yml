@@ -34,11 +34,18 @@ services:
       # adapter-node — sin subir esto, la confirmación falla justo en la
       # importación que esta aplicación existe para resolver.
       BODY_SIZE_LIMIT: "3M"
+      # Las miniaturas de portada NO pueden vivir en la biblioteca de Calibre:
+      # está montada :ro y así se queda. Van a su propio volumen.
+      PORTADAS_CACHE_PATH: /cache/portadas
     ports:
       - "3000:3000"
     volumes:
       # SOLO LECTURA. La aplicación nunca escribe en la biblioteca de Calibre.
       - /ruta/de/Books/CalibreLibrary:/books:ro
+      - lecturas-portadas:/cache/portadas
 
 volumes:
   lecturas-db:
+  # Miniaturas generadas a demanda. Es caché pura: borrarlo solo hace que se
+  # regeneren, no se pierde nada que no esté en Calibre.
+  lecturas-portadas:

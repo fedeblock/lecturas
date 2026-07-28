@@ -11,6 +11,11 @@ export type ResultadoBusqueda = {
   puntuacion: number;
   tieneFisico: boolean;
   tieneDigital: boolean;
+  /**
+   * Si hay portada. Va acá para que la grilla no emita `<img>` hacia
+   * ediciones sin imagen: serían 404 y un icono roto por cada una.
+   */
+  tienePortada: boolean;
 };
 
 /**
@@ -53,7 +58,8 @@ export async function buscarTexto(
       coalesce(string_agg(distinct a.nombre, ', '), '') as autores,
       ts_rank(e.busqueda, consulta.q)             as puntuacion,
       bool_or(ej.tipo = 'fisico')                 as "tieneFisico",
-      bool_or(ej.tipo = 'digital')                as "tieneDigital"
+      bool_or(ej.tipo = 'digital')                as "tieneDigital",
+      (e.portada_ruta is not null)                as "tienePortada"
     from edicion e
     cross join consulta
     left join obra_autor oa on oa.obra_id = e.obra_id
@@ -74,6 +80,7 @@ export async function buscarTexto(
     anio: f.anio === null ? null : Number(f.anio),
     puntuacion: Number(f.puntuacion),
     tieneFisico: f.tieneFisico === true,
-    tieneDigital: f.tieneDigital === true
+    tieneDigital: f.tieneDigital === true,
+    tienePortada: f.tienePortada === true
   }));
 }

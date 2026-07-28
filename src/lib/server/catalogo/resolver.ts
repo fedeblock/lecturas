@@ -13,6 +13,8 @@ export type LibroEntrante = {
   paginas?: number | null;
   sinopsis?: string | null;
   tags?: string[];
+  /** Ruta de la portada relativa a la raíz de la biblioteca de Calibre. */
+  portadaRuta?: string | null;
   fuente: string;
 };
 

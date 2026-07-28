@@ -17,6 +17,11 @@ export type LibroCalibre = LibroEntrante & {
   formatos: FormatoEjemplar[];
 };
 
+// Calibre guarda siempre la portada como `cover.jpg` dentro de la carpeta del
+// libro, y `has_cover` dice si está. No hay que buscar el fichero: la ruta se
+// deriva, y quien la use comprueba que exista.
+const NOMBRE_PORTADA = 'cover.jpg';
+
 // Orden de preferencia de lectura. Calibre devuelve los formatos en orden de
 // inserción, que no significa nada; como la ficha ofrece el primero como
 // descarga directa cuando solo hay uno, el orden tiene que decidirlo la
@@ -62,7 +67,9 @@ const CONSULTA = `
        join publishers p on p.id = bp.publisher
       where bp.book = b.id limit 1)                  as editorial,
     (select group_concat(distinct t.name) from books_tags_link bt
-       join tags t on t.id = bt.tag where bt.book = b.id) as tags
+       join tags t on t.id = bt.tag where bt.book = b.id) as tags,
+    b.path                                           as carpeta,
+    b.has_cover                                      as tienePortada
   from books b
   order by b.id
 `;
@@ -195,6 +202,9 @@ export function leerLibrosCalibre(rutaLibreria: string): LibroCalibre[] {
       // típicas de Calibre).
       tags: f.tags ? String(f.tags).split(',').map((s) => s.trim()).filter(Boolean) : [],
       formatos: ordenarFormatos(porLibro.get(Number(f.id)) ?? []),
+      portadaRuta: f.tienePortada && f.carpeta
+        ? `${String(f.carpeta)}/${NOMBRE_PORTADA}`
+        : null,
       fuente: 'calibre'
     }));
   } finally {

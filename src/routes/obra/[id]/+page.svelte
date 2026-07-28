@@ -27,6 +27,17 @@
 
 {#each data.ficha.ediciones as e (e.id)}
   <section class="tarjeta" style="margin-bottom:1rem">
+    {#if e.tienePortada}
+      <!-- 400px, no 150: acá la portada se mira, no se ojea. -->
+      <img
+        class="portada-ficha"
+        src="/portada/{e.id}/400"
+        alt="Portada de {e.titulo}"
+        width="120"
+        height="180"
+        decoding="async"
+      />
+    {/if}
     <h2>{e.titulo}</h2>
     <p class="subtitulo">
       {e.idioma}{#if e.anio} · {e.anio}{/if}{#if e.editorial} · {e.editorial}{/if}

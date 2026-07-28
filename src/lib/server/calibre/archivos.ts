@@ -4,6 +4,42 @@ import { join, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 
 /**
+ * Resuelve una ruta relativa dentro de la biblioteca de Calibre y devuelve su
+ * ruta real, o `null` si se sale de la biblioteca o no existe.
+ *
+ * Dos capas, y las dos hacen falta:
+ *
+ * 1. Comprobación lexical (`resolve` + `startsWith`): barata, rechaza los
+ *    `../` obvios. No protege contra enlaces simbólicos.
+ * 2. Resolución de enlaces simbólicos: un enlace *dentro* de la biblioteca
+ *    puede apuntar fuera. Se valida que la ruta **real** siga dentro.
+ *
+ * Devuelve la ruta ya resuelta, no la aparente, para cerrar la ventana de
+ * carrera: entre la validación y la lectura, el enlace no puede ser cambiado.
+ */
+export function resolverDentroDeBiblioteca(
+  rutaLibreria: string,
+  relativa: string
+): string | null {
+  const base = resolve(rutaLibreria);
+  const candidata = resolve(base, relativa);
+
+  if (!candidata.startsWith(base + sep)) return null;
+  if (!existsSync(candidata)) return null;
+
+  let baseReal: string;
+  let candidataReal: string;
+  try {
+    baseReal = realpathSync(base);
+    candidataReal = realpathSync(candidata);
+  } catch {
+    return null;
+  }
+
+  return candidataReal.startsWith(baseReal + sep) ? candidataReal : null;
+}
+
+/**
  * Localiza el fichero de un formato concreto dentro de la biblioteca de
  * Calibre. Devuelve null si no existe.
  *
@@ -40,38 +76,10 @@ export async function rutaEbook(
 
     if (!fila) return null;
 
-    const base = resolve(rutaLibreria);
-    const candidata = resolve(base, fila.carpeta, `${fila.nombre}.${formato.toLowerCase()}`);
-
-    // Defensa en profundidad: la ruta final debe seguir dentro de la biblioteca.
-    // Capa 1: comprobación lexical (barata, rechaza los casos obvios)
-    if (!candidata.startsWith(base + sep)) return null;
-
-    if (!existsSync(candidata)) return null;
-
-    // Capa 2: los enlaces simbólicos deben permanecer dentro de la biblioteca.
-    // Un enlace simbólico dentro de la biblioteca podría apuntar fuera.
-    // Resolvemos ambas rutas para verificar que el enlace simbólico sigue
-    // apuntando a un archivo dentro de la biblioteca. Devolvemos la ruta
-    // resuelta para cerrar la ventana de carrera: entre la validación y el
-    // `createReadStream`, el enlace simbólico no puede ser intercambiado.
-    let baseReal: string;
-    try {
-      baseReal = realpathSync(base);
-    } catch {
-      return null;
-    }
-
-    let candidataReal: string;
-    try {
-      candidataReal = realpathSync(candidata);
-    } catch {
-      return null;
-    }
-
-    if (!candidataReal.startsWith(baseReal + sep)) return null;
-
-    return candidataReal;
+    return resolverDentroDeBiblioteca(
+      rutaLibreria,
+      join(fila.carpeta, `${fila.nombre}.${formato.toLowerCase()}`)
+    );
   } finally {
     rmSync(temporal, { recursive: true, force: true });
   }

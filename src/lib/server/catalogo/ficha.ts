@@ -1,4 +1,4 @@
-import { eq, asc, and, inArray, isNull } from 'drizzle-orm';
+import { eq, asc, and, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { obra, obraAutor, autor, edicion, ejemplar, ubicacion, prestamo, usuario } from '../db/schema';
 import type { FormatoEjemplar } from '../calibre/leer-metadata';
@@ -24,6 +24,12 @@ export type EdicionFicha = {
   anio: number | null;
   editorial: string | null;
   sinopsis: string | null;
+  /**
+   * Si hay portada. Deliberadamente un booleano y no `portadaRuta`: la ruta
+   * es del sistema de ficheros del servidor y no tiene por qué salir al
+   * cliente. La página solo necesita saber si emitir el `<img>` o no.
+   */
+  tienePortada: boolean;
   ejemplares: EjemplarFicha[];
 };
 
@@ -55,7 +61,8 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
       idioma: edicion.idioma,
       anio: edicion.anio,
       editorial: edicion.editorial,
-      sinopsis: edicion.sinopsis
+      sinopsis: edicion.sinopsis,
+      tienePortada: sql<boolean>`${edicion.portadaRuta} is not null`
     })
     .from(edicion)
     .where(eq(edicion.obraId, obraId))

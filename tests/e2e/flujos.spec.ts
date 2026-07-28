@@ -150,3 +150,20 @@ test('la ficha de un libro de un solo formato ofrece el enlace directo', async (
     .toHaveAttribute('href', /\/ebook\/\d+\/EPUB$/);
   await expect(page.getByRole('group').filter({ hasText: 'Descargar' })).toHaveCount(0);
 });
+
+// No comprueba que la imagen cargue: eso ataría la suite E2E a que el servidor esté
+// montado, del que hoy no depende nada. La generación de la miniatura ya está
+// cubierta en tests/integracion/portadas.test.ts; lo que falta comprobar es
+// que la grilla pida la portada solo cuando la hay.
+test('la grilla pide portada solo para los resultados que la tienen', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/buscar?q=Carpatos');
+  const conPortada = page.locator('img.portada');
+  await expect(conPortada).toHaveCount(1);
+  await expect(conPortada).toHaveAttribute('src', /^\/portada\/\d+\/150$/);
+  await expect(conPortada).toHaveAttribute('loading', 'lazy');
+
+  await page.goto('/buscar?q=Rayuela digital');
+  await expect(page.locator('img.portada')).toHaveCount(0);
+  await expect(page.locator('.sin-portada')).toHaveCount(1);
+});

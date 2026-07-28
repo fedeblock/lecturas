@@ -58,7 +58,8 @@ function huellaLibro(libro: LibroCalibre): string {
   const material = JSON.stringify([
     libro.titulo, libro.autores, libro.idioma, libro.isbn ?? null,
     libro.editorial ?? null, libro.anio ?? null, libro.paginas ?? null,
-    libro.sinopsis ?? null, libro.tags ?? [], libro.formatos
+    libro.sinopsis ?? null, libro.tags ?? [], libro.formatos,
+    libro.portadaRuta ?? null
   ]);
   return createHash('sha256').update(material).digest('hex');
 }
@@ -146,6 +147,11 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
 
   if (aporta(libro.idioma, e.idioma)) cambios.idioma = libro.idioma;
   if (aporta(libro.editorial, e.editorial)) cambios.editorial = libro.editorial ?? null;
+  // La portada se completa y se corrige como todo lo demás, pero nunca se
+  // borra: si Calibre pierde la suya y la edición tiene una, se queda. La
+  // guarda de más arriba ya impide tocar las ediciones que reciben varios
+  // libros de Calibre, así que dos portadas no pueden turnarse.
+  if (aporta(libro.portadaRuta, e.portadaRuta)) cambios.portadaRuta = libro.portadaRuta ?? null;
   // `anio` se compara como todos los demás, pero hoy `leerLibrosCalibre` no
   // lo lee: Calibre guarda `books.pubdate` y 272 de los 2056 libros de esta
   // biblioteca traen el marcador de "sin fecha" (año 0101), así que leerlo

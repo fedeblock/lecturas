@@ -1,7 +1,17 @@
 import Database from 'better-sqlite3';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+
+// Un JPEG real de 60x90, generado una vez y empotrado en base64. Empotrado y
+// no producido con sharp porque `crearLibreriaFixture` es síncrona y sharp no
+// lo es; hacerla asíncrona obligaría a tocar todas las llamadas existentes.
+// Tiene que ser un JPEG que decodifique de verdad: las pruebas de miniaturas
+// lo pasan por sharp, y unos bytes inventados no probarían nada.
+const JPEG_MINIMO = Buffer.from(
+  '/9j/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCABaADwDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAQF/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AgANtAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//9k=',
+  'base64'
+);
 
 /**
  * Un formato del libro. La forma corta ('EPUB') sirve cuando la prueba no
@@ -13,6 +23,8 @@ export type FormatoFixture = string | { formato: string; bytes: number };
 export type LibroFixture = {
   id: number; title: string; author: string; authors?: string[]; lang?: string;
   isbn?: string; comments?: string; formats?: FormatoFixture[]; publisher?: string;
+  /** Crea un cover.jpg real en la carpeta del libro y marca has_cover. */
+  cover?: boolean;
 };
 
 const BYTES_POR_DEFECTO = 1024;
@@ -24,7 +36,10 @@ export function crearLibreriaFixture(libros: LibroFixture[]): string {
   const db = new Database(ruta);
 
   db.exec(`
-    create table books (id integer primary key, title text, pubdate text, series_index real);
+    create table books (
+      id integer primary key, title text, pubdate text, series_index real,
+      path text not null default '', has_cover boolean default 0
+    );
     create table authors (id integer primary key, name text);
     create table books_authors_link (book integer, author integer);
     create table languages (id integer primary key, lang_code text);
@@ -46,7 +61,16 @@ export function crearLibreriaFixture(libros: LibroFixture[]): string {
 
   let autorId = 1000;
   for (const l of libros) {
-    db.prepare('insert into books (id, title) values (?, ?)').run(l.id, l.title);
+    // Calibre guarda la carpeta del libro en `books.path`, relativa a la raíz
+    // de la biblioteca, con la forma "Autor/Título (id)".
+    const carpeta = `${l.author}/${l.title} (${l.id})`;
+    db.prepare('insert into books (id, title, path, has_cover) values (?, ?, ?, ?)')
+      .run(l.id, l.title, carpeta, l.cover ? 1 : 0);
+
+    if (l.cover) {
+      mkdirSync(join(dir, carpeta), { recursive: true });
+      writeFileSync(join(dir, carpeta, 'cover.jpg'), JPEG_MINIMO);
+    }
     const nombresAutores = l.authors ?? [l.author];
     for (const nombre of nombresAutores) {
       const id = autorId++;

@@ -84,7 +84,11 @@ export async function sembrarE2E() {
   }).returning();
   const [edicionDigital] = await db.insert(edicion).values({
     obraId: obraDigital.id, titulo: tituloDigital,
-    tituloNorm: normalizarTitulo(tituloDigital), idioma: 'spa'
+    tituloNorm: normalizarTitulo(tituloDigital), idioma: 'spa',
+    // Solo esta edición lleva portada, para que la prueba de la grilla
+    // distinga las dos ramas. La ruta no tiene que existir: la prueba mira
+    // que se emita el <img>, no que la imagen cargue.
+    portadaRuta: 'Julio Verne/El castillo de los Carpatos (4242)/cover.jpg'
   }).returning();
   await db.insert(ejemplar).values({
     edicionId: edicionDigital.id,

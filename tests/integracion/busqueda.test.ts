@@ -184,3 +184,19 @@ describe('buscarTexto', () => {
     expect(await buscarTexto('Macondo', { desplazamiento: -5 })).toHaveLength(1);
   });
 });
+
+it('indica si el resultado tiene portada, para no pedir imágenes que no existen', async () => {
+  await limpiarTablas();
+  await sembrar({
+    titulo: 'Dune', autores: ['Frank Herbert'], idioma: 'spa', fuente: 'calibre',
+    sinopsis: 'Arrakis y las especias.', portadaRuta: 'Frank Herbert/Dune (1)/cover.jpg'
+  });
+  await sembrar({
+    titulo: 'Rayuela', autores: ['Julio Cortázar'], idioma: 'spa', fuente: 'manual',
+    sinopsis: 'Arrakis no aparece, pero la palabra sí.'
+  });
+
+  const r = await buscarTexto('Arrakis');
+  expect(r.find((x) => x.titulo === 'Dune')?.tienePortada).toBe(true);
+  expect(r.find((x) => x.titulo === 'Rayuela')?.tienePortada).toBe(false);
+});

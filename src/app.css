@@ -367,3 +367,46 @@ td {
       color 0.15s ease;
   }
 }
+
+/* Portadas
+   ------------------------------------------------------------------ */
+
+/* La tarjeta de resultado pasa a dos columnas cuando lleva portada. Se
+   mantiene `.tarjeta` a secas para las que no la llevan, así el resto de la
+   aplicación no cambia. */
+.tarjeta.con-portada {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+}
+
+.tarjeta.con-portada .datos {
+  min-width: 0;
+}
+
+.portada {
+  flex: 0 0 auto;
+  width: 60px;
+  height: 90px;
+  border-radius: 3px;
+  /* `cover` recorta en vez de deformar: las portadas de Calibre no tienen
+     todas la misma proporción, y un libro estirado se ve peor que uno
+     recortado por los bordes. */
+  object-fit: cover;
+  background: var(--color-acento-suave);
+}
+
+.sin-portada {
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+}
+
+/* En la ficha la portada es más grande y va junto a los datos de la edición. */
+.portada-ficha {
+  float: left;
+  width: 120px;
+  height: auto;
+  margin: 0 1rem 0.5rem 0;
+  border-radius: var(--radio);
+}

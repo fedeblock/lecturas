@@ -64,6 +64,22 @@ describe('lectura de metadata.db', () => {
     expect(leerLibrosCalibre(dir)[0].formatos).toEqual([{ formato: 'EPUB', bytes: 0 }]);
   });
 
+  it('devuelve la ruta de la portada, relativa a la raíz de la biblioteca', () => {
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', cover: true }
+    ]);
+    expect(leerLibrosCalibre(dir)[0].portadaRuta).toBe('Frank Herbert/Dune (1)/cover.jpg');
+  });
+
+  // 2 de los 2056 libros reales no tienen portada. La ficha necesita un
+  // estado de marcador de posición, igual que con el tamaño desconocido.
+  it('devuelve null cuando el libro no tiene portada', () => {
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Sin portada', author: 'Nadie', cover: false }
+    ]);
+    expect(leerLibrosCalibre(dir)[0].portadaRuta).toBeNull();
+  });
+
   it('devuelve la sinopsis ya en texto plano', () => {
     const dir = crearLibreriaFixture([{
       id: 1, title: 'Divergente', author: 'Roth, Veronica',
@@ -123,6 +139,38 @@ describe('sincronizarCalibre', () => {
     const [e] = await db.select().from(edicion);
     expect(e.sinopsis).toBe('Una sola opción puede transformarte.\nO destruirte.');
     expect(e.sinopsis).not.toContain('<');
+  });
+
+  it('guarda la ruta de la portada en la edición', async () => {
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', cover: true }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: dir, propietarioId: await propietario() });
+
+    const [e] = await db.select().from(edicion);
+    expect(e.portadaRuta).toBe('Frank Herbert/Dune (1)/cover.jpg');
+  });
+
+  it('recoge una portada añadida en Calibre después del alta', async () => {
+    const p = await propietario();
+    await sincronizarCalibre({
+      rutaLibreria: crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]),
+      propietarioId: p
+    });
+    expect((await db.select().from(edicion))[0].portadaRuta).toBeNull();
+
+    const r = await sincronizarCalibre({
+      rutaLibreria: crearLibreriaFixture([
+        { id: 1, title: 'Dune', author: 'Frank Herbert', cover: true }
+      ]),
+      propietarioId: p
+    });
+
+    // Si `portadaRuta` no entrara en la huella, el espejo omitiría el libro y
+    // la portada no llegaría nunca.
+    expect(r).toMatchObject({ actualizados: 1, omitidos: 0 });
+    expect((await db.select().from(edicion))[0].portadaRuta)
+      .toBe('Frank Herbert/Dune (1)/cover.jpg');
   });
 
   it('encola los tomos que comparten ISBN en vez de fundirlos', async () => {
