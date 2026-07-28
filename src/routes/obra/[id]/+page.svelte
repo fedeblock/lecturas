@@ -38,6 +38,9 @@
               <span>
                 <span class="chip">{ej.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
                 <span class="chip">{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
+                {#if ej.estado === 'prestado' && ej.prestadoA}
+                  <span class="subtitulo">Prestado a {ej.prestadoA}</span>
+                {/if}
                 {#if ej.ubicacionNombre}<span class="subtitulo">{ej.ubicacionNombre}</span>{/if}
               </span>
             </div>

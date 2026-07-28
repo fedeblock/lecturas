@@ -1,4 +1,4 @@
-import { fail } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { crearLista, listasVisibles } from '$lib/server/social/listas';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -15,10 +15,16 @@ export const actions: Actions = {
     const visibilidad = datos.get('visibleFamilia') === 'on' ? 'familia' : 'privada';
     const colaborativa = datos.get('colaborativa') === 'on';
 
+    let creada;
     try {
-      await crearLista(locals.usuario.id, nombre, { descripcion, visibilidad, colaborativa });
+      creada = await crearLista(locals.usuario.id, nombre, { descripcion, visibilidad, colaborativa });
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo crear la lista.' });
     }
+
+    // Redirige a la lista recién creada en vez de quedarse en /listas: ahí es
+    // donde se ve su nombre como encabezado y su visibilidad, no en la tarjeta
+    // de la lista índice.
+    redirect(303, `/listas/${creada.id}`);
   }
 };

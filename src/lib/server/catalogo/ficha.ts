@@ -1,6 +1,6 @@
-import { eq, asc, inArray } from 'drizzle-orm';
+import { eq, asc, and, inArray, isNull } from 'drizzle-orm';
 import { db } from '../db';
-import { obra, obraAutor, autor, edicion, ejemplar, ubicacion } from '../db/schema';
+import { obra, obraAutor, autor, edicion, ejemplar, ubicacion, prestamo, usuario } from '../db/schema';
 
 export type EjemplarFicha = {
   id: number;
@@ -10,6 +10,10 @@ export type EjemplarFicha = {
   propietarioId: number;
   ubicacionNombre: string | null;
   formatos: string | null;
+  // A quién está prestado ahora mismo, o null si está disponible. La ficha es
+  // la pantalla donde se confirma un préstamo recién hecho, así que necesita
+  // mostrar el destinatario, no solo el chip "Prestado".
+  prestadoA: string | null;
 };
 
 export type EdicionFicha = {
@@ -66,10 +70,16 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
           estado: ejemplar.estado,
           propietarioId: ejemplar.propietarioId,
           ubicacionNombre: ubicacion.nombre,
-          formatos: ejemplar.formatos
+          formatos: ejemplar.formatos,
+          // aTexto y el nombre del usuario son mutuamente excluyentes (ver el
+          // CHECK de la tabla prestamo), así que coalescer es seguro.
+          prestadoA: prestamo.aTexto,
+          prestadoAUsuario: usuario.nombre
         })
         .from(ejemplar)
         .leftJoin(ubicacion, eq(ubicacion.id, ejemplar.ubicacionId))
+        .leftJoin(prestamo, and(eq(prestamo.ejemplarId, ejemplar.id), isNull(prestamo.hasta)))
+        .leftJoin(usuario, eq(usuario.id, prestamo.aUsuarioId))
         .where(inArray(ejemplar.edicionId, edicionIds))
     : [];
 
@@ -79,7 +89,9 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
     autores: filasAutores.map((f) => f.nombre),
     ediciones: ediciones.map((e) => ({
       ...e,
-      ejemplares: ejemplares.filter((ej) => ej.edicionId === e.id)
+      ejemplares: ejemplares
+        .filter((ej) => ej.edicionId === e.id)
+        .map(({ prestadoAUsuario, ...ej }) => ({ ...ej, prestadoA: prestadoAUsuario ?? ej.prestadoA }))
     }))
   };
 }

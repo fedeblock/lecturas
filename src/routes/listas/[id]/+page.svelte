@@ -8,6 +8,10 @@
 <svelte:head><title>{data.lista.nombre} · Lecturas</title></svelte:head>
 
 <h1>{data.lista.nombre}</h1>
+<p class="subtitulo">
+  {data.lista.visibilidad === 'familia' ? 'Familiar' : 'Privada'}
+  {#if data.lista.colaborativa} · Colaborativa{/if}
+</p>
 {#if data.lista.descripcion}<p class="subtitulo">{data.lista.descripcion}</p>{/if}
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}

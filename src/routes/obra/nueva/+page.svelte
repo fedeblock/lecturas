@@ -1,0 +1,53 @@
+<script lang="ts">
+  import { enhance } from '$app/forms';
+  import type { PageProps } from './$types';
+
+  let { data, form }: PageProps = $props();
+</script>
+
+<svelte:head><title>Nuevo libro · Lecturas</title></svelte:head>
+
+<h1>Nuevo libro</h1>
+<p class="subtitulo">Alta manual: para lo que no viene de Calibre ni de un CSV.</p>
+
+{#if form?.error}<p class="error">{form.error}</p>{/if}
+
+<form method="POST" use:enhance>
+  <div class="campo">
+    <label for="titulo">Título</label>
+    <input id="titulo" name="titulo" type="text" value={form?.titulo ?? ''} required />
+  </div>
+
+  <div class="campo">
+    <label for="autor">Autor</label>
+    <input id="autor" name="autor" type="text" value={form?.autorNombre ?? ''} required />
+  </div>
+
+  <div class="campo">
+    <label for="idioma">Idioma</label>
+    <input
+      id="idioma"
+      name="idioma"
+      type="text"
+      value={form?.idioma ?? 'es'}
+      placeholder="es"
+    />
+  </div>
+
+  <div class="campo">
+    <label for="isbn">ISBN (opcional)</label>
+    <input id="isbn" name="isbn" type="text" value={form?.isbn ?? ''} />
+  </div>
+
+  <div class="campo">
+    <label for="ubicacionId">Ubicación (opcional)</label>
+    <select id="ubicacionId" name="ubicacionId">
+      <option value="">— Sin asignar —</option>
+      {#each data.ubicaciones as u (u.id)}
+        <option value={u.id}>{u.nombre}</option>
+      {/each}
+    </select>
+  </div>
+
+  <button type="submit">Guardar</button>
+</form>

@@ -12,6 +12,7 @@
   <li><a class="tarjeta" href="/buscar"><strong>Buscar</strong></a></li>
   <li><a class="tarjeta" href="/listas"><strong>Listas</strong></a></li>
   <li><a class="tarjeta" href="/prestamos"><strong>Préstamos</strong></a></li>
+  <li><a class="tarjeta" href="/obra/nueva"><strong>Agregar libro a mano</strong></a></li>
 </ul>
 
 {#if data.totalPrestamos > 0}
