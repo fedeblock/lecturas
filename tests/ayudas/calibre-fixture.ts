@@ -25,6 +25,12 @@ export type LibroFixture = {
   isbn?: string; comments?: string; formats?: FormatoFixture[]; publisher?: string;
   /** Crea un cover.jpg real en la carpeta del libro y marca has_cover. */
   cover?: boolean;
+  /**
+   * El sello tal cual lo escribe Calibre: UTC, con la forma
+   * '2005-11-14 23:00:00+00:00'. Se pasa crudo para poder probar el
+   * centinela '0101-01-01' y el desfase de zona horaria.
+   */
+  pubdate?: string;
 };
 
 const BYTES_POR_DEFECTO = 1024;
@@ -64,8 +70,8 @@ export function crearLibreriaFixture(libros: LibroFixture[]): string {
     // Calibre guarda la carpeta del libro en `books.path`, relativa a la raíz
     // de la biblioteca, con la forma "Autor/Título (id)".
     const carpeta = `${l.author}/${l.title} (${l.id})`;
-    db.prepare('insert into books (id, title, path, has_cover) values (?, ?, ?, ?)')
-      .run(l.id, l.title, carpeta, l.cover ? 1 : 0);
+    db.prepare('insert into books (id, title, path, has_cover, pubdate) values (?, ?, ?, ?, ?)')
+      .run(l.id, l.title, carpeta, l.cover ? 1 : 0, l.pubdate ?? null);
 
     if (l.cover) {
       mkdirSync(join(dir, carpeta), { recursive: true });

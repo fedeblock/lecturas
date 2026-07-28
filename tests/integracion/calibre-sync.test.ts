@@ -97,6 +97,61 @@ describe('lectura de metadata.db', () => {
     const libros = leerLibrosCalibre(dir);
     expect(libros[0].autores).toEqual(['Gaiman, Neil', 'Pratchett, Terry']);
   });
+
+  it('extrae el año de publicación de pubdate', () => {
+    const dir = crearLibreriaFixture([{
+      id: 1, title: 'Dune', author: 'Herbert, Frank',
+      pubdate: '2005-11-14 23:00:00+00:00'
+    }]);
+    expect(leerLibrosCalibre(dir)[0].anio).toBe(2005);
+  });
+
+  it('trata el centinela 0101 de Calibre como año desconocido', () => {
+    // Calibre escribe '0101-01-01' cuando la fecha no se conoce. Son 272 de
+    // los 2056 libros de esta biblioteca: sin esto, el índice de años
+    // tendría un año 101 con 272 libros adentro.
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Sin fecha', author: 'Autor, Un', pubdate: '0101-01-01 00:00:00+00:00' },
+      { id: 2, title: 'Sin fecha tampoco', author: 'Autor, Otro', pubdate: '0100-01-01 00:00:00+00:00' }
+    ]);
+    const libros = leerLibrosCalibre(dir);
+    expect(libros[0].anio).toBeNull();
+    expect(libros[1].anio).toBeNull();
+  });
+
+  it('corrige el desfase de zona horaria del 31 de diciembre', () => {
+    // Calibre guarda la medianoche LOCAL convertida a UTC. Un libro de 2006
+    // cuya fecha solo se conoce por el año queda escrito como
+    // '2005-12-31 23:00:00+00:00'. Son 324 libros de esta biblioteca: sin
+    // corregirlo, todos caen un año antes del que muestra Calibre.
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Uno', author: 'A, A', pubdate: '2005-12-31 23:00:00+00:00' },
+      { id: 2, title: 'Dos', author: 'B, B', pubdate: '2005-12-31 16:00:00+00:00' }
+    ]);
+    const libros = leerLibrosCalibre(dir);
+    expect(libros[0].anio).toBe(2006);
+    expect(libros[1].anio).toBe(2006);
+  });
+
+  it('no toca el año de una fecha que no roza el cambio de año', () => {
+    // La corrección solo puede mover fechas dentro de las 12 horas previas al
+    // 1 de enero. Cualquier otra queda como está, incluido un 31 de diciembre
+    // temprano y un 1 de enero a medianoche UTC.
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Uno', author: 'A, A', pubdate: '2010-01-01 00:00:00+00:00' },
+      { id: 2, title: 'Dos', author: 'B, B', pubdate: '2010-12-31 09:00:00+00:00' },
+      { id: 3, title: 'Tres', author: 'C, C', pubdate: '2010-06-15 12:00:00+00:00' }
+    ]);
+    expect(leerLibrosCalibre(dir).map((l) => l.anio)).toEqual([2010, 2010, 2010]);
+  });
+
+  it('deja el año en null si pubdate falta o es ilegible', () => {
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Sin nada', author: 'A, A' },
+      { id: 2, title: 'Basura', author: 'B, B', pubdate: 'no es una fecha' }
+    ]);
+    expect(leerLibrosCalibre(dir).map((l) => l.anio)).toEqual([null, null]);
+  });
 });
 
 describe('sincronizarCalibre', () => {

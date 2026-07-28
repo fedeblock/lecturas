@@ -152,11 +152,9 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
   // guarda de más arriba ya impide tocar las ediciones que reciben varios
   // libros de Calibre, así que dos portadas no pueden turnarse.
   if (aporta(libro.portadaRuta, e.portadaRuta)) cambios.portadaRuta = libro.portadaRuta ?? null;
-  // `anio` se compara como todos los demás, pero hoy `leerLibrosCalibre` no
-  // lo lee: Calibre guarda `books.pubdate` y 272 de los 2056 libros de esta
-  // biblioteca traen el marcador de "sin fecha" (año 0101), así que leerlo
-  // sin filtrarlo metería años inventados en el catálogo. Mientras
-  // `LibroCalibre` no traiga `anio`, esta línea no dispara nunca.
+  // `anio` sale de `books.pubdate`, que `leerLibrosCalibre` normaliza: el
+  // centinela '0101-01-01' de Calibre (272 de los 2056 libros) llega como
+  // null, y el desfase de UTC del 31 de diciembre ya viene corregido.
   if (aporta(libro.anio, e.anio)) cambios.anio = libro.anio ?? null;
   if (aporta(libro.sinopsis, e.sinopsis)) cambios.sinopsis = libro.sinopsis ?? null;
 

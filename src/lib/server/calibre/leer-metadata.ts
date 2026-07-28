@@ -50,6 +50,7 @@ const CONSULTA = `
   select
     b.id                                             as id,
     b.title                                          as titulo,
+    b.pubdate                                        as pubdate,
     (select group_concat(nombre, '|') from (
        select distinct a2.name as nombre
        from books_authors_link ba2
@@ -158,6 +159,41 @@ export function aTextoPlano(html: string): string {
     .trim();
 }
 
+// Calibre escribe '0101-01-01' cuando la fecha de publicación no se conoce.
+// Son 272 de los 2056 libros de esta biblioteca. '0100' aparece por la misma
+// razón en bibliotecas viejas.
+const ANIOS_CENTINELA = new Set([100, 101]);
+
+/**
+ * El año de publicación a partir del `pubdate` de Calibre.
+ *
+ * Dos correcciones, y las dos son necesarias contra la biblioteca real:
+ *
+ * 1. El centinela de fecha desconocida se convierte en null. Sin esto, el
+ *    índice de años tendría un año 101 con 272 libros adentro.
+ *
+ * 2. El sello está en UTC, pero Calibre guarda la medianoche LOCAL. Un libro
+ *    de 2006 cuya fecha solo se conoce por el año queda escrito como
+ *    '2005-12-31 23:00:00+00:00'. Son 324 libros —297 a las 23 y 27 a las
+ *    16—, así que tomar el año crudo los pondría a todos un año antes del que
+ *    muestra Calibre. La corrección solo se aplica al 31 de diciembre de la
+ *    tarde en adelante: es decir, únicamente dentro de las 12 horas previas
+ *    al cambio de año, así que no puede alterar ninguna otra fecha.
+ */
+function anioDePubdate(pubdate: unknown): number | null {
+  if (typeof pubdate !== 'string') return null;
+  const m = /^(-?\d{1,6})-(\d{2})-(\d{2})[ T](\d{2})/.exec(pubdate.trim());
+  if (!m) return null;
+
+  const anio = Number(m[1]);
+  const mes = Number(m[2]);
+  const dia = Number(m[3]);
+  const hora = Number(m[4]);
+
+  if (!Number.isInteger(anio) || ANIOS_CENTINELA.has(anio)) return null;
+  return mes === 12 && dia === 31 && hora >= 12 ? anio + 1 : anio;
+}
+
 /**
  * Lee la biblioteca de Calibre. Copia metadata.db a un temporal antes de
  * abrirla: Calibre-Web escribe sobre ese fichero, y leerlo en caliente puede
@@ -192,6 +228,7 @@ export function leerLibrosCalibre(rutaLibreria: string): LibroCalibre[] {
       idioma: String(f.idioma ?? 'spa'),
       isbn: f.isbn ? String(f.isbn) : null,
       editorial: f.editorial ? String(f.editorial) : null,
+      anio: anioDePubdate(f.pubdate),
       // `|| null`, no la cadena vacía: una sinopsis que era solo etiquetas
       // (`<p></p>`) tiene que quedar indistinguible de "Calibre no trae
       // sinopsis", o el sync la vería distinta de la guardada en cada
