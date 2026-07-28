@@ -255,22 +255,6 @@
     {/if}
 
     <h3>Notas</h3>
-    <form method="POST" action="?/nota" use:enhance>
-      <input type="hidden" name="edicionId" value={e.id} />
-      <div class="campo">
-        <label for="texto-nota-{e.id}">Nueva nota</label>
-        <textarea id="texto-nota-{e.id}" name="texto" required></textarea>
-      </div>
-      <div class="campo">
-        <label for="visibilidad-{e.id}">Quién la ve</label>
-        <select id="visibilidad-{e.id}" name="visibilidad">
-          <option value="privada">Solo yo</option>
-          <option value="familia">Toda la familia</option>
-        </select>
-      </div>
-      <button type="submit">Guardar nota</button>
-    </form>
-
     {#if data.notas[e.id]?.length}
       <ul class="lista-simple">
         {#each data.notas[e.id] ?? [] as n (n.id)}
@@ -286,6 +270,29 @@
     {:else}
       <p class="vacio">Todavía no hay notas.</p>
     {/if}
+
+    <!-- Las notas que ya existen van arriba porque leerlas es lo frecuente;
+         escribir una es lo ocasional. El formulario va colapsado: abierto,
+         el textarea se comía media pantalla de teléfono. `<details>` es el
+         único patrón de revelación del sistema y no lleva JavaScript. -->
+    <details>
+      <summary>Escribir una nota</summary>
+      <form method="POST" action="?/nota" use:enhance>
+        <input type="hidden" name="edicionId" value={e.id} />
+        <div class="campo">
+          <label for="texto-nota-{e.id}">Nueva nota</label>
+          <textarea id="texto-nota-{e.id}" name="texto" required></textarea>
+        </div>
+        <div class="campo">
+          <label for="visibilidad-{e.id}">Quién la ve</label>
+          <select id="visibilidad-{e.id}" name="visibilidad">
+            <option value="privada">Solo yo</option>
+            <option value="familia">Toda la familia</option>
+          </select>
+        </div>
+        <button type="submit">Guardar nota</button>
+      </form>
+    </details>
   </section>
 {/each}
 
