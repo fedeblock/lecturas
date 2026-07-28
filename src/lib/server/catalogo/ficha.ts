@@ -71,8 +71,12 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
           propietarioId: ejemplar.propietarioId,
           ubicacionNombre: ubicacion.nombre,
           formatos: ejemplar.formatos,
-          // aTexto y el nombre del usuario son mutuamente excluyentes (ver el
-          // CHECK de la tabla prestamo), así que coalescer es seguro.
+          // prestamo_destinatario_ck exige a_usuario_id IS NOT NULL OR
+          // a_texto IS NOT NULL — un "o" inclusivo, no una exclusión: un
+          // préstamo puede legítimamente tener las dos columnas cargadas, y
+          // ni el CHECK ni prestar() lo impiden. Cuando pasa eso, el mapeo
+          // de abajo (prestadoAUsuario ?? ej.prestadoA) hace ganar el
+          // nombre del miembro por sobre el texto libre.
           prestadoA: prestamo.aTexto,
           prestadoAUsuario: usuario.nombre
         })

@@ -21,11 +21,12 @@ test('rechaza credenciales incorrectas sin revelar si el email existe', async ({
   await expect(page.getByText('Email o contraseña incorrectos.')).toBeVisible();
 });
 
-// Esta prueba crea Rayuela por /obra/nueva; las pruebas de búsqueda y de
-// notas, más abajo, dan por sentado que ya existe. Playwright corre los
-// tests de un mismo archivo en serie en un solo worker por diseño (ver
-// nota en el reporte de la tarea), así que este orden funciona — pero un
-// --shard o un fullyParallel:true futuro lo rompería en silencio.
+// Esta prueba crea Rayuela por /obra/nueva; la prueba de notas, más abajo,
+// da por sentado que ya existe (la de búsqueda por sinopsis NO depende de
+// esta: busca un libro distinto, sembrado en global-setup.ts). Playwright
+// corre los tests de un mismo archivo en serie en un solo worker por diseño
+// (ver nota en el reporte de la tarea), así que este orden funciona — pero
+// un --shard o un fullyParallel:true futuro lo rompería en silencio.
 test('alta manual, préstamo y devolución', async ({ page }) => {
   await entrar(page);
   await page.goto('/obra/nueva');
@@ -89,8 +90,19 @@ test('crear una lista colaborativa y añadirle un libro', async ({ page }) => {
   await expect(page.getByText('Colaborativa')).toBeVisible();
 });
 
-test('la búsqueda encuentra por sinopsis', async ({ page }) => {
+// Antes esta prueba buscaba "Rayuela" — el TÍTULO del libro creado en la
+// primera prueba. Eso la hacía un falso verde: pasaba igual si la búsqueda
+// por sinopsis estuviera completamente rota, porque el título por sí solo
+// ya explica el resultado. "Crónicas de un pueblo lejano" (sembrado en
+// global-setup.ts vía sembrarE2E, no por /obra/nueva, que no tiene campo de
+// sinopsis) no contiene "fantastico" en su título; solo su sinopsis dice
+// "fantásticos". Buscar "fantastico" (sin tilde) contra ese libro prueba
+// dos cosas a la vez, de punta a punta por HTTP real: que el resultado
+// viene de la sinopsis y no del título, y que la configuración
+// 'espanol_sin_acentos' (Task 13, migración 0009) realmente pliega acentos
+// también al consultar, no solo al indexar.
+test('la búsqueda encuentra por sinopsis, incluso sin la tilde', async ({ page }) => {
   await entrar(page);
-  await page.goto('/buscar?q=Rayuela');
-  await expect(page.getByRole('link', { name: /Rayuela/ })).toBeVisible();
+  await page.goto('/buscar?q=fantastico');
+  await expect(page.getByRole('link', { name: /Crónicas de un pueblo lejano/ })).toBeVisible();
 });
