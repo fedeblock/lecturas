@@ -6,6 +6,7 @@ import {
   inicialesDeTitulo, inicialesDeAutor, autoresPorInicial, etiquetasPorFrecuencia,
   aniosPorDecada, idiomasPorFrecuencia, edicionesPor, contarEdicionesPor, acotar
 } from '../../src/lib/server/explorar/consultas';
+import { FACETAS, faceta } from '../../src/lib/server/explorar/facetas';
 import { limpiarTablas } from '../ayudas/db';
 
 async function sembrar(libro: LibroEntrante) {
@@ -189,5 +190,60 @@ describe('resultados de Explorar', () => {
     expect(await edicionesPor('etiqueta', '999999')).toEqual([]);
     expect(await edicionesPor('anio', 'no-es-un-año')).toEqual([]);
     expect(await edicionesPor('editorial', "'; drop table edicion; --")).toEqual([]);
+  });
+});
+
+describe('registro de facetas', () => {
+  beforeEach(limpiarTablas);
+
+  it('expone las seis facetas', () => {
+    expect(FACETAS.map((f) => f.clave))
+      .toEqual(['titulo', 'autor', 'etiqueta', 'editorial', 'anio', 'idioma']);
+  });
+
+  it('resuelve una clave conocida y rechaza una desconocida', () => {
+    expect(faceta('autor')?.rotulo).toBe('Por autor');
+    expect(faceta('inventada')).toBeNull();
+    // Con un objeto indexado en vez de un find, esto devolvería el prototipo.
+    expect(faceta('__proto__')).toBeNull();
+    expect(faceta('constructor')).toBeNull();
+  });
+
+  it('cuenta el total de cada faceta para el hub', async () => {
+    await biblioteca();
+    expect(await faceta('autor')!.total()).toBe(5);
+    expect(await faceta('idioma')!.total()).toBe(2);
+    expect(await faceta('etiqueta')!.total()).toBe(3);
+    expect(await faceta('titulo')!.total()).toBe(5);
+    expect(await faceta('editorial')!.total()).toBe(2);
+    expect(await faceta('anio')!.total()).toBe(5);
+  });
+
+  it('nombreDe devuelve el nombre legible de un valor', async () => {
+    await biblioteca();
+    const [cortazar] = await autoresPorInicial('j');
+    expect(await faceta('autor')!.nombreDe(cortazar.valor)).toBe('Julio Cortázar');
+    expect(await faceta('anio')!.nombreDe('1967')).toBe('1967');
+    expect(await faceta('idioma')!.nombreDe('spa')).toBe('spa');
+    expect(await faceta('editorial')!.nombreDe('Sudamericana')).toBe('Sudamericana');
+  });
+
+  it('nombreDe devuelve null para un valor inexistente, para poder dar 404', async () => {
+    await biblioteca();
+    // Sin esto, /explorar/autor/99999 respondería con una lista vacía y un
+    // título en blanco en vez de decir que no existe.
+    expect(await faceta('autor')!.nombreDe('99999')).toBeNull();
+    expect(await faceta('autor')!.nombreDe('no-es-un-id')).toBeNull();
+    expect(await faceta('etiqueta')!.nombreDe('99999')).toBeNull();
+    expect(await faceta('editorial')!.nombreDe('No Existe Ediciones')).toBeNull();
+    expect(await faceta('anio')!.nombreDe('1234')).toBeNull();
+    expect(await faceta('idioma')!.nombreDe('zzz')).toBeNull();
+  });
+
+  it('el índice de una faceta por inicial necesita la inicial', async () => {
+    await biblioteca();
+    expect(await faceta('autor')!.indice({ inicial: 'j' })).toHaveLength(1);
+    // Sin inicial no hay nada que listar: la ruta siempre pasa una.
+    expect(await faceta('autor')!.indice({})).toEqual([]);
   });
 });

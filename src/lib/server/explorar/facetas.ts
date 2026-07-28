@@ -1,0 +1,165 @@
+import { sql, type SQL } from 'drizzle-orm';
+import { db } from '../db';
+import {
+  inicialesDeTitulo, inicialesDeAutor, inicialesDeEditorial,
+  autoresPorInicial, editorialesPorInicial, etiquetasPorFrecuencia,
+  aniosPorDecada, idiomasPorFrecuencia,
+  type EntradaIndice, type Pagina, type CampoFiltro
+} from './consultas';
+
+export type ClaveFaceta = 'titulo' | 'autor' | 'etiqueta' | 'editorial' | 'anio' | 'idioma';
+
+/**
+ * El contrato que cumplen las seis facetas. Las rutas hablan solo con esto:
+ * no saben qué es una etiqueta ni que la editorial es texto libre. Agregar
+ * «Serie» más adelante es una entrada más acá, no una ruta más.
+ */
+export type Faceta = {
+  clave: ClaveFaceta;
+  /** Cómo se lee en el hub: «Por autor». */
+  rotulo: string;
+  /** Cómo se lee como título de su índice: «Autor». */
+  rotuloCorto: string;
+  /** Si su índice se navega con la fila de letras A-Z. */
+  porInicial: boolean;
+  /** El campo con el que `edicionesPor` filtra. */
+  campo: CampoFiltro;
+  total(): Promise<number>;
+  iniciales(): Promise<EntradaIndice[]>;
+  indice(o?: { inicial?: string } & Pagina): Promise<EntradaIndice[]>;
+  /** El nombre legible de un valor, o null si no existe: eso es un 404. */
+  nombreDe(valor: string): Promise<string | null>;
+};
+
+async function unaCifra(consulta: SQL): Promise<number> {
+  const filas = await db.execute(consulta);
+  return Number(filas[0]?.n ?? 0);
+}
+
+/** El id existe y tiene la forma de un serial de Postgres (empiezan en 1). */
+function idValido(valor: string): number | null {
+  const n = Number(valor);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+const SIN_ENTRADAS = async (): Promise<EntradaIndice[]> => [];
+
+export const FACETAS: Faceta[] = [
+  {
+    clave: 'titulo',
+    rotulo: 'Por título',
+    rotuloCorto: 'Título',
+    porInicial: true,
+    campo: 'inicialTitulo',
+    total: () => unaCifra(sql`select count(*) as n from edicion`),
+    iniciales: inicialesDeTitulo,
+    // La fila de letras ES el índice de títulos: no hay un nivel intermedio
+    // entre «la T» y los libros que empiezan con T.
+    indice: SIN_ENTRADAS,
+    nombreDe: async (valor) => {
+      const iniciales = await inicialesDeTitulo();
+      return iniciales.find((i) => i.valor === valor)?.etiqueta ?? null;
+    }
+  },
+  {
+    clave: 'autor',
+    rotulo: 'Por autor',
+    rotuloCorto: 'Autor',
+    porInicial: true,
+    campo: 'autor',
+    total: () => unaCifra(sql`
+      select count(distinct a.id) as n from autor a join obra_autor oa on oa.autor_id = a.id
+    `),
+    iniciales: inicialesDeAutor,
+    indice: (o = {}) => (o.inicial ? autoresPorInicial(o.inicial, o) : Promise.resolve([])),
+    nombreDe: async (valor) => {
+      const id = idValido(valor);
+      if (id === null) return null;
+      const filas = await db.execute(sql`select nombre from autor where id = ${id} limit 1`);
+      return filas[0] ? String(filas[0].nombre) : null;
+    }
+  },
+  {
+    clave: 'etiqueta',
+    rotulo: 'Por etiqueta',
+    rotuloCorto: 'Etiqueta',
+    porInicial: false,
+    campo: 'etiqueta',
+    total: () => unaCifra(sql`
+      select count(distinct t.id) as n from tag t join edicion_tag et on et.tag_id = t.id
+    `),
+    iniciales: SIN_ENTRADAS,
+    indice: (o = {}) => etiquetasPorFrecuencia(o),
+    nombreDe: async (valor) => {
+      const id = idValido(valor);
+      if (id === null) return null;
+      const filas = await db.execute(sql`select nombre from tag where id = ${id} limit 1`);
+      return filas[0] ? String(filas[0].nombre) : null;
+    }
+  },
+  {
+    clave: 'editorial',
+    rotulo: 'Por editorial',
+    rotuloCorto: 'Editorial',
+    porInicial: true,
+    campo: 'editorial',
+    total: () => unaCifra(sql`
+      select count(distinct editorial) as n from edicion where editorial is not null and editorial <> ''
+    `),
+    iniciales: inicialesDeEditorial,
+    indice: (o = {}) => (o.inicial ? editorialesPorInicial(o.inicial, o) : Promise.resolve([])),
+    // La editorial es texto libre, sin tabla: el valor de la URL ES el nombre.
+    // Se confirma que exista alguna edición con ese nombre exacto, para que
+    // una editorial inventada dé 404 y no una lista vacía.
+    nombreDe: async (valor) => {
+      const filas = await db.execute(sql`
+        select editorial from edicion where editorial = ${valor} limit 1
+      `);
+      return filas[0] ? String(filas[0].editorial) : null;
+    }
+  },
+  {
+    clave: 'anio',
+    rotulo: 'Por año',
+    rotuloCorto: 'Año',
+    porInicial: false,
+    campo: 'anio',
+    total: () => unaCifra(sql`select count(distinct anio) as n from edicion where anio is not null`),
+    iniciales: SIN_ENTRADAS,
+    indice: () => aniosPorDecada(),
+    nombreDe: async (valor) => {
+      const anio = Number(valor);
+      if (!Number.isInteger(anio)) return null;
+      const filas = await db.execute(sql`
+        select anio from edicion where anio = ${anio} limit 1
+      `);
+      return filas[0] ? String(filas[0].anio) : null;
+    }
+  },
+  {
+    clave: 'idioma',
+    rotulo: 'Por idioma',
+    rotuloCorto: 'Idioma',
+    porInicial: false,
+    campo: 'idioma',
+    total: () => unaCifra(sql`select count(distinct idioma) as n from edicion`),
+    iniciales: SIN_ENTRADAS,
+    indice: () => idiomasPorFrecuencia(),
+    nombreDe: async (valor) => {
+      const filas = await db.execute(sql`
+        select idioma from edicion where idioma = ${valor} limit 1
+      `);
+      return filas[0] ? String(filas[0].idioma) : null;
+    }
+  }
+];
+
+/**
+ * La faceta de una clave de URL, o null.
+ *
+ * Es un `find` sobre el array y no un objeto indexado a propósito: con un
+ * objeto, `faceta('__proto__')` devolvería el prototipo en vez de null.
+ */
+export function faceta(clave: string): Faceta | null {
+  return FACETAS.find((f) => f.clave === clave) ?? null;
+}
