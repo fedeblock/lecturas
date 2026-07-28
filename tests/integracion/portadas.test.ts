@@ -27,21 +27,21 @@ describe('miniaturaPortada', () => {
   it('genera un webp del ancho pedido', async () => {
     const rutaLibreria = await libreriaConPortada();
     const ruta = await miniaturaPortada({
-      rutaLibreria, portadaRuta: RELATIVA, ancho: 150, cacheDir: cache()
+      rutaLibreria, portadaRuta: RELATIVA, ancho: 96, cacheDir: cache()
     });
 
     expect(ruta).not.toBeNull();
     const meta = await sharp(readFileSync(ruta!)).metadata();
     expect(meta.format).toBe('webp');
-    expect(meta.width).toBe(150);
+    expect(meta.width).toBe(96);
     // El original es 600x900; la miniatura conserva la proporción.
-    expect(meta.height).toBe(225);
+    expect(meta.height).toBe(144);
   });
 
   it('reutiliza el fichero cacheado en vez de regenerarlo', async () => {
     const rutaLibreria = await libreriaConPortada();
     const cacheDir = cache();
-    const opciones = { rutaLibreria, portadaRuta: RELATIVA, ancho: 150, cacheDir };
+    const opciones = { rutaLibreria, portadaRuta: RELATIVA, ancho: 96, cacheDir };
 
     const primera = await miniaturaPortada(opciones);
     const mtime = statSync(primera!).mtimeMs;
@@ -56,7 +56,7 @@ describe('miniaturaPortada', () => {
   it('regenera cuando la portada de Calibre cambia', async () => {
     const rutaLibreria = await libreriaConPortada();
     const cacheDir = cache();
-    const opciones = { rutaLibreria, portadaRuta: RELATIVA, ancho: 150, cacheDir };
+    const opciones = { rutaLibreria, portadaRuta: RELATIVA, ancho: 96, cacheDir };
 
     const primera = await miniaturaPortada(opciones);
 
@@ -67,32 +67,32 @@ describe('miniaturaPortada', () => {
 
     const segunda = await miniaturaPortada(opciones);
     expect(segunda).not.toBe(primera);
-    expect((await sharp(readFileSync(segunda!)).metadata()).height).toBe(150);
+    expect((await sharp(readFileSync(segunda!)).metadata()).height).toBe(96);
   });
 
   // Sin lista blanca, cualquiera puede pedir 10 000 anchos distintos y llenar
   // el volumen de caché.
   it('rechaza un ancho que no está en la lista blanca', async () => {
     const rutaLibreria = await libreriaConPortada();
-    for (const ancho of [1, 151, 4000, -150, 0]) {
+    for (const ancho of [1, 150, 151, 4000, -96, 0]) {
       expect(await miniaturaPortada({
         rutaLibreria, portadaRuta: RELATIVA, ancho, cacheDir: cache()
       })).toBeNull();
     }
-    expect(ANCHOS).toContain(150);
+    expect(ANCHOS).toContain(96);
   });
 
   it('devuelve null cuando la portada no existe', async () => {
     const rutaLibreria = await libreriaConPortada();
     expect(await miniaturaPortada({
-      rutaLibreria, portadaRuta: 'Nadie/Nada (9)/cover.jpg', ancho: 150, cacheDir: cache()
+      rutaLibreria, portadaRuta: 'Nadie/Nada (9)/cover.jpg', ancho: 96, cacheDir: cache()
     })).toBeNull();
   });
 
   it('rechaza intentos de escapar del directorio de la biblioteca', async () => {
     const rutaLibreria = await libreriaConPortada();
     expect(await miniaturaPortada({
-      rutaLibreria, portadaRuta: '../../../etc/passwd', ancho: 150, cacheDir: cache()
+      rutaLibreria, portadaRuta: '../../../etc/passwd', ancho: 96, cacheDir: cache()
     })).toBeNull();
   });
 
@@ -108,7 +108,7 @@ describe('miniaturaPortada', () => {
     symlinkSync(fuera, join(rutaLibreria, RELATIVA));
 
     expect(await miniaturaPortada({
-      rutaLibreria, portadaRuta: RELATIVA, ancho: 150, cacheDir: cache()
+      rutaLibreria, portadaRuta: RELATIVA, ancho: 96, cacheDir: cache()
     })).toBeNull();
   });
 });

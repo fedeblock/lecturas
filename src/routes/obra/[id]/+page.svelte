@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import Lomo from '$lib/componentes/Lomo.svelte';
   import { formatearTamano } from '$lib/tamano';
   import type { PageProps } from './$types';
 
@@ -9,6 +10,11 @@
   // es cuánto ocupa, así que se dice, en vez de callarlo o inventar un 0 B.
   const etiquetaTamano = (bytes: number | null) =>
     formatearTamano(bytes) ?? 'tamaño desconocido';
+
+  // Ver la nota de /buscar: si el fichero desapareció de Calibre desde el
+  // último sync, el navegador dibujaría su icono de imagen rota. Caemos al
+  // lomo, como si nunca hubiera habido portada.
+  let sinPortada = $state<number[]>([]);
 
   const ESTADOS: { valor: string; etiqueta: string }[] = [
     { valor: 'pendiente', etiqueta: 'Pendiente' },
@@ -27,21 +33,28 @@
 
 {#each data.ficha.ediciones as e (e.id)}
   <section class="tarjeta" style="margin-bottom:1rem">
-    {#if e.tienePortada}
-      <!-- 400px, no 150: acá la portada se mira, no se ojea. -->
-      <img
-        class="portada-ficha"
-        src="/portada/{e.id}/400"
-        alt="Portada de {e.titulo}"
-        width="120"
-        height="180"
-        decoding="async"
-      />
-    {/if}
-    <h2>{e.titulo}</h2>
-    <p class="subtitulo">
-      {e.idioma}{#if e.anio} · {e.anio}{/if}{#if e.editorial} · {e.editorial}{/if}
-    </p>
+    <div class="cabecera-edicion">
+      {#if e.tienePortada && !sinPortada.includes(e.id)}
+        <!-- Caja de ficha, 96×144: acá la portada se mira, no se ojea. -->
+        <img
+          class="portada portada-ficha"
+          src="/portada/{e.id}/288"
+          alt="Portada de {e.titulo}"
+          width="96"
+          height="144"
+          decoding="async"
+          onerror={() => (sinPortada = [...sinPortada, e.id])}
+        />
+      {:else}
+        <Lomo titulo={e.titulo} autor={data.ficha.autores.join(', ')} alto={144} />
+      {/if}
+      <div class="datos-edicion">
+        <h2>{e.titulo}</h2>
+        <p class="subtitulo">
+          {e.idioma}{#if e.anio} · {e.anio}{/if}{#if e.editorial} · {e.editorial}{/if}
+        </p>
+      </div>
+    </div>
     {#if e.sinopsis}<p class="sinopsis">{e.sinopsis}</p>{/if}
 
     <h3>Ejemplares</h3>
@@ -53,8 +66,16 @@
           <li>
             <div class="fila">
               <span>
-                <span class="chip">{ej.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
-                <span class="chip">{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
+                <!--
+                  El formato es un dato: sello neutro. La disponibilidad es la
+                  respuesta que se buscaba —alguien mira esto de pie frente al
+                  estante— y es lo único que se colorea. El color nunca va
+                  solo: al lado siempre está la palabra.
+                -->
+                <span class="sello">{ej.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
+                <span class="sello" class:prestado={ej.estado === 'prestado'}
+                  class:disponible={ej.estado !== 'prestado'}
+                >{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
                 {#if ej.estado === 'prestado' && ej.prestadoA}
                   <span class="subtitulo">Prestado a {ej.prestadoA}</span>
                 {/if}
@@ -258,3 +279,23 @@
     <button type="submit">Agregar</button>
   </form>
 {/if}
+
+<style>
+  /* La portada (o el lomo) y los datos de la edición van uno al lado del
+     otro. Antes la portada iba flotada, que rompía el flujo de la sinopsis
+     cuando el texto era más corto que la imagen. */
+  .cabecera-edicion {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    margin-bottom: 0.75rem;
+  }
+
+  .datos-edicion {
+    min-width: 0;
+  }
+
+  .datos-edicion :global(h2) {
+    margin-bottom: 0.25rem;
+  }
+</style>

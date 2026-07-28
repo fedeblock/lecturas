@@ -118,18 +118,24 @@
     opacity: 0.6;
   }
 
+  /* Las cifras son datos de catálogo: mono, con cifras tabulares para que las
+     columnas de números no bailen entre una fila y otra. */
   .cifras {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-    margin: 0.6rem 0;
+    gap: var(--espacio-2) var(--espacio-8);
+    margin: var(--espacio-5) 0;
     padding: 0;
     list-style: none;
-    font-size: 0.85rem;
-    color: var(--color-tinta-suave);
+    font-family: var(--fuente-catalogo);
+    font-size: var(--texto-sello);
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase;
+    letter-spacing: var(--letra-sello);
+    color: var(--texto-apagado);
   }
 
   .cifras strong {
-    color: var(--color-tinta);
+    color: var(--texto-cuerpo);
   }
 </style>

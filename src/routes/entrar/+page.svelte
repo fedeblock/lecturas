@@ -15,6 +15,8 @@
     <input id="password" name="password" type="password" required autocomplete="current-password" />
 
     {#if form?.error}<p class="error">{form.error}</p>{/if}
-    <button type="submit">Entrar</button>
+    <!-- `bloque` porque esta pantalla ES el formulario: es el único caso que
+         el sistema admite a ancho completo. -->
+    <button type="submit" class="bloque">Entrar</button>
   </form>
 </div>

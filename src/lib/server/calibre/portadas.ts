@@ -7,9 +7,19 @@ import { resolverDentroDeBiblioteca } from './archivos';
 /**
  * Anchos permitidos, en píxeles. Lista blanca y no un `?w=` libre: si no,
  * cualquiera puede pedir diez mil anchos distintos y llenar el volumen de
- * caché. 150 para las grillas de resultados, 400 para la ficha.
+ * caché.
+ *
+ * Salen de las tres cajas del sistema de diseño —44×66 en lista, 96×144 en
+ * ficha, 120×180 destacado— multiplicadas para pantallas de densidad doble y
+ * redondeadas hacia arriba:
+ *
+ *   96  = 44 × 2, con margen
+ *   288 = 96 × 3, y cubre también los 120 destacados a 2,4×
+ *
+ * Dos entradas y no tres porque las cajas de 96 y 120 están tan cerca que un
+ * tercer fichero por portada no compra nada.
  */
-export const ANCHOS = [150, 400] as const;
+export const ANCHOS = [96, 288] as const;
 export type AnchoMiniatura = (typeof ANCHOS)[number];
 
 export function esAnchoValido(n: number): n is AnchoMiniatura {

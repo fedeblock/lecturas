@@ -151,21 +151,73 @@ test('la ficha de un libro de un solo formato ofrece el enlace directo', async (
   await expect(page.getByRole('group').filter({ hasText: 'Descargar' })).toHaveCount(0);
 });
 
-// No comprueba que la imagen cargue: eso ataría la suite E2E a que el servidor esté
-// montado, del que hoy no depende nada. La generación de la miniatura ya está
-// cubierta en tests/integracion/portadas.test.ts; lo que falta comprobar es
-// que la grilla pida la portada solo cuando la hay.
+// La miniatura se sirve interceptada y no desde el servidor: atar la suite E2E a
+// que el volumen esté montado la haría fallar por motivos ajenos. La
+// generación real ya está cubierta en tests/integracion/portadas.test.ts.
+// Un PNG de 1×1, suficiente para que el navegador dispare `load` y no `error`.
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64'
+);
+
 test('la grilla pide portada solo para los resultados que la tienen', async ({ page }) => {
   await entrar(page);
+  await page.route('**/portada/**', (ruta) =>
+    ruta.fulfill({ body: PIXEL, contentType: 'image/png' })
+  );
+
   await page.goto('/buscar?q=Carpatos');
   const conPortada = page.locator('img.portada');
   await expect(conPortada).toHaveCount(1);
-  await expect(conPortada).toHaveAttribute('src', /^\/portada\/\d+\/150$/);
+  await expect(conPortada).toHaveAttribute('src', /^\/portada\/\d+\/96$/);
   await expect(conPortada).toHaveAttribute('loading', 'lazy');
 
+  // Sin portada va el lomo, con el título compuesto en vertical. El sistema
+  // de diseño lo exige en vez de un marcador genérico: el placeholder de
+  // Calibre es un libro rojo idéntico para todos y no dice nada. Antes acá
+  // había un emoji, que rompía además la regla de «cero emoji».
   await page.goto('/buscar?q=Rayuela digital');
   await expect(page.locator('img.portada')).toHaveCount(0);
-  await expect(page.locator('.sin-portada')).toHaveCount(1);
+  const lomo = page.locator('.lomo');
+  await expect(lomo).toHaveCount(1);
+  await expect(lomo).toContainText('Rayuela digital');
+});
+
+// `tienePortada` dice lo que sabía la base en el último sync. Si el fichero
+// desapareció de Calibre desde entonces, la ruta devuelve 404 y el navegador
+// dibujaría su icono de imagen rota — un icono, que es exactamente lo que este
+// sistema no tiene en ninguna parte.
+test('una portada que ya no está cae al lomo, no a una imagen rota', async ({ page }) => {
+  await entrar(page);
+  await page.route('**/portada/**', (ruta) => ruta.fulfill({ status: 404 }));
+
+  await page.goto('/buscar?q=Carpatos');
+  await expect(page.locator('img.portada')).toHaveCount(0);
+  await expect(page.locator('.lomo')).toContainText('castillo');
+});
+
+// Las dos reglas duras del sistema que son verificables sobre el DOM. No
+// cubren todo el sistema de diseño, pero sí la que ya se rompió una vez: el
+// marcador de portada era un emoji.
+test('ninguna pantalla usa emoji ni sombras', async ({ page }) => {
+  await entrar(page);
+
+  for (const ruta of ['/', '/buscar?q=Carpatos', '/listas', '/prestamos', '/admin']) {
+    await page.goto(ruta);
+
+    const texto = await page.locator('body').innerText();
+    // Rango de pictogramas y emoticonos. No incluye los cinco caracteres que
+    // el sistema sí permite (★ ← → «» · —), que viven fuera de estos bloques.
+    expect(texto, `emoji en ${ruta}`).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{1F900}-\u{1F9FF}]/u);
+
+    const conSombra = await page.evaluate(() =>
+      [...document.querySelectorAll('*')].filter((el) => {
+        const s = getComputedStyle(el);
+        return s.boxShadow !== 'none' || s.textShadow !== 'none';
+      }).length
+    );
+    expect(conSombra, `sombras en ${ruta}`).toBe(0);
+  }
 });
 
 test('un admin da de alta una cuenta y ve su actividad', async ({ page }) => {
