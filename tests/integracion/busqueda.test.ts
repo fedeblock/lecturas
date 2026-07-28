@@ -84,6 +84,28 @@ describe('buscarTexto', () => {
     expect(rayuela.tieneDigital).toBe(false);
   });
 
+  it('encuentra por el apellido del autor, aunque la consulta vaya sin tilde', async () => {
+    await biblioteca();
+
+    // Prueba dos cosas a la vez, y las dos son la razón de ser de la columna
+    // `edicion.autores_texto` (migración 0010):
+    //
+    // 1. Que los autores estén en el índice. Antes de esa migración el
+    //    tsvector solo cubría título, editorial y sinopsis: "Cortázar" no
+    //    aparece en ninguno de los tres para Rayuela, así que esta consulta
+    //    devolvía cero — la búsqueda más frecuente contra una biblioteca
+    //    personal no encontraba nada.
+    // 2. Que la configuración 'espanol_sin_acentos' siga plegando acentos de
+    //    punta a punta: el nombre se guarda como 'Julio Cortázar' y se busca
+    //    como 'cortazar', sin tilde y en minúsculas.
+    const r = await buscarTexto('cortazar');
+    expect(r).toHaveLength(1);
+    expect(r[0].titulo).toBe('Rayuela');
+
+    // El nombre completo también, para que no dependa de una sola palabra.
+    expect(await buscarTexto('Julio Cortazar')).toHaveLength(1);
+  });
+
   it('incluye los autores en el resultado', async () => {
     await biblioteca();
     const [r] = await buscarTexto('Rayuela');

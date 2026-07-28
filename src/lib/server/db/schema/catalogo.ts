@@ -63,6 +63,18 @@ export const edicion = pgTable('edicion', {
   fuenteMetadatos: text('fuente_metadatos').notNull().default('manual'),
   creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow(),
   actualizado: timestamp('actualizado', { withTimezone: true }).notNull().defaultNow(),
+  // Los autores de la obra, aplanados a texto, únicamente para que la columna
+  // generada de abajo los pueda indexar. Es un desnormalizado deliberado: los
+  // autores de verdad viven en `obra_autor`/`autor`, y un GENERATED ALWAYS AS
+  // no puede leer una tabla unida — solo columnas de su propia fila. Sin esta
+  // columna, buscar "Cortázar" no devolvía nada, que es la consulta más
+  // frecuente contra una biblioteca personal.
+  //
+  // La escriben los dos únicos caminos que crean ediciones: `crearEdicion` en
+  // catalogo/alta.ts y la rama "separar" de admin/revision.ts. Si algún día
+  // aparece un tercero, tiene que escribirla también, o ese libro entra al
+  // catálogo sin autores buscables.
+  autoresTexto: text('autores_texto'),
   // Índice de texto mantenido por Postgres, no por la aplicación: así no hay
   // forma de que una ruta olvide actualizarlo y deje libros invisibles.
   //
@@ -76,11 +88,12 @@ export const edicion = pgTable('edicion', {
   // `"edicion"."titulo"`, y Postgres rechaza referencias con tabla
   // calificada dentro de un GENERATED ALWAYS AS. La contrapartida es que
   // perdemos el enlace en tiempo de compilación con los nombres de columna:
-  // si alguna de estas tres columnas se renombra, hay que actualizar este
+  // si alguna de estas cuatro columnas se renombra, hay que actualizar este
   // texto a mano.
   busqueda: tsvector('busqueda').generatedAlwaysAs(
     (): SQL => sql`to_tsvector('espanol_sin_acentos',
       coalesce("titulo", '') || ' ' ||
+      coalesce("autores_texto", '') || ' ' ||
       coalesce("editorial", '') || ' ' ||
       coalesce("sinopsis", ''))`
   )

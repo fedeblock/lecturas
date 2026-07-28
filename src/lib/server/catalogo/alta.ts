@@ -21,6 +21,17 @@ async function aplicarTags(edicionId: number, nombres: string[]) {
   }
 }
 
+/**
+ * Los autores aplanados, tal cual se escriben en `edicion.autores_texto` para
+ * que la columna generada `busqueda` los indexe. Se guardan SIN normalizar —
+ * con sus tildes y mayúsculas — porque la configuración
+ * 'espanol_sin_acentos' ya pliega los acentos al indexar y al consultar.
+ */
+export function autoresTexto(autores: string[]): string | null {
+  const texto = autores.map((a) => a.trim()).filter(Boolean).join(', ');
+  return texto || null;
+}
+
 async function crearEdicion(e: LibroEntrante, obraId: number) {
   const [nueva] = await db.insert(edicion).values({
     obraId,
@@ -32,6 +43,10 @@ async function crearEdicion(e: LibroEntrante, obraId: number) {
     anio: e.anio ?? null,
     paginas: e.paginas ?? null,
     sinopsis: e.sinopsis ?? null,
+    // Se escribe acá, en la única función que crea ediciones desde este
+    // módulo, para que las dos ramas de `altaLibro` (obra existente y obra
+    // nueva) la cubran sin duplicar el cálculo.
+    autoresTexto: autoresTexto(e.autores),
     fuenteMetadatos: e.fuente
   }).returning();
   if (e.tags?.length) await aplicarTags(nueva.id, e.tags);

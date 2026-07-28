@@ -22,7 +22,12 @@ export const lista = pgTable('lista', {
 // traducción concreta le recomiendan.
 export const listaItem = pgTable('lista_item', {
   listaId: integer('lista_id').notNull().references(() => lista.id, { onDelete: 'cascade' }),
-  obraId: integer('obra_id').notNull().references(() => obra.id, { onDelete: 'cascade' }),
+  // `restrict`: un ítem de lista lleva el comentario que escribió una persona
+  // y vive en la lista curada de OTRO usuario. En cascada, borrar una obra
+  // vaciaba silenciosamente las listas ajenas, comentario incluido. La
+  // cascada de `lista_id` de arriba sí es correcta: borrar tu propia lista es
+  // querer borrar sus ítems.
+  obraId: integer('obra_id').notNull().references(() => obra.id, { onDelete: 'restrict' }),
   agregadoPor: integer('agregado_por').notNull().references(() => usuario.id),
   orden: integer('orden').notNull().default(0),
   comentario: text('comentario')

@@ -15,7 +15,17 @@ export const estadoEjemplar = pgEnum('estado_ejemplar', ['disponible', 'prestado
 // fallar en el motor, no producir datos incoherentes.
 export const ejemplar = pgTable('ejemplar', {
   id: serial('id').primaryKey(),
-  edicionId: integer('edicion_id').notNull().references(() => edicion.id, { onDelete: 'cascade' }),
+  // `restrict`, no `cascade`, por el mismo motivo que `lectura.edicion_id` y
+  // `prestamo.ejemplar_id`: un ejemplar guarda trabajo humano que la edición
+  // no tiene cómo reponer — su ubicación física ("Living, estante 3") y su
+  // `nota_ejemplar` ("este es el que tiene la dedicatoria"). En cascada,
+  // borrar una obra llegaba hasta acá y lo destruía en silencio.
+  //
+  // Nada en `src/` ni en `scripts/` borra una obra o una edición (verificado
+  // por grep), así que esto no rompe ningún camino existente: es una guarda
+  // contra un borrado manual o un código futuro. `revertirLote` sigue
+  // funcionando porque borra ejemplares, no ediciones.
+  edicionId: integer('edicion_id').notNull().references(() => edicion.id, { onDelete: 'restrict' }),
   propietarioId: integer('propietario_id').notNull().references(() => usuario.id),
   tipo: tipoEjemplar('tipo').notNull(),
   ubicacionId: integer('ubicacion_id').references(() => ubicacion.id),

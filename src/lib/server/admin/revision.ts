@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { revisionDuplicado, ejemplar, edicion, obra, obraAutor, autor } from '../db/schema';
 import { normalizarTitulo, normalizarAutor } from '../catalogo/normalizar';
+import { autoresTexto } from '../catalogo/alta';
 import type { LibroEntrante } from '../catalogo/resolver';
 
 export async function revisionesPendientes() {
@@ -80,6 +81,10 @@ export async function resolverRevision(id: number, decision: Decision, propietar
         editorial: libro.editorial ?? null,
         anio: libro.anio ?? null,
         sinopsis: libro.sinopsis ?? null,
+        // El otro camino que crea ediciones, además de `crearEdicion` en
+        // catalogo/alta.ts: sin esto, un libro separado a mano quedaría sin
+        // autores buscables.
+        autoresTexto: autoresTexto(libro.autores),
         fuenteMetadatos: `${libro.fuente}+revision`
       }).returning();
 
