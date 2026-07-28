@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms';
   import Lomo from '$lib/componentes/Lomo.svelte';
   import { formatearTamano } from '$lib/tamano';
+  import { nombreDeIdioma } from '$lib/idiomas';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -27,7 +28,13 @@
 <svelte:head><title>{data.ficha.titulo} · Lecturas</title></svelte:head>
 
 <h1>{data.ficha.titulo}</h1>
-<p class="subtitulo">{data.ficha.autores.map((a) => a.nombre).join(', ') || 'Autor desconocido'}</p>
+<p class="subtitulo">
+  {#each data.ficha.autores as a, i (a.id)}
+    <a href="/explorar/autor/{a.id}">{a.nombre}</a>{#if i < data.ficha.autores.length - 1}, {/if}
+  {:else}
+    Autor desconocido
+  {/each}
+</p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
@@ -50,12 +57,27 @@
       {/if}
       <div class="datos-edicion">
         <h2>{e.titulo}</h2>
+        <!-- Cada metadato entra a su lista de Explorar. El «·» es uno de los
+             cinco caracteres Unicode que el sistema admite (§7). -->
         <p class="subtitulo">
-          {e.idioma}{#if e.anio} · {e.anio}{/if}{#if e.editorial} · {e.editorial}{/if}
+          <a href="/explorar/idioma/{e.idioma}">{nombreDeIdioma(e.idioma)}</a>{#if e.anio} ·
+            <a href="/explorar/anio/{e.anio}">{e.anio}</a>{/if}{#if e.editorial} ·
+            <a href="/explorar/editorial/{encodeURIComponent(e.editorial)}">{e.editorial}</a>{/if}
         </p>
       </div>
     </div>
     {#if e.sinopsis}<p class="sinopsis">{e.sinopsis}</p>{/if}
+
+    {#if e.etiquetas.length > 0}
+      <!-- Las etiquetas vienen crudas de Calibre: no hay entidad «género»
+           todavía, así que acá conviven «Novela» con «Verificados» y con
+           `prose_contemporary`. La curaduría es trabajo aparte. -->
+      <p class="etiquetas">
+        {#each e.etiquetas as t (t.id)}
+          <a class="sello" href="/explorar/etiqueta/{t.id}">{t.nombre}</a>
+        {/each}
+      </p>
+    {/if}
 
     <h3>Ejemplares</h3>
     {#if e.ejemplares.length === 0}

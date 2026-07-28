@@ -546,6 +546,24 @@ a.tarjeta:hover {
   color: var(--estado-prestado);
 }
 
+/* Un sello que además es un enlace, para las etiquetas de la ficha. Mantiene
+   el rectángulo y las versalitas mono; lo único que cambia al pasar por
+   encima es el color, porque el sello no tiene fondo propio que hundir. */
+a.sello {
+  text-decoration: none;
+  transition: var(--transicion-props);
+}
+
+a.sello:hover {
+  color: var(--texto-enlace);
+}
+
+/* Los sellos ya traen su propio margen derecho e inferior, así que la fila
+   solo tiene que dejarlos envolver: son inline-block. */
+.etiquetas {
+  margin-bottom: 0.75rem;
+}
+
 .error,
 .exito {
   padding: 0.7rem 0.8rem;
