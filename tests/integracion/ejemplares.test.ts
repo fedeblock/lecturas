@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { hogar, usuario, ubicacion, obra, edicion, ejemplar, prestamo } from '../../src/lib/server/db/schema';
-import { moverEjemplar, asignarUbicacionEnBloque } from '../../src/lib/server/ejemplares/ubicaciones';
+import {
+  moverEjemplar, asignarUbicacionEnBloque, crearUbicacion, renombrarUbicacion, ubicacionesConConteo
+} from '../../src/lib/server/ejemplares/ubicaciones';
 import { prestar, devolver, prestamosAbiertos } from '../../src/lib/server/ejemplares/prestamos';
 import { limpiarTablas } from '../ayudas/db';
 
@@ -72,6 +74,72 @@ describe('ubicaciones', () => {
       edicionId: ed.id, propietarioId: fede.id, tipo: 'digital', calibreBookId: 1
     }).returning();
     await expect(moverEjemplar(fede, digital.id, altillo.id)).rejects.toThrow();
+  });
+});
+
+describe('alta y renombrado de ubicaciones', () => {
+  beforeEach(limpiarTablas);
+
+  it('crea una ubicación en el hogar de quien la crea', async () => {
+    const { fede } = await contexto();
+    const creada = await crearUbicacion(fede, '  Cocina,   estante 1 ');
+    // El nombre se normaliza: sin espacios al borde ni repetidos adentro.
+    expect(creada.nombre).toBe('Cocina, estante 1');
+    expect(creada.hogarId).toBe(fede.hogarId);
+  });
+
+  it('las nuevas van al final, no todas en orden 0', async () => {
+    const { fede } = await contexto();
+    // `contexto()` ya sembró Living y Altillo directamente en la base, ambas
+    // con el orden 0 por defecto: lo que se comprueba es que crearUbicacion
+    // asigne uno mayor, para que la lista siga el orden de creación.
+    const primera = await crearUbicacion(fede, 'Baño');
+    const segunda = await crearUbicacion(fede, 'Garaje');
+    expect(segunda.orden).toBeGreaterThan(primera.orden);
+  });
+
+  it('rechaza un nombre vacío o solo espacios', async () => {
+    const { fede } = await contexto();
+    await expect(crearUbicacion(fede, '   ')).rejects.toThrow('La ubicación necesita un nombre.');
+  });
+
+  it('rechaza dos ubicaciones con el mismo nombre en la misma casa', async () => {
+    const { fede } = await contexto();
+    await expect(crearUbicacion(fede, 'living')).rejects.toThrow(/Ya hay una ubicación/);
+  });
+
+  it('otro hogar sí puede repetir el nombre', async () => {
+    const { ana } = await contexto();
+    await expect(crearUbicacion(ana, 'Living')).resolves.toBeDefined();
+  });
+
+  it('renombrar conserva el id, y con él dónde está cada libro', async () => {
+    const { fede, living, ej } = await contexto();
+    const renombrada = await renombrarUbicacion(fede, living.id, 'Living, estante 3');
+    expect(renombrada.id).toBe(living.id);
+
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.ubicacionId).toBe(living.id);
+  });
+
+  it('no deja renombrar la ubicación de otro hogar', async () => {
+    const { ana, living } = await contexto();
+    await expect(renombrarUbicacion(ana, living.id, 'Mía ahora'))
+      .rejects.toThrow('No existe esa ubicación.');
+  });
+
+  it('renombrar a su propio nombre no choca consigo misma', async () => {
+    const { fede, living } = await contexto();
+    await expect(renombrarUbicacion(fede, living.id, 'Living')).resolves.toBeDefined();
+  });
+
+  it('lista con el conteo de ejemplares de cada una', async () => {
+    const { fede, living, altillo } = await contexto();
+    const filas = await ubicacionesConConteo(fede.hogarId);
+    expect(filas.find((f) => f.id === living.id)?.ejemplares).toBe(1);
+    // Sin ejemplares el LEFT JOIN da una fila igual, con el conteo en 0 —
+    // no debe desaparecer de la lista.
+    expect(filas.find((f) => f.id === altillo.id)?.ejemplares).toBe(0);
   });
 });
 

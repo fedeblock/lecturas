@@ -84,18 +84,29 @@
 
                 <details>
                   <summary>Mover</summary>
-                  <form method="POST" action="?/mover" use:enhance>
-                    <input type="hidden" name="ejemplarId" value={ej.id} />
-                    <div class="campo">
-                      <label for="ubicacion-{ej.id}">Nueva ubicación</label>
-                      <select id="ubicacion-{ej.id}" name="ubicacionId" required>
-                        {#each data.ubicaciones as ub (ub.id)}
-                          <option value={ub.id}>{ub.nombre}</option>
-                        {/each}
-                      </select>
-                    </div>
-                    <button type="submit" class="secundario">Mover</button>
-                  </form>
+                  {#if data.ubicaciones.length === 0}
+                    <!-- Sin ubicaciones el desplegable quedaba vacío pero
+                         `required`: el formulario no se podía enviar y no
+                         había ninguna pista de por qué. Mejor decir a dónde
+                         ir que ofrecer un control que no funciona. -->
+                    <p class="vacio">
+                      Todavía no hay ninguna ubicación en tu casa.
+                      <a href="/ubicaciones">Creá la primera en «Ubicaciones»</a> y volvé acá.
+                    </p>
+                  {:else}
+                    <form method="POST" action="?/mover" use:enhance>
+                      <input type="hidden" name="ejemplarId" value={ej.id} />
+                      <div class="campo">
+                        <label for="ubicacion-{ej.id}">Nueva ubicación</label>
+                        <select id="ubicacion-{ej.id}" name="ubicacionId" required>
+                          {#each data.ubicaciones as ub (ub.id)}
+                            <option value={ub.id}>{ub.nombre}</option>
+                          {/each}
+                        </select>
+                      </div>
+                      <button type="submit" class="secundario">Mover</button>
+                    </form>
+                  {/if}
                 </details>
               </div>
             {/if}

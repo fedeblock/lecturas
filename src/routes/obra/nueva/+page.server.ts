@@ -1,7 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { and, eq, asc } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { ubicacion, ejemplar } from '$lib/server/db/schema';
+import { ubicacionesDelHogar } from '$lib/server/ejemplares/ubicaciones';
 import { resolver, altaLibro, type LibroEntrante } from '$lib/server/catalogo/resolver';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -12,16 +13,9 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-export const load: PageServerLoad = async ({ locals }) => {
-  const u = locals.usuario!;
-  const ubicaciones = await db
-    .select({ id: ubicacion.id, nombre: ubicacion.nombre })
-    .from(ubicacion)
-    .where(eq(ubicacion.hogarId, u.hogarId))
-    .orderBy(asc(ubicacion.orden), asc(ubicacion.nombre));
-
-  return { ubicaciones };
-};
+export const load: PageServerLoad = async ({ locals }) => ({
+  ubicaciones: await ubicacionesDelHogar(locals.usuario!.hogarId)
+});
 
 export const actions: Actions = {
   default: async ({ request, locals }) => {

@@ -34,3 +34,5 @@ export const ubicacion = pgTable('ubicacion', {
   nombre: text('nombre').notNull(),
   orden: integer('orden').notNull().default(0)
 }, (t) => [index('ubicacion_hogar_idx').on(t.hogarId)]);
+
+export type Ubicacion = typeof ubicacion.$inferSelect;

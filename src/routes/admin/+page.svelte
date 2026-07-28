@@ -18,6 +18,11 @@
   <span class="subtitulo">Subir un CSV de Goodreads, StoryGraph o similar</span>
 </a>
 
+<a class="tarjeta" href="/ubicaciones" style="margin-top:0.6rem">
+  <strong>Ubicaciones</strong>
+  <span class="subtitulo">Los estantes y cajas donde viven los libros físicos</span>
+</a>
+
 <h2 style="margin-top:1.5rem">Ediciones sin ejemplares</h2>
 <p class="subtitulo">
   Quedan de un lote de importación revertido: la obra y la edición se conservan, pero ninguna

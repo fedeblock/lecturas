@@ -47,6 +47,14 @@
         <option value={u.id}>{u.nombre}</option>
       {/each}
     </select>
+    {#if data.ubicaciones.length === 0}
+      <!-- Este formulario SÍ se puede enviar sin ubicaciones (la opción «Sin
+           asignar» siempre está), así que acá alcanza con decir dónde se
+           crean; no hace falta ocultar el control. -->
+      <span class="subtitulo">
+        Todavía no hay ninguna. Se crean en <a href="/ubicaciones">Ubicaciones</a>.
+      </span>
+    {/if}
   </div>
 
   <button type="submit">Guardar</button>

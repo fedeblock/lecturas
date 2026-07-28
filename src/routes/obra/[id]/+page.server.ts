@@ -1,11 +1,11 @@
 import { error, fail } from '@sveltejs/kit';
 import { eq, asc } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { usuario, ubicacion, type EstadoLectura, type Visibilidad } from '$lib/server/db/schema';
+import { usuario, type EstadoLectura, type Visibilidad } from '$lib/server/db/schema';
 import { obtenerFicha } from '$lib/server/catalogo/ficha';
 import { lecturaAbierta, marcarEstado, actualizarProgreso } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
-import { moverEjemplar } from '$lib/server/ejemplares/ubicaciones';
+import { moverEjemplar, ubicacionesDelHogar } from '$lib/server/ejemplares/ubicaciones';
 import { prestar, devolver } from '$lib/server/ejemplares/prestamos';
 import { agregarALista, listasVisibles } from '$lib/server/social/listas';
 import type { Actions, PageServerLoad } from './$types';
@@ -57,11 +57,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     .where(eq(usuario.hogarId, u.hogarId))
     .orderBy(asc(usuario.nombre));
 
-  const ubicaciones = await db
-    .select({ id: ubicacion.id, nombre: ubicacion.nombre })
-    .from(ubicacion)
-    .where(eq(ubicacion.hogarId, u.hogarId))
-    .orderBy(asc(ubicacion.orden), asc(ubicacion.nombre));
+  const ubicaciones = await ubicacionesDelHogar(u.hogarId);
 
   // listasVisibles trae toda lista familiar visible, pero agregarALista solo
   // deja escribir al dueño o, en una colaborativa familiar, a cualquiera. Si
