@@ -46,11 +46,25 @@ const INICIAL = (columna: SQL) => sql`
   case when left(${columna}, 1) between 'a' and 'z' then left(${columna}, 1) else '#' end
 `;
 
+/**
+ * El orden de la fila de letras: A-Z y el cajón '#' al final.
+ *
+ * Sin esto, `order by 1` pone '#' primero —vale menos que 'a' en ASCII— y el
+ * índice de autores abría en un cajón con un solo nombre japonés en vez de en
+ * la A. Es además la convención de cualquier índice de biblioteca.
+ *
+ * Repite la expresión en vez de citar el alias `valor`: Postgres admite un
+ * alias de salida en ORDER BY solo como referencia suelta, nunca dentro de una
+ * expresión. El `1` final sí es la posición de la columna, que es legal.
+ */
+const ORDEN_INICIAL = (columna: SQL) =>
+  sql`case when ${INICIAL(columna)} = '#' then 1 else 0 end, 1`;
+
 export async function inicialesDeTitulo(): Promise<EntradaIndice[]> {
   const filas = await db.execute(sql`
     select ${INICIAL(sql`e.titulo_norm`)} as valor, count(*) as conteo
     from edicion e
-    group by 1 order by 1
+    group by 1 order by ${ORDEN_INICIAL(sql`e.titulo_norm`)}
   `);
   return filas.map((f) => ({
     valor: String(f.valor), etiqueta: String(f.valor).toUpperCase(), conteo: Number(f.conteo)
@@ -62,7 +76,7 @@ export async function inicialesDeAutor(): Promise<EntradaIndice[]> {
     select ${INICIAL(sql`a.nombre_norm`)} as valor, count(distinct a.id) as conteo
     from autor a
     join obra_autor oa on oa.autor_id = a.id
-    group by 1 order by 1
+    group by 1 order by ${ORDEN_INICIAL(sql`a.nombre_norm`)}
   `);
   return filas.map((f) => ({
     valor: String(f.valor), etiqueta: String(f.valor).toUpperCase(), conteo: Number(f.conteo)
@@ -75,7 +89,7 @@ export async function inicialesDeEditorial(): Promise<EntradaIndice[]> {
            count(distinct e.editorial) as conteo
     from edicion e
     where e.editorial is not null and e.editorial <> ''
-    group by 1 order by 1
+    group by 1 order by ${ORDEN_INICIAL(sql`lower(unaccent(e.editorial))`)}
   `);
   return filas.map((f) => ({
     valor: String(f.valor), etiqueta: String(f.valor).toUpperCase(), conteo: Number(f.conteo)

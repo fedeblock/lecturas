@@ -73,6 +73,17 @@ describe('índices de Explorar', () => {
     expect(porValor['#']).toBe(1);   // 1984
   });
 
+  it('pone el cajón «#» al final de la fila de letras, no al principio', async () => {
+    // '#' vale menos que 'a' en ASCII, así que un `order by` ingenuo lo pone
+    // primero — y como la ruta abre en la primera inicial con contenido, el
+    // índice de autores arrancaba en un cajón con un solo nombre japonés en
+    // vez de en la A.
+    await biblioteca();
+    const t = await inicialesDeTitulo();
+    expect(t[0].valor).toBe('c');
+    expect(t.at(-1)!.valor).toBe('#');
+  });
+
   it('archiva por la primera palabra significativa, no por el artículo', async () => {
     // `titulo_norm` sale de `normalizarTitulo`, que ya descarta el artículo
     // inicial en los cinco idiomas de la biblioteca (normalizar.ts:36). Como

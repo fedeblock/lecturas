@@ -721,7 +721,12 @@ a.sello:hover {
 .indice {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 0;
+  /* El canal entre columnas no es decorativo: sin él, la cifra de la columna
+     izquierda queda pegada al nombre de la derecha y «348 General» se lee como
+     una sola entrada. El canal vertical sigue en cero porque las filas ya se
+     separan con su propio filete. */
+  column-gap: 2rem;
+  row-gap: 0;
   list-style: none;
   margin: 0;
   padding: 0;
