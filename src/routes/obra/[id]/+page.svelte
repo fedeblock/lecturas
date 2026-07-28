@@ -27,7 +27,7 @@
 <svelte:head><title>{data.ficha.titulo} · Lecturas</title></svelte:head>
 
 <h1>{data.ficha.titulo}</h1>
-<p class="subtitulo">{data.ficha.autores.join(', ') || 'Autor desconocido'}</p>
+<p class="subtitulo">{data.ficha.autores.map((a) => a.nombre).join(', ') || 'Autor desconocido'}</p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
@@ -46,7 +46,7 @@
           onerror={() => (sinPortada = [...sinPortada, e.id])}
         />
       {:else}
-        <Lomo titulo={e.titulo} autor={data.ficha.autores.join(', ')} alto={144} />
+        <Lomo titulo={e.titulo} autor={data.ficha.autores.map((a) => a.nombre).join(', ')} alto={144} />
       {/if}
       <div class="datos-edicion">
         <h2>{e.titulo}</h2>

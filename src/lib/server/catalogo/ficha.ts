@@ -1,6 +1,8 @@
 import { eq, asc, and, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { obra, obraAutor, autor, edicion, ejemplar, ubicacion, prestamo, usuario } from '../db/schema';
+import {
+  obra, obraAutor, autor, edicion, ejemplar, ubicacion, prestamo, usuario, tag, edicionTag
+} from '../db/schema';
 import type { FormatoEjemplar } from '../calibre/leer-metadata';
 
 export type EjemplarFicha = {
@@ -17,6 +19,15 @@ export type EjemplarFicha = {
   prestadoA: string | null;
 };
 
+export type AutorFicha = { id: number; nombre: string };
+
+/**
+ * Una etiqueta de Calibre, cruda. No hay entidad «género» todavía: acá
+ * conviven «Novela» con «Verificados» y con `prose_contemporary`. La curaduría
+ * es trabajo aparte; ver el spec de Explorar.
+ */
+export type EtiquetaFicha = { id: number; nombre: string };
+
 export type EdicionFicha = {
   id: number;
   titulo: string;
@@ -30,6 +41,7 @@ export type EdicionFicha = {
    * cliente. La página solo necesita saber si emitir el `<img>` o no.
    */
   tienePortada: boolean;
+  etiquetas: EtiquetaFicha[];
   ejemplares: EjemplarFicha[];
 };
 
@@ -38,7 +50,10 @@ export type Ficha = {
   titulo: string;
   // Alfabético, no de autoría: tanto el lector de Calibre como la búsqueda
   // agregan autores ordenados, así que aquí tampoco hay "el" autor principal.
-  autores: string[];
+  //
+  // Con id, no solo el nombre: la ficha enlaza cada autor a su faceta de
+  // Explorar, y volver a buscarlo por texto sería ambiguo entre homónimos.
+  autores: AutorFicha[];
   ediciones: EdicionFicha[];
 };
 
@@ -48,7 +63,7 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
   if (!o) return null;
 
   const filasAutores = await db
-    .select({ nombre: autor.nombre })
+    .select({ id: autor.id, nombre: autor.nombre })
     .from(obraAutor)
     .innerJoin(autor, eq(autor.id, obraAutor.autorId))
     .where(eq(obraAutor.obraId, obraId))
@@ -95,12 +110,27 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
         .where(inArray(ejemplar.edicionId, edicionIds))
     : [];
 
+  // Una sola consulta para todas las ediciones de la obra, repartida en
+  // memoria: son dos o tres ediciones, no vale la pena una consulta por cada
+  // una. El orden alfabético lo fija el SQL, no la plantilla.
+  const etiquetas = edicionIds.length
+    ? await db
+        .select({ edicionId: edicionTag.edicionId, id: tag.id, nombre: tag.nombre })
+        .from(edicionTag)
+        .innerJoin(tag, eq(tag.id, edicionTag.tagId))
+        .where(inArray(edicionTag.edicionId, edicionIds))
+        .orderBy(asc(tag.nombre))
+    : [];
+
   return {
     obraId: o.id,
     titulo: o.tituloCanonico,
-    autores: filasAutores.map((f) => f.nombre),
+    autores: filasAutores,
     ediciones: ediciones.map((e) => ({
       ...e,
+      etiquetas: etiquetas
+        .filter((t) => t.edicionId === e.id)
+        .map(({ id, nombre }) => ({ id, nombre })),
       ejemplares: ejemplares
         .filter((ej) => ej.edicionId === e.id)
         .map(({ prestadoAUsuario, ...ej }) => ({ ...ej, prestadoA: prestadoAUsuario ?? ej.prestadoA }))
