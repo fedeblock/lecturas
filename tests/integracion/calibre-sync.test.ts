@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, edicion, ejemplar, revisionDuplicado } from '../../src/lib/server/db/schema';
+import {
+  hogar, usuario, edicion, ejemplar, revisionDuplicado, obra, obraAutor, autor
+} from '../../src/lib/server/db/schema';
 import { leerLibrosCalibre } from '../../src/lib/server/calibre/leer-metadata';
 import { sincronizarCalibre } from '../../src/lib/server/calibre/sync';
 import { crearLibreriaFixture } from '../ayudas/calibre-fixture';
@@ -131,6 +133,165 @@ describe('sincronizarCalibre', () => {
 
     const ejemplares = await db.select().from(ejemplar);
     expect(ejemplares).toHaveLength(2);
+  });
+
+  it('cada libro leído cae en exactamente un contador', async () => {
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', isbn: '1412175275' },
+      { id: 2, title: 'Otra cosa', author: 'Honoré de Balzac', isbn: '1412175275' },
+      { id: 3, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    const r = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: await propietario() });
+    expect(r.nuevos + r.actualizados + r.existentes + r.enRevision).toBe(r.leidos);
+  });
+
+  it('una segunda corrida detecta un título corregido en Calibre y lo actualiza', async () => {
+    const p = await propietario();
+    const antes = crearLibreriaFixture([{ id: 1, title: 'Dnue', author: 'Frank Herbert' }]);
+    await sincronizarCalibre({ rutaLibreria: antes, propietarioId: p });
+    const [original] = await db.select().from(edicion);
+
+    const despues = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    const r = await sincronizarCalibre({ rutaLibreria: despues, propietarioId: p });
+
+    expect(r).toMatchObject({ leidos: 1, nuevos: 0, actualizados: 1, existentes: 0 });
+
+    const [e] = await db.select().from(edicion);
+    expect(e.titulo).toBe('Dune');
+    // El normalizado se mueve con el título: si se quedara atrás, el
+    // resolvedor emparejaría por un título que ya no existe.
+    expect(e.tituloNorm).toBe('dune');
+    expect(e.actualizado.getTime()).toBeGreaterThan(original.actualizado.getTime());
+    // Ninguna edición nueva: se corrige la que ya estaba.
+    expect(await db.select().from(edicion)).toHaveLength(1);
+  });
+
+  it('completa una sinopsis que faltaba sin crear nada', async () => {
+    const p = await propietario();
+    const antes = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    await sincronizarCalibre({ rutaLibreria: antes, propietarioId: p });
+
+    const despues = crearLibreriaFixture([{
+      id: 1, title: 'Dune', author: 'Frank Herbert',
+      comments: '<p>Arrakis.</p>', publisher: 'Debolsillo'
+    }]);
+    const r = await sincronizarCalibre({ rutaLibreria: despues, propietarioId: p });
+
+    expect(r.actualizados).toBe(1);
+    const [e] = await db.select().from(edicion);
+    expect(e.sinopsis).toBe('Arrakis.');
+    expect(e.editorial).toBe('Debolsillo');
+  });
+
+  // La regla que define esta parte: completar y corregir, nunca borrar. Un
+  // ejemplar digital puede colgar de una edición que creó el importador CSV
+  // con datos más ricos, y una corrida de sync no puede vaciarla porque
+  // Calibre sea más pobre.
+  it('NO borra los campos que Calibre dejó de traer', async () => {
+    const p = await propietario();
+    const antes = crearLibreriaFixture([{
+      id: 1, title: 'Dune', author: 'Frank Herbert',
+      comments: 'Arrakis.', publisher: 'Debolsillo'
+    }]);
+    await sincronizarCalibre({ rutaLibreria: antes, propietarioId: p });
+    const [original] = await db.select().from(edicion);
+
+    const despues = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    const r = await sincronizarCalibre({ rutaLibreria: despues, propietarioId: p });
+
+    const [e] = await db.select().from(edicion);
+    expect(e.sinopsis).toBe('Arrakis.');
+    expect(e.editorial).toBe('Debolsillo');
+    // Nada cambió de verdad, así que no cuenta como actualizado ni toca
+    // la marca de tiempo.
+    expect(r).toMatchObject({ actualizados: 0, existentes: 1 });
+    expect(e.actualizado.getTime()).toBe(original.actualizado.getTime());
+  });
+
+  it('refleja un formato nuevo en el ejemplar', async () => {
+    const p = await propietario();
+    const antes = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', formats: ['EPUB'] }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: antes, propietarioId: p });
+
+    const despues = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', formats: ['EPUB', 'MOBI'] }
+    ]);
+    const r = await sincronizarCalibre({ rutaLibreria: despues, propietarioId: p });
+
+    expect(r.actualizados).toBe(1);
+    const [ej] = await db.select().from(ejemplar);
+    expect((ej.formatos ?? '').split(',').sort()).toEqual(['EPUB', 'MOBI']);
+  });
+
+  it('no cuenta como cambio que Calibre devuelva los formatos en otro orden', async () => {
+    const p = await propietario();
+    const antes = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', formats: ['EPUB', 'MOBI'] }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: antes, propietarioId: p });
+    const [original] = await db.select().from(ejemplar);
+
+    const despues = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', formats: ['MOBI', 'EPUB'] }
+    ]);
+    const r = await sincronizarCalibre({ rutaLibreria: despues, propietarioId: p });
+
+    expect(r).toMatchObject({ actualizados: 0, existentes: 1 });
+    // No se reescribe: el primer formato de la lista es el que ofrece el
+    // enlace de descarga de la ficha, y reordenarlo lo cambiaría sin motivo.
+    const [ej] = await db.select().from(ejemplar);
+    expect(ej.formatos).toBe(original.formatos);
+  });
+
+  it('actualiza autores_texto sin reestructurar la autoría de la obra', async () => {
+    const p = await propietario();
+    const antes = crearLibreriaFixture([{ id: 1, title: 'Rayuela', author: 'Julio Cortasar' }]);
+    await sincronizarCalibre({ rutaLibreria: antes, propietarioId: p });
+
+    const despues = crearLibreriaFixture([{ id: 1, title: 'Rayuela', author: 'Julio Cortázar' }]);
+    const r = await sincronizarCalibre({ rutaLibreria: despues, propietarioId: p });
+
+    expect(r.actualizados).toBe(1);
+    const [e] = await db.select().from(edicion);
+    expect(e.autoresTexto).toBe('Julio Cortázar');
+
+    // Deliberado: `obra_autor` no se toca y no se crean obras ni autores
+    // nuevos. Reasignar la autoría de una obra que puede estar compartida
+    // entre ediciones es una decisión de otro tamaño.
+    expect(await db.select().from(obraAutor)).toHaveLength(1);
+    expect(await db.select().from(obra)).toHaveLength(1);
+    expect(await db.select().from(autor)).toHaveLength(1);
+  });
+
+  // Medido contra la biblioteca real: 20 ediciones reciben dos o tres libros
+  // de Calibre (mismo ISBN y títulos que normalizan igual porque
+  // `normalizarTitulo` descarta el paréntesis final). Sin esta guarda se
+  // turnaban el título en cada corrida — 41 "actualizados" perpetuos.
+  it('no pisa los metadatos de una edición que comparten varios libros de Calibre', async () => {
+    const p = await propietario();
+    const antes = crearLibreriaFixture([
+      { id: 1, title: 'Antología (Volumen 1)', author: 'Varios Autores', isbn: '1412175275' },
+      { id: 2, title: 'Antología (Volumen 2)', author: 'Varios Autores', isbn: '1412175275' }
+    ]);
+    const primera = await sincronizarCalibre({ rutaLibreria: antes, propietarioId: p });
+    // Los dos libros caen en la misma edición: eso es lo que hace el paso 1
+    // del resolvedor, y esta prueba se apoya en ello.
+    expect(primera.nuevos).toBe(2);
+    expect(await db.select().from(edicion)).toHaveLength(1);
+    const [original] = await db.select().from(edicion);
+
+    const despues = crearLibreriaFixture([
+      { id: 1, title: 'Antología (Volumen 1) revisada', author: 'Varios Autores', isbn: '1412175275' },
+      { id: 2, title: 'Antología (Volumen 2)', author: 'Varios Autores', isbn: '1412175275' }
+    ]);
+    const r = await sincronizarCalibre({ rutaLibreria: despues, propietarioId: p });
+
+    expect(r).toMatchObject({ actualizados: 0, existentes: 2 });
+    const [e] = await db.select().from(edicion);
+    expect(e.titulo).toBe(original.titulo);
+    expect(e.actualizado.getTime()).toBe(original.actualizado.getTime());
   });
 
   it('se niega a sincronizar una biblioteca vacía', async () => {

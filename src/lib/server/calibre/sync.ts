@@ -15,19 +15,145 @@
  * Esta advertencia vive acá, junto al código que se apoya en ella, y no solo
  * en un comentario de una ruta suelta que nadie lee al escribir la siguiente.
  */
-import { eq } from 'drizzle-orm';
+import { and, count, eq, isNotNull } from 'drizzle-orm';
 import { db } from '../db';
-import { ejemplar } from '../db/schema';
+import { edicion, ejemplar, type Ejemplar } from '../db/schema';
+import { normalizarTitulo } from '../catalogo/normalizar';
 import { resolver, altaLibro } from '../catalogo/resolver';
-import { leerLibrosCalibre } from './leer-metadata';
+import { leerLibrosCalibre, type LibroCalibre } from './leer-metadata';
 
 export type ResumenSync = {
-  leidos: number; nuevos: number; existentes: number; enRevision: number;
+  leidos: number;
+  nuevos: number;
+  /** Ya estaban y algún metadato cambió en Calibre. */
+  actualizados: number;
+  /** Ya estaban y no hubo nada que cambiar. */
+  existentes: number;
+  enRevision: number;
 };
+
+/** Cada libro leído cae en exactamente uno de los cuatro contadores. */
+export const RESUMEN_VACIO: Omit<ResumenSync, 'leidos'> = {
+  nuevos: 0, actualizados: 0, existentes: 0, enRevision: 0
+};
+
+/**
+ * La regla que gobierna toda actualización desde Calibre: **completar y
+ * corregir, nunca borrar.** Un campo se toca solo cuando Calibre trae un
+ * valor Y ese valor difiere del guardado.
+ *
+ * El motivo no es teórico: el resolvedor funde ediciones, así que un
+ * ejemplar digital puede colgar de una edición que creó el importador CSV
+ * con datos más ricos que los de Calibre. Si Calibre no tiene sinopsis y la
+ * edición sí, la sinopsis se queda.
+ */
+function aporta<T>(entrante: T | null | undefined, guardado: T | null): boolean {
+  if (entrante === null || entrante === undefined || entrante === '') return false;
+  return entrante !== guardado;
+}
+
+/** Los formatos como conjunto ordenado, para comparar sin depender del orden. */
+function conjuntoFormatos(lista: string[]): string[] {
+  return [...new Set(lista.map((f) => f.trim().toUpperCase()).filter(Boolean))].sort();
+}
+
+/**
+ * Pone al día una edición y su ejemplar con lo que trae Calibre. Devuelve
+ * `true` si algo cambió de verdad.
+ *
+ * **No reestructura la relación obra/autores a propósito.** Si en Calibre
+ * cambian los autores se actualiza `edicion.autores_texto` —que es lo que
+ * alimenta el índice de búsqueda— pero no se toca `obra_autor`, ni se crean
+ * obras o autores nuevos. Reasignar la autoría de una obra que puede estar
+ * compartida por varias ediciones (la española, la inglesa, la de bolsillo)
+ * es una decisión de otro tamaño que un sync automático no debería tomar
+ * solo: la consecuencia conocida y aceptada es que, en ese caso, el texto
+ * indexado y `obra_autor` pueden discrepar hasta que una persona lo arregle.
+ */
+async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promise<boolean> {
+  // Una edición a la que apunta más de un libro de Calibre no tiene un dueño
+  // de sus metadatos, y el sync no elige por su cuenta cuál manda.
+  //
+  // No es hipotético: en la biblioteca real, 20 ediciones reciben dos o tres
+  // libros de Calibre porque `normalizarTitulo` descarta el paréntesis final
+  // ("Hugo Awards (Volume 1)" y "(Volume 3)" normalizan igual) y ambos
+  // comparten ISBN, así que el resolvedor los funde en el paso 1. Sin esta
+  // guarda cada corrida los hacía turnarse el título y la sinopsis de esa
+  // edición: 41 "actualizados" por corrida, para siempre, sin que nada
+  // cambiara en Calibre. Medido: con la guarda, la tercera corrida seguida
+  // da 0 actualizados; sin ella, 41.
+  //
+  // Separar esas ediciones es trabajo humano y ya existe la pantalla para
+  // hacerlo (/admin/revision, rama "separar"); pisarlas automáticamente sería
+  // justo lo contrario de lo que hace el resto de este proyecto.
+  const [{ cuantos }] = await db
+    .select({ cuantos: count() })
+    .from(ejemplar)
+    .where(and(eq(ejemplar.edicionId, ya.edicionId), isNotNull(ejemplar.calibreBookId)));
+  if (cuantos > 1) return false;
+
+  const [e] = await db.select().from(edicion).where(eq(edicion.id, ya.edicionId)).limit(1);
+  // Un ejemplar sin edición no puede existir (la FK es notNull), pero leerlo
+  // por separado deja la puerta teórica abierta: no hay nada que actualizar.
+  if (!e) return false;
+
+  const cambios: Partial<typeof edicion.$inferInsert> = {};
+
+  if (aporta(libro.titulo, e.titulo)) cambios.titulo = libro.titulo;
+  // El normalizado se deriva del título, nunca se compara contra Calibre:
+  // así los dos no pueden divergir.
+  const tituloNorm = libro.titulo ? normalizarTitulo(libro.titulo) : '';
+  if (aporta(tituloNorm, e.tituloNorm)) cambios.tituloNorm = tituloNorm;
+
+  if (aporta(libro.idioma, e.idioma)) cambios.idioma = libro.idioma;
+  if (aporta(libro.editorial, e.editorial)) cambios.editorial = libro.editorial ?? null;
+  // `anio` se compara como todos los demás, pero hoy `leerLibrosCalibre` no
+  // lo lee: Calibre guarda `books.pubdate` y 272 de los 2056 libros de esta
+  // biblioteca traen el marcador de "sin fecha" (año 0101), así que leerlo
+  // sin filtrarlo metería años inventados en el catálogo. Mientras
+  // `LibroCalibre` no traiga `anio`, esta línea no dispara nunca.
+  if (aporta(libro.anio, e.anio)) cambios.anio = libro.anio ?? null;
+  if (aporta(libro.sinopsis, e.sinopsis)) cambios.sinopsis = libro.sinopsis ?? null;
+
+  const autoresTexto = libro.autores.join(', ');
+  if (aporta(autoresTexto, e.autoresTexto)) cambios.autoresTexto = autoresTexto;
+
+  const huboCambiosEdicion = Object.keys(cambios).length > 0;
+  if (huboCambiosEdicion) {
+    // `actualizado` se toca solo cuando algo cambió de verdad. Escribirlo en
+    // cada corrida convertiría la columna en "última vez que corrió el
+    // sync", que no es lo que dice su nombre.
+    await db.update(edicion)
+      .set({ ...cambios, actualizado: new Date() })
+      .where(eq(edicion.id, e.id));
+  }
+
+  // Los formatos viven en el ejemplar, no en la edición: añadir un MOBI a un
+  // libro que entró como EPUB solo se notaba dando de alta el ejemplar.
+  const entrantes = conjuntoFormatos(libro.formatos);
+  const guardados = conjuntoFormatos((ya.formatos ?? '').split(','));
+  const formatosCambian = entrantes.length > 0 && entrantes.join(',') !== guardados.join(',');
+  if (formatosCambian) {
+    // Se guarda en el orden que trae Calibre, no ordenado: el primero de la
+    // lista es el que ofrece el enlace de descarga de la ficha.
+    await db.update(ejemplar)
+      .set({ formatos: libro.formatos.join(',') })
+      .where(eq(ejemplar.id, ya.id));
+  }
+
+  return huboCambiosEdicion || formatosCambian;
+}
 
 export async function sincronizarCalibre(opciones: {
   rutaLibreria: string;
   propietarioId: number;
+  /**
+   * Se llama cada `cadaCuantos` libros con el resumen parcial, para que una
+   * corrida larga pueda mostrar avance. Se agrupa a propósito: llamarlo por
+   * cada libro serían 2056 escrituras extra por corrida.
+   */
+  alProgresar?: (parcial: ResumenSync) => Promise<void>;
+  cadaCuantos?: number;
 }): Promise<ResumenSync> {
   const libros = leerLibrosCalibre(opciones.rutaLibreria);
 
@@ -47,35 +173,39 @@ export async function sincronizarCalibre(opciones: {
     );
   }
 
-  const resumen: ResumenSync = {
-    leidos: libros.length, nuevos: 0, existentes: 0, enRevision: 0
-  };
+  const resumen: ResumenSync = { leidos: libros.length, ...RESUMEN_VACIO };
+  const cadaCuantos = opciones.cadaCuantos ?? 50;
+  let procesados = 0;
 
   for (const libro of libros) {
     const [ya] = await db.select().from(ejemplar)
       .where(eq(ejemplar.calibreBookId, libro.calibreBookId)).limit(1);
 
     if (ya) {
-      resumen.existentes++;
-      continue;
+      // Antes esta rama contaba y seguía sin mirar ningún metadato, así que
+      // un título corregido o una sinopsis añadida en Calibre no llegaban
+      // nunca al catálogo.
+      if (await actualizarDesdeCalibre(ya, libro)) resumen.actualizados++;
+      else resumen.existentes++;
+    } else {
+      const r = await resolver(libro);
+      const alta = await altaLibro(libro, r);
+
+      if (!alta) {
+        resumen.enRevision++;
+      } else {
+        await db.insert(ejemplar).values({
+          edicionId: alta.edicionId,
+          propietarioId: opciones.propietarioId,
+          tipo: 'digital',
+          calibreBookId: libro.calibreBookId,
+          formatos: libro.formatos.join(',')
+        });
+        resumen.nuevos++;
+      }
     }
 
-    const r = await resolver(libro);
-    const alta = await altaLibro(libro, r);
-
-    if (!alta) {
-      resumen.enRevision++;
-      continue;
-    }
-
-    await db.insert(ejemplar).values({
-      edicionId: alta.edicionId,
-      propietarioId: opciones.propietarioId,
-      tipo: 'digital',
-      calibreBookId: libro.calibreBookId,
-      formatos: libro.formatos.join(',')
-    });
-    resumen.nuevos++;
+    if (++procesados % cadaCuantos === 0) await opciones.alProgresar?.(resumen);
   }
 
   // Los libros que desaparecen de Calibre ya no se marcan de ninguna forma:
