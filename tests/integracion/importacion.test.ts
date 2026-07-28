@@ -1,0 +1,139 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { eq } from 'drizzle-orm';
+import { db } from '../../src/lib/server/db';
+import { hogar, usuario, edicion, ejemplar, loteImport } from '../../src/lib/server/db/schema';
+import { parsearCsv } from '../../src/lib/server/importacion/csv';
+import { proponerMapeo } from '../../src/lib/server/importacion/mapeo';
+import { previsualizar, confirmarImportacion, revertirLote } from '../../src/lib/server/importacion/ejecutar';
+import { marcarEstado } from '../../src/lib/server/lecturas';
+import { prestar } from '../../src/lib/server/ejemplares/prestamos';
+import { limpiarTablas } from '../ayudas/db';
+
+const goodreads = readFileSync('tests/fixtures/goodreads.csv', 'utf8');
+
+async function propietario() {
+  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [u] = await db.insert(usuario).values({
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', rol: 'admin', hogarId: casa.id
+  }).returning();
+  return u.id;
+}
+
+function preparar() {
+  const { cabeceras, filas } = parsearCsv(goodreads);
+  return { filas, mapeo: proponerMapeo(cabeceras) };
+}
+
+describe('previsualizar', () => {
+  beforeEach(limpiarTablas);
+
+  it('cuenta los destinos sin escribir nada', async () => {
+    const { filas, mapeo } = preparar();
+    const p = await previsualizar(filas, mapeo);
+
+    expect(p.total).toBe(3);
+    expect(p.nuevos).toBe(3);
+    expect(await db.select().from(edicion)).toHaveLength(0);
+  });
+
+  it('detecta los que ya existen en el catálogo', async () => {
+    const p = await propietario();
+    const { filas, mapeo } = preparar();
+    await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'primera.csv', origen: 'goodreads', filas, mapeo
+    });
+
+    const segunda = await previsualizar(filas, mapeo);
+    expect(segunda.existentes).toBe(3);
+    expect(segunda.nuevos).toBe(0);
+  });
+});
+
+describe('confirmarImportacion', () => {
+  beforeEach(limpiarTablas);
+
+  it('crea ediciones y ejemplares físicos etiquetados con el lote', async () => {
+    const p = await propietario();
+    const { filas, mapeo } = preparar();
+    const { loteId, resumen } = await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'goodreads.csv', origen: 'goodreads', filas, mapeo
+    });
+
+    expect(resumen.nuevos).toBe(3);
+    const ejemplares = await db.select().from(ejemplar).where(eq(ejemplar.loteId, loteId));
+    expect(ejemplares).toHaveLength(3);
+    expect(ejemplares.every((e) => e.tipo === 'fisico')).toBe(true);
+    // Ninguna app de tracking exporta ubicación: llegan sin asignar.
+    expect(ejemplares.every((e) => e.ubicacionId === null)).toBe(true);
+  });
+
+  it('registra el lote con el número de filas', async () => {
+    const p = await propietario();
+    const { filas, mapeo } = preparar();
+    const { loteId } = await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'goodreads.csv', origen: 'goodreads', filas, mapeo
+    });
+    const [lote] = await db.select().from(loteImport).where(eq(loteImport.id, loteId));
+    expect(lote.filas).toBe(3);
+    expect(lote.nombreArchivo).toBe('goodreads.csv');
+  });
+});
+
+describe('revertirLote', () => {
+  beforeEach(limpiarTablas);
+
+  it('borra los ejemplares del lote y lo marca revertido', async () => {
+    const p = await propietario();
+    const { filas, mapeo } = preparar();
+    const { loteId } = await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'g.csv', origen: 'goodreads', filas, mapeo
+    });
+
+    const r = await revertirLote(loteId);
+    expect(r.ejemplaresBorrados).toBe(3);
+    expect(await db.select().from(ejemplar)).toHaveLength(0);
+
+    const [lote] = await db.select().from(loteImport).where(eq(loteImport.id, loteId));
+    expect(lote.revertido).not.toBeNull();
+  });
+
+  it('se niega a revertir si algún libro del lote ya tiene lecturas', async () => {
+    const p = await propietario();
+    const { filas, mapeo } = preparar();
+    const { loteId } = await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'g.csv', origen: 'goodreads', filas, mapeo
+    });
+
+    const [ej] = await db.select().from(ejemplar).where(eq(ejemplar.loteId, loteId));
+    await marcarEstado(p, ej.edicionId, 'leyendo');
+
+    await expect(revertirLote(loteId)).rejects.toThrow(/lecturas/i);
+    expect(await db.select().from(ejemplar)).toHaveLength(3);
+  });
+
+  it('se niega a revertir si algún ejemplar del lote fue prestado', async () => {
+    const p = await propietario();
+    const [admin] = await db.select().from(usuario).where(eq(usuario.id, p));
+    const { filas, mapeo } = preparar();
+    const { loteId } = await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'g.csv', origen: 'goodreads', filas, mapeo
+    });
+
+    const [ej] = await db.select().from(ejemplar).where(eq(ejemplar.loteId, loteId));
+    await prestar(admin, ej.id, { texto: 'Un vecino' });
+
+    await expect(revertirLote(loteId)).rejects.toThrow(/prestad/i);
+    expect(await db.select().from(ejemplar)).toHaveLength(3);
+  });
+
+  it('se niega a revertir dos veces', async () => {
+    const p = await propietario();
+    const { filas, mapeo } = preparar();
+    const { loteId } = await confirmarImportacion({
+      usuarioId: p, nombreArchivo: 'g.csv', origen: 'goodreads', filas, mapeo
+    });
+    await revertirLote(loteId);
+    await expect(revertirLote(loteId)).rejects.toThrow();
+  });
+});
