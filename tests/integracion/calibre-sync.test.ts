@@ -361,3 +361,73 @@ describe('sincronizarCalibre', () => {
     expect(ejemplares.every((e) => e.estado === 'disponible')).toBe(true);
   });
 });
+
+// El sync recorría los 2056 libros haciendo al menos una consulta por cada uno:
+// ~45 s por corrida aunque en Calibre no hubiera cambiado nada. El espejo
+// guarda una huella por libro para saltarse los que no cambiaron.
+describe('espejo de Calibre', () => {
+  beforeEach(limpiarTablas);
+
+  it('omite los libros que no cambiaron desde la corrida anterior', async () => {
+    const p = await propietario();
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    const primera = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
+    expect(primera).toMatchObject({ nuevos: 2, omitidos: 0 });
+
+    const segunda = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
+    expect(segunda).toMatchObject({ leidos: 2, existentes: 2, omitidos: 2, actualizados: 0 });
+  });
+
+  it('no omite un libro cuyo metadato cambió en Calibre', async () => {
+    const p = await propietario();
+    await sincronizarCalibre({
+      rutaLibreria: crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]),
+      propietarioId: p
+    });
+
+    const r = await sincronizarCalibre({
+      rutaLibreria: crearLibreriaFixture([
+        { id: 1, title: 'Dune', author: 'Frank Herbert', publisher: 'Debolsillo' }
+      ]),
+      propietarioId: p
+    });
+
+    expect(r).toMatchObject({ actualizados: 1, omitidos: 0 });
+    const [e] = await db.select().from(edicion);
+    expect(e.editorial).toBe('Debolsillo');
+  });
+
+  // La huella dice "este libro de Calibre ya se absorbió". Si el ejemplar
+  // desaparece por otro camino, esa afirmación deja de ser cierta y el libro
+  // se perdería del catálogo para siempre, en silencio.
+  it('vuelve a dar de alta un ejemplar que desapareció, aunque Calibre no haya cambiado', async () => {
+    const p = await propietario();
+    const dir = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
+    await db.delete(ejemplar);
+
+    const r = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
+
+    expect(r).toMatchObject({ nuevos: 1, omitidos: 0 });
+    expect(await db.select().from(ejemplar)).toHaveLength(1);
+  });
+
+  // Un libro encolado no se absorbió: no se le guarda huella. Si se le
+  // guardara, resolver el duplicado a mano no serviría de nada — el sync no
+  // volvería a mirarlo nunca, porque en Calibre no cambió nada.
+  it('reintenta los libros que quedaron en la cola de revisión', async () => {
+    const p = await propietario();
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'La comédie humaine Livre 1, Tome 1', author: 'Honoré de Balzac', lang: 'fra', isbn: '1412175275' },
+      { id: 2, title: 'La comédie humaine Livre 4', author: 'Honoré de Balzac', lang: 'fra', isbn: '1412175275' }
+    ]);
+    const primera = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
+    expect(primera.enRevision).toBe(1);
+
+    const segunda = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
+    expect(segunda).toMatchObject({ enRevision: 1, omitidos: 1 });
+  });
+});

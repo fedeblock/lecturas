@@ -70,8 +70,12 @@
   <ul class="lista-simple">
     <li>Libros leídos de Calibre: {form.resumen.leidos}</li>
     <li>Nuevos en el catálogo: {form.resumen.nuevos}</li>
+    <li>Actualizados desde Calibre: {form.resumen.actualizados}</li>
     <li>Ya estaban: {form.resumen.existentes}</li>
     <li>A la cola de revisión: {form.resumen.enRevision}</li>
+    <li class="subtitulo">
+      Sin cambios desde la última corrida, no consultados: {form.resumen.omitidos}
+    </li>
   </ul>
 {/if}
 

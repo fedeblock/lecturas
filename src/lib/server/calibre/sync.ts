@@ -15,9 +15,10 @@
  * Esta advertencia vive acá, junto al código que se apoya en ella, y no solo
  * en un comentario de una ruta suelta que nadie lee al escribir la siguiente.
  */
-import { and, count, eq, isNotNull } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { and, count, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { edicion, ejemplar, type Ejemplar } from '../db/schema';
+import { edicion, ejemplar, calibreEspejo, type Ejemplar } from '../db/schema';
 import { normalizarTitulo } from '../catalogo/normalizar';
 import { resolver, altaLibro } from '../catalogo/resolver';
 import { leerLibrosCalibre, type LibroCalibre, type FormatoEjemplar } from './leer-metadata';
@@ -30,12 +31,37 @@ export type ResumenSync = {
   /** Ya estaban y no hubo nada que cambiar. */
   existentes: number;
   enRevision: number;
+  /**
+   * Cuántos se saltaron por huella, sin consultarlos ni uno por uno.
+   *
+   * Es un **subconjunto de `existentes`**, no un quinto contador: la suma que
+   * da `leidos` sigue siendo nuevos + actualizados + existentes + enRevision.
+   */
+  omitidos: number;
 };
 
-/** Cada libro leído cae en exactamente uno de los cuatro contadores. */
+/** Cada libro leído cae en exactamente uno de los cuatro primeros contadores. */
 export const RESUMEN_VACIO: Omit<ResumenSync, 'leidos'> = {
-  nuevos: 0, actualizados: 0, existentes: 0, enRevision: 0
+  nuevos: 0, actualizados: 0, existentes: 0, enRevision: 0, omitidos: 0
 };
+
+/**
+ * Huella de lo que el sync escribiría de este libro.
+ *
+ * Cubre exactamente los campos que acaban en `edicion` y `ejemplar`, y ninguno
+ * más: un cambio en cualquier otro sitio de Calibre no tiene efecto en el
+ * catálogo y no debe forzar un reproceso. Si algún día el sync empieza a
+ * escribir un campo nuevo, **hay que añadirlo acá** — si no, ese campo dejaría
+ * de propagarse en cuanto el resto del libro estuviera estable.
+ */
+function huellaLibro(libro: LibroCalibre): string {
+  const material = JSON.stringify([
+    libro.titulo, libro.autores, libro.idioma, libro.isbn ?? null,
+    libro.editorial ?? null, libro.anio ?? null, libro.paginas ?? null,
+    libro.sinopsis ?? null, libro.tags ?? [], libro.formatos
+  ]);
+  return createHash('sha256').update(material).digest('hex');
+}
 
 /**
  * La regla que gobierna toda actualización desde Calibre: **completar y
@@ -186,11 +212,36 @@ export async function sincronizarCalibre(opciones: {
     );
   }
 
+  // Dos consultas para toda la biblioteca, en vez de una por libro. Antes el
+  // bucle hacía como mínimo 2056 idas y vueltas a Postgres aunque en Calibre
+  // no hubiera cambiado absolutamente nada.
+  const huellaGuardada = new Map(
+    (await db.select().from(calibreEspejo)).map((f) => [f.calibreBookId, f.huella])
+  );
+  // La huella sola no basta: dice "este libro ya se absorbió", y esa
+  // afirmación deja de ser cierta si el ejemplar desaparece por otro camino.
+  // Sin esta segunda consulta, un ejemplar borrado a mano dejaría el libro
+  // fuera del catálogo para siempre y en silencio.
+  const conEjemplar = new Set(
+    (await db.select({ id: ejemplar.calibreBookId }).from(ejemplar)
+      .where(isNotNull(ejemplar.calibreBookId))).map((f) => f.id)
+  );
+
   const resumen: ResumenSync = { leidos: libros.length, ...RESUMEN_VACIO };
   const cadaCuantos = opciones.cadaCuantos ?? 50;
   let procesados = 0;
+  const absorbidos: { calibreBookId: number; huella: string }[] = [];
 
   for (const libro of libros) {
+    const huella = huellaLibro(libro);
+
+    if (huellaGuardada.get(libro.calibreBookId) === huella && conEjemplar.has(libro.calibreBookId)) {
+      resumen.existentes++;
+      resumen.omitidos++;
+      if (++procesados % cadaCuantos === 0) await opciones.alProgresar?.(resumen);
+      continue;
+    }
+
     const [ya] = await db.select().from(ejemplar)
       .where(eq(ejemplar.calibreBookId, libro.calibreBookId)).limit(1);
 
@@ -200,11 +251,15 @@ export async function sincronizarCalibre(opciones: {
       // nunca al catálogo.
       if (await actualizarDesdeCalibre(ya, libro)) resumen.actualizados++;
       else resumen.existentes++;
+      absorbidos.push({ calibreBookId: libro.calibreBookId, huella });
     } else {
       const r = await resolver(libro);
       const alta = await altaLibro(libro, r);
 
       if (!alta) {
+        // Sin huella a propósito: un libro encolado NO se absorbió. Si se le
+        // guardara, resolver el duplicado a mano no serviría de nada — el
+        // sync no volvería a mirarlo nunca, porque en Calibre no cambió nada.
         resumen.enRevision++;
       } else {
         await db.insert(ejemplar).values({
@@ -215,11 +270,29 @@ export async function sincronizarCalibre(opciones: {
           formatos: libro.formatos
         });
         resumen.nuevos++;
+        absorbidos.push({ calibreBookId: libro.calibreBookId, huella });
       }
     }
 
     if (++procesados % cadaCuantos === 0) await opciones.alProgresar?.(resumen);
   }
+
+  // Las huellas se guardan al final, de una vez, y no libro a libro: en la
+  // primera corrida eso serían 2056 escrituras extra. Si la corrida se corta
+  // antes de llegar acá no se guarda ninguna y la siguiente rehace el trabajo
+  // — más lento, nunca incorrecto, porque el sync es idempotente.
+  if (absorbidos.length > 0) {
+    await db.insert(calibreEspejo)
+      .values(absorbidos.map((a) => ({ ...a, visto: new Date() })))
+      .onConflictDoUpdate({
+        target: calibreEspejo.calibreBookId,
+        set: { huella: sql`excluded.huella`, visto: sql`excluded.visto` }
+      });
+  }
+
+  // Las huellas de libros que ya no están en Calibre se quedan: son peso
+  // muerto, no un error. El bucle solo recorre lo que Calibre devuelve, así
+  // que una huella huérfana no puede hacer que se omita nada.
 
   // Los libros que desaparecen de Calibre ya no se marcan de ninguna forma:
   // los ebooks de esta biblioteca son DRM-free y no se pierden. Si algún
