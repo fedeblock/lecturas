@@ -1,0 +1,44 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: lecturas-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lecturas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: lecturas
+    volumes:
+      - lecturas-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lecturas"]
+      interval: 10s
+      retries: 5
+
+  web:
+    build: .
+    container_name: lecturas-web
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://lecturas:${POSTGRES_PASSWORD}@db:5432/lecturas
+      CALIBRE_LIBRARY_PATH: /books
+      # Obligatorio con adapter-node detrás de un proxy: sin ORIGIN,
+      # SvelteKit rechaza los envíos de formulario por comprobación de
+      # origen cruzado.
+      ORIGIN: https://libros.${DOMINIO}
+      # El importador CSV reenvía las filas ya parseadas como campos de
+      # formulario ocultos entre el paso de previsualización y el de
+      # confirmación. Un export de Goodreads de ~3000 filas pesa entre
+      # 660 KB y 900 KB, muy por encima de los 512 KB por defecto de
+      # adapter-node — sin subir esto, la confirmación falla justo en la
+      # importación que esta aplicación existe para resolver.
+      BODY_SIZE_LIMIT: "3M"
+    ports:
+      - "3000:3000"
+    volumes:
+      # SOLO LECTURA. La aplicación nunca escribe en la biblioteca de Calibre.
+      - /ruta/de/Books/CalibreLibrary:/books:ro
+
+volumes:
+  lecturas-db:
