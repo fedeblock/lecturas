@@ -167,3 +167,96 @@ test('la grilla pide portada solo para los resultados que la tienen', async ({ p
   await expect(page.locator('img.portada')).toHaveCount(0);
   await expect(page.locator('.sin-portada')).toHaveCount(1);
 });
+
+test('un admin da de alta una cuenta y ve su actividad', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/admin/usuarios');
+
+  await page.getByLabel('Nombre').fill('Ana');
+  await page.getByLabel('Email').fill('ana@ejemplo.com');
+  await page.getByLabel('Contraseña inicial').fill('secreto123');
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+
+  await expect(page.getByText('Cuenta creada para Ana.')).toBeVisible();
+  // Recién creada: toda la actividad en cero, y sin valoración media.
+  const ficha = page.locator('li.tarjeta').filter({ hasText: 'ana@ejemplo.com' });
+  await expect(ficha).toContainText('0 terminados');
+  await expect(ficha.getByRole('button', { name: 'Desactivar' })).toBeVisible();
+});
+
+test('la cuenta nueva entra pero no llega a la administración', async ({ page }) => {
+  // Depende de la cuenta que crea la prueba anterior: Playwright corre los
+  // tests de un mismo fichero en serie, en un solo worker, por diseño.
+  await page.goto('/entrar');
+  await page.getByLabel('Email').fill('ana@ejemplo.com');
+  await page.getByLabel('Contraseña').fill('secreto123');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL('/');
+
+  // Ana es miembro, no admin: la sección de administración no es para ella.
+  await page.goto('/admin/usuarios');
+  await expect(page.getByText('solo para administradores')).toBeVisible();
+});
+
+// El POST se lanza desde el navegador ya autenticado como Ana, no con un
+// cliente HTTP suelto: así lleva la cookie y el origen correctos, y la
+// comprobación de origen de SvelteKit no lo rechaza antes de tiempo. Lo que
+// se prueba es la guarda de la acción, que es la única que corre en un POST
+// —el `load` no—. Sin ella, cualquiera con sesión podría darse a sí mismo una
+// cuenta de administrador.
+test('un miembro no puede crear cuentas ni saltándose la interfaz', async ({ page }) => {
+  await page.goto('/entrar');
+  await page.getByLabel('Email').fill('ana@ejemplo.com');
+  await page.getByLabel('Contraseña').fill('secreto123');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL('/');
+
+  const respuesta = await page.evaluate(async () => {
+    const cuerpo = new FormData();
+    cuerpo.set('nombre', 'Intruso');
+    cuerpo.set('email', 'intruso@ejemplo.com');
+    cuerpo.set('password', 'secreto123');
+    cuerpo.set('rol', 'admin');
+    cuerpo.set('hogarId', '1');
+    const r = await fetch('/admin/usuarios?/crear', { method: 'POST', body: cuerpo });
+    return { status: r.status, texto: await r.text() };
+  });
+
+  expect(respuesta.texto).toContain('No autorizado');
+
+  // Y la cuenta no llegó a existir: la guarda impide el alta, no solo devuelve
+  // un error. Se comprueba desde la cuenta de admin, que es la única que ve la
+  // lista.
+  await page.request.post('/salir');
+  await entrar(page);
+  await page.goto('/admin/usuarios');
+  await expect(page.getByText('intruso@ejemplo.com')).toHaveCount(0);
+});
+
+// La única herramienta que tiene un admin para echar a alguien. Se prueba por
+// HTTP y no solo contra la base porque lo que importa es que la sesión que ya
+// estaba abierta deje de valer, no que la columna cambie.
+test('desactivar una cuenta echa a quien ya tenía la sesión abierta', async ({ browser }) => {
+  const deAna = await browser.newContext();
+  const ana = await deAna.newPage();
+  await ana.goto('/entrar');
+  await ana.getByLabel('Email').fill('ana@ejemplo.com');
+  await ana.getByLabel('Contraseña').fill('secreto123');
+  await ana.getByRole('button', { name: 'Entrar' }).click();
+  await expect(ana).toHaveURL('/');
+
+  const deAdmin = await browser.newContext();
+  const admin = await deAdmin.newPage();
+  await entrar(admin);
+  await admin.goto('/admin/usuarios');
+  await admin.locator('li.tarjeta').filter({ hasText: 'ana@ejemplo.com' })
+    .getByRole('button', { name: 'Desactivar' }).click();
+  await expect(admin.getByRole('button', { name: 'Reactivar' })).toBeVisible();
+
+  // Sin volver a entrar: la sesión que Ana ya tenía deja de validar.
+  await ana.goto('/buscar');
+  await expect(ana).toHaveURL('/entrar');
+
+  await deAna.close();
+  await deAdmin.close();
+});

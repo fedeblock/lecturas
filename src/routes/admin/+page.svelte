@@ -31,6 +31,11 @@
   <span class="subtitulo">Los estantes y cajas donde viven los libros físicos</span>
 </a>
 
+<a class="tarjeta" href="/admin/usuarios" style="margin-top:0.6rem">
+  <strong>Usuarios</strong>
+  <span class="subtitulo">Dar de alta cuentas y ver la actividad de cada una</span>
+</a>
+
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
 <h2 style="margin-top:1.5rem">Sincronizar Calibre</h2>
