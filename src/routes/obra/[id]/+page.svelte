@@ -42,18 +42,19 @@
   <section class="tarjeta" style="margin-bottom:1rem">
     <div class="cabecera-edicion">
       {#if e.tienePortada && !sinPortada.includes(e.id)}
-        <!-- Caja de ficha, 96×144: acá la portada se mira, no se ojea. -->
+        <!-- Caja destacada, 120×180: la ficha abre con la portada, que acá se
+             mira en vez de ojearse (§8 del handout). -->
         <img
-          class="portada portada-ficha"
+          class="portada portada-destacada"
           src="/portada/{e.id}/288"
           alt="Portada de {e.titulo}"
-          width="96"
-          height="144"
+          width="120"
+          height="180"
           decoding="async"
           onerror={() => (sinPortada = [...sinPortada, e.id])}
         />
       {:else}
-        <Lomo titulo={e.titulo} autor={data.ficha.autores.map((a) => a.nombre).join(', ')} alto={144} />
+        <Lomo titulo={e.titulo} autor={data.ficha.autores.map((a) => a.nombre).join(', ')} alto={180} />
       {/if}
       <div class="datos-edicion">
         <h2>{e.titulo}</h2>
@@ -305,15 +306,22 @@
 <style>
   /* La portada (o el lomo) y los datos de la edición van uno al lado del
      otro. Antes la portada iba flotada, que rompía el flujo de la sinopsis
-     cuando el texto era más corto que la imagen. */
+     cuando el texto era más corto que la imagen.
+
+     `flex-wrap` con un `flex-basis` en los datos es lo que hace que a 320px
+     —donde 120px de portada dejarían unos 170px de texto— la portada pase
+     arriba y los metadatos abajo, sin declarar ningún punto de quiebre: este
+     sistema no tiene media queries de ancho. */
   .cabecera-edicion {
     display: flex;
+    flex-wrap: wrap;
     gap: 1rem;
     align-items: flex-start;
     margin-bottom: 0.75rem;
   }
 
   .datos-edicion {
+    flex: 1 1 12rem;
     min-width: 0;
   }
 
