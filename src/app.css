@@ -442,6 +442,52 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* Segmentado: los cuatro botones del estado de lectura, unidos en un solo
+   control. Sigue siendo un <form> con cuatro <button name="estado">, que es lo
+   que lo hace funcionar sin JavaScript — el CSS solo los junta.
+
+   A 320px cuatro opciones darían unos 72px cada una y «Abandonado» no
+   entraría: `flex-wrap` con `flex: 1 1 auto` las pliega a 2×2 en vez de
+   recortarlas o forzar scroll lateral. Cada opción conserva los 44px de toque
+   que hereda de `button`. */
+.segmentado {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 0;
+  border: 1px solid var(--borde-marcado);
+  border-radius: var(--radio);
+  overflow: hidden;
+}
+
+.segmentado button {
+  flex: 1 1 auto;
+  min-width: 7rem;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: var(--superficie-ficha);
+  color: var(--texto-cuerpo);
+  font-weight: var(--peso-normal);
+}
+
+/* El filete entre opciones. Donde la fila envuelve, el borde izquierdo de la
+   primera de la segunda línea queda pegado al borde del contenedor, así que
+   no se lee como filete doble. */
+.segmentado button + button {
+  border-left: 1px solid var(--borde-marcado);
+}
+
+.segmentado button:hover {
+  background: var(--superficie-hundida);
+}
+
+/* La opción elegida va en tinta plena, como cualquier elegido de un grupo. */
+.segmentado button.activo {
+  background: var(--accion-elegida-fondo);
+  color: var(--accion-elegida-texto);
+  font-weight: var(--peso-semi);
+}
+
 table {
   width: 100%;
   border-collapse: collapse;

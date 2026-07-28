@@ -201,14 +201,17 @@
     {/if}
 
     <h3>Tu lectura</h3>
-    <form method="POST" action="?/marcarLectura" class="en-linea" use:enhance>
+    <!-- Un control segmentado que POR DENTRO sigue siendo cuatro botones de
+         envío en un mismo form: eso es lo que lo hace funcionar sin
+         JavaScript. `use:enhance` solo evita la recarga cuando hay JS; sin él
+         el navegador manda el POST igual. No convertirlo en otra cosa. -->
+    <form method="POST" action="?/marcarLectura" class="segmentado" use:enhance>
       <input type="hidden" name="edicionId" value={e.id} />
       {#each ESTADOS as opcion (opcion.valor)}
         <button
           type="submit"
           name="estado"
           value={opcion.valor}
-          class="secundario"
           class:activo={data.lecturas[e.id]?.estado === opcion.valor}
         >
           {opcion.etiqueta}
