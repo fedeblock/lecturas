@@ -15,6 +15,19 @@
   <li><a class="tarjeta" href="/obra/nueva"><strong>Agregar libro a mano</strong></a></li>
 </ul>
 
+<h2 style="margin-top:1.5rem">Explorar</h2>
+<p class="subtitulo">¿No sabés qué leer? Hojeá el catálogo por acá.</p>
+<ul class="lista-simple">
+  {#each data.facetas as f (f.clave)}
+    <li>
+      <a class="tarjeta fila-faceta" href="/explorar/{f.clave}">
+        <strong>{f.rotulo}</strong>
+        <span class="conteo">{f.total} {f.total === 1 ? 'entrada' : 'entradas'}</span>
+      </a>
+    </li>
+  {/each}
+</ul>
+
 {#if data.totalPrestamos > 0}
   <h2 style="margin-top:1.5rem">Prestado ahora</h2>
   <ul class="lista-simple">

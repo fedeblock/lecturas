@@ -697,6 +697,17 @@ a.tarjeta:hover {
   border-bottom: none;
 }
 
+/* La ficha de una faceta: el rótulo a la izquierda y la cifra a la derecha.
+   La usan el hub y el bloque «Explorar» del inicio. `flex-wrap` para que en un
+   teléfono angosto la cifra caiga debajo en vez de apretar el rótulo. */
+.fila-faceta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 /* Armazón
    -------------------------------------------------------------------------
    En el sistema de diseño esto vive en los componentes Armazon y

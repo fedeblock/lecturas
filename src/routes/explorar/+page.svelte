@@ -19,15 +19,3 @@
     </li>
   {/each}
 </ul>
-
-<style>
-  /* El rótulo a la izquierda y la cifra a la derecha. `flex-wrap` para que en
-     un teléfono angosto la cifra caiga debajo en vez de apretar el rótulo. */
-  .fila-faceta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-</style>
