@@ -62,7 +62,8 @@ describe('buscarTexto', () => {
 
   it('aplica el stemming del español', async () => {
     await biblioteca();
-    // "pueblos" debe encontrar "pueblo" por la configuración spanish.
+    // "pueblos" debe encontrar "pueblo": espanol_sin_acentos hereda
+    // spanish_stem de la configuración 'spanish' que copia.
     expect(await buscarTexto('pueblos')).toHaveLength(1);
   });
 
@@ -75,6 +76,12 @@ describe('buscarTexto', () => {
     const [dune] = await buscarTexto('Arrakis');
     expect(dune.tieneDigital).toBe(true);
     expect(dune.tieneFisico).toBe(false);
+
+    // Rayuela no tiene ningún ejemplar: bool_or sobre un conjunto vacío da
+    // NULL, que el mapeo a TypeScript debe convertir en false, no en null.
+    const [rayuela] = await buscarTexto('Rayuela');
+    expect(rayuela.tieneFisico).toBe(false);
+    expect(rayuela.tieneDigital).toBe(false);
   });
 
   it('incluye los autores en el resultado', async () => {
@@ -114,5 +121,16 @@ describe('buscarTexto', () => {
 
     expect(await buscarTexto(palabra)).toHaveLength(2);
     expect(await buscarTexto(palabra, { limite: 1 })).toHaveLength(1);
+  });
+
+  it('acota límite y desplazamiento fuera de rango en vez de fallar', async () => {
+    await biblioteca();
+
+    // limite y desplazamiento suelen llegar de un query string: un valor
+    // negativo o NaN no debe convertirse en un LIMIT/OFFSET inválido para
+    // Postgres, sino acotarse a un valor razonable.
+    expect(await buscarTexto('Macondo', { limite: -1 })).toHaveLength(1);
+    expect(await buscarTexto('Macondo', { limite: Number.NaN })).toHaveLength(1);
+    expect(await buscarTexto('Macondo', { desplazamiento: -5 })).toHaveLength(1);
   });
 });

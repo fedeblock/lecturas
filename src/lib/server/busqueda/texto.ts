@@ -30,8 +30,17 @@ export async function buscarTexto(
   const texto = consulta.trim();
   if (!texto) return [];
 
-  const limite = Math.min(opciones.limite ?? 50, 200);
-  const desplazamiento = opciones.desplazamiento ?? 0;
+  // limite y desplazamiento suelen llegar desde un query string (Task 15),
+  // así que se acotan a valores razonables en vez de confiar en el caller:
+  // un número negativo o no finito rompería LIMIT/OFFSET en Postgres con un
+  // 500, y lo correcto para un catálogo familiar es devolver la primera
+  // página en vez de fallar.
+  const limite = Number.isFinite(opciones.limite)
+    ? Math.min(Math.max(Math.trunc(opciones.limite as number), 1), 200)
+    : 50;
+  const desplazamiento = Number.isFinite(opciones.desplazamiento)
+    ? Math.max(Math.trunc(opciones.desplazamiento as number), 0)
+    : 0;
 
   const filas = await db.execute(sql`
     with consulta as (select plainto_tsquery('espanol_sin_acentos', unaccent(${texto})) as q)
@@ -52,7 +61,7 @@ export async function buscarTexto(
     left join ejemplar ej on ej.edicion_id = e.id
     where e.busqueda @@ consulta.q
     group by e.id, consulta.q
-    order by puntuacion desc, e.titulo asc
+    order by puntuacion desc, e.titulo asc, e.id asc
     limit ${limite} offset ${desplazamiento}
   `);
 
