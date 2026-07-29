@@ -1,6 +1,7 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { lectura, type EstadoLectura, type Lectura } from '../db/schema';
+import type { ResultadoBusqueda } from '../busqueda/texto';
 
 const CERRADOS: EstadoLectura[] = ['terminado', 'abandonado'];
 
@@ -118,4 +119,99 @@ export async function valorar(
 
   if (!actualizada) throw new Error('Esa lectura no es tuya.');
   return actualizada;
+}
+
+/**
+ * Un libro de la lista «mis lecturas»: la misma forma que devuelve
+ * `buscarTexto`, más los tres datos que aporta la lectura. Así la tarjeta de
+ * resultado sigue siendo una sola en toda la aplicación.
+ */
+export type LibroLeido = ResultadoBusqueda & {
+  estado: EstadoLectura;
+  progresoPct: number;
+  valoracion: number | null;
+};
+
+/**
+ * La ÚLTIMA lectura de cada edición, por usuario.
+ *
+ * `lectura` no tiene unicidad sobre (usuario, edición) a propósito: releer un
+ * libro es una lectura nueva. Sin quedarse con la última, un libro releído
+ * aparecería dos veces en la lista, y uno en relectura saldría a la vez en
+ * «Leyendo» y en «Terminado».
+ *
+ * `distinct on` es de Postgres y hace exactamente eso en una pasada: con el
+ * `order by` de abajo se queda con la fila de mayor `id` —la más reciente— de
+ * cada edición.
+ */
+const ULTIMA_POR_EDICION = (usuarioId: number) => sql`
+  select distinct on (l.edicion_id)
+    l.edicion_id, l.estado, l.progreso_pct, l.valoracion, l.id
+  from lectura l
+  where l.usuario_id = ${usuarioId}
+  order by l.edicion_id, l.id desc
+`;
+
+export async function misLecturas(
+  usuarioId: number, estado: EstadoLectura
+): Promise<LibroLeido[]> {
+  const filas = await db.execute(sql`
+    with ultima as (${ULTIMA_POR_EDICION(usuarioId)})
+    select
+      e.id                                        as "edicionId",
+      e.obra_id                                   as "obraId",
+      e.titulo                                    as titulo,
+      e.idioma                                    as idioma,
+      e.anio                                      as anio,
+      coalesce(string_agg(distinct a.nombre, ', '), '') as autores,
+      bool_or(ej.tipo = 'fisico')                 as "tieneFisico",
+      bool_or(ej.tipo = 'digital')                as "tieneDigital",
+      (e.portada_ruta is not null)                as "tienePortada",
+      ultima.estado                               as estado,
+      ultima.progreso_pct                         as "progresoPct",
+      ultima.valoracion                           as valoracion
+    from ultima
+    join edicion e on e.id = ultima.edicion_id
+    left join obra_autor oa on oa.obra_id = e.obra_id
+    left join autor a on a.id = oa.autor_id
+    left join ejemplar ej on ej.edicion_id = e.id
+    where ultima.estado = ${estado}
+    group by e.id, ultima.estado, ultima.progreso_pct, ultima.valoracion, ultima.id
+    order by ultima.id desc
+  `);
+
+  return filas.map((f) => ({
+    edicionId: Number(f.edicionId),
+    obraId: Number(f.obraId),
+    titulo: String(f.titulo),
+    idioma: String(f.idioma),
+    autores: String(f.autores ?? ''),
+    anio: f.anio === null ? null : Number(f.anio),
+    // Esta lista no ordena por relevancia sino por cuándo se leyó.
+    puntuacion: 0,
+    tieneFisico: f.tieneFisico === true,
+    tieneDigital: f.tieneDigital === true,
+    tienePortada: f.tienePortada === true,
+    estado: f.estado as EstadoLectura,
+    progresoPct: Number(f.progresoPct ?? 0),
+    valoracion: f.valoracion === null ? null : Number(f.valoracion)
+  }));
+}
+
+/**
+ * Cuántos libros hay en cada estado. Los cuatro van siempre, en cero si hace
+ * falta: la pantalla dibuja los cuatro contadores, y un estado ausente del
+ * objeto saldría como «undefined».
+ */
+export async function conteoPorEstado(usuarioId: number): Promise<Record<EstadoLectura, number>> {
+  const filas = await db.execute(sql`
+    with ultima as (${ULTIMA_POR_EDICION(usuarioId)})
+    select estado, count(*) as n from ultima group by estado
+  `);
+
+  const conteo: Record<EstadoLectura, number> = {
+    leyendo: 0, pendiente: 0, terminado: 0, abandonado: 0
+  };
+  for (const f of filas) conteo[f.estado as EstadoLectura] = Number(f.n);
+  return conteo;
 }

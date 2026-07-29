@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { hogar, usuario, obra, edicion, lectura, nota } from '../../src/lib/server/db/schema';
 import {
-  marcarEstado, actualizarProgreso, ultimaLectura, valorar
+  marcarEstado, actualizarProgreso, ultimaLectura, valorar, misLecturas, conteoPorEstado
 } from '../../src/lib/server/lecturas';
 import { escribirNota, notasVisibles } from '../../src/lib/server/lecturas/notas';
 import { limpiarTablas } from '../ayudas/db';
@@ -228,5 +228,86 @@ describe('valoración', () => {
     const [nueva] = await db.select().from(lectura).where(eq(lectura.id, relectura.id));
     expect(vieja.valoracion).toBe(3);
     expect(nueva.valoracion).toBe(5);
+  });
+});
+
+describe('misLecturas', () => {
+  beforeEach(limpiarTablas);
+
+  /** El contexto de arriba más una segunda edición, para probar el orden. */
+  async function dosLibros() {
+    const c = await contexto();
+    const [o2] = await db.insert(obra)
+      .values({ tituloCanonico: 'Rayuela', tituloNorm: 'rayuela' }).returning();
+    const [ed2] = await db.insert(edicion).values({
+      obraId: o2.id, titulo: 'Rayuela', tituloNorm: 'rayuela', idioma: 'spa'
+    }).returning();
+    return { ...c, ed2 };
+  }
+
+  it('devuelve solo los libros del estado pedido, y solo los del usuario', async () => {
+    const { fede, ana, ed, ed2 } = await dosLibros();
+    await marcarEstado(fede.id, ed.id, 'leyendo');
+    await marcarEstado(fede.id, ed2.id, 'terminado');
+    await marcarEstado(ana.id, ed.id, 'terminado');
+
+    expect((await misLecturas(fede.id, 'leyendo')).map((l) => l.titulo)).toEqual(['Dune']);
+    expect((await misLecturas(fede.id, 'terminado')).map((l) => l.titulo)).toEqual(['Rayuela']);
+    // Es «mis lecturas»: lo que leyó Ana no aparece en la lista de Fede.
+    expect((await misLecturas(ana.id, 'terminado')).map((l) => l.titulo)).toEqual(['Dune']);
+  });
+
+  it('cuenta un libro releído UNA vez, en el estado de la lectura más reciente', async () => {
+    // `lectura` no tiene unicidad sobre (usuario, edición) a propósito: releer
+    // es una lectura nueva. Sin quedarse con la última, un libro en relectura
+    // saldría a la vez en «Leyendo» y en «Terminado».
+    const { fede, ed } = await dosLibros();
+    await marcarEstado(fede.id, ed.id, 'terminado');
+    await marcarEstado(fede.id, ed.id, 'leyendo');   // relectura
+
+    expect(await misLecturas(fede.id, 'terminado')).toEqual([]);
+    expect((await misLecturas(fede.id, 'leyendo')).map((l) => l.titulo)).toEqual(['Dune']);
+  });
+
+  it('trae progreso y valoración de esa última lectura', async () => {
+    const { fede, ed } = await dosLibros();
+    const l = await marcarEstado(fede.id, ed.id, 'leyendo');
+    await actualizarProgreso(l.id, fede.id, 42);
+
+    const [fila] = await misLecturas(fede.id, 'leyendo');
+    expect(fila.progresoPct).toBe(42);
+    expect(fila.valoracion).toBeNull();
+    // La misma forma que `ResultadoBusqueda`, para reusar la tarjeta.
+    expect(fila).toHaveProperty('tienePortada');
+    expect(fila).toHaveProperty('autores');
+    expect(fila.obraId).toBeGreaterThan(0);
+  });
+
+  it('cuenta por estado sin contar dos veces un libro releído', async () => {
+    const { fede, ed, ed2 } = await dosLibros();
+    await marcarEstado(fede.id, ed.id, 'terminado');
+    await marcarEstado(fede.id, ed.id, 'leyendo');
+    await marcarEstado(fede.id, ed2.id, 'pendiente');
+
+    expect(await conteoPorEstado(fede.id)).toEqual({
+      leyendo: 1, pendiente: 1, terminado: 0, abandonado: 0
+    });
+  });
+
+  it('devuelve los cuatro estados en cero para quien no leyó nada', async () => {
+    // La pantalla dibuja los cuatro contadores siempre: si un estado faltara
+    // del objeto, su contador saldría «undefined».
+    const { ana } = await dosLibros();
+    expect(await conteoPorEstado(ana.id)).toEqual({
+      leyendo: 0, pendiente: 0, terminado: 0, abandonado: 0
+    });
+  });
+
+  it('ordena por lectura más reciente primero', async () => {
+    const { fede, ed, ed2 } = await dosLibros();
+    await marcarEstado(fede.id, ed.id, 'pendiente');
+    await marcarEstado(fede.id, ed2.id, 'pendiente');
+    expect((await misLecturas(fede.id, 'pendiente')).map((l) => l.titulo))
+      .toEqual(['Rayuela', 'Dune']);
   });
 });
