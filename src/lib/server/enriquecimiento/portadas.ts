@@ -9,6 +9,33 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const NOMBRE_PORTADA = /^[a-f0-9]{64}\.webp$/;
 const HOSTS_PORTADA = new Set(['covers.openlibrary.org', 'inventaire.io']);
 
+/**
+ * Los hosts a los que se admite SEGUIR una redirección.
+ *
+ * Open Library no sirve la imagen: responde 302 a `archive.org`, que a su vez
+ * responde 302 a un nodo `iaNNNNNN.us.archive.org` distinto en cada petición.
+ * Con `redirect: 'error'` la descarga fallaba siempre y ninguna portada de
+ * proveedor llegaba nunca — ni por el escaneo ni por la ficha.
+ *
+ * Se siguen a mano y revalidando cada salto, en vez de poner
+ * `redirect: 'follow'`: seguir a ciegas la redirección de un tercero es como
+ * se llega a un SSRF, y el número del nodo es variable pero su forma no.
+ */
+const HOSTS_REDIRECCION = /^(archive\.org|ia\d+\.us\.archive\.org)$/;
+
+/** Cuántos saltos se admiten. Open Library usa dos; tres deja margen. */
+const MAX_SALTOS = 3;
+
+function esRedireccionPermitida(valor: string): boolean {
+  try {
+    const url = new URL(valor);
+    return url.protocol === 'https:' && !url.port &&
+      (HOSTS_PORTADA.has(url.hostname) || HOSTS_REDIRECCION.test(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
 function nombrePara(url: string) {
   return `${createHash('sha256').update(url).digest('hex')}.webp`;
 }
@@ -62,12 +89,30 @@ export async function guardarPortadaExterna(opciones: {
   const destino = join(opciones.directorio, nombre);
   if (existsSync(destino)) return nombre;
 
+  // Se siguen las redirecciones A MANO, comprobando cada destino: `follow`
+  // dejaría que un proveedor comprometido nos mandara a donde quisiera, y
+  // `error` —lo que había— hacía fallar todas las portadas de Open Library,
+  // que sirve las suyas desde archive.org.
   let respuesta: Response;
+  let actual = url;
   try {
-    respuesta = await (opciones.fetchExterno ?? fetch)(url, {
-      redirect: 'error',
-      signal: AbortSignal.timeout(10_000)
-    });
+    for (let salto = 0; ; salto++) {
+      respuesta = await (opciones.fetchExterno ?? fetch)(actual, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000)
+      });
+
+      const destino = respuesta.status >= 300 && respuesta.status < 400
+        ? respuesta.headers.get('location')
+        : null;
+      if (!destino) break;
+      if (salto >= MAX_SALTOS) return null;
+
+      // Relativa a la actual: una `Location` puede no traer el host.
+      const siguiente = new URL(destino, actual);
+      if (!esRedireccionPermitida(siguiente.href)) return null;
+      actual = siguiente;
+    }
   } catch {
     return null;
   }
