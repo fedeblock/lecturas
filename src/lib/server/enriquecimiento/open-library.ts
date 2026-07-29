@@ -1,4 +1,5 @@
 import { normalizarIsbn } from '../catalogo/normalizar';
+import { esUrlPortadaExternaPermitida } from './portadas';
 import type { FetchExterno, ResultadoEnriquecimiento } from './tipos';
 
 type EdicionOpenLibrary = {
@@ -59,7 +60,7 @@ function sinopsis(valor: unknown): string | null {
 function portada(valor: unknown): string | null {
   if (!valor || typeof valor !== 'object') return null;
   const candidata = texto((valor as { large?: unknown }).large);
-  return candidata?.startsWith('https://') ? candidata : null;
+  return candidata && esUrlPortadaExternaPermitida(candidata) ? candidata : null;
 }
 
 /**
@@ -82,7 +83,8 @@ export async function buscarOpenLibraryPorIsbn(
   }).toString();
 
   const respuesta = await fetchExterno(consulta, {
-    headers: { 'User-Agent': 'Lecturas/1.0 (biblioteca-familiar)' }
+    headers: { 'User-Agent': 'Lecturas/1.0 (biblioteca-familiar)' },
+    signal: AbortSignal.timeout(10_000)
   });
   if (!respuesta.ok) return null;
 

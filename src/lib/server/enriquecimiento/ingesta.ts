@@ -73,7 +73,13 @@ export async function registrarEscaneo(opciones: {
         url,
         directorio: process.env.PORTADAS_EXTERNAS_CACHE_PATH ?? '.cache/portadas-externas'
       }));
-    const portadaExternaRuta = await guardar(metadatos.portadaUrl);
+    let portadaExternaRuta: string | null = null;
+    try {
+      portadaExternaRuta = await guardar(metadatos.portadaUrl);
+    } catch {
+      // El ejemplar ya es válido sin portada: una red inestable no debe hacer
+      // que la interfaz comunique un fallo ni invite a duplicarlo.
+    }
     if (portadaExternaRuta) {
       await db.update(edicion)
         .set({ portadaExternaRuta, actualizado: new Date() })

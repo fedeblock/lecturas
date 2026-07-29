@@ -145,11 +145,11 @@ describe('resultadoDeConfirmacion', () => {
         titulo: 'Dune', autores: ['Frank Herbert'], idioma: 'eng', isbn: '9780441172719',
         editorial: 'Ace', anio: 1990, paginas: 412, sinopsis: null, fuente: 'open-library'
       },
-      portadaUrl: 'https://covers.example/dune.jpg'
+      portadaUrl: 'https://covers.openlibrary.org/b/id/dune.jpg'
     }), '9780441172719');
 
     expect(resultado?.libro.titulo).toBe('Dune');
-    expect(resultado?.portadaUrl).toBe('https://covers.example/dune.jpg');
+    expect(resultado?.portadaUrl).toBe('https://covers.openlibrary.org/b/id/dune.jpg');
   });
 
   it('rechaza metadatos cuyo ISBN no es el que se escaneó', () => {

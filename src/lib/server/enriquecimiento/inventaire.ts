@@ -1,4 +1,5 @@
 import { normalizarIsbn } from '../catalogo/normalizar';
+import { esUrlPortadaExternaPermitida } from './portadas';
 import type { FetchExterno, ResultadoEnriquecimiento } from './tipos';
 
 type EntidadInventaire = {
@@ -64,7 +65,7 @@ function portada(entidad: EntidadInventaire): string | null {
   if (!ruta) return null;
   try {
     const url = new URL(ruta, 'https://inventaire.io');
-    return url.protocol === 'https:' && url.hostname === 'inventaire.io' ? url.toString() : null;
+    return esUrlPortadaExternaPermitida(url.toString()) ? url.toString() : null;
   } catch {
     return null;
   }
@@ -96,7 +97,8 @@ export async function buscarInventairePorIsbn(
   const consulta = new URL('https://inventaire.io/api/entities/by-uris');
   consulta.search = new URLSearchParams({ uris: `isbn:${isbn}` }).toString();
   const respuesta = await fetchExterno(consulta, {
-    headers: { 'User-Agent': 'Lecturas/1.0 (biblioteca-familiar)' }
+    headers: { 'User-Agent': 'Lecturas/1.0 (biblioteca-familiar)' },
+    signal: AbortSignal.timeout(10_000)
   });
   if (!respuesta.ok) return null;
 

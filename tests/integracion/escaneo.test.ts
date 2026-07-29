@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { edicion, ejemplar, hogar, trabajoEnriquecimiento, usuario } from '../../src/lib/server/db/schema';
 import { registrarEscaneo } from '../../src/lib/server/enriquecimiento/ingesta';
+import { procesarTrabajosEnriquecimiento } from '../../src/lib/server/enriquecimiento/trabajos';
 import type { ResultadoEnriquecimiento } from '../../src/lib/server/enriquecimiento/tipos';
 import { limpiarTablas } from '../ayudas/db';
 
@@ -67,5 +68,25 @@ describe('registrarEscaneo', () => {
     const [guardada] = await db.select().from(edicion).where(eq(edicion.id, resultado.edicionId!));
     expect(guardada.portadaRuta).toBeNull();
     expect(guardada.portadaExternaRuta).toBe('b'.repeat(64) + '.webp');
+  });
+
+  it('completa una ficha mínima pendiente cuando el proveedor responde más tarde', async () => {
+    const propietarioId = await crearPropietario();
+    await registrarEscaneo({ isbn: '9788499180304', propietarioId, buscar: async () => null });
+    const ficha = {
+      libro: {
+        titulo: 'El libro del cementerio', autores: ['Neil Gaiman'], idioma: 'spa', isbn: '9788499180304',
+        editorial: 'Roca', anio: 2010, paginas: 288, sinopsis: null, fuente: 'open-library'
+      },
+      portadaUrl: null
+    } satisfies ResultadoEnriquecimiento;
+
+    const resultado = await procesarTrabajosEnriquecimiento({ buscar: async () => ficha });
+    const [guardada] = await db.select().from(edicion).where(eq(edicion.isbn13, '9788499180304'));
+    const [trabajo] = await db.select().from(trabajoEnriquecimiento).where(eq(trabajoEnriquecimiento.isbn13, '9788499180304'));
+
+    expect(resultado).toMatchObject({ completados: 1, reintentados: 0 });
+    expect(guardada).toMatchObject({ titulo: 'El libro del cementerio', fuenteMetadatos: 'open-library' });
+    expect(trabajo.estado).toBe('completado');
   });
 });

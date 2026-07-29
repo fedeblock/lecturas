@@ -7,9 +7,41 @@ import type { FetchExterno } from './tipos';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const NOMBRE_PORTADA = /^[a-f0-9]{64}\.webp$/;
+const HOSTS_PORTADA = new Set(['covers.openlibrary.org', 'inventaire.io']);
 
 function nombrePara(url: string) {
   return `${createHash('sha256').update(url).digest('hex')}.webp`;
+}
+
+/** Sólo aceptamos los hosts de los proveedores que normalizamos internamente. */
+export function esUrlPortadaExternaPermitida(valor: string): boolean {
+  try {
+    const url = new URL(valor);
+    return url.protocol === 'https:' && !url.port && HOSTS_PORTADA.has(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+async function leerCuerpoLimitado(respuesta: Response): Promise<Buffer | null> {
+  if (!respuesta.body) return null;
+  const lector = respuesta.body.getReader();
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await lector.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BYTES) return null;
+      partes.push(value);
+    }
+    return Buffer.concat(partes, total);
+  } catch {
+    return null;
+  } finally {
+    await lector.cancel().catch(() => undefined);
+  }
 }
 
 /** Descarga y convierte una portada, sin dejar que una URL remota sea una ruta local. */
@@ -24,7 +56,7 @@ export async function guardarPortadaExterna(opciones: {
   } catch {
     return null;
   }
-  if (url.protocol !== 'https:') return null;
+  if (!esUrlPortadaExternaPermitida(url.href)) return null;
 
   const nombre = nombrePara(url.href);
   const destino = join(opciones.directorio, nombre);
@@ -32,7 +64,10 @@ export async function guardarPortadaExterna(opciones: {
 
   let respuesta: Response;
   try {
-    respuesta = await (opciones.fetchExterno ?? fetch)(url);
+    respuesta = await (opciones.fetchExterno ?? fetch)(url, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000)
+    });
   } catch {
     return null;
   }
@@ -40,7 +75,8 @@ export async function guardarPortadaExterna(opciones: {
 
   const declarado = Number(respuesta.headers.get('content-length'));
   if (Number.isFinite(declarado) && declarado > MAX_BYTES) return null;
-  const bytes = Buffer.from(await respuesta.arrayBuffer());
+  const bytes = await leerCuerpoLimitado(respuesta);
+  if (!bytes) return null;
   if (bytes.length === 0 || bytes.length > MAX_BYTES) return null;
 
   mkdirSync(opciones.directorio, { recursive: true });

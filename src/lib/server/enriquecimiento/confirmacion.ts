@@ -1,5 +1,6 @@
 import { normalizarIsbn } from '../catalogo/normalizar';
 import type { LibroEntrante } from '../catalogo/resolver';
+import { esUrlPortadaExternaPermitida } from './portadas';
 import type { ResultadoEnriquecimiento } from './tipos';
 
 function texto(valor: unknown, limite = 2_000): string | null {
@@ -48,7 +49,7 @@ export function resultadoDeConfirmacion(serializado: string | null, isbnEsperado
         sinopsis: opcionalTexto(libro.sinopsis),
         fuente
       },
-      portadaUrl: portadaUrl?.startsWith('https://') ? portadaUrl : null
+      portadaUrl: portadaUrl && esUrlPortadaExternaPermitida(portadaUrl) ? portadaUrl : null
     };
   } catch {
     return null;

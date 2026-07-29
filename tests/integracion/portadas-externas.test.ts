@@ -40,3 +40,17 @@ it('rechaza una URL no HTTPS antes de descargarla', async () => {
   expect(portada).toBeNull();
   expect(llamadas).toBe(0);
 });
+
+it('rechaza un host ajeno antes de que el servidor lo consulte', async () => {
+  let llamadas = 0;
+  const portada = await guardarPortadaExterna({
+    url: 'https://intranet.example.test/portada.jpg', directorio: cache(),
+    fetchExterno: async () => {
+      llamadas++;
+      return new Response('nunca');
+    }
+  });
+
+  expect(portada).toBeNull();
+  expect(llamadas).toBe(0);
+});
