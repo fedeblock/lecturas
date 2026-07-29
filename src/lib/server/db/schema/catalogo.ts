@@ -55,6 +55,17 @@ export const edicion = pgTable('edicion', {
   idioma: text('idioma').notNull().default('spa'),
   isbn13: text('isbn13'),
   isbn10: text('isbn10'),
+  /**
+   * Identificadores que Calibre ya tenía y que `leer-metadata.ts` ignoraba.
+   * Son bibliográficos, de la misma naturaleza que el ISBN, y por eso viven
+   * acá y no en la tabla de Goodreads: el emparejamiento los lee de `edicion`
+   * y así el módulo `goodreads/` no toca nunca código de Calibre.
+   *
+   * En la biblioteca real hay 150 libros con ASIN y sin ISBN, y 13 con el id
+   * de Goodreads puesto a mano.
+   */
+  asin: text('asin'),
+  goodreadsId: text('goodreads_id'),
   editorial: text('editorial'),
   anio: integer('anio'),
   paginas: integer('paginas'),
