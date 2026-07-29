@@ -878,3 +878,30 @@ test('editar la ficha cambia el libro y lo deja buscable por lo nuevo', async ({
   await page.goto('/buscar?q=' + encodeURIComponent('autor:"Correctora Nueva"'));
   await expect(page.locator('.rejilla').getByText('Crónicas revisadas').first()).toBeVisible();
 });
+
+test('el resultado de buscar por ISBN sale junto al buscador, no en otra parte', async ({ page }) => {
+  // Antes se buscaba al final del desplegable y la propuesta aparecía encima
+  // de él, a setecientos píxeles: pulsar y que no pase nada donde estás
+  // mirando es lo mismo que estar roto.
+  await entrar(page);
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+  await page.locator('summary', { hasText: 'Editar ficha' }).click();
+
+  const buscador = page.getByRole('button', { name: 'Buscar datos' });
+  const cajaBuscar = await buscador.boundingBox();
+  const cajaTitulo = await page.getByLabel('Título').boundingBox();
+
+  // El buscador va ANTES del formulario manual: primero se prueba el ISBN y,
+  // si no da, se corrige a mano.
+  expect(cajaBuscar!.y).toBeLessThan(cajaTitulo!.y);
+
+  // Y un ISBN que no existe responde ahí mismo, no en la cabecera de la
+  // página. 9789999999990 tiene checksum válido y no está en ningún catálogo.
+  await page.getByRole('textbox', { name: 'ISBN', exact: true }).first().fill('9789999999990');
+  await buscador.click();
+  const error = page.locator('.error');
+  await expect(error).toBeVisible();
+  const cajaError = await error.boundingBox();
+  expect(cajaError!.y).toBeGreaterThan(cajaBuscar!.y - 200);
+});

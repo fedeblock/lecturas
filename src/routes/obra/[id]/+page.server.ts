@@ -158,12 +158,15 @@ export const actions: Actions = {
     const escrito = normalizarIsbn(String(datos.get('isbn') ?? ''));
     const isbn = escrito ?? (await isbnDe(edicionId));
     if (!isbn) {
-      return fail(400, { error: 'Escribí un ISBN para buscar sus datos.' });
+      return fail(400, { desde: 'isbn', error: 'Escribí un ISBN para buscar sus datos.' });
     }
 
     const encontrado = await buscarMetadatosPorIsbn(isbn);
     if (!encontrado) {
-      return fail(404, { error: `No encontramos datos para el ISBN ${isbn}.` });
+      return fail(404, {
+        desde: 'isbn',
+        error: `No encontramos datos para el ISBN ${isbn} en Open Library ni en Inventaire.`
+      });
     }
 
     return {

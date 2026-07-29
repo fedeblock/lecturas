@@ -101,7 +101,11 @@
   </div>
 </div>
 
-{#if form?.error}<p class="error">{form.error}</p>{/if}
+<!-- El error de la búsqueda por ISBN se muestra junto a su propio control, no
+     acá: repetirlo en la cabecera lo diría dos veces en pantallas distintas. -->
+{#if form?.error && !('desde' in form && form.desde === 'isbn')}
+  <p class="error">{form.error}</p>
+{/if}
 
 {#if principal?.sinopsis}<p class="sinopsis">{principal.sinopsis}</p>{/if}
 
@@ -390,29 +394,54 @@
             </p>
           {/if}
 
-          {#if form?.propuesta && form.propuesta.edicionId === e.id}
-            <!-- Lo que el proveedor propone, antes de escribir nada. -->
-            <div class="propuesta">
-              <p class="subtitulo dato">Open Library dice, para el ISBN {form.propuesta.isbn}:</p>
-              <dl>
-                <dt>Título</dt><dd>{form.propuesta.datos.libro.titulo}</dd>
-                <dt>Autores</dt><dd>{form.propuesta.datos.libro.autores.join(', ') || '—'}</dd>
-                <dt>Editorial</dt><dd>{form.propuesta.datos.libro.editorial ?? '—'}</dd>
-                <dt>Año</dt><dd>{form.propuesta.datos.libro.anio ?? '—'}</dd>
-                <dt>Páginas</dt><dd>{form.propuesta.datos.libro.paginas ?? '—'}</dd>
-                <dt>Portada</dt><dd>{form.propuesta.datos.portadaUrl ? 'sí' : 'no trae'}</dd>
-              </dl>
-              <form method="POST" action="?/aplicarIsbn" class="en-linea" use:enhance>
-                <input type="hidden" name="edicionId" value={e.id} />
-                <input type="hidden" name="serializado" value={form.propuesta.serializado} />
-                <input type="hidden" name="isbn" value={form.propuesta.isbn} />
-                <button type="submit">Reemplazar con estos datos</button>
-              </form>
-            </div>
-          {/if}
 
           <details>
             <summary>Editar ficha</summary>
+
+            <!-- La búsqueda va PRIMERO y el resultado justo debajo: antes se
+                 buscaba al final del desplegable y la propuesta aparecía
+                 encima de él, a setecientos píxeles, fuera de la vista. Pulsar
+                 y que no pase nada donde estás mirando es lo mismo que estar
+                 roto. Además es el orden en que se usa: probar el ISBN y, si
+                 no da, corregir a mano. -->
+            <!-- El ISBN se puede escribir acá sin guardarlo antes: las fichas
+                 que más necesitan esto son las que el escaneo dejó sin
+                 metadatos, y a veces todavía no lo tienen. -->
+            <form method="POST" action="?/buscarIsbn" class="en-linea" use:enhance>
+              <input type="hidden" name="edicionId" value={e.id} />
+              <label for="isbn-buscar-{e.id}">ISBN</label>
+              <input id="isbn-buscar-{e.id}" name="isbn" class="dato" type="text"
+                value={e.isbn13 ?? ''} placeholder="978…" />
+              <button type="submit" class="secundario">Buscar datos</button>
+            </form>
+
+            {#if form?.error && 'desde' in form && form.desde === 'isbn'}
+              <p class="error">{form.error}</p>
+            {/if}
+
+            {#if form?.propuesta && form.propuesta.edicionId === e.id}
+              <!-- Lo que el proveedor propone, antes de escribir nada. -->
+              <div class="propuesta">
+                <p class="subtitulo dato">Open Library dice, para el ISBN {form.propuesta.isbn}:</p>
+                <dl>
+                  <dt>Título</dt><dd>{form.propuesta.datos.libro.titulo}</dd>
+                  <dt>Autores</dt><dd>{form.propuesta.datos.libro.autores.join(', ') || '—'}</dd>
+                  <dt>Editorial</dt><dd>{form.propuesta.datos.libro.editorial ?? '—'}</dd>
+                  <dt>Año</dt><dd>{form.propuesta.datos.libro.anio ?? '—'}</dd>
+                  <dt>Páginas</dt><dd>{form.propuesta.datos.libro.paginas ?? '—'}</dd>
+                  <dt>Portada</dt><dd>{form.propuesta.datos.portadaUrl ? 'sí' : 'no trae'}</dd>
+                </dl>
+                <form method="POST" action="?/aplicarIsbn" class="en-linea" use:enhance>
+                  <input type="hidden" name="edicionId" value={e.id} />
+                  <input type="hidden" name="serializado" value={form.propuesta.serializado} />
+                  <input type="hidden" name="isbn" value={form.propuesta.isbn} />
+                  <button type="submit">Reemplazar con estos datos</button>
+                </form>
+              </div>
+            {/if}
+
+            <hr class="separador" />
+
             <form method="POST" action="?/editarFicha" use:enhance>
               <input type="hidden" name="edicionId" value={e.id} />
               <div class="campo">
@@ -457,16 +486,6 @@
             <hr class="separador" />
 
             <!-- Los datos del proveedor no se aplican de una: primero se ven. -->
-            <!-- El ISBN se puede escribir acá sin guardarlo antes: las fichas
-                 que más necesitan esto son las que el escaneo dejó sin
-                 metadatos, y a veces todavía no lo tienen. -->
-            <form method="POST" action="?/buscarIsbn" class="en-linea" use:enhance>
-              <input type="hidden" name="edicionId" value={e.id} />
-              <label for="isbn-buscar-{e.id}">ISBN</label>
-              <input id="isbn-buscar-{e.id}" name="isbn" class="dato" type="text"
-                value={e.isbn13 ?? ''} placeholder="978…" />
-              <button type="submit" class="secundario">Buscar datos</button>
-            </form>
 
             <form method="POST" action="?/portadaPropia" enctype="multipart/form-data" use:enhance>
               <input type="hidden" name="edicionId" value={e.id} />
