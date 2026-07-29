@@ -55,4 +55,17 @@ describe('registrarEscaneo', () => {
     expect(trabajos[0]).toMatchObject({ estado: 'pendiente', intentos: 0 });
     expect(copias).toHaveLength(2);
   });
+
+  it('guarda la portada descargada fuera de la ruta de Calibre', async () => {
+    const propietarioId = await crearPropietario();
+    const resultado = await registrarEscaneo({
+      isbn: '9780441172719', propietarioId,
+      buscar: async () => ({ ...dune, portadaUrl: 'https://covers.openlibrary.org/b/id/999-L.jpg' }),
+      guardarPortada: async () => 'b'.repeat(64) + '.webp'
+    });
+
+    const [guardada] = await db.select().from(edicion).where(eq(edicion.id, resultado.edicionId!));
+    expect(guardada.portadaRuta).toBeNull();
+    expect(guardada.portadaExternaRuta).toBe('b'.repeat(64) + '.webp');
+  });
 });

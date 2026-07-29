@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { edicion } from '$lib/server/db/schema';
 import { miniaturaPortada } from '$lib/server/calibre/portadas';
+import { miniaturaPortadaExterna } from '$lib/server/enriquecimiento/portadas';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
@@ -17,19 +18,31 @@ export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
   if (!Number.isInteger(id)) throw error(400, 'Edición inválida.');
 
   const [fila] = await db
-    .select({ portadaRuta: edicion.portadaRuta })
+    .select({ portadaRuta: edicion.portadaRuta, portadaExternaRuta: edicion.portadaExternaRuta })
     .from(edicion)
     .where(eq(edicion.id, id))
     .limit(1);
 
-  if (!fila?.portadaRuta) throw error(404, 'Esa edición no tiene portada.');
+  if (!fila) throw error(404, 'Esa edición no tiene portada.');
 
-  const miniatura = await miniaturaPortada({
-    rutaLibreria: process.env.CALIBRE_LIBRARY_PATH!,
-    portadaRuta: fila.portadaRuta,
-    ancho,
-    cacheDir: process.env.PORTADAS_CACHE_PATH!
-  });
+  // Calibre es la fuente preferida si tiene portada: es la imagen elegida por
+  // quien administra la biblioteca. La externa solo completa ediciones que
+  // Calibre dejó sin imagen o cuyo archivo ya no está disponible.
+  const desdeCalibre = fila.portadaRuta
+    ? await miniaturaPortada({
+        rutaLibreria: process.env.CALIBRE_LIBRARY_PATH!,
+        portadaRuta: fila.portadaRuta,
+        ancho,
+        cacheDir: process.env.PORTADAS_CACHE_PATH!
+      })
+    : null;
+  const miniatura = desdeCalibre ?? (fila.portadaExternaRuta
+    ? await miniaturaPortadaExterna({
+        portada: fila.portadaExternaRuta,
+        ancho,
+        directorio: process.env.PORTADAS_EXTERNAS_CACHE_PATH ?? '.cache/portadas-externas'
+      })
+    : null);
 
   // Un ancho fuera de la lista blanca y una portada que ya no está dan lo
   // mismo a propósito: ninguno de los dos es información que valga la pena

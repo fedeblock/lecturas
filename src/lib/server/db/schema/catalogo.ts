@@ -59,6 +59,10 @@ export const edicion = pgTable('edicion', {
   anio: integer('anio'),
   paginas: integer('paginas'),
   portadaRuta: text('portada_ruta'),
+  // Las portadas importadas desde fuentes abiertas viven en almacenamiento
+  // propio. `portadaRuta` sigue siendo una ruta relativa a Calibre y jamás se
+  // reutiliza para no convertir una URL externa en acceso al sistema local.
+  portadaExternaRuta: text('portada_externa_ruta'),
   sinopsis: text('sinopsis'),
   fuenteMetadatos: text('fuente_metadatos').notNull().default('manual'),
   creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow(),

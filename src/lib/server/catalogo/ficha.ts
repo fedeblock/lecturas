@@ -77,7 +77,7 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
       anio: edicion.anio,
       editorial: edicion.editorial,
       sinopsis: edicion.sinopsis,
-      tienePortada: sql<boolean>`${edicion.portadaRuta} is not null`
+      tienePortada: sql<boolean>`${edicion.portadaRuta} is not null or ${edicion.portadaExternaRuta} is not null`
     })
     .from(edicion)
     .where(eq(edicion.obraId, obraId))

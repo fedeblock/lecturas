@@ -1,0 +1,1 @@
+ALTER TABLE "edicion" ADD COLUMN "portada_externa_ruta" text;

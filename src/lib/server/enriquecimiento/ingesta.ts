@@ -1,11 +1,14 @@
 import { db } from '../db';
-import { ejemplar, trabajoEnriquecimiento } from '../db/schema';
+import { edicion, ejemplar, trabajoEnriquecimiento } from '../db/schema';
+import { eq } from 'drizzle-orm';
 import { altaLibro, resolver, type LibroEntrante } from '../catalogo/resolver';
 import { normalizarIsbn } from '../catalogo/normalizar';
 import { buscarOpenLibraryPorIsbn } from './open-library';
+import { guardarPortadaExterna } from './portadas';
 import type { ResultadoEnriquecimiento } from './tipos';
 
 export type BuscarMetadatosPorIsbn = (isbn13: string) => Promise<ResultadoEnriquecimiento | null>;
+export type GuardarPortada = (url: string) => Promise<string | null>;
 
 export type ResultadoEscaneo =
   | { estado: 'guardado'; enriquecido: boolean; edicionId: number; obraId: number }
@@ -36,6 +39,7 @@ export async function registrarEscaneo(opciones: {
   isbn: string;
   propietarioId: number;
   buscar?: BuscarMetadatosPorIsbn;
+  guardarPortada?: GuardarPortada;
 }): Promise<ResultadoEscaneo> {
   const isbn = normalizarIsbn(opciones.isbn);
   if (!isbn) throw new Error('El código leído no es un ISBN válido.');
@@ -62,6 +66,20 @@ export async function registrarEscaneo(opciones: {
     propietarioId: opciones.propietarioId,
     tipo: 'fisico'
   });
+
+  if (metadatos?.portadaUrl) {
+    const guardar = opciones.guardarPortada
+      ?? ((url: string) => guardarPortadaExterna({
+        url,
+        directorio: process.env.PORTADAS_EXTERNAS_CACHE_PATH ?? '.cache/portadas-externas'
+      }));
+    const portadaExternaRuta = await guardar(metadatos.portadaUrl);
+    if (portadaExternaRuta) {
+      await db.update(edicion)
+        .set({ portadaExternaRuta, actualizado: new Date() })
+        .where(eq(edicion.id, alta.edicionId));
+    }
+  }
 
   if (!metadatos) await encolarEnriquecimiento(isbn, errorProveedor);
 
