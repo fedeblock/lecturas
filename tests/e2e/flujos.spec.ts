@@ -443,11 +443,12 @@ test('la barra tiene los cuatro destinos de §6, sin Buscar ni Admin', async ({ 
   await page.setViewportSize({ width: 390, height: 800 });
   const barra = page.getByRole('navigation', { name: 'Principal' });
 
-  // En el teléfono la barra son SOLO los cuatro destinos. La marca y los
-  // secundarios están en el marcado pero ocultos: aparecen en el riel, a
-  // partir de 60rem, donde hay sitio de sobra.
-  const visibles = barra.getByRole('link').filter({ visible: true });
-  await expect(visibles).toHaveText(['Inicio', 'Lecturas', 'Listas', 'Préstamos']);
+  // En el teléfono la barra son los cuatro destinos más la lupa. La marca, el
+  // campo de búsqueda y los secundarios están en el marcado pero ocultos:
+  // aparecen en el riel, a partir de 60rem, donde hay sitio de sobra.
+  const conTexto = barra.getByRole('link').filter({ visible: true, hasText: /\S/ });
+  await expect(conTexto).toHaveText(['Inicio', 'Lecturas', 'Listas', 'Préstamos']);
+  await expect(barra.getByRole('link', { name: 'Buscar' })).toBeVisible();
 });
 
 test('a partir de 60rem la barra se convierte en el riel de la izquierda', async ({ page }) => {
@@ -470,8 +471,8 @@ test('a partir de 60rem la barra se convierte en el riel de la izquierda', async
 
 test('se busca desde el inicio, que ya no es una lista de enlaces', async ({ page }) => {
   await entrar(page);
-  await page.getByLabel('Buscar libros').fill('Macondo');
-  await page.getByRole('button', { name: 'Buscar' }).click();
+  await page.locator('main').getByLabel('Buscar libros').fill('Macondo');
+  await page.locator('main').getByRole('button', { name: 'Buscar' }).click();
   await expect(page).toHaveURL(/\/buscar\?q=Macondo/);
   await expect(page.locator('.rejilla').getByText('Crónicas de un pueblo lejano').first())
     .toBeVisible();
@@ -487,7 +488,7 @@ test('Admin no es una pestaña: está en la cabecera del inicio y en el riel', a
 
   // Y no es uno de los cuatro destinos de la barra.
   const destinos = page.getByRole('navigation', { name: 'Principal' })
-    .getByRole('link').filter({ visible: true });
+    .getByRole('link').filter({ visible: true, hasText: /\S/ });
   await expect(destinos).toHaveText(['Inicio', 'Lecturas', 'Listas', 'Préstamos']);
 });
 
@@ -571,8 +572,8 @@ test('el buscador del inicio va en línea, no apilado', async ({ page }) => {
   // Design lo compone con el campo estirado y el botón al lado: apilarlos
   // parte en dos lo que es un solo gesto.
   await entrar(page);
-  const campo = await page.getByLabel('Buscar libros').boundingBox();
-  const boton = await page.getByRole('button', { name: 'Buscar' }).boundingBox();
+  const campo = await page.locator('main').getByLabel('Buscar libros').boundingBox();
+  const boton = await page.locator('main').getByRole('button', { name: 'Buscar' }).boundingBox();
   expect(boton!.x).toBeGreaterThan(campo!.x + campo!.width - 1);
   expect(Math.abs(boton!.y - campo!.y)).toBeLessThan(20);
 });
@@ -740,4 +741,65 @@ test('la ficha de libro se arma en columna, con la raya de progreso en su rengl�
   const titulo = await page.locator('.tarjeta .datos strong').first().boundingBox();
   const barra = await page.locator('.tarjeta .barra').first().boundingBox();
   expect(barra!.y).toBeGreaterThan(titulo!.y + titulo!.height - 1);
+});
+
+// El buscador vive en la barra, siempre: campo en el riel, lupa en el teléfono.
+test('en el riel hay un campo de búsqueda; en el teléfono, la lupa', async ({ page }) => {
+  await entrar(page);
+  const barra = page.getByRole('navigation', { name: 'Principal' });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(barra.getByRole('searchbox', { name: 'Buscar' })).toBeVisible();
+  // En el riel la lupa sobra: hay sitio para el campo entero, y una lupa que
+  // abre otra pantalla sería un paso de más.
+  await expect(barra.getByRole('link', { name: 'Buscar' })).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(barra.getByRole('searchbox', { name: 'Buscar' })).toBeHidden();
+  await expect(barra.getByRole('link', { name: 'Buscar' })).toBeVisible();
+});
+
+test('el campo del riel busca de verdad', async ({ page }) => {
+  await entrar(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('navigation', { name: 'Principal' })
+    .getByRole('searchbox', { name: 'Buscar' }).fill('Macondo');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/buscar\?q=Macondo/);
+  await expect(page.locator('.rejilla').getByText('Crónicas de un pueblo lejano').first())
+    .toBeVisible();
+});
+
+test('la búsqueda avanzada filtra por idioma y por año, sin JavaScript de por medio', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/buscar');
+  await page.locator('summary', { hasText: 'Búsqueda avanzada' }).click();
+  await page.getByLabel('Idioma').selectOption('spa');
+  await page.getByLabel('Año desde').fill('1990');
+  await page.getByLabel('Año hasta').fill('1999');
+  await page.locator('main').getByRole('button', { name: 'Buscar' }).click();
+
+  // El seed pone «Crónicas de un pueblo lejano» en 1994 y en español.
+  await expect(page.locator('.rejilla').getByText('Crónicas de un pueblo lejano').first())
+    .toBeVisible();
+  // Y la avanzada queda abierta al volver, mostrando con qué se filtró.
+  await expect(page.getByLabel('Año desde')).toHaveValue('1990');
+});
+
+test('un prefijo acota a un campo, en español y en inglés', async ({ page }) => {
+  await entrar(page);
+
+  // El libro del seed es de Elena Ríos; buscar su nombre como AUTOR lo trae,
+  // y como autor de otro no.
+  await page.goto('/buscar?q=' + encodeURIComponent('author:Ríos'));
+  await expect(page.locator('.rejilla').getByText('Crónicas de un pueblo lejano').first())
+    .toBeVisible();
+
+  await page.goto('/buscar?q=' + encodeURIComponent('autor:Ríos'));
+  await expect(page.locator('.rejilla').getByText('Crónicas de un pueblo lejano').first())
+    .toBeVisible();
+
+  await page.goto('/buscar?q=' + encodeURIComponent('autor:Cortázar'));
+  await expect(page.locator('.rejilla').getByText('Crónicas de un pueblo lejano'))
+    .toHaveCount(0);
 });

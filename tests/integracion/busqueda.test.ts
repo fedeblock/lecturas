@@ -3,6 +3,7 @@ import { db } from '../../src/lib/server/db';
 import { hogar, usuario, ejemplar } from '../../src/lib/server/db/schema';
 import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
 import { buscarTexto } from '../../src/lib/server/busqueda/texto';
+import { analizarConsulta } from '../../src/lib/server/busqueda/consulta';
 import { limpiarTablas } from '../ayudas/db';
 
 async function sembrar(libro: LibroEntrante) {
@@ -199,4 +200,73 @@ it('indica si el resultado tiene portada, para no pedir imágenes que no existen
   const r = await buscarTexto('Arrakis');
   expect(r.find((x) => x.titulo === 'Dune')?.tienePortada).toBe(true);
   expect(r.find((x) => x.titulo === 'Rayuela')?.tienePortada).toBe(false);
+});
+
+describe('búsqueda con filtros', () => {
+  beforeEach(limpiarTablas);
+
+  it('acota por autor con un prefijo, sin texto libre', async () => {
+    // `autor:borges` a secas es una consulta legítima: antes devolvía vacío
+    // porque el índice de texto no tenía nada que buscar.
+    await biblioteca();
+    const f = analizarConsulta('autor:cortazar');
+    const r = await buscarTexto(f.texto, { filtros: f });
+    expect(r.map((x) => x.titulo)).toEqual(['Rayuela']);
+  });
+
+  it('combina un prefijo con el texto libre, restando', async () => {
+    await biblioteca();
+    // «Macondo» sale en la sinopsis de Cien años, no en la de Rayuela.
+    const f = analizarConsulta('autor:cortazar Macondo');
+    expect(await buscarTexto(f.texto, { filtros: f })).toEqual([]);
+  });
+
+  it('el autor se compara sin acentos, como el índice de texto', async () => {
+    await biblioteca();
+    const f = analizarConsulta('autor:"garcia marquez"');
+    const r = await buscarTexto(f.texto, { filtros: f });
+    expect(r.map((x) => x.titulo)).toEqual(['Cien años de soledad']);
+  });
+
+  it('acota por idioma y por año', async () => {
+    await biblioteca();
+    const eng = analizarConsulta('idioma:eng');
+    expect((await buscarTexto(eng.texto, { filtros: eng })).map((x) => x.titulo)).toEqual(['Dune']);
+  });
+
+  it('acota por rango de años', async () => {
+    await limpiarTablas();
+    await sembrar({ titulo: 'Viejo', autores: ['A A'], idioma: 'spa', anio: 1950, fuente: 'csv' });
+    await sembrar({ titulo: 'Medio', autores: ['B B'], idioma: 'spa', anio: 1995, fuente: 'csv' });
+    await sembrar({ titulo: 'Nuevo', autores: ['C C'], idioma: 'spa', anio: 2020, fuente: 'csv' });
+
+    const f = analizarConsulta('anio:1990-1999');
+    expect((await buscarTexto(f.texto, { filtros: f })).map((x) => x.titulo)).toEqual(['Medio']);
+  });
+
+  it('acota por formato mirando los ejemplares, no la edición', async () => {
+    const { u, cien } = await biblioteca();
+    // `biblioteca()` deja Cien años con ejemplar físico y Dune con digital.
+    const fisico = await buscarTexto('', { filtros: { texto: '', formato: 'fisico' } });
+    expect(fisico.map((x) => x.titulo)).toEqual(['Cien años de soledad']);
+    expect(cien!.edicionId).toBeGreaterThan(0);
+    expect(u.id).toBeGreaterThan(0);
+
+    const digital = await buscarTexto('', { filtros: { texto: '', formato: 'digital' } });
+    expect(digital.map((x) => x.titulo)).toEqual(['Dune']);
+  });
+
+  it('sin texto ordena alfabéticamente, no por relevancia', async () => {
+    // `ts_rank` contra una consulta vacía da 0 para todas las filas, así que
+    // el resultado saldría en el orden físico de la tabla, que no es ninguno.
+    await biblioteca();
+    const f = analizarConsulta('idioma:spa');
+    const r = await buscarTexto(f.texto, { filtros: f });
+    expect(r.map((x) => x.titulo)).toEqual(['Cien años de soledad', 'Rayuela']);
+  });
+
+  it('sin texto y sin filtros no devuelve el catálogo entero', async () => {
+    await biblioteca();
+    expect(await buscarTexto('', { filtros: { texto: '' } })).toEqual([]);
+  });
 });

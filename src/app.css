@@ -1051,11 +1051,22 @@ nav[aria-label='Principal'] a[aria-current='page'] {
   font-weight: var(--peso-semi);
 }
 
-/* En el teléfono la barra son solo los cuatro destinos: ni marca ni enlaces de
-   segunda. Aparecen en el riel, donde hay sitio de sobra. */
+/* En el teléfono la barra son solo los cuatro destinos más la lupa: ni marca,
+   ni campo de búsqueda, ni enlaces de segunda. Aparecen en el riel, donde hay
+   sitio de sobra. */
 nav[aria-label='Principal'] .marca,
+nav[aria-label='Principal'] .buscador-nav,
 nav[aria-label='Principal'] .secundarios {
   display: none;
+}
+
+/* La lupa: el PRIMER icono del producto. §7 decía «cero iconos» y designaba a
+   Lucide como la sustitución coherente si alguna vez hacía falta — esta es esa
+   vez. Solo existe en el teléfono: en el riel hay sitio para el campo entero,
+   y una lupa que abre otra pantalla sería un paso de más. */
+nav[aria-label='Principal'] .lupa {
+  flex: 0 0 auto;
+  min-width: var(--toque-min);
 }
 
 /* El ÚNICO punto de quiebre del sistema, y es una consulta de contenedor, no
@@ -1098,6 +1109,21 @@ nav[aria-label='Principal'] .secundarios {
   nav[aria-label='Principal'] a[aria-current='page'] {
     border-top-color: transparent;
     border-left-color: var(--acento);
+  }
+
+  nav[aria-label='Principal'] .lupa { display: none; }
+
+  /* El campo de búsqueda del riel. `form` es una columna en este sistema, así
+     que acá se pisa: es un solo campo y no necesita apilarse. */
+  nav[aria-label='Principal'] .buscador-nav {
+    display: block;
+    padding: 0 var(--espacio) var(--espacio-6);
+  }
+
+  nav[aria-label='Principal'] .buscador-nav input {
+    width: 100%;
+    min-height: var(--toque-min);
+    font-size: var(--texto-menor);
   }
 
   nav[aria-label='Principal'] .marca {

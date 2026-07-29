@@ -1,5 +1,6 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { db } from '../db';
+import type { Filtros } from './consulta';
 
 export type ResultadoBusqueda = {
   edicionId: number;
@@ -28,12 +29,66 @@ export type ResultadoBusqueda = {
  * En la fase 2 esta función se fusiona con la búsqueda vectorial mediante
  * Reciprocal Rank Fusion; por eso ya devuelve una puntuación.
  */
+/**
+ * Las condiciones que aportan los prefijos y el formulario avanzado.
+ *
+ * Todas se aplican con AND sobre el resultado del índice de texto: acotar es
+ * restar, no sumar. Cada valor entra como parámetro, nunca interpolado — la
+ * consulta viene de un campo de texto libre.
+ */
+function condicionesDe(f: Filtros): SQL[] {
+  const cs: SQL[] = [];
+
+  // `unaccent` en los dos lados: buscar «garcia marquez» tiene que encontrar
+  // a «García Márquez», igual que hace el índice de texto completo.
+  if (f.autor) {
+    cs.push(sql`exists (
+      select 1 from obra_autor oa2 join autor a2 on a2.id = oa2.autor_id
+      where oa2.obra_id = e.obra_id
+        and lower(unaccent(a2.nombre)) like '%' || lower(unaccent(${f.autor})) || '%'
+    )`);
+  }
+  if (f.titulo) {
+    cs.push(sql`lower(unaccent(e.titulo)) like '%' || lower(unaccent(${f.titulo})) || '%'`);
+  }
+  if (f.editorial) {
+    cs.push(sql`lower(unaccent(coalesce(e.editorial, ''))) like '%' || lower(unaccent(${f.editorial})) || '%'`);
+  }
+  if (f.etiqueta) {
+    cs.push(sql`exists (
+      select 1 from edicion_tag et2 join tag t2 on t2.id = et2.tag_id
+      where et2.edicion_id = e.id
+        and lower(unaccent(t2.nombre)) like '%' || lower(unaccent(${f.etiqueta})) || '%'
+    )`);
+  }
+  if (f.idioma) cs.push(sql`e.idioma = ${f.idioma}`);
+  if (f.anio !== undefined) cs.push(sql`e.anio = ${f.anio}`);
+  if (f.anioDesde !== undefined) cs.push(sql`e.anio >= ${f.anioDesde}`);
+  if (f.anioHasta !== undefined) cs.push(sql`e.anio <= ${f.anioHasta}`);
+
+  // El formato es una propiedad de los EJEMPLARES, no de la edición: filtrar
+  // por «físico» es preguntar si existe alguno, no mirar una columna.
+  if (f.formato) {
+    cs.push(sql`exists (
+      select 1 from ejemplar ej2 where ej2.edicion_id = e.id and ej2.tipo = ${f.formato}
+    )`);
+  }
+
+  return cs;
+}
+
 export async function buscarTexto(
   consulta: string,
-  opciones: { limite?: number; desplazamiento?: number } = {}
+  opciones: { limite?: number; desplazamiento?: number; filtros?: Filtros } = {}
 ): Promise<ResultadoBusqueda[]> {
   const texto = consulta.trim();
-  if (!texto) return [];
+  const filtros = opciones.filtros ?? { texto };
+  const condiciones = condicionesDe(filtros);
+
+  // Sin texto NI filtros no hay búsqueda que hacer. Con filtros y sin texto sí
+  // la hay: `autor:borges` a secas es una consulta perfectamente legítima, y
+  // antes devolvía vacío porque el índice de texto no tenía nada que buscar.
+  if (!texto && condiciones.length === 0) return [];
 
   // limite y desplazamiento suelen llegar desde un query string (Task 15),
   // así que se acotan a valores razonables en vez de confiar en el caller:
@@ -46,6 +101,17 @@ export async function buscarTexto(
   const desplazamiento = Number.isFinite(opciones.desplazamiento)
     ? Math.max(Math.trunc(opciones.desplazamiento as number), 0)
     : 0;
+
+  // Con texto, el índice manda y el orden es por relevancia. Sin texto, lo que
+  // queda es un filtro puro y el orden tiene que ser alfabético: `ts_rank`
+  // contra una consulta vacía da 0 para todas las filas y el resultado saldría
+  // en el orden físico de la tabla, que no es ninguno.
+  const porTexto = texto.length > 0;
+  const condicionTexto = porTexto ? [sql`e.busqueda @@ consulta.q`] : [];
+  const donde = sql.join([...condicionTexto, ...condiciones], sql` and `);
+  const orden = porTexto
+    ? sql`puntuacion desc, e.titulo asc, e.id asc`
+    : sql`e.titulo_norm asc, e.id asc`;
 
   const filas = await db.execute(sql`
     with consulta as (select plainto_tsquery('espanol_sin_acentos', unaccent(${texto})) as q)
@@ -65,9 +131,9 @@ export async function buscarTexto(
     left join obra_autor oa on oa.obra_id = e.obra_id
     left join autor a on a.id = oa.autor_id
     left join ejemplar ej on ej.edicion_id = e.id
-    where e.busqueda @@ consulta.q
+    where ${donde}
     group by e.id, consulta.q
-    order by puntuacion desc, e.titulo asc, e.id asc
+    order by ${orden}
     limit ${limite} offset ${desplazamiento}
   `);
 

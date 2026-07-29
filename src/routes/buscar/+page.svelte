@@ -1,8 +1,17 @@
 <script lang="ts">
   import FichaLibro from '$lib/componentes/FichaLibro.svelte';
+  import { nombreDeIdioma } from '$lib/idiomas';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
+
+  // La avanzada se abre sola si la búsqueda actual usa algo de ella: al volver
+  // atrás desde un resultado, el formulario tiene que mostrar con qué se
+  // filtró, no esconderlo.
+  const usaAvanzada = $derived(
+    Boolean(data.filtros.formato || data.filtros.idioma ||
+      data.filtros.anioDesde || data.filtros.anioHasta)
+  );
 </script>
 
 <svelte:head><title>Buscar · BlockReads</title></svelte:head>
@@ -18,11 +27,68 @@
     autocomplete="off"
     aria-label="Buscar libros"
   />
+
+  <!--
+    La avanzada es un `<details>`, el único patrón de revelación del sistema, y
+    va DENTRO del formulario: así sus campos viajan en el mismo envío y todo
+    funciona sin JavaScript.
+  -->
+  <details open={usaAvanzada}>
+    <summary>Búsqueda avanzada</summary>
+
+    <div class="campo">
+      <label for="formato">Formato</label>
+      <select id="formato" name="formato">
+        <option value="">Cualquiera</option>
+        <option value="fisico" selected={data.filtros.formato === 'fisico'}>Físico</option>
+        <option value="digital" selected={data.filtros.formato === 'digital'}>Ebook</option>
+      </select>
+    </div>
+
+    <div class="campo">
+      <label for="idioma">Idioma</label>
+      <select id="idioma" name="idioma">
+        <option value="">Cualquiera</option>
+        {#each data.idiomas as i (i.valor)}
+          <option value={i.valor} selected={data.filtros.idioma === i.valor}>
+            {nombreDeIdioma(i.valor)} ({i.conteo})
+          </option>
+        {/each}
+      </select>
+    </div>
+
+    <div class="campo">
+      <span class="etiqueta-rango">Año</span>
+      <span class="rango">
+        <label class="oculto" for="desde">Año desde</label>
+        <input id="desde" name="desde" class="dato" type="number" placeholder="desde"
+          value={data.filtros.anioDesde ?? ''} />
+        <span aria-hidden="true">—</span>
+        <label class="oculto" for="hasta">Año hasta</label>
+        <input id="hasta" name="hasta" class="dato" type="number" placeholder="hasta"
+          value={data.filtros.anioHasta ?? ''} />
+      </span>
+    </div>
+
+    <p class="subtitulo">
+      También se puede escribir directo en la caja de arriba:
+      <span class="dato">autor:Bronner</span>,
+      <span class="dato">etiqueta:ensayo</span>,
+      <span class="dato">anio:1990-1999</span>.
+      Funcionan en español y en inglés.
+    </p>
+  </details>
+
   <button type="submit">Buscar</button>
 </form>
 
-{#if data.q}
-  <p class="conteo">{data.resultados.length} resultado{data.resultados.length === 1 ? '' : 's'}</p>
+{#if data.q || data.resultados.length > 0}
+  <p class="conteo">
+    {data.resultados.length} resultado{data.resultados.length === 1 ? '' : 's'}
+    {#if data.consultaEquivalente && data.consultaEquivalente !== data.q}
+      · <span class="dato">{data.consultaEquivalente}</span>
+    {/if}
+  </p>
 {/if}
 
 <ul class="rejilla">
@@ -32,3 +98,33 @@
     {#if data.q}<li class="vacio">No encontramos nada con «{data.q}».</li>{/if}
   {/each}
 </ul>
+
+<style>
+  .rango {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .rango input {
+    width: 6rem;
+  }
+
+  .etiqueta-rango {
+    font-size: var(--texto-secundario);
+    font-weight: var(--peso-medio);
+  }
+
+  /* El rango lleva un rótulo visible y, además, una etiqueta propia para cada
+     campo: «Año» a secas no dice cuál de los dos es cuál a un lector de
+     pantalla. Se ocultan a la vista, no al árbol de accesibilidad. */
+  .oculto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

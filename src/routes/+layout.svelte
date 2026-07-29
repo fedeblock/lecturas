@@ -48,10 +48,41 @@
            desperdicio. Se emiten siempre para no depender de JavaScript ni
            duplicar el marcado. -->
       <a class="marca" href="/">BlockReads</a>
+
+      <!-- El buscador vive en la barra, siempre. En el riel es un campo; en el
+           teléfono, donde la barra son cuatro palabras y no cabe uno, queda la
+           lupa, que lleva a /buscar. Los dos se emiten siempre y el CSS
+           muestra el que corresponde: sin JavaScript de por medio. -->
+      <form class="buscador-nav" method="GET" action="/buscar" role="search">
+        <input name="q" type="search" placeholder="Buscar" aria-label="Buscar" />
+      </form>
+
       <a href="/" class:activo={page.url.pathname === '/'}>Inicio</a>
       <a href="/lecturas" class:activo={page.url.pathname.startsWith('/lecturas')}>Lecturas</a>
       <a href="/listas" class:activo={page.url.pathname.startsWith('/listas')}>Listas</a>
       <a href="/prestamos" class:activo={page.url.pathname.startsWith('/prestamos')}>Préstamos</a>
+      <a
+        class="lupa"
+        href="/buscar"
+        aria-label="Buscar"
+        class:activo={page.url.pathname.startsWith('/buscar')}
+      >
+        <!--
+          El PRIMER icono del producto. §7 del handout decía «cero iconos» y
+          designaba a Lucide como la sustitución coherente si alguna vez hacía
+          falta; esto es esa vez, y el trazo va a 1.5px como pide.
+          El path es el de `search` de Lucide (ISC), en línea para no sumar una
+          dependencia entera por un icono.
+        -->
+        <svg
+          width="20" height="20" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+      </a>
       <span class="secundarios">
         <a href="/ubicaciones" class:activo={page.url.pathname.startsWith('/ubicaciones')}>Ubicaciones</a>
         {#if data.usuario.rol === 'admin'}
