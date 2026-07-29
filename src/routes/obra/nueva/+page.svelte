@@ -5,7 +5,7 @@
   let { data, form }: PageProps = $props();
 </script>
 
-<svelte:head><title>Nuevo libro · Lecturas</title></svelte:head>
+<svelte:head><title>Nuevo libro · BlockReads</title></svelte:head>
 
 <h1>Nuevo libro</h1>
 <p class="subtitulo">Alta manual: para lo que no viene de Calibre ni de un CSV.</p>

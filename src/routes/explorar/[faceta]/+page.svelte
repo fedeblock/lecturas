@@ -16,7 +16,7 @@
     data.inicial ? `?inicial=${encodeURIComponent(data.inicial)}&pagina=${n}` : `?pagina=${n}`;
 </script>
 
-<svelte:head><title>{data.rotuloCorto} · Explorar · Lecturas</title></svelte:head>
+<svelte:head><title>{data.rotuloCorto} · Explorar · BlockReads</title></svelte:head>
 
 <p class="conteo"><a href="/explorar">← Explorar</a></p>
 <h1>{data.rotuloCorto}</h1>

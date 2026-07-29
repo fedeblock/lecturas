@@ -8,7 +8,7 @@
   let renombrando = $state<number | null>(null);
 </script>
 
-<svelte:head><title>Ubicaciones · Lecturas</title></svelte:head>
+<svelte:head><title>Ubicaciones · BlockReads</title></svelte:head>
 
 <h1>Ubicaciones</h1>
 <p class="subtitulo">

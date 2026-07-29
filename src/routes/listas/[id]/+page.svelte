@@ -5,7 +5,7 @@
   let { data, form }: PageProps = $props();
 </script>
 
-<svelte:head><title>{data.lista.nombre} · Lecturas</title></svelte:head>
+<svelte:head><title>{data.lista.nombre} · BlockReads</title></svelte:head>
 
 <h1>{data.lista.nombre}</h1>
 <p class="subtitulo">

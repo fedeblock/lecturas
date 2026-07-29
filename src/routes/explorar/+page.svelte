@@ -4,7 +4,7 @@
   let { data }: PageProps = $props();
 </script>
 
-<svelte:head><title>Explorar · Lecturas</title></svelte:head>
+<svelte:head><title>Explorar · BlockReads</title></svelte:head>
 
 <h1>Explorar</h1>
 <p class="subtitulo">Hojear el catálogo sin buscar nada en particular.</p>

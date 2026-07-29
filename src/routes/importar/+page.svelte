@@ -28,7 +28,7 @@
   });
 </script>
 
-<svelte:head><title>Importar · Lecturas</title></svelte:head>
+<svelte:head><title>Importar · BlockReads</title></svelte:head>
 
 <h1>Importar catálogo</h1>
 

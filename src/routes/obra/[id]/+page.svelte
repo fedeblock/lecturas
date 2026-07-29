@@ -25,7 +25,7 @@
   ];
 </script>
 
-<svelte:head><title>{data.ficha.titulo} · Lecturas</title></svelte:head>
+<svelte:head><title>{data.ficha.titulo} · BlockReads</title></svelte:head>
 
 <h1>{data.ficha.titulo}</h1>
 <p class="subtitulo">

@@ -27,14 +27,15 @@
   <main class="contenido">{@render children()}</main>
 
   {#if data.usuario}
+    <!-- Cuatro destinos, los de §6 del handout. Buscar no es pestaña: su campo
+         vive arriba del inicio, que es donde se lo necesita estando de pie
+         frente al estante. Admin tampoco: es para una persona y de vez en
+         cuando, así que queda como enlace en la cabecera del inicio. -->
     <nav aria-label="Principal">
       <a href="/" class:activo={page.url.pathname === '/'}>Inicio</a>
-      <a href="/buscar" class:activo={page.url.pathname.startsWith('/buscar')}>Buscar</a>
+      <a href="/lecturas" class:activo={page.url.pathname.startsWith('/lecturas')}>Lecturas</a>
       <a href="/listas" class:activo={page.url.pathname.startsWith('/listas')}>Listas</a>
       <a href="/prestamos" class:activo={page.url.pathname.startsWith('/prestamos')}>Préstamos</a>
-      {#if data.usuario.rol === 'admin'}
-        <a href="/admin" class:activo={page.url.pathname.startsWith('/admin')}>Admin</a>
-      {/if}
     </nav>
   {/if}
 </div>

@@ -389,7 +389,10 @@ test('no hay scroll horizontal a 320px', async ({ page }) => {
     // y es contra eso que el índice lleva `overflow-wrap: anywhere`.
     '/explorar/editorial',
     '/explorar/titulo', '/explorar/titulo/%23',
-    '/explorar/idioma', '/explorar/idioma/spa', ficha!
+    '/explorar/idioma', '/explorar/idioma/spa',
+    // El segmentado de Lecturas pliega a 2×2 acá, igual que el de la ficha.
+    '/lecturas', '/lecturas?estado=terminado',
+    ficha!
   ]) {
     await page.goto(ruta);
     const desborda = await page.evaluate(
@@ -430,4 +433,76 @@ test('la letra abierta se distingue sin recuadro', async ({ page }) => {
   const caja = await activa.boundingBox();
   expect(caja!.height).toBeGreaterThanOrEqual(44);
   expect(caja!.width).toBeGreaterThanOrEqual(44);
+});
+
+// La migración de la arquitectura de información de §6.
+test('la barra tiene los cuatro destinos de §6, sin Buscar ni Admin', async ({ page }) => {
+  await entrar(page);
+  const barra = page.getByRole('navigation', { name: 'Principal' });
+  await expect(barra.getByRole('link')).toHaveText(['Inicio', 'Lecturas', 'Listas', 'Préstamos']);
+});
+
+test('se busca desde el inicio, que ya no es una lista de enlaces', async ({ page }) => {
+  await entrar(page);
+  await page.getByLabel('Buscar libros').fill('Macondo');
+  await page.getByRole('button', { name: 'Buscar' }).click();
+  await expect(page).toHaveURL(/\/buscar\?q=Macondo/);
+  await expect(page.locator('.rejilla-libros').getByText('Crónicas de un pueblo lejano').first())
+    .toBeVisible();
+});
+
+test('el enlace a Admin sale de la barra y vive en la cabecera del inicio', async ({ page }) => {
+  await entrar(page);   // fede@ejemplo.com es admin en el seed
+  await expect(page.getByRole('link', { name: 'Admin', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Principal' })
+    .getByRole('link', { name: 'Admin' })).toHaveCount(0);
+});
+
+test('/obra/nueva sigue siendo alcanzable sin la lista de enlaces', async ({ page }) => {
+  await entrar(page);
+  await page.getByRole('link', { name: /Agregar un libro a mano/ }).click();
+  await expect(page).toHaveURL('/obra/nueva');
+});
+
+test('Lecturas separa por estado y cuenta un libro releído una sola vez', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+  // Se espera a que la clase cambie antes de navegar: `use:enhance` manda el
+  // POST en segundo plano, y un `goto` inmediato correría la carrera.
+  const terminado = page.getByRole('button', { name: 'Terminado' });
+  await terminado.click();
+  await expect(terminado).toHaveClass(/\bactivo\b/);
+
+  await page.goto('/lecturas?estado=terminado');
+  await expect(page.locator('.rejilla-libros').getByText('Crónicas de un pueblo lejano').first())
+    .toBeVisible();
+
+  // Relectura: la misma edición pasa a «Leyendo» y deja de estar en
+  // «Terminado». Sin quedarse con la última lectura saldría en los dos.
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+  const leyendo = page.getByRole('button', { name: 'Leyendo' });
+  await leyendo.click();
+  await expect(leyendo).toHaveClass(/\bactivo\b/);
+
+  await page.goto('/lecturas?estado=terminado');
+  await expect(page.locator('.rejilla-libros').getByText('Crónicas de un pueblo lejano'))
+    .toHaveCount(0);
+  await page.goto('/lecturas?estado=leyendo');
+  await expect(page.locator('.rejilla-libros').getByText('Crónicas de un pueblo lejano').first())
+    .toBeVisible();
+});
+
+test('un estado inventado cae en Leyendo en vez de fallar', async ({ page }) => {
+  await entrar(page);
+  const r = await page.goto('/lecturas?estado=inventado');
+  expect(r?.status()).toBe(200);
+  await expect(page.getByRole('link', { name: /^Leyendo/ })).toHaveAttribute('aria-current', 'page');
+});
+
+test('un estado sin libros dice qué hacer, no solo que está vacío', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/lecturas?estado=abandonado');
+  await expect(page.getByText('No abandonaste ninguno.')).toBeVisible();
 });

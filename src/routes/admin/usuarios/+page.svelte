@@ -14,7 +14,7 @@
     form && campo in form ? String((form as Record<string, unknown>)[campo] ?? '') : '';
 </script>
 
-<svelte:head><title>Usuarios · Lecturas</title></svelte:head>
+<svelte:head><title>Usuarios · BlockReads</title></svelte:head>
 
 <h1>Usuarios</h1>
 <p class="subtitulo">

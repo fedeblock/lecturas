@@ -6,7 +6,7 @@
   let mostrarFormulario = $state(false);
 </script>
 
-<svelte:head><title>Listas · Lecturas</title></svelte:head>
+<svelte:head><title>Listas · BlockReads</title></svelte:head>
 
 <h1>Listas</h1>
 

@@ -12,7 +12,7 @@
   const fecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' });
 </script>
 
-<svelte:head><title>Administración · Lecturas</title></svelte:head>
+<svelte:head><title>Administración · BlockReads</title></svelte:head>
 
 <h1>Administración</h1>
 

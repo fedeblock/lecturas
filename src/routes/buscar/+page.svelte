@@ -5,7 +5,7 @@
   let { data }: PageProps = $props();
 </script>
 
-<svelte:head><title>Buscar · Lecturas</title></svelte:head>
+<svelte:head><title>Buscar · BlockReads</title></svelte:head>
 
 <h1>Buscar</h1>
 

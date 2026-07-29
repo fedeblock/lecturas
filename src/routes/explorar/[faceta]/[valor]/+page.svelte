@@ -16,7 +16,7 @@
   );
 </script>
 
-<svelte:head><title>{encabezado} · Lecturas</title></svelte:head>
+<svelte:head><title>{encabezado} · BlockReads</title></svelte:head>
 
 {#if data.iniciales.length > 0}
   <!-- En títulos la fila de letras vive acá, con los libros debajo: la letra

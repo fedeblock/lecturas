@@ -442,9 +442,15 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Segmentado: los cuatro botones del estado de lectura, unidos en un solo
-   control. Sigue siendo un <form> con cuatro <button name="estado">, que es lo
-   que lo hace funcionar sin JavaScript — el CSS solo los junta.
+/* Segmentado: cuatro opciones unidas en un solo control. Lo usan dos
+   pantallas con elementos distintos, y la diferencia es deliberada:
+
+     — En la ficha son <button name="estado"> dentro de un <form>, porque
+       marcan un estado. Ahí el POST nativo es lo que lo hace andar sin JS.
+     — En /lecturas son <a>, porque cambiar de pestaña es navegar. Así el
+       estado viaja en la URL y la pantalla se puede compartir.
+
+   El CSS solo los junta; ninguno de los dos lleva JavaScript.
 
    A 320px cuatro opciones darían unos 72px cada una y «Abandonado» no
    entraría: `flex-wrap` con `flex: 1 1 auto` las pliega a 2×2 en vez de
@@ -459,7 +465,8 @@ button:disabled {
   overflow: hidden;
 }
 
-.segmentado button {
+.segmentado button,
+.segmentado a {
   flex: 1 1 auto;
   min-width: 7rem;
   margin: 0;
@@ -470,22 +477,44 @@ button:disabled {
   font-weight: var(--peso-normal);
 }
 
-/* El filete entre opciones. Donde la fila envuelve, el borde izquierdo de la
-   primera de la segunda línea queda pegado al borde del contenedor, así que
-   no se lee como filete doble. */
-.segmentado button + button {
+/* El filete entre opciones. Va sobre `> * + *` y no sobre `button + button`
+   para cubrir también los enlaces de /lecturas. Donde la fila envuelve, el
+   borde izquierdo de la primera de la segunda línea queda pegado al borde del
+   contenedor, así que no se lee como filete doble. */
+.segmentado > * + * {
   border-left: 1px solid var(--borde-marcado);
 }
 
-.segmentado button:hover {
+.segmentado button:hover,
+.segmentado a:hover {
   background: var(--superficie-hundida);
 }
 
+/* Lo que un <a> no hereda de <button>: la caja, el tipo y el centrado. */
+.segmentado a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: var(--toque-min);
+  padding: 0.5rem 0.75rem;
+  text-decoration: none;
+  font-family: var(--fuente-interfaz);
+  font-size: var(--texto-boton);
+}
+
 /* La opción elegida va en tinta plena, como cualquier elegido de un grupo. */
-.segmentado button.activo {
+.segmentado button.activo,
+.segmentado a.activo {
   background: var(--accion-elegida-fondo);
   color: var(--accion-elegida-texto);
   font-weight: var(--peso-semi);
+}
+
+/* El contador hereda el color de la opción elegida, que va en tinta plena:
+   si no, quedaría gris sobre fondo oscuro. */
+.segmentado a.activo .conteo {
+  color: inherit;
 }
 
 table {
@@ -772,6 +801,16 @@ a.sello:hover {
    La usan el hub y el bloque «Explorar» del inicio. `flex-wrap` para que en un
    teléfono angosto la cifra caiga debajo en vez de apretar el rótulo. */
 .fila-faceta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* La marca y el enlace a Admin en una línea. `flex-wrap` para que en un
+   teléfono angosto el enlace caiga debajo antes que apretar la marca. */
+.cabecera-inicio {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

@@ -5,7 +5,7 @@
   let { data, form }: PageProps = $props();
 </script>
 
-<svelte:head><title>Cola de revisión · Lecturas</title></svelte:head>
+<svelte:head><title>Cola de revisión · BlockReads</title></svelte:head>
 
 <h1>Cola de revisión</h1>
 <p class="conteo">{data.total} caso{data.total === 1 ? '' : 's'} pendiente{data.total === 1 ? '' : 's'}</p>

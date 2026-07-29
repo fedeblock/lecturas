@@ -3,10 +3,10 @@
   let { form } = $props();
 </script>
 
-<svelte:head><title>Entrar · Lecturas</title></svelte:head>
+<svelte:head><title>Entrar · BlockReads</title></svelte:head>
 
 <div class="entrar">
-  <h1>Lecturas</h1>
+  <h1>BlockReads</h1>
   <form method="POST" use:enhance>
     <label for="email">Email</label>
     <input id="email" name="email" type="email" value={form?.email ?? ''} required autocomplete="username" />

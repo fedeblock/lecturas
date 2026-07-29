@@ -1,6 +1,6 @@
 {
-  "name": "Lecturas",
-  "short_name": "Lecturas",
+  "name": "BlockReads",
+  "short_name": "BlockReads",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#faf7f2",
