@@ -192,16 +192,32 @@
     {#if data.enListas.length === 0}
       <p class="vacio">No está en ninguna lista.</p>
     {:else}
-      <p class="etiquetas">
+      <div class="etiquetas">
         {#each data.enListas as l (l.id)}
-          <a class="sello" href="/listas/{l.id}">{l.nombre}</a>
+          <!-- El sello es el nombre y, pegada, la cruz de quitar. Van en un
+               contenedor y no anidados porque un <button> dentro de un <a> es
+               HTML inválido: el nombre navega a la lista, la cruz la saca. -->
+          <span class="sello sello-lista">
+            <a href="/listas/{l.id}">{l.nombre}</a>
+            <form method="POST" action="?/quitarLista" use:enhance>
+              <input type="hidden" name="listaId" value={l.id} />
+              <button type="submit" class="quitar" aria-label="Quitar de «{l.nombre}»">×</button>
+            </form>
+          </span>
         {/each}
-      </p>
+      </div>
     {/if}
 
     {#if data.listas.length === 0}
+      <!-- Estar en una lista no impide estar en otras: cuando ya están todas,
+           hay que DECIRLO y ofrecer la salida. Antes acá no se renderizaba
+           nada y la opción de agregar simplemente desaparecía. -->
       {#if data.enListas.length === 0}
-        <p class="vacio">No tenés listas todavía. Creá una desde «Listas».</p>
+        <p class="vacio">No tenés listas todavía. <a href="/listas">Creá la primera</a>.</p>
+      {:else}
+        <p class="vacio">
+          Ya está en todas tus listas. <a href="/listas">Creá otra</a> si querés sumarlo a más.
+        </p>
       {/if}
     {:else}
       <!-- El desplegable ofrece solo las que faltan: agregar dos veces la

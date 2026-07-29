@@ -657,6 +657,47 @@ a.tarjeta:hover {
   padding: 0.25rem 0.4rem;
 }
 
+/* Un sello que lleva un nombre y, pegada, la cruz de quitarlo. El sello ya es
+   inline-block con su filete; acá solo se alinea lo de dentro. */
+.sello-lista {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sello-lista a {
+  color: var(--texto-enlace);
+  text-decoration: none;
+}
+
+.sello-lista form {
+  display: inline;
+}
+
+/* La cruz de quitar. Es un carácter, no un icono de un set: el sistema admite
+   `★ ← → « » · —` y esta suma la `×`, que es la que se lee como «sacar esto».
+   El área pulsable no llega a 44px a propósito — es una acción secundaria
+   dentro de un sello de 11px, y agrandarla deformaría el sello. El camino
+   ancho para lo mismo es la pantalla de la lista, donde «Quitar» es un botón
+   de tamaño completo. */
+.sello-lista .quitar {
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.1rem;
+  border: none;
+  background: transparent;
+  color: var(--texto-apagado);
+  font-family: var(--fuente-catalogo);
+  font-size: var(--texto-sello);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sello-lista .quitar:hover {
+  background: transparent;
+  color: var(--alarma);
+}
+
 /* Un sello que además es un enlace, para las etiquetas de la ficha. Mantiene
    el rectángulo y las versalitas mono; lo único que cambia al pasar por
    encima es el color, porque el sello no tiene fondo propio que hundir. */

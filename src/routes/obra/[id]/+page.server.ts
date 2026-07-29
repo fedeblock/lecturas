@@ -9,7 +9,7 @@ import {
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
 import { moverEjemplar, ubicacionesDelHogar } from '$lib/server/ejemplares/ubicaciones';
 import { prestar, devolver } from '$lib/server/ejemplares/prestamos';
-import { agregarALista, listasVisibles, listasDeObra } from '$lib/server/social/listas';
+import { agregarALista, quitarDeLista, listasVisibles, listasDeObra } from '$lib/server/social/listas';
 import type { Actions, PageServerLoad } from './$types';
 
 const ESTADOS_LECTURA: EstadoLectura[] = ['pendiente', 'leyendo', 'terminado', 'abandonado'];
@@ -209,6 +209,23 @@ export const actions: Actions = {
       await devolver(locals.usuario, ejemplarId);
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo devolver el ejemplar.' });
+    }
+  },
+
+  quitarLista: async ({ request, locals, params }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const listaId = idPositivo(datos.get('listaId'));
+    const obraId = idPositivo(params.id);
+
+    if (listaId === null || obraId === null) {
+      return fail(400, { error: 'Lista u obra inválida.' });
+    }
+
+    try {
+      await quitarDeLista(locals.usuario, listaId, obraId);
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo quitar de la lista.' });
     }
   },
 

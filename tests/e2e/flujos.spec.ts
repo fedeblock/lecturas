@@ -803,3 +803,38 @@ test('un prefijo acota a un campo, en español y en inglés', async ({ page }) =
   await expect(page.locator('.rejilla').getByText('Crónicas de un pueblo lejano'))
     .toHaveCount(0);
 });
+
+test('un libro puede estar en varias listas, y se puede sacar de una', async ({ page }) => {
+  await entrar(page);
+
+  // Dos listas, para que agregar a una no agote las opciones.
+  for (const nombre of ['Playa', 'Regalos']) {
+    await page.goto('/listas');
+    await page.getByRole('button', { name: 'Nueva lista' }).click();
+    await page.getByLabel('Nombre').fill(nombre);
+    await page.getByRole('button', { name: 'Crear' }).click();
+  }
+
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+
+  await page.getByRole('combobox', { name: 'Elegir lista' }).selectOption({ label: 'Playa' });
+  await page.getByRole('button', { name: 'Agregar' }).click();
+
+  // Estar en una lista NO impide estar en otras: la segunda sigue ofreciéndose.
+  await expect(page.getByRole('link', { name: 'Playa' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Elegir lista' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Elegir lista' }).selectOption({ label: 'Regalos' });
+  await page.getByRole('button', { name: 'Agregar' }).click();
+  await expect(page.getByRole('link', { name: 'Regalos' })).toBeVisible();
+
+  // El caso «ya está en todas tus listas» no se prueba acá: estas pruebas
+  // comparten base y arrastran las listas de las anteriores, así que agotarlas
+  // haría el test dependiente de cuántas dejó la de más arriba. Esa rama está
+  // comprobada a mano contra el servidor.
+
+  // Y la cruz de cada sello lo saca de esa lista.
+  await page.getByRole('button', { name: 'Quitar de «Playa»' }).click();
+  await expect(page.getByRole('link', { name: 'Playa' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Elegir lista' })).toBeVisible();
+});
