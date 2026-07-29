@@ -68,7 +68,7 @@
     <h1>{data.ficha.titulo}</h1>
     <p class="subtitulo">
       {#each data.ficha.autores as a, i (a.id)}
-        <a href="/explorar/autor/{a.id}">{a.nombre}</a>{#if i < data.ficha.autores.length - 1}, {/if}
+        <a href="/explorar/autor/{a.id}">{a.nombre}</a>{#if i < data.ficha.autores.length - 1}{', '}{/if}
       {:else}
         Autor desconocido
       {/each}

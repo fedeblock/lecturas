@@ -467,26 +467,33 @@ button:disabled {
 
    El CSS solo los junta; ninguno de los dos lleva JavaScript.
 
-   A 320px cuatro opciones darían unos 72px cada una y «Abandonado» no
-   entraría: `flex-wrap` con `flex: 1 1 auto` las pliega a 2×2 en vez de
-   recortarlas o forzar scroll lateral. Cada opción conserva los 44px de toque
-   que hereda de `button`. */
+   NO envuelve: se desliza. Plegarlo a 2×2 dejaba la última opción sola en su
+   renglón, estirada, con un hueco blanco al lado — se veía como una caja rota.
+   El deslizamiento es lo que hace el kit, y además mantiene el control legible
+   dentro de una columna lateral angosta, no solo en un teléfono. Es el segundo
+   sitio del sistema con scroll horizontal, junto con el estante. */
 .segmentado {
   display: flex;
-  flex-flow: row wrap;
+  flex-flow: row nowrap;
   gap: 0;
   border: var(--borde-marcado);
   border-radius: var(--radio);
-  overflow: hidden;
+  overflow-x: auto;
+  /* Sin esto el borde inferior se pierde bajo la barra de desplazamiento en
+     los navegadores que la dibujan siempre. */
+  padding-bottom: 0;
 }
 
 .segmentado button,
 .segmentado a {
-  flex: 1 1 auto;
-  min-width: 7rem;
+  /* `0 0 auto`, no `1 1 auto`: al deslizarse, cada opción ocupa lo que mide su
+     texto y ninguna se estira para rellenar. */
+  flex: 0 0 auto;
+  min-width: 6rem;
   margin: 0;
   border: none;
   border-radius: 0;
+  white-space: nowrap;
   background: var(--superficie-ficha);
   color: var(--texto-cuerpo);
   font-weight: var(--peso-normal);
