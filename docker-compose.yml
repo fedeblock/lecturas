@@ -37,15 +37,22 @@ services:
       # Las miniaturas de portada NO pueden vivir en la biblioteca de Calibre:
       # está montada :ro y así se queda. Van a su propio volumen.
       PORTADAS_CACHE_PATH: /cache/portadas
+      # Las portadas de libros físicos escaneados vienen de fuentes externas:
+      # quedan separadas de Calibre y de sus miniaturas.
+      PORTADAS_EXTERNAS_CACHE_PATH: /cache/portadas-externas
     ports:
       - "3000:3000"
     volumes:
       # SOLO LECTURA. La aplicación nunca escribe en la biblioteca de Calibre.
       - /ruta/de/Books/CalibreLibrary:/books:ro
       - lecturas-portadas:/cache/portadas
+      - lecturas-portadas-externas:/cache/portadas-externas
 
 volumes:
   lecturas-db:
   # Miniaturas generadas a demanda. Es caché pura: borrarlo solo hace que se
   # regeneren, no se pierde nada que no esté en Calibre.
   lecturas-portadas:
+  # Portadas normalizadas descargadas al escanear libros físicos. No modifica
+  # la biblioteca de Calibre ni sus archivos.
+  lecturas-portadas-externas:

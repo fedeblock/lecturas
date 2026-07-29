@@ -3,7 +3,7 @@ import { edicion, ejemplar, trabajoEnriquecimiento } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import { altaLibro, resolver, type LibroEntrante } from '../catalogo/resolver';
 import { normalizarIsbn } from '../catalogo/normalizar';
-import { buscarOpenLibraryPorIsbn } from './open-library';
+import { buscarMetadatosPorIsbn } from './buscar';
 import { guardarPortadaExterna } from './portadas';
 import type { ResultadoEnriquecimiento } from './tipos';
 
@@ -47,7 +47,7 @@ export async function registrarEscaneo(opciones: {
   let metadatos: ResultadoEnriquecimiento | null = null;
   let errorProveedor: string | undefined;
   try {
-    metadatos = await (opciones.buscar ?? buscarOpenLibraryPorIsbn)(isbn);
+    metadatos = await (opciones.buscar ?? buscarMetadatosPorIsbn)(isbn);
   } catch (error) {
     errorProveedor = error instanceof Error ? error.message : 'No se pudo consultar el proveedor.';
   }

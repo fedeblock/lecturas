@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { buscarMetadatosPorIsbn } from '../../src/lib/server/enriquecimiento/buscar';
+import { resultadoDeConfirmacion } from '../../src/lib/server/enriquecimiento/confirmacion';
+import { buscarInventairePorIsbn } from '../../src/lib/server/enriquecimiento/inventaire';
 import { buscarOpenLibraryPorIsbn } from '../../src/lib/server/enriquecimiento/open-library';
 
 describe('buscarOpenLibraryPorIsbn', () => {
@@ -49,6 +52,110 @@ describe('buscarOpenLibraryPorIsbn', () => {
     const resultado = await buscarOpenLibraryPorIsbn('9788499180304', async () => new Response(JSON.stringify({
       'ISBN:9788499180304': { authors: [{ name: 'Neil Gaiman' }] }
     })));
+
+    expect(resultado).toBeNull();
+  });
+});
+
+describe('buscarInventairePorIsbn', () => {
+  it('normaliza una edición pública de Inventaire', async () => {
+    const resultado = await buscarInventairePorIsbn('9780441172719', async () => new Response(JSON.stringify({
+      entities: {
+        'inv:edicion': {
+          type: 'edition',
+          labels: { fromclaims: 'Dune' },
+          claims: {
+            'wdt:P1476': ['Dune'],
+            'wdt:P407': ['wd:Q1860'],
+            'wdt:P577': ['1990-09-01'],
+            'wdt:P1104': [412]
+          },
+          image: { url: '/img/entities/portada-dune' }
+        }
+      },
+      redirects: { 'isbn:9780441172719': 'inv:edicion' }
+    })));
+
+    expect(resultado).toEqual({
+      libro: {
+        titulo: 'Dune',
+        autores: [],
+        idioma: 'eng',
+        isbn: '9780441172719',
+        editorial: null,
+        anio: 1990,
+        paginas: 412,
+        sinopsis: null,
+        fuente: 'inventaire'
+      },
+      portadaUrl: 'https://inventaire.io/img/entities/portada-dune'
+    });
+  });
+
+  it('descarta una respuesta sin edición titulada', async () => {
+    const resultado = await buscarInventairePorIsbn('9780441172719', async () => new Response(JSON.stringify({
+      entities: {}, redirects: {}
+    })));
+
+    expect(resultado).toBeNull();
+  });
+});
+
+describe('buscarMetadatosPorIsbn', () => {
+  it('recurre a Inventaire cuando Open Library no encuentra una edición', async () => {
+    const resultado = await buscarMetadatosPorIsbn('9780441172719', {
+      openLibrary: async () => null,
+      inventaire: async () => ({
+        libro: {
+          titulo: 'Dune', autores: [], idioma: 'eng', isbn: '9780441172719',
+          editorial: null, anio: 1990, paginas: null, sinopsis: null, fuente: 'inventaire'
+        },
+        portadaUrl: null
+      })
+    });
+
+    expect(resultado?.libro.fuente).toBe('inventaire');
+  });
+
+  it('conserva el resultado de Open Library sin consultar el fallback', async () => {
+    let inventaireConsultado = false;
+    const resultado = await buscarMetadatosPorIsbn('9780441172719', {
+      openLibrary: async () => ({
+        libro: {
+          titulo: 'Dune', autores: [], idioma: 'eng', isbn: '9780441172719',
+          editorial: null, anio: null, paginas: null, sinopsis: null, fuente: 'open-library'
+        },
+        portadaUrl: null
+      }),
+      inventaire: async () => {
+        inventaireConsultado = true;
+        return null;
+      }
+    });
+
+    expect(resultado?.libro.fuente).toBe('open-library');
+    expect(inventaireConsultado).toBe(false);
+  });
+});
+
+describe('resultadoDeConfirmacion', () => {
+  it('recupera los metadatos previsualizados para confirmar sin una segunda consulta', () => {
+    const resultado = resultadoDeConfirmacion(JSON.stringify({
+      libro: {
+        titulo: 'Dune', autores: ['Frank Herbert'], idioma: 'eng', isbn: '9780441172719',
+        editorial: 'Ace', anio: 1990, paginas: 412, sinopsis: null, fuente: 'open-library'
+      },
+      portadaUrl: 'https://covers.example/dune.jpg'
+    }), '9780441172719');
+
+    expect(resultado?.libro.titulo).toBe('Dune');
+    expect(resultado?.portadaUrl).toBe('https://covers.example/dune.jpg');
+  });
+
+  it('rechaza metadatos cuyo ISBN no es el que se escaneó', () => {
+    const resultado = resultadoDeConfirmacion(JSON.stringify({
+      libro: { titulo: 'Otro', autores: [], idioma: 'spa', isbn: '9788499180304', fuente: 'open-library' }
+    }), '9780441172719');
 
     expect(resultado).toBeNull();
   });
