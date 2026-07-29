@@ -77,7 +77,8 @@
     {/if}
 
     {#if valoracion !== null}
-      <span class="conteo" aria-label="Valoración: {valoracion} de 5">{'★'.repeat(valoracion)}</span>
+      <span class="sello estrellas" aria-label="Valoración: {valoracion} de 5"
+      >{'★'.repeat(valoracion)}</span>
     {/if}
 
     <span class="formatos">

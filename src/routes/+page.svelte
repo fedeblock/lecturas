@@ -1,13 +1,24 @@
 <script lang="ts">
+  import Rotulo from '$lib/componentes/Rotulo.svelte';
+  import Progreso from '$lib/componentes/Progreso.svelte';
+  import Estante from '$lib/componentes/Estante.svelte';
+  import Lomo from '$lib/componentes/Lomo.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
+
+  // Si la portada desapareció de Calibre desde el último sync, la ruta da 404
+  // y el navegador dibujaría su icono de imagen rota. Caemos al lomo.
+  let sinPortada = $state<number[]>([]);
+
+  const fecha = (d: Date | string) =>
+    new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
 </script>
 
 <svelte:head><title>BlockReads</title></svelte:head>
 
-<div class="cabecera-inicio">
-  <h1>BlockReads</h1>
+<div class="fila">
+  <h1>Buenas, {data.usuario?.nombre}</h1>
   {#if data.usuario?.rol === 'admin'}
     <!-- Admin sale de la barra: es para una persona y de vez en cuando. §6. -->
     <a class="conteo" href="/admin">Admin</a>
@@ -16,8 +27,8 @@
 
 <!-- El buscador vive acá y no en una pestaña: es lo primero que se necesita
      estando de pie frente al estante. Manda a /buscar por GET, que sigue
-     siendo la pantalla de resultados — no se duplica la lógica de búsqueda. -->
-<form method="GET" action="/buscar" role="search">
+     siendo la pantalla de resultados. -->
+<form method="GET" action="/buscar" role="search" class="buscador">
   <input
     name="q"
     type="search"
@@ -27,38 +38,172 @@
   />
   <button type="submit">Buscar</button>
 </form>
+<p class="subtitulo dato">
+  {data.resumen.obras} obras · {data.resumen.fisicos} físicos · {data.resumen.ebooks} ebooks
+</p>
 
-<h2 style="margin-top:1.5rem">Explorar</h2>
-<p class="subtitulo">¿No sabés qué leer? Hojeá el catálogo por acá.</p>
-<ul class="lista-simple">
-  {#each data.facetas as f (f.clave)}
-    <li>
-      <a class="tarjeta fila-faceta" href="/explorar/{f.clave}">
-        <strong>{f.rotulo}</strong>
-        <span class="conteo">{f.total} {f.total === 1 ? 'entrada' : 'entradas'}</span>
-      </a>
-    </li>
-  {/each}
-</ul>
-
-{#if data.totalPrestamos > 0}
-  <h2 style="margin-top:1.5rem">Prestado ahora</h2>
+<!-- 1. ¿En qué iba? -->
+<Rotulo contador={data.leyendo.length}>Leyendo ahora</Rotulo>
+{#if data.leyendo.length === 0}
+  <p class="vacio">No estás leyendo nada ahora mismo.</p>
+{:else}
   <ul class="lista-simple">
-    {#each data.prestamosAbiertos as p (p.prestamoId)}
-      <li class="tarjeta">
-        <strong>{p.titulo}</strong>
-        <span class="subtitulo">A {p.aUsuario ?? p.aTexto}</span>
+    {#each data.leyendo as l (l.edicionId)}
+      <li>
+        <a class="tarjeta" href="/obra/{l.obraId}">
+          <span class="cabecera-leyendo">
+            {#if l.tienePortada && !sinPortada.includes(l.edicionId)}
+              <!-- Caja destacada 120×180: es el libro que estás leyendo, se
+                   mira. El fichero servido es el de 288px, que ya cubre esta
+                   caja a 2,4× (ver portadas.ts). -->
+              <img
+                class="portada portada-destacada"
+                src="/portada/{l.edicionId}/288"
+                alt=""
+                width="120"
+                height="180"
+                decoding="async"
+                onerror={() => (sinPortada = [...sinPortada, l.edicionId])}
+              />
+            {:else}
+              <Lomo titulo={l.titulo} autor={l.autores} paginas={l.paginas} alto={180} />
+            {/if}
+            <span class="datos-leyendo">
+              <strong>{l.titulo}</strong>
+              <span class="subtitulo">{[l.autores, l.editorial].filter(Boolean).join(' · ')}</span>
+            </span>
+          </span>
+          <Progreso pct={l.progresoPct} paginas={l.paginas} />
+        </a>
       </li>
     {/each}
   </ul>
-  {#if data.totalPrestamos > data.prestamosAbiertos.length}
-    <p><a href="/prestamos">Ver los {data.totalPrestamos} préstamos abiertos →</a></p>
-  {/if}
+{/if}
+
+<!-- 3. ¿Qué falta en casa? En filas compactas con filete, no en fichas: son
+     un recordatorio, no algo que se abra. -->
+<Rotulo
+  contador={data.totalPrestamos === 0 ? 0 : null}
+  accionHref={data.totalPrestamos ? '/prestamos' : null}
+  accionTexto={data.totalPrestamos ? 'Ver todos →' : null}
+>Prestado ahora</Rotulo>
+{#if data.totalPrestamos === 0}
+  <p class="vacio">Todo está en casa.</p>
+{:else}
+  <div>
+    {#each data.prestamosAbiertos as p (p.prestamoId)}
+      <div class="fila fila-prestamo">
+        <span>
+          <strong class="titulo-prestamo">{p.titulo}</strong>
+          <span class="subtitulo">A {p.aUsuario ?? p.aTexto} · desde {fecha(p.desde)}</span>
+        </span>
+        <span class="sello prestado">Prestado</span>
+      </div>
+    {/each}
+  </div>
+{/if}
+
+<!-- 4. No sé qué leer. Los temas son, según §6, el activo más desaprovechado
+     del catálogo: van crudos de Calibre, con el ruido que eso trae. -->
+<Rotulo accionHref="/explorar" accionTexto="Explorar →">Temas</Rotulo>
+<div class="temas">
+  {#each data.temas as t (t.id)}
+    <a class="tema" href="/explorar/etiqueta/{t.id}">
+      {t.nombre} <span class="n">{t.n}</span>
+    </a>
+  {/each}
+</div>
+
+<Rotulo contador={data.terminados.length}>Terminado este año</Rotulo>
+{#if data.terminados.length === 0}
+  <p class="vacio">Todavía no terminaste ningún libro este año.</p>
+{:else}
+  <Estante libros={data.terminados} />
+  <p class="subtitulo">
+    Las que tienen tapa se ven de frente; las que no, de canto, con el grosor
+    que les dan sus páginas.
+  </p>
 {/if}
 
 <hr class="separador" />
 
 <!-- El único acceso a /obra/nueva en toda la aplicación: al desaparecer la
-     lista de enlaces de arriba, sin esto la pantalla queda inalcanzable.
-     /importar no lo necesita: ya cuelga de /admin, que es donde corresponde. -->
+     lista de enlaces, sin esto la pantalla queda inalcanzable. /importar no
+     lo necesita: ya cuelga de /admin, que es donde corresponde. -->
 <p><a href="/obra/nueva">Agregar un libro a mano →</a></p>
+
+<style>
+  /* El buscador va en línea: el campo se estira y el botón ocupa el ancho de
+     su texto. `form` es una columna en app.css, así que esta pantalla lo pisa
+     — un buscador apilado parte en dos lo que es un solo gesto. */
+  .buscador {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .buscador input {
+    flex: 1;
+    min-width: 10rem;
+  }
+
+  .cabecera-leyendo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-start;
+    margin-bottom: 0.875rem;
+  }
+
+  .datos-leyendo {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  .datos-leyendo strong,
+  .datos-leyendo .subtitulo {
+    display: block;
+  }
+
+  /* Filas, no fichas: el filete alcanza para separarlas y ocupan la mitad. */
+  .fila-prestamo {
+    padding: 0.625rem 0;
+    border-bottom: var(--borde);
+  }
+
+  .titulo-prestamo {
+    display: block;
+    font-family: var(--fuente-titulo);
+  }
+
+  .temas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  /* Un tema es un sello que además navega: rectangular, mono, versalitas. */
+  .tema {
+    border: var(--borde-marcado);
+    border-radius: var(--radio-sello);
+    color: var(--texto-cuerpo);
+    font-family: var(--fuente-catalogo);
+    font-size: var(--texto-sello);
+    letter-spacing: var(--letra-sello);
+    text-transform: uppercase;
+    text-decoration: none;
+    padding: 0.3rem 0.45rem;
+    transition: var(--transicion-props);
+  }
+
+  .tema:hover {
+    background: var(--superficie-hundida);
+    border-color: var(--acento);
+  }
+
+  .tema .n {
+    color: var(--texto-apagado);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

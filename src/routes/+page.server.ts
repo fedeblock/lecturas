@@ -1,22 +1,39 @@
 import { prestamosAbiertos } from '$lib/server/ejemplares/prestamos';
-import { FACETAS } from '$lib/server/explorar/facetas';
+import { misLecturas } from '$lib/server/lecturas';
+import { resumenCatalogo, temasFrecuentes, terminadosEsteAnio } from '$lib/server/inicio';
 import type { PageServerLoad } from './$types';
 
-const MUESTRA_PRESTAMOS = 5;
+const MUESTRA_PRESTAMOS = 3;
 
-export const load: PageServerLoad = async () => {
-  const abiertos = await prestamosAbiertos();
+/**
+ * El inicio no es un menú: es el escritorio. Responde en este orden a las
+ * cuatro preguntas con las que alguien abre la aplicación (§6 del handout):
+ *
+ *   1. ¿En qué iba?          → Leyendo ahora, con progreso
+ *   2. ¿Qué me recomendaron? → BLOQUEADA: no existe la tabla `recomendacion`
+ *   3. ¿Qué falta en casa?   → Prestado ahora
+ *   4. No sé qué leer        → Temas y el estante de lo terminado
+ *
+ * La pregunta 2 está anotada en docs/roadmap.md: §11 del handout afirma que
+ * las recomendaciones están modeladas en el esquema, y no lo están.
+ */
+export const load: PageServerLoad = async ({ locals }) => {
+  const u = locals.usuario!;
 
-  // §6 del handout: «No sé qué leer» es una de las cuatro preguntas con las
-  // que se abre la app, y las etiquetas son el activo más desaprovechado del
-  // catálogo. Las cifras van acá para que el bloque no sea otro menú.
-  const facetas = await Promise.all(
-    FACETAS.map(async (f) => ({ clave: f.clave, rotulo: f.rotulo, total: await f.total() }))
-  );
+  const [abiertos, leyendo, resumen, temas, terminados] = await Promise.all([
+    prestamosAbiertos(),
+    misLecturas(u.id, 'leyendo'),
+    resumenCatalogo(),
+    temasFrecuentes(),
+    terminadosEsteAnio(u.id)
+  ]);
 
   return {
+    leyendo,
+    resumen,
+    temas,
+    terminados,
     prestamosAbiertos: abiertos.slice(0, MUESTRA_PRESTAMOS),
-    totalPrestamos: abiertos.length,
-    facetas
+    totalPrestamos: abiertos.length
   };
 };

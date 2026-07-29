@@ -130,6 +130,14 @@ export type LibroLeido = ResultadoBusqueda & {
   estado: EstadoLectura;
   progresoPct: number;
   valoracion: number | null;
+  /**
+   * Las páginas de la edición, para que `Progreso` diga la página real en vez
+   * del porcentaje. Hoy es null en las 1825 ediciones —Calibre no lo trae— y
+   * el componente cae al porcentaje; cuando el importador CSV lo llene, la
+   * pantalla mejora sola.
+   */
+  paginas: number | null;
+  editorial: string | null;
 };
 
 /**
@@ -163,6 +171,8 @@ export async function misLecturas(
       e.titulo                                    as titulo,
       e.idioma                                    as idioma,
       e.anio                                      as anio,
+      e.paginas                                   as paginas,
+      e.editorial                                 as editorial,
       coalesce(string_agg(distinct a.nombre, ', '), '') as autores,
       bool_or(ej.tipo = 'fisico')                 as "tieneFisico",
       bool_or(ej.tipo = 'digital')                as "tieneDigital",
@@ -194,7 +204,9 @@ export async function misLecturas(
     tienePortada: f.tienePortada === true,
     estado: f.estado as EstadoLectura,
     progresoPct: Number(f.progresoPct ?? 0),
-    valoracion: f.valoracion === null ? null : Number(f.valoracion)
+    valoracion: f.valoracion === null ? null : Number(f.valoracion),
+    paginas: f.paginas === null ? null : Number(f.paginas),
+    editorial: f.editorial === null ? null : String(f.editorial)
   }));
 }
 

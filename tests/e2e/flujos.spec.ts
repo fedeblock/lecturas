@@ -475,7 +475,7 @@ test('Lecturas separa por estado y cuenta un libro releído una sola vez', async
   await expect(terminado).toHaveClass(/\bactivo\b/);
 
   await page.goto('/lecturas?estado=terminado');
-  await expect(page.locator('.rejilla-libros').getByText('Crónicas de un pueblo lejano').first())
+  await expect(page.locator('.lista-simple').getByText('Crónicas de un pueblo lejano').first())
     .toBeVisible();
 
   // Relectura: la misma edición pasa a «Leyendo» y deja de estar en
@@ -487,10 +487,10 @@ test('Lecturas separa por estado y cuenta un libro releído una sola vez', async
   await expect(leyendo).toHaveClass(/\bactivo\b/);
 
   await page.goto('/lecturas?estado=terminado');
-  await expect(page.locator('.rejilla-libros').getByText('Crónicas de un pueblo lejano'))
+  await expect(page.locator('.lista-simple').getByText('Crónicas de un pueblo lejano'))
     .toHaveCount(0);
   await page.goto('/lecturas?estado=leyendo');
-  await expect(page.locator('.rejilla-libros').getByText('Crónicas de un pueblo lejano').first())
+  await expect(page.locator('.lista-simple').getByText('Crónicas de un pueblo lejano').first())
     .toBeVisible();
 });
 
@@ -504,5 +504,56 @@ test('un estado inventado cae en Leyendo en vez de fallar', async ({ page }) => 
 test('un estado sin libros dice qué hacer, no solo que está vacío', async ({ page }) => {
   await entrar(page);
   await page.goto('/lecturas?estado=abandonado');
-  await expect(page.getByText('No abandonaste ninguno.')).toBeVisible();
+  await expect(page.getByText('Nada en «abandonado» por ahora.')).toBeVisible();
+});
+
+// Lo que el kit de diseño compone en PantallaInicio.jsx y PantallaLecturas.jsx
+// y la primera versión de estas pantallas no tenía. Se prueba para que no se
+// pierda en el próximo retoque.
+test('el inicio es el escritorio de §6, no un menú', async ({ page }) => {
+  await entrar(page);
+
+  // Saluda por el nombre: la marca no es el título de esta pantalla.
+  await expect(page.getByRole('heading', { name: /^Buenas, / })).toBeVisible();
+
+  // Las cifras del catálogo, bajo el buscador.
+  await expect(page.getByText(/\d+ obras · \d+ físicos · \d+ ebooks/)).toBeVisible();
+
+  // Las cuatro secciones, cada una con su rótulo. «Te recomendaron» no está:
+  // no existe la tabla `recomendacion` (ver docs/roadmap.md).
+  for (const rotulo of ['Leyendo ahora', 'Prestado ahora', 'Temas', 'Terminado este año']) {
+    await expect(page.getByRole('heading', { name: new RegExp(rotulo) })).toBeVisible();
+  }
+});
+
+test('los temas del inicio llevan a su lista, con su cifra', async ({ page }) => {
+  await entrar(page);
+  const tema = page.locator('.tema').first();
+  await expect(tema).toBeVisible();
+  await tema.click();
+  await expect(page).toHaveURL(/\/explorar\/etiqueta\/\d+/);
+});
+
+test('el buscador del inicio va en línea, no apilado', async ({ page }) => {
+  // Design lo compone con el campo estirado y el botón al lado: apilarlos
+  // parte en dos lo que es un solo gesto.
+  await entrar(page);
+  const campo = await page.getByLabel('Buscar libros').boundingBox();
+  const boton = await page.getByRole('button', { name: 'Buscar' }).boundingBox();
+  expect(boton!.x).toBeGreaterThan(campo!.x + campo!.width - 1);
+  expect(Math.abs(boton!.y - campo!.y)).toBeLessThan(20);
+});
+
+test('una lectura en curso muestra la raya de progreso', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+  const leyendo = page.getByRole('button', { name: 'Leyendo' });
+  await leyendo.click();
+  await expect(leyendo).toHaveClass(/\bactivo\b/);
+
+  await page.goto('/');
+  // El único gráfico del sistema: 3px, con la cifra siempre al lado.
+  await expect(page.locator('.barra').first()).toBeVisible();
+  await expect(page.getByText(/^\d+%$|^pág\. \d+ de \d+$/).first()).toBeVisible();
 });

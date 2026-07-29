@@ -1,4 +1,5 @@
 import { misLecturas, conteoPorEstado } from '$lib/server/lecturas';
+import { terminadosEsteAnio } from '$lib/server/inicio';
 import type { EstadoLectura } from '$lib/server/db/schema';
 import type { PageServerLoad } from './$types';
 
@@ -15,10 +16,13 @@ export const load: PageServerLoad = async ({ url, locals }) => {
     ? (pedido as EstadoLectura)
     : 'leyendo';
 
-  const [libros, conteo] = await Promise.all([
+  const [libros, conteo, terminados] = await Promise.all([
     misLecturas(u.id, estado),
-    conteoPorEstado(u.id)
+    conteoPorEstado(u.id),
+    // El estante solo se dibuja bajo «Terminado», así que no se consulta en
+    // los otros tres estados.
+    estado === 'terminado' ? terminadosEsteAnio(u.id) : Promise.resolve([])
   ]);
 
-  return { estado, libros, conteo };
+  return { estado, libros, conteo, terminados };
 };

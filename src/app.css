@@ -621,6 +621,20 @@ a.tarjeta:hover {
   color: var(--estado-prestado);
 }
 
+/* Las estrellas de una valoración, dentro de un sello.
+   IBM Plex Mono no trae el glifo ★ (U+2605), así que a 11px el sustituto de
+   la fuente de respaldo se lee como un asterisco. Este sello conserva el
+   rectángulo y el filete, pero compone las estrellas con la tipografía de
+   interfaz y un cuerpo legible. Es el único de los cinco caracteres Unicode
+   de §7 que necesita esta excepción. */
+.sello.estrellas {
+  font-family: var(--fuente-interfaz);
+  font-size: var(--texto-menor);
+  letter-spacing: 0.06em;
+  line-height: 1;
+  padding: 0.25rem 0.4rem;
+}
+
 /* Un sello que además es un enlace, para las etiquetas de la ficha. Mantiene
    el rectángulo y las versalitas mono; lo único que cambia al pasar por
    encima es el color, porque el sello no tiene fondo propio que hundir. */
@@ -904,7 +918,12 @@ a.sello:hover {
   width: 100%;
   max-width: var(--ancho-contenido);
   margin: 0 auto;
-  padding: var(--espacio) var(--espacio) calc(var(--alto-nav) + var(--espacio));
+  /* La reserva de abajo tiene que incluir el área segura, no solo el alto de
+     la nav: en un teléfono con indicador de inicio la barra mide 3.5rem MÁS
+     ese margen, y sin sumarlo el último elemento del contenido queda debajo
+     de ella. En un navegador de escritorio env() vale 0 y no cambia nada. */
+  padding: var(--espacio) var(--espacio)
+    calc(var(--alto-nav) + env(safe-area-inset-bottom, 0px) + var(--espacio));
 }
 
 nav[aria-label='Principal'] {
