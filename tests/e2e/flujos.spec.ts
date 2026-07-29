@@ -689,3 +689,34 @@ test('no hay scroll horizontal a 320px en el detalle de una lista', async ({ pag
   );
   expect(desborda).toBe(false);
 });
+
+test('la ficha de obra pone el estado de lectura al costado, y arriba en el teléfono', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+
+  // `.dos-columnas` es row-reverse: en un escritorio el costado va a la
+  // derecha; al envolverse en un teléfono queda ARRIBA, que es donde tiene que
+  // estar el estado de lectura — es lo primero que se toca al abrir un libro.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const anchoLateral = await page.locator('.lateral').first().boundingBox();
+  const anchoPrincipal = await page.locator('.principal').first().boundingBox();
+  expect(anchoLateral!.x).toBeGreaterThan(anchoPrincipal!.x);
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  const lat = await page.locator('.lateral').first().boundingBox();
+  const pri = await page.locator('.principal').first().boundingBox();
+  expect(lat!.y).toBeLessThan(pri!.y);
+});
+
+test('el segmentado del estado de lectura tiene su caja', async ({ page }) => {
+  // `--borde-marcado` ya es un shorthand completo, así que anteponerle
+  // «1px solid» producía una declaración inválida y el navegador la descartaba
+  // entera: el control estuvo sin caja desde que se escribió.
+  await entrar(page);
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+  const borde = await page.locator('.segmentado').first()
+    .evaluate((el) => getComputedStyle(el).borderTopWidth);
+  expect(borde).toBe('1px');
+});

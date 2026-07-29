@@ -39,7 +39,70 @@
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
 {#each data.ficha.ediciones as e (e.id)}
-  <section class="tarjeta" style="margin-bottom:1rem">
+  <!--
+    `.dos-columnas` es `row-reverse`, así que el marcado va `.lateral` primero y
+    `.principal` después: al envolverse en un teléfono el costado queda ARRIBA,
+    y ahí es donde tiene que estar el estado de lectura — es lo primero que se
+    toca al abrir un libro.
+  -->
+  <section class="tarjeta dos-columnas" style="margin-bottom:1rem">
+    <div class="lateral">
+    <h3>Tu lectura</h3>
+    <!-- Un control segmentado que POR DENTRO sigue siendo cuatro botones de
+         envío en un mismo form: eso es lo que lo hace funcionar sin
+         JavaScript. `use:enhance` solo evita la recarga cuando hay JS; sin él
+         el navegador manda el POST igual. No convertirlo en otra cosa. -->
+    <form method="POST" action="?/marcarLectura" class="segmentado" use:enhance>
+      <input type="hidden" name="edicionId" value={e.id} />
+      {#each ESTADOS as opcion (opcion.valor)}
+        <button
+          type="submit"
+          name="estado"
+          value={opcion.valor}
+          class:activo={data.lecturas[e.id]?.estado === opcion.valor}
+        >
+          {opcion.etiqueta}
+        </button>
+      {/each}
+    </form>
+
+    {#if data.lecturas[e.id]}
+      <form method="POST" action="?/valorar" class="en-linea" use:enhance>
+        <input type="hidden" name="edicionId" value={e.id} />
+        <label for="valoracion-{e.id}">Valoración</label>
+        <select id="valoracion-{e.id}" name="valoracion">
+          <option value="0" selected={!data.lecturas[e.id]?.valoracion}>Sin valorar</option>
+          {#each [1, 2, 3, 4, 5] as n (n)}
+            <option value={n} selected={data.lecturas[e.id]?.valoracion === n}>
+              {'★'.repeat(n)} ({n})
+            </option>
+          {/each}
+        </select>
+        <button type="submit" class="secundario">Guardar valoración</button>
+      </form>
+      {#if data.lecturas[e.id]?.valoracion}
+        <p class="subtitulo">Tu valoración: {'★'.repeat(data.lecturas[e.id]!.valoracion!)}</p>
+      {/if}
+    {/if}
+
+    {#if data.lecturas[e.id] && data.lecturas[e.id]?.estado === 'leyendo'}
+      <form method="POST" action="?/progreso" class="en-linea" use:enhance>
+        <input type="hidden" name="edicionId" value={e.id} />
+        <label for="pct-{e.id}">Progreso (%)</label>
+        <input
+          id="pct-{e.id}"
+          name="pct"
+          type="number"
+          min="0"
+          max="100"
+          value={data.lecturas[e.id]?.progresoPct ?? 0}
+        />
+        <button type="submit" class="secundario">Guardar</button>
+      </form>
+    {/if}
+    </div>
+
+    <div class="principal">
     <div class="cabecera-edicion">
       {#if e.tienePortada && !sinPortada.includes(e.id)}
         <!-- Caja destacada, 120×180: la ficha abre con la portada, que acá se
@@ -200,60 +263,6 @@
       </ul>
     {/if}
 
-    <h3>Tu lectura</h3>
-    <!-- Un control segmentado que POR DENTRO sigue siendo cuatro botones de
-         envío en un mismo form: eso es lo que lo hace funcionar sin
-         JavaScript. `use:enhance` solo evita la recarga cuando hay JS; sin él
-         el navegador manda el POST igual. No convertirlo en otra cosa. -->
-    <form method="POST" action="?/marcarLectura" class="segmentado" use:enhance>
-      <input type="hidden" name="edicionId" value={e.id} />
-      {#each ESTADOS as opcion (opcion.valor)}
-        <button
-          type="submit"
-          name="estado"
-          value={opcion.valor}
-          class:activo={data.lecturas[e.id]?.estado === opcion.valor}
-        >
-          {opcion.etiqueta}
-        </button>
-      {/each}
-    </form>
-
-    {#if data.lecturas[e.id]}
-      <form method="POST" action="?/valorar" class="en-linea" use:enhance>
-        <input type="hidden" name="edicionId" value={e.id} />
-        <label for="valoracion-{e.id}">Valoración</label>
-        <select id="valoracion-{e.id}" name="valoracion">
-          <option value="0" selected={!data.lecturas[e.id]?.valoracion}>Sin valorar</option>
-          {#each [1, 2, 3, 4, 5] as n (n)}
-            <option value={n} selected={data.lecturas[e.id]?.valoracion === n}>
-              {'★'.repeat(n)} ({n})
-            </option>
-          {/each}
-        </select>
-        <button type="submit" class="secundario">Guardar valoración</button>
-      </form>
-      {#if data.lecturas[e.id]?.valoracion}
-        <p class="subtitulo">Tu valoración: {'★'.repeat(data.lecturas[e.id]!.valoracion!)}</p>
-      {/if}
-    {/if}
-
-    {#if data.lecturas[e.id] && data.lecturas[e.id]?.estado === 'leyendo'}
-      <form method="POST" action="?/progreso" class="en-linea" use:enhance>
-        <input type="hidden" name="edicionId" value={e.id} />
-        <label for="pct-{e.id}">Progreso (%)</label>
-        <input
-          id="pct-{e.id}"
-          name="pct"
-          type="number"
-          min="0"
-          max="100"
-          value={data.lecturas[e.id]?.progresoPct ?? 0}
-        />
-        <button type="submit" class="secundario">Guardar</button>
-      </form>
-    {/if}
-
     <h3>Notas</h3>
     {#if data.notas[e.id]?.length}
       <ul class="lista-simple">
@@ -293,6 +302,7 @@
         <button type="submit">Guardar nota</button>
       </form>
     </details>
+    </div>
   </section>
 {/each}
 

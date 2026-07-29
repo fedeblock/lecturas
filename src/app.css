@@ -475,7 +475,7 @@ button:disabled {
   display: flex;
   flex-flow: row wrap;
   gap: 0;
-  border: 1px solid var(--borde-marcado);
+  border: var(--borde-marcado);
   border-radius: var(--radio);
   overflow: hidden;
 }
@@ -497,7 +497,7 @@ button:disabled {
    borde izquierdo de la primera de la segunda línea queda pegado al borde del
    contenedor, así que no se lee como filete doble. */
 .segmentado > * + * {
-  border-left: 1px solid var(--borde-marcado);
+  border-left: 1px solid var(--linea-fuerte);
 }
 
 .segmentado button:hover,
@@ -903,7 +903,7 @@ a.sello:hover {
   min-width: 0;
   height: 3px;
   background: var(--superficie-hundida);
-  border: 1px solid var(--borde-sutil);
+  border: var(--borde);
 }
 
 .progreso .hecho {
