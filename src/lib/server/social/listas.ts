@@ -1,6 +1,9 @@
-import { and, eq, or, asc } from 'drizzle-orm';
+import { and, eq, or, asc, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { lista, listaItem, obra, usuario, type Lista, type Visibilidad } from '../db/schema';
+import {
+  lista, listaItem, obra, usuario, etiquetaLista, listaEtiqueta,
+  type Lista, type Visibilidad, type EtiquetaLista
+} from '../db/schema';
 import type { Usuario } from '../auth/session';
 
 export async function crearLista(
@@ -107,4 +110,131 @@ export async function verLista(u: Usuario, listaId: number) {
     .orderBy(asc(listaItem.orden), asc(obra.tituloCanonico));
 
   return { lista: l, items };
+}
+
+/**
+ * La guarda de propiedad, compartida por editar y por borrar.
+ *
+ * Ser colaborador NO alcanza: colaborar es agregar libros, no disponer de la
+ * lista ajena. Un admin tampoco — administrar la instalación no lo vuelve
+ * dueño de las listas de la familia.
+ */
+async function comoDuenio(u: Usuario, listaId: number): Promise<Lista> {
+  const [l] = await db.select().from(lista).where(eq(lista.id, listaId)).limit(1);
+  if (!l) throw new Error('Esa lista no existe.');
+  if (l.propietarioId !== u.id) throw new Error('Solo quien creó la lista puede modificarla.');
+  return l;
+}
+
+/**
+ * Borra la lista y devuelve la imagen que tenía, para que quien llama borre el
+ * fichero: si no, queda huérfano en el volumen para siempre.
+ *
+ * Los ítems se van solos por la cascada de `lista_item.lista_id`, que ya
+ * estaba y que es correcta: borrar tu lista es querer borrar sus ítems.
+ */
+export async function borrarLista(u: Usuario, listaId: number): Promise<{ imagenRuta: string | null }> {
+  const l = await comoDuenio(u, listaId);
+  await db.delete(lista).where(eq(lista.id, listaId));
+  return { imagenRuta: l.imagenRuta };
+}
+
+/**
+ * Qué se destruye al borrar, para que el aviso lo diga con números concretos.
+ * En una lista colaborativa lo que se pierde es trabajo de otra persona, y
+ * decirlo en abstracto no da con qué decidir.
+ */
+export async function resumenBorrado(listaId: number, propietarioId: number): Promise<{
+  items: number; deOtros: number; nombresDeOtros: string[];
+}> {
+  const filas = await db.execute(sql`
+    select
+      count(*)                                                    as items,
+      count(*) filter (where li.agregado_por <> ${propietarioId}) as "deOtros",
+      coalesce(array_agg(distinct u.nombre)
+        filter (where li.agregado_por <> ${propietarioId}), '{}') as "nombresDeOtros"
+    from lista_item li
+    join usuario u on u.id = li.agregado_por
+    where li.lista_id = ${listaId}
+  `);
+  const f = filas[0];
+  return {
+    items: Number(f?.items ?? 0),
+    deOtros: Number(f?.deOtros ?? 0),
+    nombresDeOtros: (f?.nombresDeOtros as string[]) ?? []
+  };
+}
+
+export async function etiquetasDeLista(listaId: number): Promise<EtiquetaLista[]> {
+  return db.select({
+    id: etiquetaLista.id, nombre: etiquetaLista.nombre, nombreNorm: etiquetaLista.nombreNorm
+  })
+    .from(listaEtiqueta)
+    .innerJoin(etiquetaLista, eq(etiquetaLista.id, listaEtiqueta.etiquetaId))
+    .where(eq(listaEtiqueta.listaId, listaId))
+    .orderBy(asc(etiquetaLista.nombre));
+}
+
+/** Minúsculas y sin acentos, igual que el resto del catálogo. */
+function normalizarEtiqueta(bruto: string): string {
+  return bruto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+}
+
+/**
+ * Edita los campos de una lista.
+ *
+ * Las etiquetas se REEMPLAZAN, no se acumulan: el formulario manda el conjunto
+ * entero, así que quitar una es no mandarla.
+ *
+ * Visibilidad y colaborativa se pueden cambiar además del nombre y la
+ * descripción. Poder fijarlas al crear y no tocarlas nunca dejaba una lista
+ * marcada privada por error atrapada para siempre.
+ */
+export async function editarLista(
+  u: Usuario,
+  listaId: number,
+  campos: {
+    nombre: string;
+    descripcion?: string | null;
+    visibilidad?: Visibilidad;
+    colaborativa?: boolean;
+    etiquetas?: string[];
+  }
+): Promise<Lista> {
+  await comoDuenio(u, listaId);
+
+  const nombre = campos.nombre.trim();
+  if (!nombre) throw new Error('La lista necesita un nombre.');
+
+  const [actualizada] = await db.update(lista).set({
+    nombre,
+    descripcion: campos.descripcion?.trim() || null,
+    ...(campos.visibilidad ? { visibilidad: campos.visibilidad } : {}),
+    ...(campos.colaborativa === undefined ? {} : { colaborativa: campos.colaborativa })
+  }).where(eq(lista.id, listaId)).returning();
+
+  if (campos.etiquetas) {
+    await db.delete(listaEtiqueta).where(eq(listaEtiqueta.listaId, listaId));
+    for (const cruda of campos.etiquetas) {
+      const nombreEtiqueta = cruda.trim();
+      if (!nombreEtiqueta) continue;
+
+      // El `onConflictDoUpdate` sobre el normalizado es lo que hace que
+      // «Regalos» y «regalos» sean la misma fila. El `set` reescribe el
+      // normalizado con su mismo valor: es un no-op que existe solo para que
+      // el RETURNING devuelva la fila cuando ya estaba, cosa que
+      // `onConflictDoNothing` no hace.
+      const norm = normalizarEtiqueta(nombreEtiqueta);
+      const [e] = await db.insert(etiquetaLista)
+        .values({ nombre: nombreEtiqueta, nombreNorm: norm })
+        .onConflictDoUpdate({ target: etiquetaLista.nombreNorm, set: { nombreNorm: norm } })
+        .returning();
+
+      await db.insert(listaEtiqueta)
+        .values({ listaId, etiquetaId: e.id })
+        .onConflictDoNothing();
+    }
+  }
+
+  return actualizada;
 }
