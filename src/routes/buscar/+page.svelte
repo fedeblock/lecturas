@@ -25,7 +25,7 @@
   <p class="conteo">{data.resultados.length} resultado{data.resultados.length === 1 ? '' : 's'}</p>
 {/if}
 
-<ul class="lista-simple">
+<ul class="rejilla-libros">
   {#each data.resultados as r (r.edicionId)}
     <li><FilaLibro libro={r} /></li>
   {:else}

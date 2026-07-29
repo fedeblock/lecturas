@@ -687,33 +687,35 @@ a.sello:hover {
   margin-bottom: 1.25rem;
 }
 
+/* Letras sueltas, sin caja: veintisiete recuadros ocupaban media pantalla de
+   teléfono. Lo que se quita es lo VISIBLE —borde, fondo, recuadro—; el área
+   pulsable sigue midiendo los 44px que exige §2, porque el relleno la
+   conserva aunque no se vea. Se lee como texto, se toca como un control. */
 .letras a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: var(--toque-min);
   min-height: var(--toque-min);
-  border: var(--borde);
-  border-radius: var(--radio);
-  background: var(--superficie-ficha);
-  color: var(--texto-cuerpo);
+  color: var(--texto-apagado);
   font-family: var(--fuente-catalogo);
-  font-size: var(--texto-menor);
+  font-size: var(--texto-secundario);
   text-transform: uppercase;
   text-decoration: none;
   transition: var(--transicion-props);
 }
 
 .letras a:hover {
-  border-color: var(--linea-fuerte);
-  background: var(--superficie-hundida);
+  color: var(--texto-enlace);
 }
 
-/* La inicial abierta va en tinta plena, como cualquier elegido de un grupo. */
+/* La inicial abierta: tinta plena y peso, que es todo lo que hace falta para
+   distinguirla cuando no hay cajas compitiendo. */
 .letras a.activo {
-  background: var(--accion-fondo);
-  border-color: var(--accion-fondo);
-  color: var(--accion-texto);
+  color: var(--texto-cuerpo);
+  font-weight: var(--peso-semi);
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
 }
 
 /* auto-fit y no un número fijo de columnas: a 320px queda una sola columna y
@@ -775,6 +777,72 @@ a.sello:hover {
   align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+/* La rejilla de fichas de libro.
+   -------------------------------------------------------------------------
+   `.lista-simple` es una columna a cualquier ancho, así que a 1280px se
+   desperdiciaba media pantalla. `auto-fill` con `minmax` da una columna a
+   320px y dos o tres cuando entran, sin declarar un solo punto de quiebre:
+   este sistema no tiene media queries de ancho.
+
+   El mínimo es 17rem porque la ficha lleva 44px de portada más el título y
+   los autores al lado; por debajo de eso el título se parte en cada palabra. */
+.rejilla-libros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* La ficha ocupa el alto de su celda para que las de una fila queden
+   parejas aunque una tenga más líneas de metadatos que otra. */
+.rejilla-libros > li {
+  display: flex;
+}
+
+.rejilla-libros > li > * {
+  flex: 1;
+}
+
+/* El estado vacío no es una ficha: ocupa la fila entera en vez de quedar
+   arrinconado en la primera columna. */
+.rejilla-libros > li.vacio {
+  display: block;
+  grid-column: 1 / -1;
+}
+
+/* Una línea suelta de metadatos, con su rótulo mono delante. Es la zona
+   extensible de la ficha: sumar un dato no debería tocar el componente. */
+.dato-extra {
+  font-size: var(--texto-secundario);
+  color: var(--texto-apagado);
+}
+
+/* La barra de progreso: 3px, el único gráfico del sistema. El ancho es fluido
+   y la cifra va siempre al lado, porque el color no puede ser el único
+   portador de la información. */
+.progreso {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.progreso .barra {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 3px;
+  background: var(--superficie-hundida);
+  border: 1px solid var(--borde-sutil);
+}
+
+.progreso .hecho {
+  display: block;
+  height: 100%;
+  background: var(--accion-fondo);
 }
 
 /* Armazón

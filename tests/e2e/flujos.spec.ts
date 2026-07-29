@@ -349,9 +349,10 @@ test('cada metadato de la ficha lleva a su lista', async ({ page }) => {
     await page.getByRole('link', { name: enlace, exact: true }).click();
     await expect(page.getByRole('heading', { name: encabezado })).toBeVisible();
     // La tarjeta trae el título dos veces —el lomo lo compone y el <strong>
-    // lo repite—, así que se mira la lista, no el documento entero.
+    // lo repite—, así que se mira la rejilla de resultados, no el documento
+    // entero.
     await expect(
-      page.locator('.lista-simple').getByText('Crónicas de un pueblo lejano').first()
+      page.locator('.rejilla-libros').getByText('Crónicas de un pueblo lejano').first()
     ).toBeVisible();
     await page.goBack();
   }
@@ -396,4 +397,37 @@ test('no hay scroll horizontal a 320px', async ({ page }) => {
     );
     expect(desborda, `${ruta} desborda a 320px`).toBe(false);
   }
+});
+
+// Las enmiendas pedidas sobre Explorar antes de la migración de la barra.
+test('navegar por título muestra los libros de la letra, sin paso intermedio', async ({ page }) => {
+  await entrar(page);
+  // Sin letra, el índice redirige a la primera con contenido: la letra ES el
+  // filtro, así que no hay nada que listar entre «la C» y los libros con C.
+  await page.goto('/explorar/titulo');
+  await expect(page).toHaveURL(/\/explorar\/titulo\/[a-z#]/);
+
+  // Y en esa misma pantalla conviven la fila de letras y los libros.
+  await expect(page.getByRole('navigation', { name: 'Iniciales' })).toBeVisible();
+  await expect(page.locator('.rejilla-libros .tarjeta').first()).toBeVisible();
+
+  // Cambiar de letra no vuelve a un índice: lleva a los libros de esa letra.
+  const otra = page.getByRole('navigation', { name: 'Iniciales' }).getByRole('link').nth(1);
+  const letra = (await otra.textContent())!.trim();
+  await otra.click();
+  await expect(page).toHaveURL(new RegExp(`/explorar/titulo/${letra.toLowerCase()}$`));
+});
+
+test('la letra abierta se distingue sin recuadro', async ({ page }) => {
+  // Las letras perdieron la caja porque veintisiete recuadros ocupaban media
+  // pantalla de teléfono. Lo que NO se perdió son los 44px de toque de §2.
+  await entrar(page);
+  await page.goto('/explorar/titulo');
+  const activa = page.getByRole('navigation', { name: 'Iniciales' })
+    .getByRole('link').and(page.locator('[aria-current="page"]'));
+  await expect(activa).toHaveCount(1);
+
+  const caja = await activa.boundingBox();
+  expect(caja!.height).toBeGreaterThanOrEqual(44);
+  expect(caja!.width).toBeGreaterThanOrEqual(44);
 });

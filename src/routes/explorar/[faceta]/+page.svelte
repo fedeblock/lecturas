@@ -34,18 +34,10 @@
 {/if}
 
 {#if data.clave === 'titulo'}
-  <!-- La fila de letras ES el índice de títulos: no hay nivel intermedio
-       entre «la T» y los libros que empiezan con T. -->
-  {#if data.inicial}
-    {@const cuantos = data.iniciales.find((i) => i.valor === data.inicial)?.conteo ?? 0}
-    <p>
-      <a href="/explorar/titulo/{encodeURIComponent(data.inicial)}">
-        Ver {cuantos} {cuantos === 1 ? 'libro' : 'libros'} con {data.inicial.toUpperCase()} →
-      </a>
-    </p>
-  {:else}
-    <p class="vacio">Todavía no hay ningún libro en el catálogo.</p>
-  {/if}
+  <!-- Solo se llega acá con el catálogo vacío: con un libro cualquiera, el
+       load redirige a /explorar/titulo/[letra], donde la fila de letras y los
+       libros conviven. -->
+  <p class="vacio">Todavía no hay ningún libro en el catálogo.</p>
 {:else}
   <ul class="indice">
     {#each data.entradas as e, i (e.valor)}

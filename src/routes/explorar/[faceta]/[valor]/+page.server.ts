@@ -15,11 +15,16 @@ export const load: PageServerLoad = async ({ params, url }) => {
   if (nombre === null) error(404, 'No encontramos eso en el catálogo.');
 
   const pagina = Math.max(Number(url.searchParams.get('pagina') ?? 1) || 1, 1);
-  const [libros, total] = await Promise.all([
+  const [libros, total, iniciales] = await Promise.all([
     edicionesPor(f.campo, params.valor, {
       limite: POR_PAGINA, desplazamiento: (pagina - 1) * POR_PAGINA
     }),
-    contarEdicionesPor(f.campo, params.valor)
+    contarEdicionesPor(f.campo, params.valor),
+    // Solo en títulos: ahí el valor de la URL ES una letra, así que la fila de
+    // iniciales es la navegación de esta misma pantalla y viaja con ella. En
+    // las demás facetas el valor es un autor o una editorial, y una fila de
+    // letras encima de sus libros no significaría nada.
+    f.clave === 'titulo' ? f.iniciales() : Promise.resolve([])
   ]);
 
   return {
@@ -29,6 +34,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
     libros,
     total,
     pagina,
-    totalPaginas: Math.max(Math.ceil(total / POR_PAGINA), 1)
+    totalPaginas: Math.max(Math.ceil(total / POR_PAGINA), 1),
+    iniciales,
+    inicial: f.clave === 'titulo' ? params.valor : null
   };
 };

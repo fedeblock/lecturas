@@ -2,7 +2,27 @@
   import Lomo from './Lomo.svelte';
   import type { ResultadoBusqueda } from '$lib/server/busqueda/texto';
 
-  let { libro }: { libro: ResultadoBusqueda } = $props();
+  /**
+   * Un dato suelto de la ficha, debajo de los autores. Es una lista y no una
+   * prop por cada cosa a propósito: sumar «prestado a Ana» o «Living, estante
+   * 3» más adelante no debería obligar a tocar este componente.
+   */
+  type Dato = { etiqueta: string; valor: string };
+
+  let {
+    libro,
+    datos = [],
+    progreso = null,
+    valoracion = null
+  }: {
+    libro: ResultadoBusqueda;
+    /** Líneas extra de metadatos, en orden. */
+    datos?: Dato[];
+    /** 0-100. Lo pasa «Lecturas» para el estado «leyendo». */
+    progreso?: number | null;
+    /** 1-5. Lo pasa «Lecturas» para el estado «terminado». */
+    valoracion?: number | null;
+  } = $props();
 
   // `tienePortada` dice lo que sabía la base en el último sync. Si el fichero
   // desapareció de Calibre desde entonces, la ruta devuelve 404 y el navegador
@@ -36,6 +56,30 @@
   <span class="datos">
     <strong>{libro.titulo}</strong>
     <span class="autores">{libro.autores}</span>
+
+    <!-- Zona extensible: cada pantalla pasa los datos que le importan sin que
+         este componente tenga que conocerlos. -->
+    {#each datos as d (d.etiqueta)}
+      <span class="dato-extra"><span class="conteo">{d.etiqueta}</span> {d.valor}</span>
+    {/each}
+
+    {#if progreso !== null}
+      <!--
+        El único gráfico del sistema: una raya de 3px. `progreso_pct` está en
+        el esquema y la ficha lo edita desde hace tiempo, pero hasta acá
+        ninguna pantalla lo dibujaba. La cifra va al lado porque el color nunca
+        puede ser el único portador de la información.
+      -->
+      <span class="progreso">
+        <span class="barra"><span class="hecho" style="width:{progreso}%"></span></span>
+        <span class="conteo">{progreso}%</span>
+      </span>
+    {/if}
+
+    {#if valoracion !== null}
+      <span class="conteo" aria-label="Valoración: {valoracion} de 5">{'★'.repeat(valoracion)}</span>
+    {/if}
+
     <span class="formatos">
       <!--
         El formato es un dato, así que va en sello neutro. Lo que se colorea es

@@ -18,11 +18,28 @@
 
 <svelte:head><title>{encabezado} · Lecturas</title></svelte:head>
 
-<p class="conteo"><a href="/explorar/{data.clave}">← {data.rotuloCorto}</a></p>
-<h1>{encabezado}</h1>
-<p class="conteo">{data.total} {data.total === 1 ? 'libro' : 'libros'}</p>
+{#if data.iniciales.length > 0}
+  <!-- En títulos la fila de letras vive acá, con los libros debajo: la letra
+       es el filtro, no un paso previo a los resultados. -->
+  <p class="conteo"><a href="/explorar">← Explorar</a></p>
+  <h1>{data.rotuloCorto}</h1>
+  <nav class="letras" aria-label="Iniciales">
+    {#each data.iniciales as i (i.valor)}
+      <a
+        href="/explorar/titulo/{encodeURIComponent(i.valor)}"
+        class:activo={i.valor === data.inicial}
+        aria-current={i.valor === data.inicial ? 'page' : undefined}
+      >{i.etiqueta}</a>
+    {/each}
+  </nav>
+  <p class="conteo">{data.total} {data.total === 1 ? 'libro' : 'libros'} con {data.nombre}</p>
+{:else}
+  <p class="conteo"><a href="/explorar/{data.clave}">← {data.rotuloCorto}</a></p>
+  <h1>{encabezado}</h1>
+  <p class="conteo">{data.total} {data.total === 1 ? 'libro' : 'libros'}</p>
+{/if}
 
-<ul class="lista-simple">
+<ul class="rejilla-libros">
   {#each data.libros as l (l.edicionId)}
     <li><FilaLibro libro={l} /></li>
   {:else}
