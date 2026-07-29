@@ -88,7 +88,7 @@ test('marcar como leído y escribir una nota privada', async ({ page }) => {
   // El alta de notas vive dentro de un <details>: leer las notas es lo
   // frecuente y escribir una es lo ocasional, así que el formulario está
   // colapsado hasta que se lo pide.
-  await page.locator('summary', { hasText: 'Escribir una nota' }).first().click();
+  await page.locator('summary', { hasText: 'Anotar algo' }).first().click();
   await page.getByLabel('Nueva nota').fill('El capítulo 68 es un idioma inventado.');
   await page.getByRole('button', { name: 'Guardar nota' }).click();
   await expect(page.getByText('El capítulo 68')).toBeVisible();

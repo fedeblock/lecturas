@@ -1,6 +1,8 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import Lomo from '$lib/componentes/Lomo.svelte';
+  import Rotulo from '$lib/componentes/Rotulo.svelte';
+  import Progreso from '$lib/componentes/Progreso.svelte';
   import { formatearTamano } from '$lib/tamano';
   import { nombreDeIdioma } from '$lib/idiomas';
   import type { PageProps } from './$types';
@@ -23,186 +25,265 @@
     { valor: 'terminado', etiqueta: 'Terminado' },
     { valor: 'abandonado', etiqueta: 'Abandonado' }
   ];
+
+  // La contratapa habla de la OBRA, no de una edición: los sellos de arriba
+  // resumen todos los ejemplares de todas sus ediciones, porque quien abre
+  // esto de pie frente al estante pregunta «¿lo tengo y está en casa?», no
+  // «¿qué pasa con la edición inglesa?».
+  const principal = $derived(data.ficha.ediciones[0]);
+  const todos = $derived(data.ficha.ediciones.flatMap((e) => e.ejemplares));
+  const prestado = $derived(todos.some((x) => x.estado === 'prestado'));
+  const varias = $derived(data.ficha.ediciones.length > 1);
+  const autores = $derived(data.ficha.autores.map((a) => a.nombre).join(', '));
+
+  const rotuloEdicion = (idioma: string) =>
+    idioma === 'spa' ? 'Edición en español'
+      : idioma === 'eng' ? 'Edición en inglés'
+        : `Edición · ${nombreDeIdioma(idioma)}`;
 </script>
 
 <svelte:head><title>{data.ficha.titulo} · BlockReads</title></svelte:head>
 
-<h1>{data.ficha.titulo}</h1>
-<p class="subtitulo">
-  {#each data.ficha.autores as a, i (a.id)}
-    <a href="/explorar/autor/{a.id}">{a.nombre}</a>{#if i < data.ficha.autores.length - 1}, {/if}
-  {:else}
-    Autor desconocido
-  {/each}
-</p>
+<!--
+  La contratapa: la tapa, y al lado lo que hace falta para reconocer el libro.
+  El título va UNA vez —antes estaba como h1 y otra vez como h2 dentro de la
+  ficha de edición— y los metadatos en mono, que es la voz del catálogo.
+-->
+<div class="contratapa">
+  {#if principal?.tienePortada && !sinPortada.includes(principal.id)}
+    <img
+      class="portada portada-destacada"
+      src="/portada/{principal.id}/288"
+      alt="Portada de {principal.titulo}"
+      width="120"
+      height="180"
+      decoding="async"
+      onerror={() => (sinPortada = [...sinPortada, principal.id])}
+    />
+  {:else if principal}
+    <Lomo titulo={principal.titulo} autor={autores} paginas={principal.paginas} alto={180} />
+  {/if}
+
+  <div class="datos-obra">
+    <h1>{data.ficha.titulo}</h1>
+    <p class="subtitulo">
+      {#each data.ficha.autores as a, i (a.id)}
+        <a href="/explorar/autor/{a.id}">{a.nombre}</a>{#if i < data.ficha.autores.length - 1}, {/if}
+      {:else}
+        Autor desconocido
+      {/each}
+    </p>
+
+    {#if principal}
+      <!-- Cada metadato entra a su lista de Explorar. El «·» es uno de los
+           cinco caracteres Unicode que el sistema admite (§7). -->
+      <p class="subtitulo dato">
+        <a href="/explorar/idioma/{principal.idioma}">{nombreDeIdioma(principal.idioma)}</a>{#if principal.anio}
+          · <a href="/explorar/anio/{principal.anio}">{principal.anio}</a>{/if}{#if principal.editorial}
+          · <a href="/explorar/editorial/{encodeURIComponent(principal.editorial)}">{principal.editorial}</a>{/if}{#if principal.paginas}
+          · {principal.paginas} pág.{/if}
+      </p>
+    {/if}
+
+    <!--
+      El formato es un dato: sello neutro. La disponibilidad es la respuesta que
+      se buscaba y es lo único que se colorea. El color nunca va solo: al lado
+      siempre está la palabra.
+    -->
+    <p class="sellos-obra">
+      {#if todos.some((x) => x.tipo === 'fisico')}<span class="sello">Físico</span>{/if}
+      {#if todos.some((x) => x.tipo === 'digital')}<span class="sello">Ebook</span>{/if}
+      {#if todos.length > 0}
+        <span class="sello" class:prestado class:disponible={!prestado}
+        >{prestado ? 'Prestado' : 'Disponible'}</span>
+      {/if}
+    </p>
+  </div>
+</div>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
-{#each data.ficha.ediciones as e (e.id)}
-  <!--
-    `.dos-columnas` es `row-reverse`, así que el marcado va `.lateral` primero y
-    `.principal` después: al envolverse en un teléfono el costado queda ARRIBA,
-    y ahí es donde tiene que estar el estado de lectura — es lo primero que se
-    toca al abrir un libro.
-  -->
-  <section class="tarjeta dos-columnas" style="margin-bottom:1rem">
-    <div class="lateral">
-    <h3>Tu lectura</h3>
-    <!-- Un control segmentado que POR DENTRO sigue siendo cuatro botones de
-         envío en un mismo form: eso es lo que lo hace funcionar sin
-         JavaScript. `use:enhance` solo evita la recarga cuando hay JS; sin él
-         el navegador manda el POST igual. No convertirlo en otra cosa. -->
-    <form method="POST" action="?/marcarLectura" class="segmentado" use:enhance>
-      <input type="hidden" name="edicionId" value={e.id} />
-      {#each ESTADOS as opcion (opcion.valor)}
-        <button
-          type="submit"
-          name="estado"
-          value={opcion.valor}
-          class:activo={data.lecturas[e.id]?.estado === opcion.valor}
-        >
-          {opcion.etiqueta}
-        </button>
-      {/each}
-    </form>
+{#if principal?.sinopsis}<p class="sinopsis">{principal.sinopsis}</p>{/if}
 
-    {#if data.lecturas[e.id]}
-      <form method="POST" action="?/valorar" class="en-linea" use:enhance>
-        <input type="hidden" name="edicionId" value={e.id} />
-        <label for="valoracion-{e.id}">Valoración</label>
-        <select id="valoracion-{e.id}" name="valoracion">
-          <option value="0" selected={!data.lecturas[e.id]?.valoracion}>Sin valorar</option>
-          {#each [1, 2, 3, 4, 5] as n (n)}
-            <option value={n} selected={data.lecturas[e.id]?.valoracion === n}>
-              {'★'.repeat(n)} ({n})
-            </option>
+{#if principal?.etiquetas.length}
+  <!-- Las etiquetas vienen crudas de Calibre: no hay entidad «género» todavía,
+       así que acá conviven «Novela» con «Verificados» y `prose_contemporary`. -->
+  <p class="etiquetas">
+    {#each principal.etiquetas as t (t.id)}
+      <a class="sello" href="/explorar/etiqueta/{t.id}">{t.nombre}</a>
+    {/each}
+  </p>
+{/if}
+
+<!--
+  De acá para abajo, dos columnas: a la izquierda lo que se LEE del libro
+  —ejemplares, notas—, al costado lo que se DECIDE sobre él. El costado va
+  primero en el marcado y la columna es `row-reverse`: al envolverse en un
+  teléfono queda ARRIBA, que es donde tiene que estar el estado de lectura.
+-->
+<div class="dos-columnas" style="margin-top:1.25rem">
+  <aside class="lateral">
+    <Rotulo>Tu lectura</Rotulo>
+    {#each data.ficha.ediciones as e (e.id)}
+      <div class="bloque-lectura">
+        {#if varias}<p class="subtitulo dato">{rotuloEdicion(e.idioma)}</p>{/if}
+
+        <!-- Un control segmentado que POR DENTRO sigue siendo cuatro botones de
+             envío en un mismo form: eso es lo que lo hace funcionar sin
+             JavaScript. No convertirlo en otra cosa. -->
+        <form method="POST" action="?/marcarLectura" class="segmentado" use:enhance>
+          <input type="hidden" name="edicionId" value={e.id} />
+          {#each ESTADOS as opcion (opcion.valor)}
+            <button
+              type="submit"
+              name="estado"
+              value={opcion.valor}
+              class:activo={data.lecturas[e.id]?.estado === opcion.valor}
+            >{opcion.etiqueta}</button>
           {/each}
-        </select>
-        <button type="submit" class="secundario">Guardar valoración</button>
-      </form>
-      {#if data.lecturas[e.id]?.valoracion}
-        <p class="subtitulo">Tu valoración: {'★'.repeat(data.lecturas[e.id]!.valoracion!)}</p>
-      {/if}
-    {/if}
+        </form>
 
-    {#if data.lecturas[e.id] && data.lecturas[e.id]?.estado === 'leyendo'}
-      <form method="POST" action="?/progreso" class="en-linea" use:enhance>
-        <input type="hidden" name="edicionId" value={e.id} />
-        <label for="pct-{e.id}">Progreso (%)</label>
-        <input
-          id="pct-{e.id}"
-          name="pct"
-          type="number"
-          min="0"
-          max="100"
-          value={data.lecturas[e.id]?.progresoPct ?? 0}
-        />
-        <button type="submit" class="secundario">Guardar</button>
-      </form>
-    {/if}
-    </div>
+        {#if data.lecturas[e.id]?.estado === 'leyendo'}
+          <Progreso pct={data.lecturas[e.id]?.progresoPct ?? 0} paginas={e.paginas} />
+          <form method="POST" action="?/progreso" class="en-linea" use:enhance>
+            <input type="hidden" name="edicionId" value={e.id} />
+            <!--
+              El campo pide el PORCENTAJE, no la página, y por eso se etiqueta
+              así. El kit lo rotula «Voy en la página» pero su control sigue
+              siendo 0-100: mientras `edicion.paginas` esté vacío en las 1825
+              ediciones, pedir una página sería pedir un dato que no se puede
+              convertir.
+            -->
+            <label for="pct-{e.id}">Progreso (%)</label>
+            <input
+              id="pct-{e.id}"
+              name="pct"
+              class="dato"
+              type="number"
+              min="0"
+              max="100"
+              value={data.lecturas[e.id]?.progresoPct ?? 0}
+            />
+            <button type="submit" class="secundario">Guardar</button>
+          </form>
+        {/if}
 
-    <div class="principal">
-    <div class="cabecera-edicion">
-      {#if e.tienePortada && !sinPortada.includes(e.id)}
-        <!-- Caja destacada, 120×180: la ficha abre con la portada, que acá se
-             mira en vez de ojearse (§8 del handout). -->
-        <img
-          class="portada portada-destacada"
-          src="/portada/{e.id}/288"
-          alt="Portada de {e.titulo}"
-          width="120"
-          height="180"
-          decoding="async"
-          onerror={() => (sinPortada = [...sinPortada, e.id])}
-        />
-      {:else}
-        <Lomo titulo={e.titulo} autor={data.ficha.autores.map((a) => a.nombre).join(', ')} alto={180} />
-      {/if}
-      <div class="datos-edicion">
-        <h2>{e.titulo}</h2>
-        <!-- Cada metadato entra a su lista de Explorar. El «·» es uno de los
-             cinco caracteres Unicode que el sistema admite (§7). -->
-        <p class="subtitulo">
-          <a href="/explorar/idioma/{e.idioma}">{nombreDeIdioma(e.idioma)}</a>{#if e.anio} ·
-            <a href="/explorar/anio/{e.anio}">{e.anio}</a>{/if}{#if e.editorial} ·
-            <a href="/explorar/editorial/{encodeURIComponent(e.editorial)}">{e.editorial}</a>{/if}
-        </p>
+        {#if data.lecturas[e.id] && ['terminado', 'abandonado'].includes(data.lecturas[e.id]!.estado)}
+          <form method="POST" action="?/valorar" class="en-linea" use:enhance>
+            <input type="hidden" name="edicionId" value={e.id} />
+            <label for="valoracion-{e.id}">Valoración</label>
+            <select id="valoracion-{e.id}" name="valoracion">
+              <option value="0" selected={!data.lecturas[e.id]?.valoracion}>Sin valorar</option>
+              {#each [1, 2, 3, 4, 5] as n (n)}
+                <option value={n} selected={data.lecturas[e.id]?.valoracion === n}>
+                  {'★'.repeat(n)}
+                </option>
+              {/each}
+            </select>
+            <button type="submit" class="secundario">Guardar</button>
+          </form>
+        {/if}
       </div>
-    </div>
-    {#if e.sinopsis}<p class="sinopsis">{e.sinopsis}</p>{/if}
+    {/each}
 
-    {#if e.etiquetas.length > 0}
-      <!-- Las etiquetas vienen crudas de Calibre: no hay entidad «género»
-           todavía, así que acá conviven «Novela» con «Verificados» y con
-           `prose_contemporary`. La curaduría es trabajo aparte. -->
+    <!-- Se podía agregar un libro a una lista y después, desde el libro, no
+         había forma de saberlo. -->
+    <Rotulo contador={data.enListas.length}>En listas</Rotulo>
+    {#if data.enListas.length === 0}
+      <p class="vacio">No está en ninguna lista.</p>
+    {:else}
       <p class="etiquetas">
-        {#each e.etiquetas as t (t.id)}
-          <a class="sello" href="/explorar/etiqueta/{t.id}">{t.nombre}</a>
+        {#each data.enListas as l (l.id)}
+          <a class="sello" href="/listas/{l.id}">{l.nombre}</a>
         {/each}
       </p>
     {/if}
 
-    <h3>Ejemplares</h3>
-    {#if e.ejemplares.length === 0}
-      <p class="vacio">No hay ejemplares de esta edición.</p>
+    {#if data.listas.length === 0}
+      {#if data.enListas.length === 0}
+        <p class="vacio">No tenés listas todavía. Creá una desde «Listas».</p>
+      {/if}
     {:else}
-      <ul class="lista-simple">
-        {#each e.ejemplares as ej (ej.id)}
-          <li>
-            <div class="fila">
-              <span>
-                <!--
-                  El formato es un dato: sello neutro. La disponibilidad es la
-                  respuesta que se buscaba —alguien mira esto de pie frente al
-                  estante— y es lo único que se colorea. El color nunca va
-                  solo: al lado siempre está la palabra.
-                -->
-                <span class="sello">{ej.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
-                <span class="sello" class:prestado={ej.estado === 'prestado'}
-                  class:disponible={ej.estado !== 'prestado'}
-                >{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
-                {#if ej.estado === 'prestado' && ej.prestadoA}
-                  <span class="subtitulo">Prestado a {ej.prestadoA}</span>
-                {/if}
-                {#if ej.ubicacionNombre}<span class="subtitulo">{ej.ubicacionNombre}</span>{/if}
-              </span>
-            </div>
+      <!-- El desplegable ofrece solo las que faltan: agregar dos veces la
+           misma obra no hace nada, y ofrecerlo confunde. -->
+      <form method="POST" action="?/agregarLista" class="en-linea" use:enhance>
+        <select name="listaId" aria-label="Elegir lista">
+          {#each data.listas as l (l.id)}
+            <option value={l.id}>{l.nombre}</option>
+          {/each}
+        </select>
+        <button type="submit" class="secundario">Agregar</button>
+      </form>
+    {/if}
+  </aside>
 
-            {#if ej.tipo === 'digital'}
-              {@const formatos = ej.formatos ?? []}
-              <!--
-                Los 2004 libros de un solo formato son el caso común, y ahí un
-                desplegable estorba: se ofrece el enlace directo. El <details>
-                solo aparece cuando hay algo que elegir, y es el mismo idioma
-                que usa "Prestar" más abajo — sin JavaScript.
-              -->
-              {#if formatos.length === 1}
-                <a href="/ebook/{ej.id}/{formatos[0].formato}">
-                  Descargar {formatos[0].formato} ({etiquetaTamano(formatos[0].bytes)})
-                </a>
-              {:else if formatos.length > 1}
-                <details>
-                  <summary>Descargar</summary>
-                  <ul class="lista-simple">
-                    {#each formatos as f (f.formato)}
-                      <li>
-                        <a href="/ebook/{ej.id}/{f.formato}">
-                          {f.formato} ({etiquetaTamano(f.bytes)})
-                        </a>
-                      </li>
-                    {/each}
-                  </ul>
-                </details>
-              {/if}
-            {:else}
+  <div class="principal">
+    {#each data.ficha.ediciones as e, i (e.id)}
+      <section class="edicion">
+        {#if varias}
+          <Rotulo>{rotuloEdicion(e.idioma)}</Rotulo>
+          <p class="subtitulo dato">
+            {[e.anio, e.editorial, e.paginas ? `${e.paginas} pág.` : null]
+              .filter(Boolean).join(' · ')}
+          </p>
+          {#if i > 0 && e.sinopsis}<p class="sinopsis">{e.sinopsis}</p>{/if}
+        {/if}
+
+        <Rotulo contador={e.ejemplares.length}>Ejemplares</Rotulo>
+        {#if e.ejemplares.length === 0}
+          <p class="vacio">No hay ejemplares de esta edición.</p>
+        {:else}
+          {#each e.ejemplares as ej (ej.id)}
+            <!-- Filas con filete, no fichas: un ejemplar es un renglón de
+                 inventario, no algo que se abra. -->
+            <div class="ejemplar">
               <div class="fila">
-                {#if ej.estado === 'prestado'}
+                <span>
+                  <span class="sello">{ej.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
+                  <span class="sello" class:prestado={ej.estado === 'prestado'}
+                    class:disponible={ej.estado !== 'prestado'}
+                  >{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
+                  <span class="subtitulo">
+                    {[
+                      ej.estado === 'prestado' && ej.prestadoA ? `A ${ej.prestadoA}` : null,
+                      ej.ubicacionNombre
+                    ].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+
+                {#if ej.tipo === 'digital'}
+                  {@const formatos = ej.formatos ?? []}
+                  <!-- Los 2004 libros de un solo formato son el caso común, y
+                       ahí un desplegable estorba: enlace directo. El <details>
+                       solo aparece cuando hay algo que elegir. -->
+                  {#if formatos.length === 1}
+                    <a href="/ebook/{ej.id}/{formatos[0].formato}">
+                      Descargar {formatos[0].formato} ({etiquetaTamano(formatos[0].bytes)})
+                    </a>
+                  {:else if formatos.length > 1}
+                    <details>
+                      <summary>Descargar</summary>
+                      <ul class="lista-simple">
+                        {#each formatos as f (f.formato)}
+                          <li>
+                            <a href="/ebook/{ej.id}/{f.formato}">
+                              {f.formato} ({etiquetaTamano(f.bytes)})
+                            </a>
+                          </li>
+                        {/each}
+                      </ul>
+                    </details>
+                  {/if}
+                {:else if ej.estado === 'prestado'}
                   <form method="POST" action="?/devolver" use:enhance>
                     <input type="hidden" name="ejemplarId" value={ej.id} />
                     <button type="submit" class="secundario">Devolver</button>
                   </form>
-                {:else}
+                {/if}
+              </div>
+
+              {#if ej.tipo === 'fisico' && ej.estado !== 'prestado'}
+                <div class="acciones-ejemplar">
                   <details>
                     <summary>Prestar</summary>
                     <form method="POST" action="?/prestar" use:enhance>
@@ -228,144 +309,132 @@
                       <button type="submit">Confirmar préstamo</button>
                     </form>
                   </details>
-                {/if}
 
-                <details>
-                  <summary>Mover</summary>
-                  {#if data.ubicaciones.length === 0}
-                    <!-- Sin ubicaciones el desplegable quedaba vacío pero
-                         `required`: el formulario no se podía enviar y no
-                         había ninguna pista de por qué. Mejor decir a dónde
-                         ir que ofrecer un control que no funciona. -->
-                    <p class="vacio">
-                      Todavía no hay ninguna ubicación en tu casa.
-                      <a href="/ubicaciones">Creá la primera en «Ubicaciones»</a> y volvé acá.
-                    </p>
-                  {:else}
-                    <form method="POST" action="?/mover" use:enhance>
-                      <input type="hidden" name="ejemplarId" value={ej.id} />
-                      <div class="campo">
-                        <label for="ubicacion-{ej.id}">Nueva ubicación</label>
-                        <select id="ubicacion-{ej.id}" name="ubicacionId" required>
-                          {#each data.ubicaciones as ub (ub.id)}
-                            <option value={ub.id}>{ub.nombre}</option>
-                          {/each}
-                        </select>
-                      </div>
-                      <button type="submit" class="secundario">Mover</button>
-                    </form>
-                  {/if}
-                </details>
-              </div>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
+                  <details>
+                    <summary>Mover</summary>
+                    {#if data.ubicaciones.length === 0}
+                      <!-- Sin ubicaciones el desplegable quedaba vacío pero
+                           `required`: el formulario no se podía enviar y no
+                           había ninguna pista de por qué. -->
+                      <p class="vacio">
+                        Todavía no hay ninguna ubicación en tu casa.
+                        <a href="/ubicaciones">Creá la primera en «Ubicaciones»</a> y volvé acá.
+                      </p>
+                    {:else}
+                      <form method="POST" action="?/mover" use:enhance>
+                        <input type="hidden" name="ejemplarId" value={ej.id} />
+                        <div class="campo">
+                          <label for="ubicacion-{ej.id}">Nueva ubicación</label>
+                          <select id="ubicacion-{ej.id}" name="ubicacionId" required>
+                            {#each data.ubicaciones as ub (ub.id)}
+                              <option value={ub.id}>{ub.nombre}</option>
+                            {/each}
+                          </select>
+                        </div>
+                        <button type="submit" class="secundario">Mover</button>
+                      </form>
+                    {/if}
+                  </details>
+                </div>
+              {/if}
+            </div>
+          {/each}
+        {/if}
 
-    <h3>Notas</h3>
-    {#if data.notas[e.id]?.length}
-      <ul class="lista-simple">
-        {#each data.notas[e.id] ?? [] as n (n.id)}
-          <li class="tarjeta">
-            <p>{n.texto}</p>
-            <span class="subtitulo">
-              {n.visibilidad === 'familia' ? 'Familia' : 'Privada'}
-              {#if n.pagina}· pág. {n.pagina}{/if}
-            </span>
-          </li>
-        {/each}
-      </ul>
-    {:else}
-      <p class="vacio">Todavía no hay notas.</p>
-    {/if}
+        <Rotulo contador={data.notas[e.id]?.length ?? 0}>Notas</Rotulo>
+        {#if data.notas[e.id]?.length}
+          <ul class="lista-simple">
+            {#each data.notas[e.id] ?? [] as n (n.id)}
+              <li class="tarjeta nota">
+                <p class="texto-nota">{n.texto}</p>
+                <span class="sello">{n.visibilidad === 'familia' ? 'Familia' : 'Privada'}</span>
+                {#if n.pagina}<span class="sello">pág. {n.pagina}</span>{/if}
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="vacio">Todavía no hay notas.</p>
+        {/if}
 
-    <!-- Las notas que ya existen van arriba porque leerlas es lo frecuente;
-         escribir una es lo ocasional. El formulario va colapsado: abierto,
-         el textarea se comía media pantalla de teléfono. `<details>` es el
-         único patrón de revelación del sistema y no lleva JavaScript. -->
-    <details>
-      <summary>Escribir una nota</summary>
-      <form method="POST" action="?/nota" use:enhance>
-        <input type="hidden" name="edicionId" value={e.id} />
-        <div class="campo">
-          <label for="texto-nota-{e.id}">Nueva nota</label>
-          <textarea id="texto-nota-{e.id}" name="texto" required></textarea>
-        </div>
-        <div class="campo">
-          <label for="visibilidad-{e.id}">Quién la ve</label>
-          <select id="visibilidad-{e.id}" name="visibilidad">
-            <option value="privada">Solo yo</option>
-            <option value="familia">Toda la familia</option>
-          </select>
-        </div>
-        <button type="submit">Guardar nota</button>
-      </form>
-    </details>
-    </div>
-  </section>
-{/each}
-
-<hr class="separador" />
-
-<!-- Se puede agregar un libro a una lista y después, desde el libro, no había
-     forma de saberlo. Los nombres van como sellos enlazados, cada uno a su
-     lista. -->
-<h3>En listas</h3>
-{#if data.enListas.length === 0}
-  <p class="vacio">Este libro no está en ninguna lista tuya.</p>
-{:else}
-  <p class="etiquetas">
-    {#each data.enListas as l (l.id)}
-      <a class="sello" href="/listas/{l.id}">{l.nombre}</a>
+        <!-- Las notas que ya existen van arriba porque leerlas es lo frecuente;
+             escribir una es lo ocasional, y abierto el textarea se comía media
+             pantalla de teléfono. -->
+        <details>
+          <summary>Anotar algo</summary>
+          <form method="POST" action="?/nota" use:enhance>
+            <input type="hidden" name="edicionId" value={e.id} />
+            <div class="campo">
+              <label for="texto-nota-{e.id}">Nueva nota</label>
+              <textarea id="texto-nota-{e.id}" name="texto" required></textarea>
+            </div>
+            <div class="campo">
+              <label for="visibilidad-{e.id}">Quién la ve</label>
+              <select id="visibilidad-{e.id}" name="visibilidad">
+                <option value="privada">Solo yo</option>
+                <option value="familia">Toda la familia</option>
+              </select>
+            </div>
+            <button type="submit">Guardar nota</button>
+          </form>
+        </details>
+      </section>
     {/each}
-  </p>
-{/if}
-
-<h3>Agregar a una lista</h3>
-{#if data.listas.length === 0}
-  <p class="vacio">
-    {#if data.enListas.length > 0}
-      Ya está en todas tus listas.
-    {:else}
-      No tenés listas todavía. Creá una desde «Listas».
-    {/if}
-  </p>
-{:else}
-  <form method="POST" action="?/agregarLista" class="en-linea" use:enhance>
-    <select name="listaId" aria-label="Elegir lista">
-      {#each data.listas as l (l.id)}
-        <option value={l.id}>{l.nombre}</option>
-      {/each}
-    </select>
-    <input name="comentario" type="text" placeholder="Comentario (opcional)" />
-    <button type="submit">Agregar</button>
-  </form>
-{/if}
+  </div>
+</div>
 
 <style>
-  /* La portada (o el lomo) y los datos de la edición van uno al lado del
-     otro. Antes la portada iba flotada, que rompía el flujo de la sinopsis
-     cuando el texto era más corto que la imagen.
-
-     `flex-wrap` con un `flex-basis` en los datos es lo que hace que a 320px
-     —donde 120px de portada dejarían unos 170px de texto— la portada pase
-     arriba y los metadatos abajo, sin declarar ningún punto de quiebre: este
-     sistema no tiene media queries de ancho. */
-  .cabecera-edicion {
+  /* La tapa y los datos de la obra, uno al lado del otro. Envuelve: a 320px
+     los 120px de portada dejarían unos 170px de texto. */
+  .contratapa {
     display: flex;
     flex-wrap: wrap;
     gap: 1rem;
     align-items: flex-start;
-    margin-bottom: 0.75rem;
   }
 
-  .datos-edicion {
-    flex: 1 1 12rem;
+  .datos-obra {
+    flex: 1 1 14rem;
     min-width: 0;
   }
 
-  .datos-edicion :global(h2) {
+  .datos-obra h1 {
+    font-size: 1.375rem;
     margin-bottom: 0.25rem;
+  }
+
+  .sellos-obra {
+    margin: 0.125rem 0 0;
+  }
+
+  .bloque-lectura {
+    margin-bottom: 1.25rem;
+  }
+
+  /* Un ejemplar es un renglón de inventario: filete abajo y nada más. */
+  .ejemplar {
+    padding: 0.625rem 0;
+    border-bottom: var(--borde);
+  }
+
+  .acciones-ejemplar {
+    display: flex;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    margin-top: 0.125rem;
+  }
+
+  .edicion + .edicion {
+    margin-top: 1.75rem;
+  }
+
+  /* La nota es una cita: papel hundido y el texto en la serif de lectura. */
+  .nota {
+    background: var(--superficie-hundida);
+  }
+
+  .texto-nota {
+    margin: 0 0 0.25rem;
+    font-family: var(--fuente-titulo);
+    font-size: 0.9375rem;
   }
 </style>

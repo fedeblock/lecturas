@@ -34,6 +34,8 @@ export type EdicionFicha = {
   idioma: string;
   anio: number | null;
   editorial: string | null;
+  /** Da el grosor del lomo y las páginas del progreso. Hoy null en las 1825. */
+  paginas: number | null;
   sinopsis: string | null;
   /**
    * Si hay portada. Deliberadamente un booleano y no `portadaRuta`: la ruta
@@ -76,6 +78,7 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
       idioma: edicion.idioma,
       anio: edicion.anio,
       editorial: edicion.editorial,
+      paginas: edicion.paginas,
       sinopsis: edicion.sinopsis,
       tienePortada: sql<boolean>`${edicion.portadaRuta} is not null or ${edicion.portadaExternaRuta} is not null`
     })
