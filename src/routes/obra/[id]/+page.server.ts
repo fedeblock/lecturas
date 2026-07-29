@@ -9,7 +9,7 @@ import {
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
 import { moverEjemplar, ubicacionesDelHogar } from '$lib/server/ejemplares/ubicaciones';
 import { prestar, devolver } from '$lib/server/ejemplares/prestamos';
-import { agregarALista, listasVisibles } from '$lib/server/social/listas';
+import { agregarALista, listasVisibles, listasDeObra } from '$lib/server/social/listas';
 import type { Actions, PageServerLoad } from './$types';
 
 const ESTADOS_LECTURA: EstadoLectura[] = ['pendiente', 'leyendo', 'terminado', 'abandonado'];
@@ -73,7 +73,20 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     (l) => l.propietarioId === u.id || (l.colaborativa && l.visibilidad === 'familia')
   );
 
-  return { ficha, lecturas, notas, miembros, ubicaciones, listas };
+  // En qué listas ya está. El desplegable de abajo ofrece solo las que faltan:
+  // agregar dos veces la misma obra no hace nada y ofrecerlo confunde.
+  const enListas = await listasDeObra(u.id, obraId);
+  const yaEsta = new Set(enListas.map((l) => l.id));
+
+  return {
+    ficha,
+    lecturas,
+    notas,
+    miembros,
+    ubicaciones,
+    enListas,
+    listas: listas.filter((l) => !yaEsta.has(l.id))
+  };
 };
 
 export const actions: Actions = {

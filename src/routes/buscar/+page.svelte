@@ -1,5 +1,5 @@
 <script lang="ts">
-  import FilaLibro from '$lib/componentes/FilaLibro.svelte';
+  import FichaLibro from '$lib/componentes/FichaLibro.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -9,7 +9,7 @@
 
 <h1>Buscar</h1>
 
-<form method="GET" role="search">
+<form class="medida" method="GET" role="search">
   <input
     name="q"
     type="search"
@@ -25,9 +25,9 @@
   <p class="conteo">{data.resultados.length} resultado{data.resultados.length === 1 ? '' : 's'}</p>
 {/if}
 
-<ul class="rejilla-libros">
+<ul class="rejilla">
   {#each data.resultados as r (r.edicionId)}
-    <li><FilaLibro libro={r} /></li>
+    <li><FichaLibro libro={r} /></li>
   {:else}
     {#if data.q}<li class="vacio">No encontramos nada con «{data.q}».</li>{/if}
   {/each}

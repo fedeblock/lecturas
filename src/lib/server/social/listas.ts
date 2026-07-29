@@ -97,17 +97,62 @@ export async function verLista(u: Usuario, listaId: number) {
   const l = await cargar(listaId);
   if (!puedeVer(l, u)) return null;
 
-  const items = await db.select({
-    obraId: obra.id,
-    titulo: obra.tituloCanonico,
-    comentario: listaItem.comentario,
-    agregadoPor: usuario.nombre
-  })
-    .from(listaItem)
-    .innerJoin(obra, eq(obra.id, listaItem.obraId))
-    .innerJoin(usuario, eq(usuario.id, listaItem.agregadoPor))
-    .where(eq(listaItem.listaId, listaId))
-    .orderBy(asc(listaItem.orden), asc(obra.tituloCanonico));
+  // La MISMA forma que devuelve `buscarTexto`, más quién lo agregó y su
+  // comentario. Antes esto traía solo (obraId, titulo, comentario,
+  // agregadoPor), así que la pantalla no podía dibujar la ficha del sistema y
+  // terminaba en un renglón de texto: el mismo libro que en /buscar se ve con
+  // tapa, autor y estado, dentro de una lista parecía otra cosa.
+  //
+  // Se elige UNA edición por obra —la de menor id— porque la lista apunta a la
+  // obra y la ficha necesita una edición concreta para la portada y para los
+  // sellos de formato.
+  const filas = await db.execute(sql`
+    select
+      o.id                                        as "obraId",
+      e.id                                        as "edicionId",
+      coalesce(e.titulo, o.titulo_canonico)       as titulo,
+      coalesce(e.idioma, 'spa')                   as idioma,
+      e.anio                                      as anio,
+      e.paginas                                   as paginas,
+      coalesce(string_agg(distinct a.nombre, ', '), '') as autores,
+      bool_or(ej.tipo = 'fisico')                 as "tieneFisico",
+      bool_or(ej.tipo = 'digital')                as "tieneDigital",
+      (e.portada_ruta is not null)                as "tienePortada",
+      li.comentario                               as comentario,
+      u.nombre                                    as "agregadoPor",
+      li.orden                                    as orden
+    from lista_item li
+    join obra o on o.id = li.obra_id
+    join usuario u on u.id = li.agregado_por
+    left join lateral (
+      select * from edicion ed where ed.obra_id = o.id order by ed.id limit 1
+    ) e on true
+    left join obra_autor oa on oa.obra_id = o.id
+    left join autor a on a.id = oa.autor_id
+    left join ejemplar ej on ej.edicion_id = e.id
+    where li.lista_id = ${listaId}
+    group by o.id, e.id, e.titulo, e.idioma, e.anio, e.paginas, e.portada_ruta,
+             li.comentario, u.nombre, li.orden, o.titulo_canonico
+    order by li.orden asc, o.titulo_canonico asc
+  `);
+
+  const items = filas.map((f) => ({
+    obraId: Number(f.obraId),
+    // Una obra sin ediciones no debería existir, pero si pasa, la ficha tiene
+    // que poder dibujarse igual: sin edición no hay portada ni formatos.
+    edicionId: f.edicionId === null ? 0 : Number(f.edicionId),
+    titulo: String(f.titulo),
+    idioma: String(f.idioma),
+    anio: f.anio === null ? null : Number(f.anio),
+    paginas: f.paginas === null ? null : Number(f.paginas),
+    autores: String(f.autores ?? ''),
+    puntuacion: 0,
+    tieneFisico: f.tieneFisico === true,
+    tieneDigital: f.tieneDigital === true,
+    tienePortada: f.tienePortada === true,
+    comentario: f.comentario === null ? null : String(f.comentario),
+    agregadoPor: String(f.agregadoPor)
+  }));
 
   return { lista: l, items };
 }
@@ -237,4 +282,26 @@ export async function editarLista(
   }
 
   return actualizada;
+}
+
+/**
+ * Las listas visibles para este usuario en las que YA está una obra.
+ *
+ * Sirve para dos cosas en la ficha: mostrar el bloque «En listas» —hoy se
+ * puede agregar un libro a una lista y después, desde el libro, no hay forma
+ * de saberlo— y para que el desplegable de «Agregar a una lista» ofrezca solo
+ * las que faltan.
+ *
+ * Misma regla de visibilidad que `listasVisibles`: las propias y las
+ * familiares. Una lista privada ajena que contenga esta obra no se nombra.
+ */
+export async function listasDeObra(paraUsuarioId: number, obraId: number): Promise<Lista[]> {
+  return db.select().from(lista)
+    .innerJoin(listaItem, eq(listaItem.listaId, lista.id))
+    .where(and(
+      eq(listaItem.obraId, obraId),
+      or(eq(lista.propietarioId, paraUsuarioId), eq(lista.visibilidad, 'familia'))
+    ))
+    .orderBy(asc(lista.nombre))
+    .then((filas) => filas.map((f) => f.lista));
 }

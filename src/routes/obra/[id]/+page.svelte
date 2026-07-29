@@ -298,9 +298,29 @@
 
 <hr class="separador" />
 
-<h2>Agregar a una lista</h2>
+<!-- Se puede agregar un libro a una lista y después, desde el libro, no había
+     forma de saberlo. Los nombres van como sellos enlazados, cada uno a su
+     lista. -->
+<h3>En listas</h3>
+{#if data.enListas.length === 0}
+  <p class="vacio">Este libro no está en ninguna lista tuya.</p>
+{:else}
+  <p class="etiquetas">
+    {#each data.enListas as l (l.id)}
+      <a class="sello" href="/listas/{l.id}">{l.nombre}</a>
+    {/each}
+  </p>
+{/if}
+
+<h3>Agregar a una lista</h3>
 {#if data.listas.length === 0}
-  <p class="vacio">No tenés listas todavía. Creá una desde «Listas».</p>
+  <p class="vacio">
+    {#if data.enListas.length > 0}
+      Ya está en todas tus listas.
+    {:else}
+      No tenés listas todavía. Creá una desde «Listas».
+    {/if}
+  </p>
 {:else}
   <form method="POST" action="?/agregarLista" class="en-linea" use:enhance>
     <select name="listaId" aria-label="Elegir lista">

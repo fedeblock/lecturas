@@ -1,6 +1,6 @@
 <script lang="ts">
   import Rotulo from '$lib/componentes/Rotulo.svelte';
-  import Progreso from '$lib/componentes/Progreso.svelte';
+  import FichaLibro from '$lib/componentes/FichaLibro.svelte';
   import Estante from '$lib/componentes/Estante.svelte';
   import type { PageProps } from './$types';
 
@@ -15,11 +15,10 @@
 
   const etiquetaDe = (v: string) => ESTADOS.find((e) => e.valor === v)!.etiqueta.toLowerCase();
 
-  // La ficha de esta pantalla NO lleva portada: acá se compara estado y
-  // progreso entre libros, no se los reconoce de un vistazo. Para eso está el
-  // estante de abajo, que es la vista de conjunto.
-  const subtitulo = (l: (typeof data.libros)[number]) =>
-    [l.autores, [l.editorial, l.anio].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+  // El editorial y el año van como dato extra de la ficha única, en vez de
+  // componer un subtítulo propio: la ficha es la misma en las siete pantallas.
+  const edicionDe = (l: (typeof data.libros)[number]) =>
+    [l.editorial, l.anio].filter(Boolean).join(', ');
 </script>
 
 <svelte:head><title>Mis lecturas · BlockReads</title></svelte:head>
@@ -45,29 +44,16 @@
 {#if data.libros.length === 0}
   <p class="vacio">Nada en «{etiquetaDe(data.estado)}» por ahora.</p>
 {:else}
-  <ul class="lista-simple">
+  <ul class="rejilla">
     {#each data.libros as l (l.edicionId)}
       <li>
-        <a class="tarjeta" href="/obra/{l.obraId}">
-          <strong>{l.titulo}</strong>
-          <span class="subtitulo">{subtitulo(l)}</span>
-
-          {#if l.estado === 'leyendo'}
-            <Progreso pct={l.progresoPct} paginas={l.paginas} />
-          {/if}
-
-          {#if l.estado === 'terminado' && l.valoracion}
-            <span class="sello estrellas" aria-label="Valoración: {l.valoracion} de 5">
-              {'★'.repeat(l.valoracion)}
-            </span>
-          {/if}
-
-          <!-- Dónde se abandonó dice más que el hecho de abandonarlo: a la
-               página 12 es una cosa y al 80% es otra muy distinta. -->
-          {#if l.estado === 'abandonado'}
-            <span class="sello">Abandonado al {l.progresoPct}%</span>
-          {/if}
-        </a>
+        <FichaLibro
+          libro={l}
+          datos={edicionDe(l) ? [{ etiqueta: 'Edición', valor: edicionDe(l) }] : []}
+          progreso={l.estado === 'leyendo' ? l.progresoPct : null}
+          valoracion={l.estado === 'terminado' ? l.valoracion : null}
+          nota={l.estado === 'abandonado' ? `Abandonado al ${l.progresoPct}%` : null}
+        />
       </li>
     {/each}
   </ul>
@@ -81,12 +67,3 @@
     <Estante libros={data.terminados} alto={110} />
   {/if}
 {/if}
-
-<style>
-  /* El título y el subtítulo son bloques dentro de la ficha: sin esto quedan
-     en la misma línea, porque `.tarjeta` no impone dirección. */
-  .tarjeta strong,
-  .tarjeta .subtitulo {
-    display: block;
-  }
-</style>

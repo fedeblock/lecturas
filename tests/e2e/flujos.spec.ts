@@ -354,7 +354,7 @@ test('cada metadato de la ficha lleva a su lista', async ({ page }) => {
     // lo repite—, así que se mira la rejilla de resultados, no el documento
     // entero.
     await expect(
-      page.locator('.rejilla-libros').getByText('Crónicas de un pueblo lejano').first()
+      page.locator('.rejilla').getByText('Crónicas de un pueblo lejano').first()
     ).toBeVisible();
     await page.goBack();
   }
@@ -414,7 +414,7 @@ test('navegar por título muestra los libros de la letra, sin paso intermedio', 
 
   // Y en esa misma pantalla conviven la fila de letras y los libros.
   await expect(page.getByRole('navigation', { name: 'Iniciales' })).toBeVisible();
-  await expect(page.locator('.rejilla-libros .tarjeta').first()).toBeVisible();
+  await expect(page.locator('.rejilla .tarjeta').first()).toBeVisible();
 
   // Cambiar de letra no vuelve a un índice: lleva a los libros de esa letra.
   const otra = page.getByRole('navigation', { name: 'Iniciales' }).getByRole('link').nth(1);
@@ -440,8 +440,32 @@ test('la letra abierta se distingue sin recuadro', async ({ page }) => {
 // La migración de la arquitectura de información de §6.
 test('la barra tiene los cuatro destinos de §6, sin Buscar ni Admin', async ({ page }) => {
   await entrar(page);
+  await page.setViewportSize({ width: 390, height: 800 });
   const barra = page.getByRole('navigation', { name: 'Principal' });
-  await expect(barra.getByRole('link')).toHaveText(['Inicio', 'Lecturas', 'Listas', 'Préstamos']);
+
+  // En el teléfono la barra son SOLO los cuatro destinos. La marca y los
+  // secundarios están en el marcado pero ocultos: aparecen en el riel, a
+  // partir de 60rem, donde hay sitio de sobra.
+  const visibles = barra.getByRole('link').filter({ visible: true });
+  await expect(visibles).toHaveText(['Inicio', 'Lecturas', 'Listas', 'Préstamos']);
+});
+
+test('a partir de 60rem la barra se convierte en el riel de la izquierda', async ({ page }) => {
+  // Es el ÚNICO punto de quiebre del sistema, y es una consulta de contenedor:
+  // un pulgar necesita la barra abajo; un escritorio no tiene pulgar.
+  await entrar(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const barra = page.getByRole('navigation', { name: 'Principal' });
+
+  // En el riel aparecen la marca y los secundarios, que en el teléfono no.
+  await expect(barra.getByRole('link', { name: 'BlockReads' })).toBeVisible();
+  await expect(barra.getByRole('link', { name: 'Ubicaciones' })).toBeVisible();
+
+  // Y está a la izquierda, no abajo: más angosto que el contenido y pegado al
+  // borde superior.
+  const caja = await barra.boundingBox();
+  expect(caja!.x).toBeLessThan(50);
+  expect(caja!.width).toBeLessThan(300);
 });
 
 test('se busca desde el inicio, que ya no es una lista de enlaces', async ({ page }) => {
@@ -449,15 +473,22 @@ test('se busca desde el inicio, que ya no es una lista de enlaces', async ({ pag
   await page.getByLabel('Buscar libros').fill('Macondo');
   await page.getByRole('button', { name: 'Buscar' }).click();
   await expect(page).toHaveURL(/\/buscar\?q=Macondo/);
-  await expect(page.locator('.rejilla-libros').getByText('Crónicas de un pueblo lejano').first())
+  await expect(page.locator('.rejilla').getByText('Crónicas de un pueblo lejano').first())
     .toBeVisible();
 });
 
-test('el enlace a Admin sale de la barra y vive en la cabecera del inicio', async ({ page }) => {
+test('Admin no es una pestaña: está en la cabecera del inicio y en el riel', async ({ page }) => {
   await entrar(page);   // fede@ejemplo.com es admin en el seed
-  await expect(page.getByRole('link', { name: 'Admin', exact: true })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Principal' })
-    .getByRole('link', { name: 'Admin' })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 800 });
+
+  // En el teléfono, el único Admin visible es el de la cabecera del inicio.
+  const visibles = page.getByRole('link', { name: 'Admin', exact: true }).filter({ visible: true });
+  await expect(visibles).toHaveCount(1);
+
+  // Y no es uno de los cuatro destinos de la barra.
+  const destinos = page.getByRole('navigation', { name: 'Principal' })
+    .getByRole('link').filter({ visible: true });
+  await expect(destinos).toHaveText(['Inicio', 'Lecturas', 'Listas', 'Préstamos']);
 });
 
 test('/obra/nueva sigue siendo alcanzable sin la lista de enlaces', async ({ page }) => {
@@ -477,7 +508,7 @@ test('Lecturas separa por estado y cuenta un libro releído una sola vez', async
   await expect(terminado).toHaveClass(/\bactivo\b/);
 
   await page.goto('/lecturas?estado=terminado');
-  await expect(page.locator('.lista-simple').getByText('Crónicas de un pueblo lejano').first())
+  await expect(page.locator('.rejilla').getByText('Crónicas de un pueblo lejano').first())
     .toBeVisible();
 
   // Relectura: la misma edición pasa a «Leyendo» y deja de estar en
@@ -489,10 +520,10 @@ test('Lecturas separa por estado y cuenta un libro releído una sola vez', async
   await expect(leyendo).toHaveClass(/\bactivo\b/);
 
   await page.goto('/lecturas?estado=terminado');
-  await expect(page.locator('.lista-simple').getByText('Crónicas de un pueblo lejano'))
+  await expect(page.locator('.rejilla').getByText('Crónicas de un pueblo lejano'))
     .toHaveCount(0);
   await page.goto('/lecturas?estado=leyendo');
-  await expect(page.locator('.lista-simple').getByText('Crónicas de un pueblo lejano').first())
+  await expect(page.locator('.rejilla').getByText('Crónicas de un pueblo lejano').first())
     .toBeVisible();
 });
 

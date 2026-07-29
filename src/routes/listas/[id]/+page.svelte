@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import FichaLibro from '$lib/componentes/FichaLibro.svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -38,20 +39,23 @@
 {#if data.items.length === 0}
   <p class="vacio">Esta lista todavía no tiene libros.</p>
 {:else}
-  <ul class="lista-simple">
+  <!-- Lo que una lista muestra de un libro es LA ficha del sistema, no una
+       versión propia: antes acá había un renglón con el título y nada más, sin
+       tapa, sin autor y sin sellos. -->
+  <ul class="rejilla">
     {#each data.items as item (item.obraId)}
-      <li class="tarjeta">
-        <div class="fila">
-          <a href="/obra/{item.obraId}"><strong>{item.titulo}</strong></a>
-        </div>
-        <span class="subtitulo">
-          Agregado por {item.agregadoPor}
-          {#if item.comentario}· {item.comentario}{/if}
-        </span>
-        <form method="POST" action="?/quitar" use:enhance>
-          <input type="hidden" name="obraId" value={item.obraId} />
-          <button type="submit" class="secundario">Quitar</button>
-        </form>
+      <li>
+        <FichaLibro
+          libro={item}
+          nota={`Agregado por ${item.agregadoPor}${item.comentario ? ` · ${item.comentario}` : ''}`}
+        >
+          {#snippet acciones()}
+            <form method="POST" action="?/quitar" use:enhance>
+              <input type="hidden" name="obraId" value={item.obraId} />
+              <button type="submit" class="secundario">Quitar</button>
+            </form>
+          {/snippet}
+        </FichaLibro>
       </li>
     {/each}
   </ul>

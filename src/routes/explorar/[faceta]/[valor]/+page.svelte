@@ -1,5 +1,5 @@
 <script lang="ts">
-  import FilaLibro from '$lib/componentes/FilaLibro.svelte';
+  import FichaLibro from '$lib/componentes/FichaLibro.svelte';
   import { nombreDeIdioma } from '$lib/idiomas';
   import type { PageProps } from './$types';
 
@@ -39,9 +39,9 @@
   <p class="conteo">{data.total} {data.total === 1 ? 'libro' : 'libros'}</p>
 {/if}
 
-<ul class="rejilla-libros">
+<ul class="rejilla">
   {#each data.libros as l (l.edicionId)}
-    <li><FilaLibro libro={l} /></li>
+    <li><FichaLibro libro={l} /></li>
   {:else}
     <li class="vacio">No hay ningún libro acá.</li>
   {/each}

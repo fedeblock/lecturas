@@ -163,8 +163,23 @@
   --toque-min: 2.75rem;
 
   --alto-nav: 3.5rem;
-  --ancho-contenido: 38rem;
+
+  /* Dos anchos, no uno. La MEDIDA DE LECTURA es para prosa —sinopsis, un
+     formulario, una descripción—: un párrafo de 76rem de ancho es un defecto,
+     el ojo pierde el renglón al volver. El catálogo no se lee renglón a
+     renglón, se barre, y ahí el ancho ayuda: antes `.contenido` estaba topado
+     en 38rem y una búsqueda de 39 resultados salía de a uno por fila en un
+     monitor. */
+  --ancho-lectura: 38rem;
+  --ancho-contenido: var(--ancho-lectura); /* nombre viejo, mismo valor */
+  --ancho-catalogo: 76rem;
   --ancho-entrar: 22rem;
+  --ancho-rail: 13rem;      /* riel de navegación, a partir de 60rem */
+
+  /* Columna mínima de la rejilla de fichas: es lo que necesita una ficha con
+     portada de 44px, título y autores sin que el título se parta en cada
+     palabra. */
+  --rejilla-min: 21rem;
 }
 
 /* Formas. Sin sombras y esquinas de cartón: la ficha está apoyada en la mesa,
@@ -698,6 +713,9 @@ a.sello:hover {
 /* La sinopsis llega en texto plano con saltos de línea (el HTML de Calibre se
    limpia al leer). pre-line los hace visibles y colapsa espacios. */
 .sinopsis {
+  /* Prosa: se lee renglón a renglón, así que se topa en la medida de lectura
+     aunque el contenido llegue a 76rem. Un párrafo de 76rem es un defecto. */
+  max-width: var(--ancho-lectura);
   white-space: pre-line;
   font-family: var(--fuente-titulo);
   font-size: 0.9375rem;
@@ -846,37 +864,19 @@ a.sello:hover {
   gap: 0.5rem;
 }
 
-/* La rejilla de fichas de libro.
-   -------------------------------------------------------------------------
-   `.lista-simple` es una columna a cualquier ancho, así que a 1280px se
-   desperdiciaba media pantalla. `auto-fill` con `minmax` da una columna a
-   320px y dos o tres cuando entran, sin declarar un solo punto de quiebre:
-   este sistema no tiene media queries de ancho.
-
-   El mínimo es 17rem porque la ficha lleva 44px de portada más el título y
-   los autores al lado; por debajo de eso el título se parte en cada palabra. */
-.rejilla-libros {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-  gap: 0.5rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
 /* La ficha ocupa el alto de su celda para que las de una fila queden
    parejas aunque una tenga más líneas de metadatos que otra. */
-.rejilla-libros > li {
+.rejilla > li {
   display: flex;
 }
 
-.rejilla-libros > li > * {
+.rejilla > li > * {
   flex: 1;
 }
 
 /* El estado vacío no es una ficha: ocupa la fila entera en vez de quedar
    arrinconado en la primera columna. */
-.rejilla-libros > li.vacio {
+.rejilla > li.vacio {
   display: block;
   grid-column: 1 / -1;
 }
@@ -922,34 +922,86 @@ a.sello:hover {
    La nav es el ÚNICO elemento fijo del sistema: no hay cabecera pegajosa, ni
    botón flotante, ni barra que siga al scroll. */
 .app {
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  /* Una columna explícita para la nav y las implícitas a `1fr`.
+     Sin esto el riel funciona pero el contenido NO se estira: al pasar a
+     `grid-column: 2` cae en una columna implícita, que por defecto es `auto`
+     y se dimensiona por su contenido — quedaba un hueco enorme entre el riel
+     y las fichas. No se puede arreglar dentro de la consulta, porque `.app`
+     es el contenedor y un contenedor no responde a su propia consulta. */
+  grid-template-columns: auto;
+  grid-auto-columns: minmax(0, 1fr);
+  height: 100dvh;
+  /* Ser contenedor de consulta es lo que permite el ÚNICO punto de quiebre del
+     sistema, el del riel. No se puede si `.app` no tiene altura definida, y por
+     eso el armazón pasó de `min-height` a una rejilla de dos filas. */
+  container-type: inline-size;
 }
 
+/* El contenido es el que scrollea, no la página. Así la nav queda abajo sin
+   `position: fixed` y ninguna pantalla necesita reservar su alto con
+   `padding-bottom` — la reserva que había acá ya no hace falta. */
 .contenido {
-  flex: 1;
+  grid-row: 1;
+  grid-column: 1;
   width: 100%;
-  max-width: var(--ancho-contenido);
-  margin: 0 auto;
-  /* La reserva de abajo tiene que incluir el área segura, no solo el alto de
-     la nav: en un teléfono con indicador de inicio la barra mide 3.5rem MÁS
-     ese margen, y sin sumarlo el último elemento del contenido queda debajo
-     de ella. En un navegador de escritorio env() vale 0 y no cambia nada. */
-  padding: var(--espacio) var(--espacio)
-    calc(var(--alto-nav) + env(safe-area-inset-bottom, 0px) + var(--espacio));
+  max-width: var(--ancho-catalogo);
+  margin-inline: auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: var(--espacio);
 }
 
+/* Una pantalla de prosa o de un solo formulario no quiere 76rem: se le pone la
+   medida de lectura, al contenido entero o a un bloque suyo. */
+.contenido.medida,
+.medida {
+  max-width: var(--ancho-lectura);
+}
+
+/* Rejilla de catálogo: una columna en el teléfono, tres o cuatro en un
+   escritorio, sin un solo punto de quiebre. El `min(100%, …)` es lo que evita
+   el desborde horizontal cuando la pantalla es más angosta que la columna. */
+.rejilla {
+  display: grid;
+  gap: var(--espacio-5);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--rejilla-min)), 1fr));
+  align-items: start;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rejilla.angosta { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+.rejilla.ancha { grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); }
+
+/* Pantalla de detalle: lo que se lee a la izquierda, lo que se decide al
+   costado. `row-reverse` es lo que hace que al envolverse —en un teléfono— el
+   costado quede ARRIBA: el estado de lectura es lo primero que se toca.
+   El marcado va `.lateral` y después `.principal`. */
+.dos-columnas {
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--espacio-10);
+}
+.dos-columnas > .principal { flex: 3 1 24rem; min-width: 0; }
+.dos-columnas > .lateral { flex: 1 1 16rem; min-width: 0; }
+
+/* La nav es texto, cuatro destinos y nada más: el sistema no tiene iconos. La
+   pestaña activa se marca con un filete de acento, como la lengüeta de un
+   fichero, y además con tinta plena y peso — el color nunca va solo. */
 nav[aria-label='Principal'] {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  grid-row: 2;
+  grid-column: 1;
   display: flex;
   justify-content: space-around;
   align-items: stretch;
-  height: var(--alto-nav);
-  padding-bottom: env(safe-area-inset-bottom, 0);
+  height: calc(var(--alto-nav) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--superficie-nav);
   border-top: var(--borde);
 }
@@ -965,22 +1017,97 @@ nav[aria-label='Principal'] a {
   text-decoration: none;
   font-size: var(--texto-menor);
   font-weight: var(--peso-medio);
+  transition: var(--transicion-props);
 }
 
-/* Pestaña activa: tinta plena, peso 600 y un filete de acento encima. */
-nav[aria-label='Principal'] a.activo {
+nav[aria-label='Principal'] a.activo,
+nav[aria-label='Principal'] a[aria-current='page'] {
   border-top-color: var(--acento);
   color: var(--texto-cuerpo);
   font-weight: var(--peso-semi);
 }
 
-/* Pantalla de entrar: centrada, sin nav. Columna más estrecha que el resto. */
+/* En el teléfono la barra son solo los cuatro destinos: ni marca ni enlaces de
+   segunda. Aparecen en el riel, donde hay sitio de sobra. */
+nav[aria-label='Principal'] .marca,
+nav[aria-label='Principal'] .secundarios {
+  display: none;
+}
+
+/* El ÚNICO punto de quiebre del sistema, y es una consulta de contenedor, no
+   de viewport. La barra vive abajo en el teléfono porque ahí llega el pulgar;
+   en un escritorio no hay pulgar, así que pasa a riel y devuelve 3.5rem de
+   alto útil a cada pantalla. No agregues un segundo punto de quiebre. */
+@container (min-width: 60rem) {
+  /* Un contenedor de consulta no puede responder a su propia consulta, así que
+     acá no se le pueden dar las columnas a `.app`: la primera la fija el ancho
+     del riel, y el contenido se coloca en la segunda —implícita—. */
+  .contenido {
+    grid-column: 2;
+    padding: var(--espacio-10) var(--espacio-10) calc(var(--espacio-10) * 2);
+  }
+
+  nav[aria-label='Principal'] {
+    grid-row: 1;
+    grid-column: 1;
+    width: var(--ancho-rail);
+    flex-direction: column;
+    justify-content: flex-start;
+    height: auto;
+    padding: var(--espacio-10) 0 var(--espacio);
+    border-top: none;
+    border-right: var(--borde);
+    overflow-y: auto;
+  }
+
+  nav[aria-label='Principal'] a {
+    flex: none;
+    justify-content: flex-start;
+    min-height: var(--toque-min);
+    padding: 0 var(--espacio);
+    border-top: none;
+    border-left: 2px solid transparent;
+    font-size: var(--texto-secundario);
+  }
+
+  nav[aria-label='Principal'] a.activo,
+  nav[aria-label='Principal'] a[aria-current='page'] {
+    border-top-color: transparent;
+    border-left-color: var(--acento);
+  }
+
+  nav[aria-label='Principal'] .marca {
+    display: block;
+    padding: 0 var(--espacio) var(--espacio-6);
+    font-family: var(--fuente-titulo);
+    font-size: var(--texto-h2);
+    font-weight: var(--peso-semi);
+    letter-spacing: var(--letra-titulo);
+    color: var(--texto-cuerpo);
+    text-decoration: none;
+  }
+
+  /* Ubicaciones y Admin no son pestañas —una es ocasional, la otra es para una
+     persona— pero en un riel hay sitio y esconderlas sería desperdicio. */
+  nav[aria-label='Principal'] .secundarios {
+    display: flex;
+    flex-direction: column;
+    margin-top: auto;
+    padding-top: var(--espacio-4);
+    border-top: var(--borde);
+  }
+
+  nav[aria-label='Principal'] .secundarios a { font-size: var(--texto-menor); }
+}
+
+/* Pantalla de entrar: sin nav, columna angosta, centrada en el alto. */
 .entrar {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 100dvh;
+  min-height: 100%;
   max-width: var(--ancho-entrar);
+  margin-inline: auto;
 }
 
 /* Portadas

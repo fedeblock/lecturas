@@ -28,7 +28,7 @@
 <!-- El buscador vive acá y no en una pestaña: es lo primero que se necesita
      estando de pie frente al estante. Manda a /buscar por GET, que sigue
      siendo la pantalla de resultados. -->
-<form method="GET" action="/buscar" role="search" class="buscador">
+<form method="GET" action="/buscar" role="search" class="buscador medida">
   <input
     name="q"
     type="search"
