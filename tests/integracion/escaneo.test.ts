@@ -1,0 +1,58 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { db } from '../../src/lib/server/db';
+import { edicion, ejemplar, hogar, trabajoEnriquecimiento, usuario } from '../../src/lib/server/db/schema';
+import { registrarEscaneo } from '../../src/lib/server/enriquecimiento/ingesta';
+import type { ResultadoEnriquecimiento } from '../../src/lib/server/enriquecimiento/tipos';
+import { limpiarTablas } from '../ayudas/db';
+
+async function crearPropietario() {
+  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [persona] = await db.insert(usuario).values({
+    nombre: 'Fede', email: 'fede@ejemplo.com', hashPassword: 'x', hogarId: casa.id
+  }).returning();
+  return persona.id;
+}
+
+const dune: ResultadoEnriquecimiento = {
+  libro: {
+    titulo: 'Dune', autores: ['Frank Herbert'], idioma: 'eng', isbn: '9780441172719',
+    editorial: 'Ace', anio: 1990, paginas: 412, sinopsis: 'Arrakis.', fuente: 'open-library'
+  },
+  portadaUrl: null
+};
+
+describe('registrarEscaneo', () => {
+  beforeEach(limpiarTablas);
+
+  it('crea un ejemplar físico desde la ficha normalizada del proveedor', async () => {
+    const propietarioId = await crearPropietario();
+    const resultado = await registrarEscaneo({
+      isbn: '9780441172719', propietarioId, buscar: async () => dune
+    });
+
+    expect(resultado).toMatchObject({ estado: 'guardado', enriquecido: true });
+    const [guardada] = await db.select().from(edicion).where(eq(edicion.id, resultado.edicionId!));
+    const [copia] = await db.select().from(ejemplar).where(eq(ejemplar.edicionId, guardada.id));
+    expect(guardada).toMatchObject({ titulo: 'Dune', isbn13: '9780441172719', fuenteMetadatos: 'open-library' });
+    expect(copia).toMatchObject({ tipo: 'fisico', propietarioId, ubicacionId: null });
+    expect(await db.select().from(trabajoEnriquecimiento)).toHaveLength(0);
+  });
+
+  it('guarda una edición mínima y un único trabajo pendiente si ningún proveedor responde', async () => {
+    const propietarioId = await crearPropietario();
+    await registrarEscaneo({ isbn: '9788499180304', propietarioId, buscar: async () => null });
+    await registrarEscaneo({ isbn: '9788499180304', propietarioId, buscar: async () => null });
+
+    const ediciones = await db.select().from(edicion).where(eq(edicion.isbn13, '9788499180304'));
+    const trabajos = await db.select().from(trabajoEnriquecimiento)
+      .where(eq(trabajoEnriquecimiento.isbn13, '9788499180304'));
+    const copias = await db.select().from(ejemplar).where(eq(ejemplar.edicionId, ediciones[0].id));
+
+    expect(ediciones).toHaveLength(1);
+    expect(ediciones[0]).toMatchObject({ titulo: 'ISBN 9788499180304', fuenteMetadatos: 'scan-sin-metadata' });
+    expect(trabajos).toHaveLength(1);
+    expect(trabajos[0]).toMatchObject({ estado: 'pendiente', intentos: 0 });
+    expect(copias).toHaveLength(2);
+  });
+});
