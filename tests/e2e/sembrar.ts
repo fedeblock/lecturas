@@ -1,6 +1,7 @@
 import { db } from '../../src/lib/server/db';
 import {
-  hogar, usuario, ubicacion, obra, edicion, autor, obraAutor, ejemplar, tag, edicionTag
+  hogar, usuario, ubicacion, obra, edicion, autor, obraAutor, ejemplar, tag, edicionTag,
+  goodreadsObra
 } from '../../src/lib/server/db/schema';
 import { hashearPassword } from '../../src/lib/server/auth/password';
 import { normalizarTitulo, normalizarAutor } from '../../src/lib/server/catalogo/normalizar';
@@ -111,4 +112,27 @@ export async function sembrarE2E() {
       { formato: 'DOC', bytes: 390144 }
     ]
   });
+
+  // La recepción de Goodreads se siembra CACHEADA, y para las tres obras.
+  //
+  // Es lo que hace la suite determinista: las llamadas a Goodreads salen del
+  // servidor dentro de `load`, no del navegador, así que `context.route` de
+  // Playwright no las puede interceptar. Sin una fila fresca en caché, abrir
+  // cualquier ficha en E2E pegaría a Goodreads de verdad — lento, distinto en
+  // cada corrida y maleducado con un tercero.
+  //
+  // Una obra con datos, para probar que el bloque se pinta; las otras dos sin
+  // coincidencia, para probar que no deja hueco ni mensaje.
+  await db.insert(goodreadsObra).values([
+    {
+      obraId: obraSinopsis.id, edicionId: edicionSinopsis.id,
+      legacyId: '634003', workId: '1000030', via: 'titulo-autor', estado: 'ok',
+      valoracion: 4.02, valoraciones: 61428, resenas: 1520,
+      descripcion: 'Una novela del Sprawl.',
+      generos: ['Realismo mágico', 'Ficción'],
+      serieTitulo: 'Pueblos lejanos', seriePosicion: '2', paginas: 256
+    },
+    { obraId: obraUnica.id, estado: 'sin-coincidencia' },
+    { obraId: obraDigital.id, estado: 'sin-coincidencia' }
+  ]);
 }

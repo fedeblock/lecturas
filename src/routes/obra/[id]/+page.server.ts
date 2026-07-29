@@ -7,6 +7,7 @@ import {
   estadoEdicion, editarEdicion, ponerPortadaExterna, isbnDe
 } from '$lib/server/catalogo/editar';
 import { buscarMetadatosPorIsbn, guardarPortadaExterna } from '$lib/server/enriquecimiento';
+import { recepcionParaFicha } from '$lib/server/goodreads';
 import { resultadoDeConfirmacion } from '$lib/server/enriquecimiento/confirmacion';
 import { guardarImagenSubida } from '$lib/server/imagenes';
 import { normalizarIsbn } from '$lib/server/catalogo/normalizar';
@@ -89,8 +90,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   const edicion: Record<number, Awaited<ReturnType<typeof estadoEdicion>>> = {};
   for (const e of ficha.ediciones) edicion[e.id] = await estadoEdicion(e.id);
 
+  // La caché se lee ahora —una consulta local— y el refresco, si hace falta,
+  // viaja SIN await: SvelteKit lo transmite y la ficha se pinta entera de
+  // inmediato. Con un await acá, el TTFB de la página dependería de que
+  // Goodreads responda.
+  const { recepcion, refresco } = await recepcionParaFicha(obraId);
+
   return {
     ficha,
+    recepcion: recepcion ?? refresco,
     edicion,
     lecturas,
     notas,

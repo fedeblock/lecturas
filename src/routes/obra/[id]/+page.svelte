@@ -120,6 +120,42 @@
 {/if}
 
 <!--
+  Datos de Goodreads, cacheados 30 días. Va en `{#await}` porque `load` puede
+  devolver la promesa del refresco sin resolver: la ficha ya está en pantalla
+  cuando esto llega. Sin bloque de error y sin `catch`: si Goodreads no
+  contesta o no conoce el libro, acá no aparece nada y la ficha se ve igual que
+  antes de que existiera esta función.
+-->
+{#await data.recepcion then recepcion}
+  {#if recepcion}
+    <section class="recepcion">
+      <Rotulo>En Goodreads</Rotulo>
+
+      {#if recepcion.valoracion !== null}
+        <p class="valoracion">
+          <strong>{recepcion.valoracion.toFixed(2).replace('.', ',')}</strong>
+          <span class="dato">de {recepcion.valoraciones.toLocaleString('es-AR')} valoraciones</span>
+        </p>
+      {:else}
+        <p class="dato">Sin valoraciones.</p>
+      {/if}
+
+      {#if recepcion.serieTitulo}
+        <p class="dato">
+          Serie: {recepcion.serieTitulo}{#if recepcion.seriePosicion}, #{recepcion.seriePosicion}{/if}
+        </p>
+      {/if}
+
+      {#if recepcion.generos.length}
+        <p class="etiquetas">
+          {#each recepcion.generos as g (g)}<span class="sello">{g}</span>{/each}
+        </p>
+      {/if}
+    </section>
+  {/if}
+{/await}
+
+<!--
   De acá para abajo, dos columnas: a la izquierda lo que se LEE del libro
   —ejemplares, notas—, al costado lo que se DECIDE sobre él. El costado va
   primero en el marcado y la columna es `row-reverse`: al envolverse en un
@@ -525,6 +561,21 @@
 </div>
 
 <style>
+  .recepcion {
+    margin-top: 1.25rem;
+  }
+
+  .valoracion strong {
+    font-size: 1.25rem;
+  }
+
+  /* Los géneros de Goodreads NO son enlaces: no hay faceta de género todavía,
+     y un <a> que no lleva a ninguna parte es peor que un texto. Cuando exista
+     la curaduría de géneros, acá van enlaces. */
+  .recepcion .sello {
+    cursor: default;
+  }
+
   /* La tapa y los datos de la obra, uno al lado del otro. Envuelve: a 320px
      los 120px de portada dejarían unos 170px de texto. */
   .contratapa {
