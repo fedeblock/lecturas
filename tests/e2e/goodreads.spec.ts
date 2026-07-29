@@ -10,9 +10,11 @@ async function entrar(page: Page) {
 
 /**
  * Estas pruebas leen de la caché sembrada en `sembrar.ts`, no de Goodreads.
- * Las llamadas a Goodreads salen del servidor dentro de `load`, así que
- * `context.route` no las intercepta: la única forma determinista de probar
- * esto de punta a punta es con la fila de caché ya puesta.
+ *
+ * Dos capas lo garantizan. `load` nunca consulta —solo lee la caché—, y
+ * `playwright.config.ts` fija `GOODREADS_DESACTIVADO=1`, con lo que tampoco el
+ * endpoint de refresco sale a la red. Nada de esto se podría lograr con
+ * `context.route`: la consulta saldría del servidor, no del navegador.
  */
 test.describe('recepción de Goodreads en la ficha', () => {
   test('muestra valoración, serie y géneros cuando hay datos cacheados', async ({ page }) => {

@@ -32,6 +32,20 @@ const CONSULTA_GRAPHQL = `query libro($id: Int!) {
   }
 }`;
 
+/**
+ * Los tres desenlaces posibles de una consulta, separados a propósito.
+ *
+ * `vacio` es «Goodreads contestó y no tiene esto»; `fallo` es «Goodreads no
+ * contestó». Fundirlos en un `null` —como hacía la primera versión— hacía que
+ * un corte de Cloudflare quedara registrado como «este libro no existe», con
+ * siete días de frescura y sin reintento: bastaba un rate-limit de cinco
+ * minutos para dejar decenas de fichas sin bloque durante una semana.
+ */
+export type RespuestaGoodreads<T> =
+  | { estado: 'ok'; datos: T }
+  | { estado: 'vacio' }
+  | { estado: 'fallo'; motivo: string };
+
 export type IdentidadGoodreads = {
   legacyId: string;
   workId: string | null;
@@ -57,8 +71,8 @@ export type DatosGoodreads = {
 };
 
 export type ClienteGoodreads = {
-  autocompletar(termino: string): Promise<IdentidadGoodreads | null>;
-  porLegacyId(legacyId: string): Promise<DatosGoodreads | null>;
+  autocompletar(termino: string): Promise<RespuestaGoodreads<IdentidadGoodreads>>;
+  porLegacyId(legacyId: string): Promise<RespuestaGoodreads<DatosGoodreads>>;
 };
 
 function texto(valor: unknown): string | null {
@@ -83,7 +97,7 @@ function valoracionDe(cruda: unknown, valoraciones: number): number | null {
 
 function generosDe(valor: unknown): string[] {
   if (!Array.isArray(valor)) return [];
-  return valor
+  const nombres = valor
     .map((entrada) => {
       const g = entrada && typeof entrada === 'object'
         ? (entrada as { genre?: { name?: unknown } }).genre
@@ -91,13 +105,69 @@ function generosDe(valor: unknown): string[] {
       return texto(g?.name);
     })
     .filter((n): n is string => n !== null)
-    .slice(0, MAX_GENEROS)
     .map((n) => n.slice(0, MAX_LARGO_GENERO));
+
+  // Se deduplica DESPUÉS de truncar: dos géneros distintos pueden colapsar al
+  // mismo texto al cortarlos a 60 caracteres, y la plantilla usa el nombre
+  // como clave del {#each} — una clave repetida es un error en tiempo de
+  // ejecución al hidratar.
+  return [...new Set(nombres)].slice(0, MAX_GENEROS);
 }
 
 function descripcionDe(valor: unknown): string | null {
   const t = texto(valor);
   return t ? t.slice(0, MAX_DESCRIPCION) : null;
+}
+
+/**
+ * Convierte un libro ya localizado a `DatosGoodreads`.
+ *
+ * `resolver` es lo único que distingue a las dos fuentes: en GraphQL los
+ * objetos vienen incrustados y se devuelven tal cual; en `__NEXT_DATA__` el
+ * grafo está normalizado y hay que seguir los `{ __ref }`. Antes eran dos
+ * copias del mismo mapeo de 17 campos, y la del respaldo es justamente la que
+ * pasa a ser el camino principal el día que la clave rote: una corrección
+ * aplicada a una sola de las dos habría producido datos distintos según qué
+ * camino respondiera.
+ */
+function mapearLibro(
+  libro: Record<string, unknown>,
+  legacyId: number,
+  resolver: (valor: unknown) => Record<string, unknown> | null
+): RespuestaGoodreads<DatosGoodreads> {
+  const titulo = texto(libro.title);
+  if (!titulo) return { estado: 'vacio' };
+
+  const work = resolver(libro.work);
+  const stats = (work?.stats ?? {}) as Record<string, unknown>;
+  const valoraciones = entero(stats.ratingsCount) ?? 0;
+
+  const serie = Array.isArray(libro.bookSeries) ? libro.bookSeries[0] : null;
+  const datosSerie = serie && typeof serie === 'object'
+    ? resolver((serie as { series?: unknown }).series)
+    : null;
+  const detalles = libro.details as { numPages?: unknown } | undefined;
+
+  return {
+    estado: 'ok',
+    datos: {
+      legacyId: String(legacyId),
+      workId: work?.legacyId != null ? String(work.legacyId) : null,
+      titulo,
+      // La variante ya sin etiquetas solo existe en `__NEXT_DATA__`; donde no
+      // está, `??` cae en la descripción con HTML, que la plantilla escapa.
+      descripcion: descripcionDe(libro['description({"stripped":true})'] ?? libro.description),
+      generos: generosDe(libro.bookGenres),
+      serieTitulo: texto(datosSerie?.title),
+      seriePosicion: serie && typeof serie === 'object'
+        ? texto((serie as { userPosition?: unknown }).userPosition)
+        : null,
+      paginas: entero(detalles?.numPages),
+      valoracion: valoracionDe(stats.averageRating, valoraciones),
+      valoraciones,
+      resenas: entero(stats.textReviewsCount) ?? 0
+    }
+  };
 }
 
 export function crearClienteGoodreads(opciones: {
@@ -109,34 +179,56 @@ export function crearClienteGoodreads(opciones: {
   const apiKey = opciones.apiKey ?? process.env.GOODREADS_API_KEY;
   const urlGraphql = opciones.urlGraphql ?? process.env.GOODREADS_GRAPHQL_URL;
 
-  /** Una respuesta JSON, o null. El 202 vacío de Cloudflare cae acá. */
-  async function json(entrada: string | URL, init?: RequestInit): Promise<unknown> {
+  /**
+   * Una respuesta JSON, o el motivo por el que no hubo. El 202 con cuerpo
+   * vacío con que Cloudflare corta es un `fallo`, no un «no existe».
+   */
+  async function json(
+    entrada: string | URL,
+    init?: RequestInit
+  ): Promise<RespuestaGoodreads<unknown>> {
+    let respuesta: Response;
     try {
-      const respuesta = await pedir(entrada, {
+      respuesta = await pedir(entrada, {
         ...init,
         signal: AbortSignal.timeout(TIEMPO_LIMITE_MS)
       });
-      if (!respuesta.ok) return null;
-      const cuerpo = await respuesta.text();
-      if (!cuerpo.trim()) return null;
-      return JSON.parse(cuerpo);
+    } catch (error) {
+      return { estado: 'fallo', motivo: error instanceof Error ? error.message : 'Red no disponible.' };
+    }
+
+    if (!respuesta.ok) return { estado: 'fallo', motivo: `HTTP ${respuesta.status}.` };
+
+    let cuerpo: string;
+    try {
+      cuerpo = await respuesta.text();
     } catch {
-      return null;
+      return { estado: 'fallo', motivo: 'No se pudo leer la respuesta.' };
+    }
+    // Cuerpo vacío con un 2xx: es la forma en que Cloudflare corta, y hay que
+    // reintentarlo, no darlo por inexistente.
+    if (!cuerpo.trim()) return { estado: 'fallo', motivo: 'Respuesta vacía (Cloudflare).' };
+
+    try {
+      return { estado: 'ok', datos: JSON.parse(cuerpo) };
+    } catch {
+      return { estado: 'fallo', motivo: 'Respuesta que no es JSON.' };
     }
   }
 
-  async function autocompletar(termino: string): Promise<IdentidadGoodreads | null> {
-    if (!termino.trim()) return null;
+  async function autocompletar(termino: string): Promise<RespuestaGoodreads<IdentidadGoodreads>> {
+    if (!termino.trim()) return { estado: 'vacio' };
     const url = new URL(URL_AUTOCOMPLETAR);
     url.search = new URLSearchParams({ format: 'json', q: termino }).toString();
 
-    const cuerpo = await json(url, { headers: { 'User-Agent': NAVEGADOR } });
-    if (!Array.isArray(cuerpo) || cuerpo.length === 0) return null;
+    const respuesta = await json(url, { headers: { 'User-Agent': NAVEGADOR } });
+    if (respuesta.estado !== 'ok') return respuesta;
+    if (!Array.isArray(respuesta.datos) || respuesta.datos.length === 0) return { estado: 'vacio' };
 
-    const primero = cuerpo[0] as Record<string, unknown>;
+    const primero = respuesta.datos[0] as Record<string, unknown>;
     const legacyId = texto(primero.bookId);
     const tituloDesnudo = texto(primero.bookTitleBare) ?? texto(primero.title);
-    if (!legacyId || !tituloDesnudo) return null;
+    if (!legacyId || !tituloDesnudo) return { estado: 'vacio' };
 
     const valoraciones = entero(primero.ratingsCount) ?? 0;
     const autor = primero.author && typeof primero.author === 'object'
@@ -144,20 +236,25 @@ export function crearClienteGoodreads(opciones: {
       : null;
 
     return {
-      legacyId,
-      workId: texto(primero.workId),
-      tituloDesnudo,
-      autor,
-      valoracion: valoracionDe(primero.avgRating, valoraciones),
-      valoraciones,
-      paginas: entero(primero.numPages)
+      estado: 'ok',
+      datos: {
+        legacyId,
+        workId: texto(primero.workId),
+        tituloDesnudo,
+        autor,
+        valoracion: valoracionDe(primero.avgRating, valoraciones),
+        valoraciones,
+        paginas: entero(primero.numPages)
+      }
     };
   }
 
-  async function porGraphql(legacyId: number): Promise<DatosGoodreads | null> {
-    if (!apiKey || !urlGraphql) return null;
+  async function porGraphql(legacyId: number): Promise<RespuestaGoodreads<DatosGoodreads>> {
+    if (!apiKey || !urlGraphql) {
+      return { estado: 'fallo', motivo: 'Sin GOODREADS_API_KEY configurada.' };
+    }
 
-    const cuerpo = await json(urlGraphql, {
+    const respuesta = await json(urlGraphql, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -166,35 +263,24 @@ export function crearClienteGoodreads(opciones: {
       },
       body: JSON.stringify({ query: CONSULTA_GRAPHQL, variables: { id: legacyId } })
     });
+    if (respuesta.estado !== 'ok') return respuesta;
 
-    const libro = (cuerpo as { data?: { getBookByLegacyId?: Record<string, unknown> } })
-      ?.data?.getBookByLegacyId;
-    const titulo = texto(libro?.title);
-    if (!libro || !titulo) return null;
-
-    const work = libro.work as { legacyId?: unknown; stats?: Record<string, unknown> } | undefined;
-    const stats = work?.stats ?? {};
-    const valoraciones = entero(stats.ratingsCount) ?? 0;
-    const serie = Array.isArray(libro.bookSeries) ? libro.bookSeries[0] : null;
-    const detalles = libro.details as { numPages?: unknown } | undefined;
-
-    return {
-      legacyId: String(legacyId),
-      workId: work?.legacyId != null ? String(work.legacyId) : null,
-      titulo,
-      descripcion: descripcionDe(libro.description),
-      generos: generosDe(libro.bookGenres),
-      serieTitulo: serie && typeof serie === 'object'
-        ? texto((serie as { series?: { title?: unknown } }).series?.title)
-        : null,
-      seriePosicion: serie && typeof serie === 'object'
-        ? texto((serie as { userPosition?: unknown }).userPosition)
-        : null,
-      paginas: entero(detalles?.numPages),
-      valoracion: valoracionDe(stats.averageRating, valoraciones),
-      valoraciones,
-      resenas: entero(stats.textReviewsCount) ?? 0
+    const cuerpo = respuesta.datos as {
+      data?: { getBookByLegacyId?: Record<string, unknown> | null };
+      errors?: unknown[];
     };
+    // Un 200 con `errors` es un fallo del endpoint —clave vencida, esquema
+    // cambiado—, no un libro inexistente: tiene que caer al respaldo.
+    if (Array.isArray(cuerpo?.errors) && cuerpo.errors.length > 0) {
+      return { estado: 'fallo', motivo: 'GraphQL devolvió errores.' };
+    }
+    const libro = cuerpo?.data?.getBookByLegacyId;
+    if (!libro) return { estado: 'vacio' };
+
+    // En GraphQL los objetos vienen incrustados: no hay refs que seguir.
+    return mapearLibro(libro, legacyId, (valor) =>
+      valor && typeof valor === 'object' ? (valor as Record<string, unknown>) : null
+    );
   }
 
   /**
@@ -205,23 +291,24 @@ export function crearClienteGoodreads(opciones: {
    * Cloudflare la corta a las pocas peticiones, así que solo sirve con una
    * caché por delante — nunca como vía principal.
    */
-  async function porPagina(legacyId: number): Promise<DatosGoodreads | null> {
+  async function porPagina(legacyId: number): Promise<RespuestaGoodreads<DatosGoodreads>> {
     let html: string;
     try {
       const respuesta = await pedir(`${URL_LIBRO}/${legacyId}`, {
         headers: { 'User-Agent': NAVEGADOR },
         signal: AbortSignal.timeout(TIEMPO_LIMITE_MS)
       });
-      if (!respuesta.ok) return null;
+      if (!respuesta.ok) return { estado: 'fallo', motivo: `HTTP ${respuesta.status} en la página.` };
       html = await respuesta.text();
-    } catch {
-      return null;
+      if (!html.trim()) return { estado: 'fallo', motivo: 'Página vacía (Cloudflare).' };
+    } catch (error) {
+      return { estado: 'fallo', motivo: error instanceof Error ? error.message : 'Red no disponible.' };
     }
 
     const marca = html.match(
       /<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/
     );
-    if (!marca) return null;
+    if (!marca) return { estado: 'fallo', motivo: 'La página no trae __NEXT_DATA__.' };
 
     let apollo: Record<string, Record<string, unknown>>;
     try {
@@ -230,7 +317,7 @@ export function crearClienteGoodreads(opciones: {
       };
       apollo = datos.props?.pageProps?.apolloState ?? {};
     } catch {
-      return null;
+      return { estado: 'fallo', motivo: '__NEXT_DATA__ ilegible.' };
     }
 
     // La página trae también los libros relacionados: hay que quedarse con el
@@ -238,10 +325,17 @@ export function crearClienteGoodreads(opciones: {
     const libro = Object.entries(apollo)
       .find(([clave, valor]) => clave.startsWith('Book:') && Number(valor.legacyId) === legacyId)
       ?.[1];
-    const titulo = texto(libro?.title);
-    if (!libro || !titulo) return null;
+    if (!libro) return { estado: 'vacio' };
 
-    /** apolloState está normalizado: las relaciones son `{ __ref: 'clave' }`. */
+    /**
+     * apolloState está normalizado: las relaciones son `{ __ref: 'clave' }`.
+     *
+     * Una ref que no resuelve devuelve null y se acabó. NO se cae al primer
+     * `Work:` del grafo: la página trae los works del carrusel «Readers also
+     * enjoyed», así que ese respaldo leía la valoración de OTRO libro y la
+     * guardaba como `ok` durante 30 días. Es mejor no mostrar bloque que
+     * mostrar el 4,45 de un libro ajeno.
+     */
     function resolver(valor: unknown): Record<string, unknown> | null {
       if (!valor || typeof valor !== 'object') return null;
       const ref = (valor as { __ref?: unknown }).__ref;
@@ -249,45 +343,23 @@ export function crearClienteGoodreads(opciones: {
       return valor as Record<string, unknown>;
     }
 
-    const work = resolver(libro.work)
-      ?? Object.entries(apollo).find(([c]) => c.startsWith('Work:'))?.[1]
-      ?? null;
-    const stats = (work?.stats ?? {}) as Record<string, unknown>;
-    const valoraciones = entero(stats.ratingsCount) ?? 0;
-
-    const serie = Array.isArray(libro.bookSeries) ? libro.bookSeries[0] : null;
-    const datosSerie = serie && typeof serie === 'object'
-      ? resolver((serie as { series?: unknown }).series)
-      : null;
-    const detalles = libro.details as { numPages?: unknown } | undefined;
-
-    return {
-      legacyId: String(legacyId),
-      workId: work?.legacyId != null ? String(work.legacyId) : null,
-      titulo,
-      // La variante ya sin etiquetas solo existe acá, y es mejor que limpiar el
-      // HTML a mano.
-      descripcion: descripcionDe(libro['description({"stripped":true})'] ?? libro.description),
-      generos: generosDe(libro.bookGenres),
-      serieTitulo: texto(datosSerie?.title),
-      seriePosicion: serie && typeof serie === 'object'
-        ? texto((serie as { userPosition?: unknown }).userPosition)
-        : null,
-      paginas: entero(detalles?.numPages),
-      valoracion: valoracionDe(stats.averageRating, valoraciones),
-      valoraciones,
-      resenas: entero(stats.textReviewsCount) ?? 0
-    };
+    return mapearLibro(libro, legacyId, resolver);
   }
 
-  async function porLegacyId(legacyId: string): Promise<DatosGoodreads | null> {
+  async function porLegacyId(legacyId: string): Promise<RespuestaGoodreads<DatosGoodreads>> {
     // El id va a una URL y a una variable GraphQL de tipo Int: si no es un
-    // entero, no se sale a la red.
-    if (!/^\d+$/.test(legacyId)) return null;
+    // entero, no se sale a la red. `vacio` y no `fallo`: un id local
+    // malformado no se arregla reintentando.
+    if (!/^\d+$/.test(legacyId)) return { estado: 'vacio' };
     const id = Number(legacyId);
-    if (!Number.isSafeInteger(id)) return null;
+    if (!Number.isSafeInteger(id)) return { estado: 'vacio' };
 
-    return (await porGraphql(id)) ?? (await porPagina(id));
+    const porClave = await porGraphql(id);
+    // Solo se cae al respaldo si GraphQL FALLÓ. Un `vacio` es una respuesta
+    // válida: Goodreads dice que ese id no existe, y la página diría lo mismo.
+    if (porClave.estado !== 'fallo') return porClave;
+
+    return porPagina(id);
   }
 
   return { autocompletar, porLegacyId };

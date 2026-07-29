@@ -1,8 +1,8 @@
 import { asc, eq } from 'drizzle-orm';
 import { db } from '../db';
 import { autor, edicion, goodreadsObra, obraAutor } from '../db/schema';
-import { crearClienteGoodreads, type ClienteGoodreads } from './cliente';
-import { emparejarObra, type EdicionParaEmparejar } from './emparejar';
+import { crearClienteGoodreads, type ClienteGoodreads, type DatosGoodreads, type RespuestaGoodreads } from './cliente';
+import { emparejarObra, type EdicionParaEmparejar, type Emparejamiento } from './emparejar';
 
 export const DIAS_FRESCA_OK = 30;
 export const DIAS_FRESCA_SIN_COINCIDENCIA = 7;
@@ -37,13 +37,30 @@ export function estaFresca(fila: FilaFrescura, ahora: Date): boolean {
   return fila.consultado.getTime() + dias * UN_DIA_MS > ahora.getTime();
 }
 
-function aRecepcion(fila: {
-  estado: string; valoracion: number | null; valoraciones: number;
-  generos: string[] | null; serieTitulo: string | null; seriePosicion: string | null;
-}): RecepcionObra | null {
-  // Sin coincidencia o con error no hay bloque: la ficha se ve igual que antes
-  // de esta entrega, sin hueco ni mensaje.
-  if (fila.estado !== 'ok') return null;
+type FilaRecepcion = {
+  estado: string;
+  legacyId: string | null;
+  valoracion: number | null;
+  valoraciones: number;
+  generos: string[] | null;
+  serieTitulo: string | null;
+  seriePosicion: string | null;
+};
+
+/**
+ * Lo que se muestra de una fila, si hay algo que mostrar.
+ *
+ * El criterio es `legacyId`, no `estado`: una fila con legacyId es una obra que
+ * en algún momento se emparejó, y sus datos siguen ahí porque `guardarFallo`
+ * hace un upsert parcial que no los pisa. Antes esto filtraba por
+ * `estado !== 'ok'`, así que un único fallo transitorio escondía una
+ * valoración perfectamente buena durante días — datos que estaban en la fila,
+ * a la vista de un `select`, y que la ficha se negaba a mostrar.
+ *
+ * Una fila sin legacyId nunca tuvo datos: no hay bloque, y eso está bien.
+ */
+export function aRecepcion(fila: FilaRecepcion): RecepcionObra | null {
+  if (!fila.legacyId) return null;
   return {
     valoracion: fila.valoracion,
     valoraciones: fila.valoraciones,
@@ -78,9 +95,44 @@ export async function edicionesParaEmparejar(obraId: number): Promise<EdicionPar
 }
 
 /**
- * Consulta Goodreads y guarda el resultado. Nunca lanza: todo fallo termina en
- * una fila con `estado = 'error'` y devuelve null, para que la ficha se pinte
- * sin el bloque en vez de romperse.
+ * Empareja y trae los datos, con una segunda pasada si el id de Goodreads que
+ * traía Calibre resultó inservible.
+ */
+async function resolver(
+  ediciones: EdicionParaEmparejar[],
+  cliente: ClienteGoodreads
+): Promise<
+  | { estado: 'ok'; emparejamiento: Emparejamiento; datos: DatosGoodreads }
+  | { estado: 'vacio' }
+  | { estado: 'fallo'; motivo: string }
+> {
+  let emparejamiento = await emparejarObra(ediciones, cliente);
+  if (emparejamiento.estado !== 'ok') return emparejamiento;
+
+  let datos: RespuestaGoodreads<DatosGoodreads> =
+    await cliente.porLegacyId(emparejamiento.datos.legacyId);
+
+  // El id de Calibre corta la cascada sin consultar nada. Si Goodreads dice
+  // que no existe, se repite la cascada ignorándolo: así el ISBN de la edición
+  // —que probablemente sí funciona— llega a probarse, en vez de que la obra
+  // quede sin bloque para siempre reintentando el mismo id condenado.
+  if (datos.estado === 'vacio' && emparejamiento.datos.via === 'calibre') {
+    const segunda = await emparejarObra(ediciones, cliente, { saltarCalibre: true });
+    if (segunda.estado !== 'ok') return segunda;
+    emparejamiento = segunda;
+    datos = await cliente.porLegacyId(segunda.datos.legacyId);
+  }
+
+  if (datos.estado !== 'ok') return datos;
+  return { estado: 'ok', emparejamiento: emparejamiento.datos, datos: datos.datos };
+}
+
+/**
+ * Consulta Goodreads y guarda el resultado.
+ *
+ * Nunca lanza: todo fallo termina en una fila con `estado = 'error'` o
+ * `'sin-coincidencia'`, y devuelve lo que la fila siga teniendo —que puede ser
+ * la valoración de un refresco anterior— o null si nunca hubo nada.
  */
 export async function refrescarRecepcion(
   obraId: number,
@@ -89,40 +141,55 @@ export async function refrescarRecepcion(
   const cliente = opciones.cliente ?? crearClienteGoodreads();
   const ahora = new Date();
 
-  const [previa] = await db
-    .select({ intentos: goodreadsObra.intentos })
-    .from(goodreadsObra)
-    .where(eq(goodreadsObra.obraId, obraId))
-    .limit(1);
-  const intentos = previa?.intentos ?? 0;
-
-  async function guardarFallo(estado: 'sin-coincidencia' | 'error', mensaje: string | null) {
-    const esError = estado === 'error';
-    const fila = {
-      obraId,
-      estado,
-      consultado: ahora,
-      intentos: esError ? intentos + 1 : 0,
-      proximoIntento: esError ? proximoIntentoTrasError(intentos, ahora) : ahora,
-      ultimoError: mensaje
-    };
-    await db.insert(goodreadsObra).values(fila)
-      .onConflictDoUpdate({ target: goodreadsObra.obraId, set: fila });
-    return null;
-  }
-
+  // Todo va dentro del try, incluida la lectura de `intentos`. Cuando esa
+  // consulta estaba fuera, un fallo transitorio de la base —un pool agotado
+  // con varias fichas a la vez— la hacía lanzar desde acá, y esta función
+  // rechazaba en contra de lo que promete su propio comentario.
   try {
+    const [previa] = await db
+      .select({ intentos: goodreadsObra.intentos })
+      .from(goodreadsObra)
+      .where(eq(goodreadsObra.obraId, obraId))
+      .limit(1);
+    const intentos = previa?.intentos ?? 0;
+
+    /**
+     * Guarda un desenlace sin datos. `sin-coincidencia` reinicia los intentos
+     * y dura 7 días; `error` acumula intentos y aplica el backoff. La
+     * distinción importa: son estados con vencimientos muy distintos, y
+     * confundir «Goodreads no contesta» con «este libro no existe» dejaba
+     * fichas sin bloque una semana por un corte de cinco minutos.
+     *
+     * El upsert es parcial a propósito: no pisa `legacyId`, `valoracion` ni
+     * `generos`, así que `aRecepcion` puede seguir mostrando lo último bueno
+     * mientras se reintenta.
+     */
+    async function guardarFallo(estado: 'sin-coincidencia' | 'error', mensaje: string | null) {
+      const esError = estado === 'error';
+      const fila = {
+        obraId,
+        estado,
+        consultado: ahora,
+        intentos: esError ? intentos + 1 : 0,
+        proximoIntento: esError ? proximoIntentoTrasError(intentos, ahora) : ahora,
+        ultimoError: mensaje
+      };
+      await db.insert(goodreadsObra).values(fila)
+        .onConflictDoUpdate({ target: goodreadsObra.obraId, set: fila });
+
+      // Se devuelve lo que la fila siga teniendo: un fallo no borra el bloque.
+      const [actual] = await db.select().from(goodreadsObra)
+        .where(eq(goodreadsObra.obraId, obraId)).limit(1);
+      return actual ? aRecepcion(actual) : null;
+    }
+
     const ediciones = await edicionesParaEmparejar(obraId);
-    const emparejamiento = await emparejarObra(ediciones, cliente);
-    if (!emparejamiento) {
-      return await guardarFallo('sin-coincidencia', null);
-    }
+    const resuelto = await resolver(ediciones, cliente);
 
-    const datos = await cliente.porLegacyId(emparejamiento.legacyId);
-    if (!datos) {
-      return await guardarFallo('error', 'Goodreads no devolvió datos para el libro emparejado.');
-    }
+    if (resuelto.estado === 'fallo') return await guardarFallo('error', resuelto.motivo);
+    if (resuelto.estado === 'vacio') return await guardarFallo('sin-coincidencia', null);
 
+    const { emparejamiento, datos } = resuelto;
     const fila = {
       obraId,
       edicionId: emparejamiento.edicionId,
@@ -151,15 +218,25 @@ export async function refrescarRecepcion(
 
     return aRecepcion(fila);
   } catch (error) {
+    // Último recurso: ni siquiera se pudo registrar el fallo. La ficha no se
+    // entera y no queda ninguna promesa rechazada suelta.
+    const motivo = error instanceof Error ? error.message : 'Fallo desconocido al consultar Goodreads.';
+    // `proximoIntento` explícito: el default de la columna es `now()`, que
+    // dejaría la fila vencida al instante y haría que la vista siguiente
+    // reintentara sin ninguna espera.
+    const fila = {
+      estado: 'error' as const,
+      consultado: ahora,
+      proximoIntento: proximoIntentoTrasError(0, ahora),
+      ultimoError: motivo
+    };
     try {
-      return await guardarFallo(
-        'error',
-        error instanceof Error ? error.message : 'Fallo desconocido al consultar Goodreads.'
-      );
+      await db.insert(goodreadsObra).values({ obraId, ...fila })
+        .onConflictDoUpdate({ target: goodreadsObra.obraId, set: fila });
     } catch {
-      // Ni siquiera se pudo registrar el fallo. La ficha no se entera.
-      return null;
+      // La base no está. No hay nada más que hacer acá.
     }
+    return null;
   }
 }
 
@@ -169,10 +246,17 @@ export async function refrescarRecepcion(
  */
 const refrescosEnCurso = new Map<number, Promise<RecepcionObra | null>>();
 
-function refrescarUnaVez(
+/** Está desactivado cuando lo dice el entorno; se puede forzar en pruebas. */
+function estaDesactivado(explicito?: boolean): boolean {
+  return explicito ?? process.env.GOODREADS_DESACTIVADO === '1';
+}
+
+export function refrescarUnaVez(
   obraId: number,
-  opciones: { cliente?: ClienteGoodreads }
+  opciones: { cliente?: ClienteGoodreads; desactivado?: boolean } = {}
 ): Promise<RecepcionObra | null> {
+  if (estaDesactivado(opciones.desactivado)) return Promise.resolve(null);
+
   const enCurso = refrescosEnCurso.get(obraId);
   if (enCurso) return enCurso;
 
@@ -183,35 +267,37 @@ function refrescarUnaVez(
 }
 
 /**
- * Lo que consume `load` de la ficha. Lee la caché —una consulta local— y, si
- * falta o venció, devuelve la promesa del refresco SIN esperarla, para que
- * SvelteKit la transmita. Así la ficha nunca depende de que Goodreads
- * responda: su TTFB queda igual que antes.
+ * Lo que consume `load` de la ficha: SOLO la caché, una consulta local, sin
+ * salir nunca a la red.
+ *
+ * No dispara el refresco, y eso es deliberado. `app.html` trae
+ * `data-sveltekit-preload-data="hover"`, y el inicio, `Estante` y `FichaLibro`
+ * son grillas de enlaces a `/obra/N`: pasar el mouse por encima ejecuta el
+ * `load` de cada tarjeta. Con el refresco acá, un barrido de mouse lanzaba
+ * decenas de peticiones a Goodreads que nadie pidió, y el rate-limit
+ * consiguiente llenaba la caché de filas en `error`. El refresco lo pide la
+ * página ya montada, contra `/obra/[id]/recepcion`.
+ *
+ * `necesitaRefresco` es falso si la fila está fresca o si Goodreads está
+ * desactivado; en los dos casos lo cacheado se devuelve igual.
  */
 export async function recepcionParaFicha(
   obraId: number,
-  opciones: { cliente?: ClienteGoodreads; ahora?: Date; desactivado?: boolean } = {}
-): Promise<{
-  recepcion: RecepcionObra | null;
-  refresco: Promise<RecepcionObra | null> | null;
-}> {
+  opciones: { ahora?: Date; desactivado?: boolean } = {}
+): Promise<{ recepcion: RecepcionObra | null; necesitaRefresco: boolean }> {
   const ahora = opciones.ahora ?? new Date();
 
   const [fila] = await db.select().from(goodreadsObra)
     .where(eq(goodreadsObra.obraId, obraId)).limit(1);
 
-  if (fila && estaFresca(fila, ahora)) {
-    return { recepcion: aRecepcion(fila), refresco: null };
-  }
+  // Lo cacheado se sirve SIEMPRE que exista, fresco o no. Antes una fila
+  // vencida se descartaba y se devolvía null: con GOODREADS_DESACTIVADO
+  // puesto —lo que hay que hacer el día que rote la clave— al día 31 la
+  // biblioteca entera perdía el bloque, obra por obra y sin ningún error.
+  const recepcion = fila ? aRecepcion(fila) : null;
 
-  // Con `GOODREADS_DESACTIVADO` se sirve solo lo cacheado y no se consulta
-  // nunca. Existe para la suite E2E: las llamadas salen del servidor dentro de
-  // `load`, así que Playwright no las puede interceptar, y cualquier obra que
-  // una prueba cree al vuelo —Rayuela, en flujos.spec.ts— haría que la suite
-  // pegue a Goodreads de verdad. Se verificó que pasaba: quedaba una cuarta
-  // fila en `goodreads_obra` que nadie había sembrado.
-  const desactivado = opciones.desactivado ?? process.env.GOODREADS_DESACTIVADO === '1';
-  if (desactivado) return { recepcion: null, refresco: null };
+  if (estaDesactivado(opciones.desactivado)) return { recepcion, necesitaRefresco: false };
+  if (fila && estaFresca(fila, ahora)) return { recepcion, necesitaRefresco: false };
 
-  return { recepcion: null, refresco: refrescarUnaVez(obraId, opciones) };
+  return { recepcion, necesitaRefresco: true };
 }

@@ -19,6 +19,40 @@
   // lomo, como si nunca hubiera habido portada.
   let sinPortada = $state<number[]>([]);
 
+  // Lo que el servidor tenía cacheado se pinta de entrada, en el HTML. Si
+  // `load` avisa que la fila venció —o que no hay—, el refresco se pide UNA
+  // vez, ya montada la página.
+  //
+  // La consulta a Goodreads no puede vivir en `load`: `app.html` trae
+  // `data-sveltekit-preload-data="hover"`, y el inicio, `Estante` y
+  // `FichaLibro` son grillas de enlaces a `/obra/N`, así que pasar el mouse
+  // por encima ejecutaba el `load` de cada tarjeta y con él una petición a un
+  // tercero por un libro que nadie abrió.
+  //
+  // Se guarda junto al obraId en vez de reiniciarse: al navegar a otra obra el
+  // `$derived` descarta lo de la anterior sin escribir estado desde un efecto.
+  let refrescada = $state<{ obraId: number; datos: typeof data.recepcion } | null>(null);
+  const recepcion = $derived(
+    refrescada && refrescada.obraId === data.ficha.obraId ? refrescada.datos : data.recepcion
+  );
+
+  $effect(() => {
+    if (!data.necesitaRefresco) return;
+    const obraId = data.ficha.obraId;
+    let vigente = true;
+
+    fetch(`/obra/${obraId}/recepcion`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cuerpo) => {
+        if (vigente) refrescada = { obraId, datos: cuerpo?.recepcion ?? null };
+      })
+      // Un fallo no se muestra: la ficha se queda sin bloque, igual que si
+      // Goodreads no conociera el libro.
+      .catch(() => undefined);
+
+    return () => { vigente = false; };
+  });
+
   const ESTADOS: { valor: string; etiqueta: string }[] = [
     { valor: 'pendiente', etiqueta: 'Pendiente' },
     { valor: 'leyendo', etiqueta: 'Leyendo' },
@@ -120,40 +154,42 @@
 {/if}
 
 <!--
-  Datos de Goodreads, cacheados 30 días. Va en `{#await}` porque `load` puede
-  devolver la promesa del refresco sin resolver: la ficha ya está en pantalla
-  cuando esto llega. Sin bloque de error y sin `catch`: si Goodreads no
-  contesta o no conoce el libro, acá no aparece nada y la ficha se ve igual que
-  antes de que existiera esta función.
+  Datos de Goodreads, cacheados 30 días. Lo cacheado llega en `data` y se
+  pinta en el servidor; si la fila venció o no existe, `load` lo dice con
+  `necesitaRefresco` y se pide al montar. La consulta NO puede vivir en `load`:
+  `data-sveltekit-preload-data="hover"` lo ejecuta con solo pasar el mouse por
+  una grilla de portadas.
+
+  Sin estados de carga ni de error a la vista: si Goodreads no contesta o no
+  conoce el libro, acá no aparece nada y la ficha se ve igual que antes de que
+  existiera esta función.
 -->
-{#await data.recepcion then recepcion}
-  {#if recepcion}
-    <section class="recepcion">
-      <Rotulo>En Goodreads</Rotulo>
+{#if recepcion}
+  <section class="recepcion">
+    <Rotulo>En Goodreads</Rotulo>
 
-      {#if recepcion.valoracion !== null}
-        <p class="valoracion">
-          <strong>{recepcion.valoracion.toFixed(2).replace('.', ',')}</strong>
-          <span class="dato">de {recepcion.valoraciones.toLocaleString('es-AR')} valoraciones</span>
-        </p>
-      {:else}
-        <p class="dato">Sin valoraciones.</p>
-      {/if}
+    {#if recepcion.valoracion !== null}
+      <p class="valoracion">
+        <strong>{recepcion.valoracion.toFixed(2).replace('.', ',')}</strong>
+        <span class="dato">de {recepcion.valoraciones.toLocaleString('es-AR')} valoraciones</span>
+      </p>
+    {:else}
+      <p class="dato">Sin valoraciones.</p>
+    {/if}
 
-      {#if recepcion.serieTitulo}
-        <p class="dato">
-          Serie: {recepcion.serieTitulo}{#if recepcion.seriePosicion}, #{recepcion.seriePosicion}{/if}
-        </p>
-      {/if}
+    {#if recepcion.serieTitulo}
+      <p class="dato">
+        Serie: {recepcion.serieTitulo}{#if recepcion.seriePosicion}, #{recepcion.seriePosicion}{/if}
+      </p>
+    {/if}
 
-      {#if recepcion.generos.length}
-        <p class="etiquetas">
-          {#each recepcion.generos as g (g)}<span class="sello">{g}</span>{/each}
-        </p>
-      {/if}
-    </section>
-  {/if}
-{/await}
+    {#if recepcion.generos.length}
+      <p class="etiquetas">
+        {#each recepcion.generos as g (g)}<span class="sello">{g}</span>{/each}
+      </p>
+    {/if}
+  </section>
+{/if}
 
 <!--
   De acá para abajo, dos columnas: a la izquierda lo que se LEE del libro

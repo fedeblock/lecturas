@@ -90,15 +90,17 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   const edicion: Record<number, Awaited<ReturnType<typeof estadoEdicion>>> = {};
   for (const e of ficha.ediciones) edicion[e.id] = await estadoEdicion(e.id);
 
-  // La caché se lee ahora —una consulta local— y el refresco, si hace falta,
-  // viaja SIN await: SvelteKit lo transmite y la ficha se pinta entera de
-  // inmediato. Con un await acá, el TTFB de la página dependería de que
-  // Goodreads responda.
-  const { recepcion, refresco } = await recepcionParaFicha(obraId);
+  // SOLO la caché: una consulta local, sin salir a la red. El refresco lo
+  // pide la página ya montada contra /obra/[id]/recepcion, porque
+  // `data-sveltekit-preload-data="hover"` ejecuta este `load` con solo pasar
+  // el mouse por una grilla de portadas — y con la consulta acá, un barrido
+  // de mouse disparaba decenas de peticiones a Goodreads.
+  const { recepcion, necesitaRefresco } = await recepcionParaFicha(obraId);
 
   return {
     ficha,
-    recepcion: recepcion ?? refresco,
+    recepcion,
+    necesitaRefresco,
     edicion,
     lecturas,
     notas,
