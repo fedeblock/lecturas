@@ -1,0 +1,170 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { db } from '../db';
+import { edicion, obra, obraAutor, autor } from '../db/schema';
+import { normalizarTitulo, normalizarAutor, normalizarIsbn } from './normalizar';
+
+export type CamposEdicion = {
+  titulo: string;
+  autores: string[];
+  editorial?: string | null;
+  anio?: number | null;
+  paginas?: number | null;
+  isbn?: string | null;
+  idioma?: string;
+  sinopsis?: string | null;
+};
+
+export type EstadoEdicion = {
+  /** Tiene al menos un ejemplar físico: es lo que habilita la edición. */
+  editable: boolean;
+  /**
+   * Además la respalda Calibre. La ficha lo avisa porque la próxima
+   * sincronización va a pisar lo editado: `aporta()` devuelve verdadero cuando
+   * Calibre trae un valor y difiere del guardado.
+   */
+  respaldadaPorCalibre: boolean;
+};
+
+/**
+ * Si una edición se puede editar desde la ficha, y si hacerlo tiene
+ * consecuencias.
+ *
+ * La regla es «tiene un ejemplar físico», no «es un libro físico»: una edición
+ * puede tener las dos cosas, y es justamente ese caso el que hay que avisar.
+ */
+export async function estadoEdicion(edicionId: number): Promise<EstadoEdicion> {
+  const filas = await db.execute(sql`
+    select
+      bool_or(ej.tipo = 'fisico')            as fisico,
+      bool_or(ej.calibre_book_id is not null) as calibre
+    from ejemplar ej where ej.edicion_id = ${edicionId}
+  `);
+  const f = filas[0];
+  return {
+    editable: f?.fisico === true,
+    respaldadaPorCalibre: f?.calibre === true
+  };
+}
+
+function limpio(valor: string | null | undefined): string | null {
+  const v = valor?.trim();
+  return v ? v : null;
+}
+
+function entero(valor: number | null | undefined): number | null {
+  return typeof valor === 'number' && Number.isInteger(valor) && valor > 0 ? valor : null;
+}
+
+/**
+ * Edita los datos bibliográficos de una edición con ejemplar físico.
+ *
+ * Cualquier miembro del hogar puede hacerlo: el catálogo es compartido y
+ * corregir un título mal escaneado no es una decisión de propiedad. Lo que
+ * sigue atado al dueño del ejemplar es el préstamo y la ubicación.
+ *
+ * **`edicion.portadaRuta` no se toca acá ni en ninguna parte de este módulo.**
+ * Esa columna es de la biblioteca de Calibre; una portada propia va a
+ * `portada_externa_ruta`.
+ */
+export async function editarEdicion(edicionId: number, campos: CamposEdicion): Promise<void> {
+  const { editable } = await estadoEdicion(edicionId);
+  if (!editable) {
+    throw new Error('Solo se pueden editar las fichas de libros con un ejemplar físico.');
+  }
+
+  const titulo = campos.titulo.trim();
+  if (!titulo) throw new Error('El libro necesita un título.');
+
+  const [fila] = await db.select({ obraId: edicion.obraId })
+    .from(edicion).where(eq(edicion.id, edicionId)).limit(1);
+  if (!fila) throw new Error('Esa edición no existe.');
+
+  // `titulo_norm` no es decorativa: de ella dependen el resolvedor de
+  // duplicados y el índice A-Z de Explorar. Si se queda con el título viejo,
+  // el libro se archiva bajo una letra que ya no le corresponde.
+  await db.update(edicion).set({
+    titulo,
+    tituloNorm: normalizarTitulo(titulo),
+    editorial: limpio(campos.editorial),
+    anio: entero(campos.anio),
+    paginas: entero(campos.paginas),
+    isbn13: normalizarIsbn(campos.isbn ?? null),
+    sinopsis: limpio(campos.sinopsis),
+    ...(campos.idioma ? { idioma: campos.idioma } : {}),
+    actualizado: new Date()
+  }).where(eq(edicion.id, edicionId));
+
+  await reemplazarAutores(fila.obraId, campos.autores);
+
+  // El título canónico de la obra se actualiza SOLO si es su única edición.
+  // Con varias, ese título es de la obra y no de una de ellas: cambiarlo desde
+  // una sería decidir por las otras.
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` })
+    .from(edicion).where(eq(edicion.obraId, fila.obraId));
+  if (Number(n) === 1) {
+    await db.update(obra)
+      .set({ tituloCanonico: titulo, tituloNorm: normalizarTitulo(titulo) })
+      .where(eq(obra.id, fila.obraId));
+  }
+
+  await refrescarAutoresTexto(fila.obraId);
+}
+
+/** Deja `obra_autor` con exactamente estos autores, en este orden. */
+async function reemplazarAutores(obraId: number, nombres: string[]): Promise<void> {
+  const limpios = nombres.map((n) => n.trim()).filter(Boolean);
+
+  await db.delete(obraAutor).where(eq(obraAutor.obraId, obraId));
+
+  for (const [orden, nombre] of limpios.entries()) {
+    const norm = normalizarAutor(nombre);
+    // El normalizado decide la identidad, igual que en el alta: «J. L. Borges»
+    // escrito dos veces con distinta caja es el mismo autor.
+    const [a] = await db.insert(autor)
+      .values({ nombre, nombreNorm: norm })
+      .onConflictDoUpdate({ target: autor.nombreNorm, set: { nombreNorm: norm } })
+      .returning();
+    await db.insert(obraAutor)
+      .values({ obraId, autorId: a.id, orden })
+      .onConflictDoNothing();
+  }
+}
+
+/**
+ * Reescribe `edicion.autores_texto` de TODAS las ediciones de la obra.
+ *
+ * Es el desnormalizado que alimenta la columna generada `busqueda`, y su
+ * docblock en el esquema ya avisaba: «si algún día aparece un tercero [que
+ * cree o modifique ediciones], tiene que escribirla también, o ese libro entra
+ * al catálogo sin autores buscables». Este módulo es ese tercero.
+ *
+ * Va sobre todas las ediciones de la obra y no solo la editada, porque los
+ * autores cuelgan de la obra: cambiarlos afecta a sus traducciones también.
+ */
+async function refrescarAutoresTexto(obraId: number): Promise<void> {
+  await db.execute(sql`
+    update edicion e
+    set autores_texto = coalesce((
+      select string_agg(a.nombre, ', ' order by oa.orden, a.nombre)
+      from obra_autor oa join autor a on a.id = oa.autor_id
+      where oa.obra_id = e.obra_id
+    ), '')
+    where e.obra_id = ${obraId}
+  `);
+}
+
+/** Guarda la ruta de una portada propia. Nunca escribe `portadaRuta`. */
+export async function ponerPortadaExterna(edicionId: number, nombre: string): Promise<void> {
+  const { editable } = await estadoEdicion(edicionId);
+  if (!editable) throw new Error('Solo se puede cambiar la portada de un libro con ejemplar físico.');
+  await db.update(edicion)
+    .set({ portadaExternaRuta: nombre, actualizado: new Date() })
+    .where(eq(edicion.id, edicionId));
+}
+
+/** El ISBN guardado de una edición, para poder pedirle datos al proveedor. */
+export async function isbnDe(edicionId: number): Promise<string | null> {
+  const [fila] = await db.select({ isbn: edicion.isbn13 })
+    .from(edicion).where(and(eq(edicion.id, edicionId))).limit(1);
+  return fila?.isbn ?? null;
+}

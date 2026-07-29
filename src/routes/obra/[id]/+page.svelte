@@ -375,6 +375,106 @@
         <!-- Las notas que ya existen van arriba porque leerlas es lo frecuente;
              escribir una es lo ocasional, y abierto el textarea se comía media
              pantalla de teléfono. -->
+        {#if data.edicion[e.id]?.editable}
+          <Rotulo>Ficha</Rotulo>
+
+          {#if data.edicion[e.id].respaldadaPorCalibre}
+            <!-- No es una advertencia decorativa: `aporta()` en sync.ts pisa un
+                 valor guardado cuando Calibre trae otro distinto. Editar sin
+                 decirlo sería prometer algo que la próxima sincronización
+                 deshace en silencio. -->
+            <p class="aviso-sync">
+              Esta edición también está en Calibre. La próxima sincronización va
+              a pisar el título, los autores, la editorial, el año y la sinopsis
+              con lo que diga Calibre.
+            </p>
+          {/if}
+
+          {#if form?.propuesta && form.propuesta.edicionId === e.id}
+            <!-- Lo que el proveedor propone, antes de escribir nada. -->
+            <div class="propuesta">
+              <p class="subtitulo dato">Open Library dice, para el ISBN {form.propuesta.isbn}:</p>
+              <dl>
+                <dt>Título</dt><dd>{form.propuesta.datos.libro.titulo}</dd>
+                <dt>Autores</dt><dd>{form.propuesta.datos.libro.autores.join(', ') || '—'}</dd>
+                <dt>Editorial</dt><dd>{form.propuesta.datos.libro.editorial ?? '—'}</dd>
+                <dt>Año</dt><dd>{form.propuesta.datos.libro.anio ?? '—'}</dd>
+                <dt>Páginas</dt><dd>{form.propuesta.datos.libro.paginas ?? '—'}</dd>
+                <dt>Portada</dt><dd>{form.propuesta.datos.portadaUrl ? 'sí' : 'no trae'}</dd>
+              </dl>
+              <form method="POST" action="?/aplicarIsbn" class="en-linea" use:enhance>
+                <input type="hidden" name="edicionId" value={e.id} />
+                <input type="hidden" name="serializado" value={form.propuesta.serializado} />
+                <button type="submit">Reemplazar con estos datos</button>
+              </form>
+            </div>
+          {/if}
+
+          <details>
+            <summary>Editar ficha</summary>
+            <form method="POST" action="?/editarFicha" use:enhance>
+              <input type="hidden" name="edicionId" value={e.id} />
+              <div class="campo">
+                <label for="titulo-{e.id}">Título</label>
+                <input id="titulo-{e.id}" name="titulo" type="text" value={e.titulo} required />
+              </div>
+              <div class="campo">
+                <label for="autores-{e.id}">Autores</label>
+                <input id="autores-{e.id}" name="autores" type="text"
+                  value={data.ficha.autores.map((a) => a.nombre).join(', ')} />
+                <span class="subtitulo">Separados por coma.</span>
+              </div>
+              <div class="campo">
+                <label for="editorial-{e.id}">Editorial</label>
+                <input id="editorial-{e.id}" name="editorial" type="text" value={e.editorial ?? ''} />
+              </div>
+              <div class="campo">
+                <label for="anio-{e.id}">Año</label>
+                <input id="anio-{e.id}" name="anio" class="dato" type="number" value={e.anio ?? ''} />
+              </div>
+              <div class="campo">
+                <label for="paginas-{e.id}">Páginas</label>
+                <input id="paginas-{e.id}" name="paginas" class="dato" type="number" value={e.paginas ?? ''} />
+              </div>
+              <div class="campo">
+                <label for="isbn-{e.id}">ISBN</label>
+                <input id="isbn-{e.id}" name="isbn" class="dato" type="text" value={e.isbn13 ?? ''} />
+              </div>
+              <div class="campo">
+                <label for="idioma-edicion-{e.id}">Idioma</label>
+                <input id="idioma-edicion-{e.id}" name="idioma" class="dato" type="text"
+                  value={e.idioma} maxlength="3" />
+                <span class="subtitulo">Código de tres letras: spa, eng, fra.</span>
+              </div>
+              <div class="campo">
+                <label for="sinopsis-{e.id}">Sinopsis</label>
+                <textarea id="sinopsis-{e.id}" name="sinopsis">{e.sinopsis ?? ''}</textarea>
+              </div>
+              <button type="submit">Guardar ficha</button>
+            </form>
+
+            <hr class="separador" />
+
+            <!-- Los datos del proveedor no se aplican de una: primero se ven. -->
+            <form method="POST" action="?/buscarIsbn" class="en-linea" use:enhance>
+              <input type="hidden" name="edicionId" value={e.id} />
+              <button type="submit" class="secundario">Buscar datos por el ISBN</button>
+            </form>
+
+            <form method="POST" action="?/portadaPropia" enctype="multipart/form-data" use:enhance>
+              <input type="hidden" name="edicionId" value={e.id} />
+              <div class="campo">
+                <label for="portada-{e.id}">Portada</label>
+                <input id="portada-{e.id}" name="portada" type="file" accept="image/*" />
+                <span class="subtitulo">
+                  Se guarda reducida, aparte de la biblioteca de Calibre.
+                </span>
+              </div>
+              <button type="submit" class="secundario">Subir portada</button>
+            </form>
+          </details>
+        {/if}
+
         <details>
           <summary>Anotar algo</summary>
           <form method="POST" action="?/nota" use:enhance>

@@ -4,6 +4,12 @@ import { db } from '$lib/server/db';
 import { usuario, type EstadoLectura, type Visibilidad } from '$lib/server/db/schema';
 import { obtenerFicha } from '$lib/server/catalogo/ficha';
 import {
+  estadoEdicion, editarEdicion, ponerPortadaExterna, isbnDe
+} from '$lib/server/catalogo/editar';
+import { buscarMetadatosPorIsbn, guardarPortadaExterna } from '$lib/server/enriquecimiento';
+import { resultadoDeConfirmacion } from '$lib/server/enriquecimiento/confirmacion';
+import { guardarImagenLista } from '$lib/server/social/imagenes';
+import {
   lecturaAbierta, ultimaLectura, marcarEstado, actualizarProgreso, valorar
 } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
@@ -78,8 +84,13 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   const enListas = await listasDeObra(u.id, obraId);
   const yaEsta = new Set(enListas.map((l) => l.id));
 
+  // Qué ediciones se pueden editar desde acá, y cuáles además avisan.
+  const edicion: Record<number, Awaited<ReturnType<typeof estadoEdicion>>> = {};
+  for (const e of ficha.ediciones) edicion[e.id] = await estadoEdicion(e.id);
+
   return {
     ficha,
+    edicion,
     lecturas,
     notas,
     miembros,
@@ -89,7 +100,130 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   };
 };
 
+/** El directorio de portadas propias, o un error legible si falta. */
+function directorioPortadas(): string {
+  const dir = process.env.PORTADAS_EXTERNAS_CACHE_PATH;
+  if (!dir) throw new Error('Falta PORTADAS_EXTERNAS_CACHE_PATH en el entorno.');
+  return dir;
+}
+
+/** Un entero de un campo de formulario, o null. */
+function enteroDe(valor: FormDataEntryValue | null): number | null {
+  const n = Number(valor);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
 export const actions: Actions = {
+  editarFicha: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const edicionId = idPositivo(datos.get('edicionId'));
+    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+
+    try {
+      await editarEdicion(edicionId, {
+        titulo: String(datos.get('titulo') ?? ''),
+        // Separados por coma: es la forma en que ya entran por CSV y por
+        // Calibre, así que es la que la gente escribe sin pensarlo.
+        autores: String(datos.get('autores') ?? '')
+          .split(',').map((a) => a.trim()).filter(Boolean),
+        editorial: String(datos.get('editorial') ?? ''),
+        anio: enteroDe(datos.get('anio')),
+        paginas: enteroDe(datos.get('paginas')),
+        isbn: String(datos.get('isbn') ?? ''),
+        idioma: String(datos.get('idioma') ?? '') || undefined,
+        sinopsis: String(datos.get('sinopsis') ?? '')
+      });
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la ficha.' });
+    }
+  },
+
+  /**
+   * Pide los datos al proveedor y los DEVUELVE para confirmar, sin escribir
+   * nada. Un proveedor que trae un título peor que el escrito a mano no
+   * debería ganar por defecto.
+   */
+  buscarIsbn: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const edicionId = idPositivo(datos.get('edicionId'));
+    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+
+    const isbn = await isbnDe(edicionId);
+    if (!isbn) {
+      return fail(400, { error: 'Esta edición no tiene ISBN. Escribilo y guardá primero.' });
+    }
+
+    const encontrado = await buscarMetadatosPorIsbn(isbn);
+    if (!encontrado) {
+      return fail(404, { error: `No encontramos datos para el ISBN ${isbn}.` });
+    }
+
+    return {
+      propuesta: { edicionId, isbn, serializado: JSON.stringify(encontrado), datos: encontrado }
+    };
+  },
+
+  /** Aplica lo confirmado. Revalida contra el ISBN guardado, no contra el enviado. */
+  aplicarIsbn: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const edicionId = idPositivo(datos.get('edicionId'));
+    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+
+    const isbn = await isbnDe(edicionId);
+    const propuesta = isbn
+      ? resultadoDeConfirmacion(String(datos.get('serializado') ?? ''), isbn)
+      : null;
+    if (!propuesta) return fail(400, { error: 'La propuesta caducó. Buscá de nuevo.' });
+
+    try {
+      await editarEdicion(edicionId, {
+        titulo: propuesta.libro.titulo,
+        autores: propuesta.libro.autores,
+        editorial: propuesta.libro.editorial,
+        anio: propuesta.libro.anio,
+        paginas: propuesta.libro.paginas,
+        isbn,
+        idioma: propuesta.libro.idioma,
+        sinopsis: propuesta.libro.sinopsis
+      });
+
+      // La portada del proveedor es opcional: que no haya no invalida el resto.
+      if (propuesta.portadaUrl) {
+        const nombre = await guardarPortadaExterna({
+          url: propuesta.portadaUrl, directorio: directorioPortadas()
+        });
+        if (nombre) await ponerPortadaExterna(edicionId, nombre);
+      }
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo aplicar.' });
+    }
+  },
+
+  /** Sube una portada propia. Mismo endurecimiento que la imagen de una lista. */
+  portadaPropia: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const edicionId = idPositivo(datos.get('edicionId'));
+    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+
+    const fichero = datos.get('portada');
+    if (!(fichero instanceof File) || fichero.size === 0) {
+      return fail(400, { error: 'Elegí una imagen.' });
+    }
+
+    try {
+      // Nunca se guardan los bytes recibidos: `guardarImagenLista` los pasa por
+      // sharp y devuelve un WebP con nombre puesto por el servidor.
+      const nombre = await guardarImagenLista(fichero, directorioPortadas());
+      await ponerPortadaExterna(edicionId, nombre);
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la portada.' });
+    }
+  },
+
   marcarLectura: async ({ request, locals }) => {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
     const datos = await request.formData();

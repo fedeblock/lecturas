@@ -838,3 +838,43 @@ test('un libro puede estar en varias listas, y se puede sacar de una', async ({ 
   await expect(page.getByRole('link', { name: 'Playa' })).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: 'Elegir lista' })).toBeVisible();
 });
+
+// La ficha de un libro físico se puede corregir; la de uno solo digital no,
+// porque Calibre es su fuente y el sync la pisaría.
+test('la ficha de un libro físico es editable y la de Calibre no', async ({ page }) => {
+  await entrar(page);
+
+  // El seed deja «Crónicas de un pueblo lejano» con un ejemplar físico y
+  // «Rayuela digital» con uno digital.
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+  await expect(page.locator('summary', { hasText: 'Editar ficha' })).toBeVisible();
+
+  await page.goto('/buscar?q=' + encodeURIComponent('Rayuela digital'));
+  await page.locator('.tarjeta').first().click();
+  await expect(page.locator('summary', { hasText: 'Editar ficha' })).toHaveCount(0);
+});
+
+test('editar la ficha cambia el libro y lo deja buscable por lo nuevo', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+
+  await page.locator('summary', { hasText: 'Editar ficha' }).click();
+  await page.getByLabel('Título').fill('Crónicas revisadas');
+  await page.getByLabel('Autores').fill('Elena Ríos, Correctora Nueva');
+  await page.getByLabel('Editorial').fill('Editorial del Norte');
+  await page.getByLabel('Páginas').fill('312');
+  await page.getByRole('button', { name: 'Guardar ficha' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Crónicas revisadas', level: 1 })).toBeVisible();
+
+  // Lo importante no es que la fila cambie, sino que `autores_texto` y
+  // `titulo_norm` se rehagan: si no, el libro queda invisible para su propio
+  // título nuevo y buscable por el autor viejo.
+  await page.goto('/buscar?q=revisadas');
+  await expect(page.locator('.rejilla').getByText('Crónicas revisadas').first()).toBeVisible();
+
+  await page.goto('/buscar?q=' + encodeURIComponent('autor:"Correctora Nueva"'));
+  await expect(page.locator('.rejilla').getByText('Crónicas revisadas').first()).toBeVisible();
+});
