@@ -5,6 +5,7 @@ import { edicion, ejemplar, hogar, trabajoEnriquecimiento, ubicacion, usuario } 
 import { actualizarEjemplarEscaneado, borrarEjemplarEscaneado } from '../../src/lib/server/ejemplares/escaneo';
 import { registrarEscaneo } from '../../src/lib/server/enriquecimiento/ingesta';
 import { procesarTrabajosEnriquecimiento } from '../../src/lib/server/enriquecimiento/trabajos';
+import { altaLibro } from '../../src/lib/server/catalogo/alta';
 import type { ResultadoEnriquecimiento } from '../../src/lib/server/enriquecimiento/tipos';
 import { limpiarTablas } from '../ayudas/db';
 
@@ -39,6 +40,17 @@ describe('registrarEscaneo', () => {
     expect(guardada).toMatchObject({ titulo: 'Dune', isbn13: '9780441172719', fuenteMetadatos: 'open-library' });
     expect(copia).toMatchObject({ tipo: 'fisico', propietarioId, ubicacionId: null });
     expect(await db.select().from(trabajoEnriquecimiento)).toHaveLength(0);
+  });
+
+  it('completa el ISBN de una edición existente que todavía no lo tenía', async () => {
+    const propietarioId = (await crearPropietario()).id;
+    const inicial = await altaLibro({ ...dune.libro, isbn: null, fuente: 'calibre' }, { tipo: 'nuevo' });
+    if (!inicial) throw new Error('La edición inicial debería crearse.');
+
+    await registrarEscaneo({ isbn: '9780441172719', propietarioId, buscar: async () => dune });
+
+    const [actual] = await db.select().from(edicion).where(eq(edicion.id, inicial.edicionId));
+    expect(actual.isbn13).toBe('9780441172719');
   });
 
   it('guarda una edición mínima y un único trabajo pendiente si ningún proveedor responde', async () => {

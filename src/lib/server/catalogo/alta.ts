@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { db } from '../db';
 import { autor, edicion, obra, obraAutor, tag, edicionTag } from '../db/schema';
 import { normalizarTitulo, normalizarAutor, normalizarIsbn } from './normalizar';
@@ -95,6 +95,16 @@ export async function altaLibro(
   }
 
   if (r.tipo === 'edicion-existente') {
+    const isbn = normalizarIsbn(e.isbn);
+    // Una importación de Calibre puede conocer el título y los autores pero
+    // no el ISBN. Cuando el escáner confirma esa misma edición, completar el
+    // hueco convierte el código leído en parte de la ficha sin pisar una
+    // edición que ya tenga un ISBN distinto.
+    if (isbn) {
+      await db.update(edicion)
+        .set({ isbn13: isbn, actualizado: new Date() })
+        .where(and(eq(edicion.id, r.edicionId), isNull(edicion.isbn13)));
+    }
     return { edicionId: r.edicionId, obraId: r.obraId };
   }
 
