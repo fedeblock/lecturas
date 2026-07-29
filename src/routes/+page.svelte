@@ -131,6 +131,7 @@
      lista de enlaces, sin esto la pantalla queda inalcanzable. /importar no
      lo necesita: ya cuelga de /admin, que es donde corresponde. -->
 <p><a href="/obra/nueva">Agregar un libro a mano →</a></p>
+<p><a href="/escanear">Escanear libros →</a></p>
 
 <style>
   /* El buscador va en línea: el campo se estira y el botón ocupa el ancho de

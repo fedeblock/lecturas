@@ -710,6 +710,23 @@ a.sello:hover {
   margin: 0;
 }
 
+/* La cámara es una herramienta de captura: conserva una caja estable antes
+   de que el navegador conceda el stream, sin convertirla en una imagen
+   decorativa ni introducir otra superficie visual. */
+.visor-escaneo {
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie-hundida);
+}
+.visor-escaneo video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 /* La sinopsis llega en texto plano con saltos de línea (el HTML de Calibre se
    limpia al leer). pre-line los hace visibles y colapsa espacios. */
 .sinopsis {

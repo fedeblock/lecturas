@@ -51,6 +51,20 @@ describe('obtenerFicha', () => {
     expect(con).not.toHaveProperty('portadaRuta');
   });
 
+  it('considera portada una imagen externa sin exponer su ruta de almacenamiento', async () => {
+    const [o] = await db.insert(obra)
+      .values({ tituloCanonico: 'Dune', tituloNorm: 'dune' }).returning();
+    await db.insert(edicion).values({
+      obraId: o.id, titulo: 'Dune', tituloNorm: 'dune', idioma: 'eng',
+      portadaExternaRuta: 'a'.repeat(64) + '.webp'
+    });
+
+    const ficha = await obtenerFicha(o.id);
+
+    expect(ficha!.ediciones[0].tienePortada).toBe(true);
+    expect(ficha!.ediciones[0]).not.toHaveProperty('portadaExternaRuta');
+  });
+
   it('devuelve los autores con su id, para poder enlazarlos', async () => {
     // La ficha enlaza cada autor a /explorar/autor/[id]: con solo el nombre
     // habría que volver a buscarlo por texto, que es ambiguo entre homónimos.

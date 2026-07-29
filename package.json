@@ -12,6 +12,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test": "vitest run",
 		"test:e2e": "playwright test",
+		"enriquecer": "tsx scripts/procesar-enriquecimiento.ts",
 		"db:up": "docker compose -f docker-compose.dev.yml up -d",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate"
@@ -39,6 +40,7 @@
 		"@fontsource/ibm-plex-mono": "^5.3.0",
 		"@fontsource/ibm-plex-sans": "^5.3.0",
 		"@node-rs/argon2": "^2.0.2",
+		"@zxing/browser": "^0.2.1",
 		"better-sqlite3": "^12.11.1",
 		"csv-parse": "^7.0.1",
 		"drizzle-orm": "^0.45.2",

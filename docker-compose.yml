@@ -37,6 +37,9 @@ services:
       # Las miniaturas de portada NO pueden vivir en la biblioteca de Calibre:
       # está montada :ro y así se queda. Van a su propio volumen.
       PORTADAS_CACHE_PATH: /cache/portadas
+      # Las portadas de libros físicos escaneados vienen de fuentes externas:
+      # quedan separadas de Calibre y de sus miniaturas.
+      PORTADAS_EXTERNAS_CACHE_PATH: /cache/portadas-externas
     ports:
       - "3000:3000"
     volumes:
@@ -46,6 +49,7 @@ services:
       # A diferencia del anterior, este NO es un caché: guarda las imágenes
       # que sube la gente a sus listas y no se puede regenerar. Respaldalo.
       - lecturas-listas:/datos/listas
+      - lecturas-portadas-externas:/cache/portadas-externas
 
 volumes:
   lecturas-db:
@@ -56,3 +60,6 @@ volumes:
   # no vive ni en Postgres ni en Calibre, así que borrarlo pierde algo que no
   # se puede recuperar de ningún lado. Entra en la política de respaldo.
   lecturas-listas:
+  # Portadas normalizadas descargadas al escanear libros físicos. No modifica
+  # la biblioteca de Calibre ni sus archivos.
+  lecturas-portadas-externas:
