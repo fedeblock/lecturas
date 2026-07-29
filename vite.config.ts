@@ -18,6 +18,18 @@ export default defineConfig(({ mode }) => {
 	}
 
 	return {
+		server: {
+			// Vite rechaza con 403 cualquier petición cuyo `Host` no reconozca, y
+			// eso incluye el nombre del tailnet: probar en un teléfono a través de
+			// `tailscale serve` devolvía «Blocked request».
+			//
+			// Solo `.ts.net`, y solo en desarrollo: la comprobación existe para que
+			// una web cualquiera no pueda hablarle a tu servidor de desarrollo por
+			// DNS rebinding, así que se abre lo justo. La cámara del escáner
+			// necesita contexto seguro (HTTPS o localhost), y el tailnet es la
+			// única forma de tenerlo en un móvil sin montar certificados a mano.
+			allowedHosts: ['.ts.net']
+		},
 		plugins: [
 			sveltekit({
 				compilerOptions: {
