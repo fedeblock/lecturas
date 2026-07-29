@@ -32,7 +32,18 @@ export default defineConfig({
       // trae NODE_ENV=test heredado, src/lib/server/db elegiría
       // DATABASE_URL_TEST en vez de DATABASE_URL. Fijarlo acá lo hace
       // determinístico en vez de depender del entorno de quien lo ejecuta.
-      NODE_ENV: 'production'
+      NODE_ENV: 'production',
+      // Sin esto la suite sale a Goodreads de verdad. La recepción se consulta
+      // desde `load`, en el servidor, así que `context.route` de Playwright no
+      // la intercepta: cualquier obra que una prueba cree al vuelo —Rayuela, en
+      // flujos.spec.ts— dispara una petición a un tercero, y la prueba pasa
+      // igual porque la promesa viaja sin await. Se comprobó mirando
+      // `goodreads_obra` después de una corrida: había una cuarta fila que
+      // sembrar.ts no había puesto.
+      //
+      // Con la bandera se sirve solo lo cacheado, que es lo que sembrar.ts
+      // deja preparado para las pruebas que sí miran el bloque.
+      GOODREADS_DESACTIVADO: '1'
     }
   }
 });

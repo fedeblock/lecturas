@@ -190,7 +190,7 @@ function refrescarUnaVez(
  */
 export async function recepcionParaFicha(
   obraId: number,
-  opciones: { cliente?: ClienteGoodreads; ahora?: Date } = {}
+  opciones: { cliente?: ClienteGoodreads; ahora?: Date; desactivado?: boolean } = {}
 ): Promise<{
   recepcion: RecepcionObra | null;
   refresco: Promise<RecepcionObra | null> | null;
@@ -203,6 +203,15 @@ export async function recepcionParaFicha(
   if (fila && estaFresca(fila, ahora)) {
     return { recepcion: aRecepcion(fila), refresco: null };
   }
+
+  // Con `GOODREADS_DESACTIVADO` se sirve solo lo cacheado y no se consulta
+  // nunca. Existe para la suite E2E: las llamadas salen del servidor dentro de
+  // `load`, así que Playwright no las puede interceptar, y cualquier obra que
+  // una prueba cree al vuelo —Rayuela, en flujos.spec.ts— haría que la suite
+  // pegue a Goodreads de verdad. Se verificó que pasaba: quedaba una cuarta
+  // fila en `goodreads_obra` que nadie había sembrado.
+  const desactivado = opciones.desactivado ?? process.env.GOODREADS_DESACTIVADO === '1';
+  if (desactivado) return { recepcion: null, refresco: null };
 
   return { recepcion: null, refresco: refrescarUnaVez(obraId, opciones) };
 }

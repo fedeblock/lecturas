@@ -236,6 +236,31 @@ describe('recepcionParaFicha', () => {
     expect(consultas).toBe(1);
   });
 
+  it('con GOODREADS_DESACTIVADO sirve solo la caché y no consulta nada', async () => {
+    const obraId = await sembrarObra();
+
+    const { recepcion, refresco } = await recepcionParaFicha(obraId, {
+      desactivado: true,
+      cliente: cliente({
+        autocompletar: async () => { throw new Error('no debería consultarse'); }
+      })
+    });
+
+    expect(recepcion).toBeNull();
+    expect(refresco).toBeNull();
+    // Y tampoco deja fila: no hubo consulta que registrar.
+    expect(await db.select().from(goodreadsObra)).toHaveLength(0);
+  });
+
+  it('con GOODREADS_DESACTIVADO igual devuelve lo que ya está cacheado', async () => {
+    const obraId = await sembrarObra();
+    await refrescarRecepcion(obraId, { cliente: cliente() });
+
+    const { recepcion } = await recepcionParaFicha(obraId, { desactivado: true });
+
+    expect(recepcion?.valoraciones).toBe(61428);
+  });
+
   it('borrar la obra borra su recepción', async () => {
     const obraId = await sembrarObra();
     await refrescarRecepcion(obraId, { cliente: cliente() });
