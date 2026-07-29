@@ -1,7 +1,8 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { browser } from '$app/environment';
   import { goto } from '$app/navigation';
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { iniciarCamara, type DetenerCamara } from '$lib/client/escaneo/camara';
   import type { PageProps } from './$types';
 
@@ -15,6 +16,7 @@
   let ubicacionId = $state('');
   let ubicaciones = $state<typeof data.ubicaciones>([]);
   let sesion = $state<Array<{ id: number; isbn: string; ubicacionId: number; notaEjemplar: string | null; creado: string }>>([]);
+  const CLAVE_UBICACION = 'lecturas.escanear.ubicacion';
 
   async function abrirCamara() {
     if (!video || detener) return;
@@ -39,16 +41,23 @@
     camaraSolicitada = false;
   }
 
-  function reintentar() {
+  async function volverCamara() {
     cerrarCamara();
     isbn = '';
-    void goto('/escanear');
+    await goto('/escanear');
+    await tick();
+    void abrirCamara();
   }
 
   onDestroy(cerrarCamara);
+  onMount(() => {
+    const guardada = sessionStorage.getItem(CLAVE_UBICACION);
+    if (guardada) ubicacionId = guardada;
+  });
 
   $effect(() => {
     if (ubicaciones.length === 0 && data.ubicaciones.length > 0) ubicaciones = data.ubicaciones;
+    if (browser && ubicacionId && ubicacionId !== 'nueva') sessionStorage.setItem(CLAVE_UBICACION, ubicacionId);
     const nuevo = form?.ejemplar;
     if (nuevo && !sesion.some((item) => item.id === nuevo.id)) sesion.unshift(nuevo);
     if (form?.ejemplarActualizado) {
@@ -102,13 +111,13 @@
     {#if form.tienePortada}<span class="sello">Portada disponible</span>{/if}
   </article>
   {@const repetido = sesion.some((item) => item.isbn === form.isbn)}
-  <form method="POST" action="?/confirmar" use:enhance><input type="hidden" name="isbn" value={form.isbn} /><input type="hidden" name="metadatos" value={JSON.stringify(form.resultado)} /><input type="hidden" name="ubicacionId" value={ubicacionId} />{#if repetido}<p class="error">Este ISBN ya se escaneó en esta sesión. Para agregar otra copia, explicá por qué.</p><div class="campo"><label for="nota-duplicado">Nota de la segunda copia</label><input id="nota-duplicado" name="notaEjemplar" required /></div>{/if}<div class="fila"><button type="submit">Agregar ejemplar</button><button type="button" class="secundario" onclick={reintentar}>Reintentar</button></div></form>
+  <form method="POST" action="?/confirmar" use:enhance><input type="hidden" name="isbn" value={form.isbn} /><input type="hidden" name="metadatos" value={JSON.stringify(form.resultado)} /><input type="hidden" name="ubicacionId" value={ubicacionId} />{#if repetido}<p class="error">Este ISBN ya se escaneó en esta sesión. Para agregar otra copia, explicá por qué.</p><div class="campo"><label for="nota-duplicado">Nota de la segunda copia</label><input id="nota-duplicado" name="notaEjemplar" required /></div>{/if}<div class="fila"><button type="submit">Agregar ejemplar</button><button type="button" class="secundario" onclick={volverCamara}>Volver a la cámara</button></div></form>
 {:else if form?.paso === 'sin-datos'}
   <hr class="separador" />
   <p class="vacio">No encontramos una ficha para este ISBN.</p>
   <p>Podés guardarlo igual y vamos a volver a buscar los datos después.</p>
   {@const repetido = sesion.some((item) => item.isbn === form.isbn)}
-  <form method="POST" action="?/confirmar" use:enhance><input type="hidden" name="isbn" value={form.isbn} /><input type="hidden" name="sinDatos" value="1" /><input type="hidden" name="ubicacionId" value={ubicacionId} />{#if repetido}<p class="error">Este ISBN ya se escaneó en esta sesión. Para agregar otra copia, explicá por qué.</p><div class="campo"><label for="nota-duplicado">Nota de la segunda copia</label><input id="nota-duplicado" name="notaEjemplar" required /></div>{/if}<div class="fila"><button type="submit">Guardar ISBN sin ficha</button><button type="button" class="secundario" onclick={reintentar}>Reintentar</button></div></form>
+  <form method="POST" action="?/confirmar" use:enhance><input type="hidden" name="isbn" value={form.isbn} /><input type="hidden" name="sinDatos" value="1" /><input type="hidden" name="ubicacionId" value={ubicacionId} />{#if repetido}<p class="error">Este ISBN ya se escaneó en esta sesión. Para agregar otra copia, explicá por qué.</p><div class="campo"><label for="nota-duplicado">Nota de la segunda copia</label><input id="nota-duplicado" name="notaEjemplar" required /></div>{/if}<div class="fila"><button type="submit">Guardar ISBN sin ficha</button><button type="button" class="secundario" onclick={volverCamara}>Volver a la cámara</button></div></form>
 {:else if form?.paso === 'revision'}
   <hr class="separador" />
   <p class="error">Este ISBN se parece a una edición existente y quedó para revisar.</p>
