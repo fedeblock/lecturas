@@ -117,7 +117,7 @@ export async function verLista(u: Usuario, listaId: number) {
       coalesce(string_agg(distinct a.nombre, ', '), '') as autores,
       bool_or(ej.tipo = 'fisico')                 as "tieneFisico",
       bool_or(ej.tipo = 'digital')                as "tieneDigital",
-      (e.portada_ruta is not null)                as "tienePortada",
+      (e.portada_ruta is not null or e.portada_externa_ruta is not null) as "tienePortada",
       li.comentario                               as comentario,
       u.nombre                                    as "agregadoPor",
       li.orden                                    as orden
@@ -131,7 +131,7 @@ export async function verLista(u: Usuario, listaId: number) {
     left join autor a on a.id = oa.autor_id
     left join ejemplar ej on ej.edicion_id = e.id
     where li.lista_id = ${listaId}
-    group by o.id, e.id, e.titulo, e.idioma, e.anio, e.paginas, e.portada_ruta,
+    group by o.id, e.id, e.titulo, e.idioma, e.anio, e.paginas, e.portada_ruta, e.portada_externa_ruta,
              li.comentario, u.nombre, li.orden, o.titulo_canonico
     order by li.orden asc, o.titulo_canonico asc
   `);

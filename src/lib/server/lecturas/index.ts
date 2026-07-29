@@ -176,7 +176,7 @@ export async function misLecturas(
       coalesce(string_agg(distinct a.nombre, ', '), '') as autores,
       bool_or(ej.tipo = 'fisico')                 as "tieneFisico",
       bool_or(ej.tipo = 'digital')                as "tieneDigital",
-      (e.portada_ruta is not null)                as "tienePortada",
+      (e.portada_ruta is not null or e.portada_externa_ruta is not null) as "tienePortada",
       ultima.estado                               as estado,
       ultima.progreso_pct                         as "progresoPct",
       ultima.valoracion                           as valoracion

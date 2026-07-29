@@ -5,13 +5,15 @@
   import { iniciarCamara, type DetenerCamara } from '$lib/client/escaneo/camara';
   import type { PageProps } from './$types';
 
-  let { form }: PageProps = $props();
+  let { data, form }: PageProps = $props();
   let isbn = $state('');
   let video = $state<HTMLVideoElement>();
   let formularioConsulta = $state<HTMLFormElement>();
   let detener = $state<DetenerCamara | null>(null);
   let errorCamara = $state<string | null>(null);
   let camaraSolicitada = $state(false);
+  let ubicacionId = $state('');
+  let sesion = $state<Array<{ id: number; isbn: string; ubicacionId: number; notaEjemplar: string | null; creado: string }>>([]);
 
   async function abrirCamara() {
     if (!video || detener) return;
@@ -45,6 +47,15 @@
   onDestroy(cerrarCamara);
 
   $effect(() => {
+    const nuevo = form?.ejemplar;
+    if (nuevo && !sesion.some((item) => item.id === nuevo.id)) sesion.unshift(nuevo);
+    if (form?.ejemplarActualizado) {
+      sesion = sesion.map((item) => item.id === form.ejemplarActualizado.id ? { ...item, ...form.ejemplarActualizado } : item);
+    }
+    if (form?.ejemplarBorradoId) sesion = sesion.filter((item) => item.id !== form.ejemplarBorradoId);
+  });
+
+  $effect(() => {
     if (form?.paso === 'esperando' && camaraSolicitada && !detener) void abrirCamara();
   });
 </script>
@@ -55,7 +66,6 @@
 <p class="subtitulo">Mostrá el código de barras. También podés escribir el ISBN.</p>
 
 {#if form?.mensaje}<p class="exito">{form.mensaje}</p>{/if}
-{#if form?.error}<p class="error">{form.error}</p>{/if}
 
 <section class="visor-escaneo" aria-label="Vista de la cámara"><video bind:this={video} autoplay muted playsinline></video></section>
 <div class="fila">
@@ -65,7 +75,9 @@
 {#if errorCamara}<p class="error">{errorCamara}</p>{/if}
 
 <form bind:this={formularioConsulta} method="POST" action="?/consultar" use:enhance>
+  <div class="campo"><label for="ubicacionId">Ubicación de esta sesión</label><select id="ubicacionId" bind:value={ubicacionId} required><option value="">Elegí una ubicación</option>{#each data.ubicaciones as ubicacion (ubicacion.id)}<option value={String(ubicacion.id)}>{ubicacion.nombre}</option>{/each}</select></div>
   <div class="campo"><label for="isbn">ISBN</label><input id="isbn" name="isbn" bind:value={isbn} inputmode="numeric" placeholder="9788499180304" required /></div>
+  {#if form?.error}<p class="error">{form.error}</p>{/if}
   <button type="submit">Buscar ISBN</button>
 </form>
 
@@ -78,13 +90,25 @@
     <span class="subtitulo">{form.libro.idioma}{#if form.libro.anio} · {form.libro.anio}{/if}{#if form.libro.editorial} · {form.libro.editorial}{/if}{#if form.libro.paginas} · {form.libro.paginas} pág.{/if}</span>
     {#if form.tienePortada}<span class="sello">Portada disponible</span>{/if}
   </article>
-  <form method="POST" action="?/confirmar" use:enhance><input type="hidden" name="isbn" value={form.isbn} /><input type="hidden" name="metadatos" value={JSON.stringify(form.resultado)} /><div class="fila"><button type="submit">Agregar ejemplar</button><button type="button" class="secundario" onclick={reintentar}>Reintentar</button></div></form>
+  {@const repetido = sesion.some((item) => item.isbn === form.isbn)}
+  <form method="POST" action="?/confirmar" use:enhance><input type="hidden" name="isbn" value={form.isbn} /><input type="hidden" name="metadatos" value={JSON.stringify(form.resultado)} /><input type="hidden" name="ubicacionId" value={ubicacionId} />{#if repetido}<p class="error">Este ISBN ya se escaneó en esta sesión. Para agregar otra copia, explicá por qué.</p><div class="campo"><label for="nota-duplicado">Nota de la segunda copia</label><input id="nota-duplicado" name="notaEjemplar" required /></div>{/if}<div class="fila"><button type="submit">Agregar ejemplar</button><button type="button" class="secundario" onclick={reintentar}>Reintentar</button></div></form>
 {:else if form?.paso === 'sin-datos'}
   <hr class="separador" />
   <p class="vacio">No encontramos una ficha para este ISBN.</p>
   <p>Podés guardarlo igual y vamos a volver a buscar los datos después.</p>
-  <form method="POST" action="?/confirmar" use:enhance><input type="hidden" name="isbn" value={form.isbn} /><input type="hidden" name="sinDatos" value="1" /><div class="fila"><button type="submit">Guardar ISBN sin ficha</button><button type="button" class="secundario" onclick={reintentar}>Reintentar</button></div></form>
+  {@const repetido = sesion.some((item) => item.isbn === form.isbn)}
+  <form method="POST" action="?/confirmar" use:enhance><input type="hidden" name="isbn" value={form.isbn} /><input type="hidden" name="sinDatos" value="1" /><input type="hidden" name="ubicacionId" value={ubicacionId} />{#if repetido}<p class="error">Este ISBN ya se escaneó en esta sesión. Para agregar otra copia, explicá por qué.</p><div class="campo"><label for="nota-duplicado">Nota de la segunda copia</label><input id="nota-duplicado" name="notaEjemplar" required /></div>{/if}<div class="fila"><button type="submit">Guardar ISBN sin ficha</button><button type="button" class="secundario" onclick={reintentar}>Reintentar</button></div></form>
 {:else if form?.paso === 'revision'}
   <hr class="separador" />
   <p class="error">Este ISBN se parece a una edición existente y quedó para revisar.</p>
+{/if}
+
+{#if sesion.length}
+  <hr class="separador" />
+  <h2>Escaneados en esta sesión</h2>
+  <ul class="lista-simple">
+    {#each sesion as item (item.id)}
+      <li><form method="POST" action="?/editarEjemplar" use:enhance class="en-linea"><input type="hidden" name="ejemplarId" value={item.id} /><strong>{item.isbn}</strong><select name="ubicacionId" value={item.ubicacionId}>{#each data.ubicaciones as ubicacion (ubicacion.id)}<option value={ubicacion.id}>{ubicacion.nombre}</option>{/each}</select><input name="notaEjemplar" value={item.notaEjemplar ?? ''} placeholder="Nota" /><button type="submit" class="secundario">Guardar</button></form><form method="POST" action="?/borrarEjemplar" use:enhance><input type="hidden" name="ejemplarId" value={item.id} /><button type="submit" class="secundario">Borrar copia</button></form></li>
+    {/each}
+  </ul>
 {/if}

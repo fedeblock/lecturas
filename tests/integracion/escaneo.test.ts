@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { edicion, ejemplar, hogar, trabajoEnriquecimiento, usuario } from '../../src/lib/server/db/schema';
+import { edicion, ejemplar, hogar, trabajoEnriquecimiento, ubicacion, usuario } from '../../src/lib/server/db/schema';
+import { actualizarEjemplarEscaneado, borrarEjemplarEscaneado } from '../../src/lib/server/ejemplares/escaneo';
 import { registrarEscaneo } from '../../src/lib/server/enriquecimiento/ingesta';
 import { procesarTrabajosEnriquecimiento } from '../../src/lib/server/enriquecimiento/trabajos';
 import type { ResultadoEnriquecimiento } from '../../src/lib/server/enriquecimiento/tipos';
@@ -12,7 +13,7 @@ async function crearPropietario() {
   const [persona] = await db.insert(usuario).values({
     nombre: 'Fede', email: 'fede@ejemplo.com', hashPassword: 'x', hogarId: casa.id
   }).returning();
-  return persona.id;
+  return persona;
 }
 
 const dune: ResultadoEnriquecimiento = {
@@ -27,7 +28,7 @@ describe('registrarEscaneo', () => {
   beforeEach(limpiarTablas);
 
   it('crea un ejemplar físico desde la ficha normalizada del proveedor', async () => {
-    const propietarioId = await crearPropietario();
+    const propietarioId = (await crearPropietario()).id;
     const resultado = await registrarEscaneo({
       isbn: '9780441172719', propietarioId, buscar: async () => dune
     });
@@ -41,7 +42,7 @@ describe('registrarEscaneo', () => {
   });
 
   it('guarda una edición mínima y un único trabajo pendiente si ningún proveedor responde', async () => {
-    const propietarioId = await crearPropietario();
+    const propietarioId = (await crearPropietario()).id;
     await registrarEscaneo({ isbn: '9788499180304', propietarioId, buscar: async () => null });
     await registrarEscaneo({ isbn: '9788499180304', propietarioId, buscar: async () => null });
 
@@ -58,7 +59,7 @@ describe('registrarEscaneo', () => {
   });
 
   it('guarda la portada descargada fuera de la ruta de Calibre', async () => {
-    const propietarioId = await crearPropietario();
+    const propietarioId = (await crearPropietario()).id;
     const resultado = await registrarEscaneo({
       isbn: '9780441172719', propietarioId,
       buscar: async () => ({ ...dune, portadaUrl: 'https://covers.openlibrary.org/b/id/999-L.jpg' }),
@@ -71,7 +72,7 @@ describe('registrarEscaneo', () => {
   });
 
   it('completa una ficha mínima pendiente cuando el proveedor responde más tarde', async () => {
-    const propietarioId = await crearPropietario();
+    const propietarioId = (await crearPropietario()).id;
     await registrarEscaneo({ isbn: '9788499180304', propietarioId, buscar: async () => null });
     const ficha = {
       libro: {
@@ -88,5 +89,22 @@ describe('registrarEscaneo', () => {
     expect(resultado).toMatchObject({ completados: 1, reintentados: 0 });
     expect(guardada).toMatchObject({ titulo: 'El libro del cementerio', fuenteMetadatos: 'open-library' });
     expect(trabajo.estado).toBe('completado');
+  });
+
+  it('ubica, anota y borra el ejemplar físico recién escaneado', async () => {
+    const persona = await crearPropietario();
+    const [estante] = await db.insert(ubicacion).values({ hogarId: persona.hogarId, nombre: 'Living', orden: 0 }).returning();
+    const resultado = await registrarEscaneo({
+      isbn: '9780441172719', propietarioId: persona.id, ubicacionId: estante.id, buscar: async () => dune
+    });
+
+    expect(resultado).toMatchObject({ estado: 'guardado', ejemplarId: expect.any(Number) });
+    if (resultado.estado !== 'guardado') throw new Error('El ISBN de prueba no debería requerir revisión.');
+    await actualizarEjemplarEscaneado(persona, resultado.ejemplarId!, estante.id, 'Segunda copia');
+    const [actual] = await db.select().from(ejemplar).where(eq(ejemplar.id, resultado.ejemplarId!));
+    expect(actual).toMatchObject({ ubicacionId: estante.id, notaEjemplar: 'Segunda copia' });
+
+    await borrarEjemplarEscaneado(persona, resultado.ejemplarId!);
+    expect(await db.select().from(ejemplar).where(eq(ejemplar.id, resultado.ejemplarId!))).toHaveLength(0);
   });
 });

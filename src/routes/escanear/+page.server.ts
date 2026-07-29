@@ -3,10 +3,21 @@ import { normalizarIsbn } from '$lib/server/catalogo/normalizar';
 import { buscarMetadatosPorIsbn } from '$lib/server/enriquecimiento/buscar';
 import { resultadoDeConfirmacion } from '$lib/server/enriquecimiento/confirmacion';
 import { registrarEscaneo } from '$lib/server/enriquecimiento/ingesta';
-import type { Actions } from './$types';
+import { actualizarEjemplarEscaneado, borrarEjemplarEscaneado } from '$lib/server/ejemplares/escaneo';
+import { ubicacionesDelHogar } from '$lib/server/ejemplares/ubicaciones';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals }) => ({
+  ubicaciones: locals.usuario ? await ubicacionesDelHogar(locals.usuario.hogarId) : []
+});
 
 function isbnDe(datos: FormData) {
   return normalizarIsbn(String(datos.get('isbn') ?? ''));
+}
+
+function idDe(datos: FormData, campo: string) {
+  const id = Number(datos.get(campo));
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 export const actions: Actions = {
@@ -30,17 +41,54 @@ export const actions: Actions = {
     try {
       const previsualizacion = resultadoDeConfirmacion(String(datos.get('metadatos') ?? ''), isbn);
       const sinDatos = datos.get('sinDatos') === '1';
+      const ubicacionId = idDe(datos, 'ubicacionId');
+      if (!ubicacionId) return fail(400, { error: 'Elegí una ubicación para esta sesión.' });
       const resultado = await registrarEscaneo({
         isbn,
         propietarioId: locals.usuario.id,
+        ubicacionId,
+        notaEjemplar: String(datos.get('notaEjemplar') ?? ''),
         buscar: previsualizacion
           ? async () => previsualizacion
           : sinDatos ? async () => null : undefined
       });
       if (resultado.estado === 'revision') return { paso: 'revision' as const, isbn };
-      return { paso: 'esperando' as const, mensaje: resultado.enriquecido ? 'Ejemplar guardado.' : 'ISBN guardado para completar después.' };
+      return {
+        paso: 'esperando' as const,
+        mensaje: resultado.enriquecido ? 'Ejemplar guardado.' : 'ISBN guardado para completar después.',
+        ejemplar: resultado.estado === 'guardado' ? {
+          id: resultado.ejemplarId, isbn, ubicacionId, notaEjemplar: String(datos.get('notaEjemplar') ?? '') || null,
+          creado: resultado.creado.toISOString()
+        } : null
+      };
     } catch (error) {
       return fail(400, { error: error instanceof Error ? error.message : 'No se pudo guardar el libro.' });
+    }
+  }
+  ,
+  editarEjemplar: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const ejemplarId = idDe(datos, 'ejemplarId');
+    const ubicacionId = idDe(datos, 'ubicacionId');
+    if (!ejemplarId || !ubicacionId) return fail(400, { error: 'Ejemplar o ubicación inválidos.' });
+    try {
+      const notaEjemplar = String(datos.get('notaEjemplar') ?? '') || null;
+      await actualizarEjemplarEscaneado(locals.usuario, ejemplarId, ubicacionId, notaEjemplar);
+      return { ejemplarActualizado: { id: ejemplarId, ubicacionId, notaEjemplar } };
+    } catch (error) {
+      return fail(400, { error: error instanceof Error ? error.message : 'No se pudo editar el ejemplar.' });
+    }
+  },
+  borrarEjemplar: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const ejemplarId = idDe(await request.formData(), 'ejemplarId');
+    if (!ejemplarId) return fail(400, { error: 'Ejemplar inválido.' });
+    try {
+      await borrarEjemplarEscaneado(locals.usuario, ejemplarId);
+      return { ejemplarBorradoId: ejemplarId };
+    } catch (error) {
+      return fail(400, { error: error instanceof Error ? error.message : 'No se pudo borrar el ejemplar.' });
     }
   }
 };

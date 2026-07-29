@@ -125,7 +125,7 @@ export async function buscarTexto(
       ts_rank(e.busqueda, consulta.q)             as puntuacion,
       bool_or(ej.tipo = 'fisico')                 as "tieneFisico",
       bool_or(ej.tipo = 'digital')                as "tieneDigital",
-      (e.portada_ruta is not null)                as "tienePortada"
+      (e.portada_ruta is not null or e.portada_externa_ruta is not null) as "tienePortada"
     from edicion e
     cross join consulta
     left join obra_autor oa on oa.obra_id = e.obra_id

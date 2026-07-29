@@ -79,7 +79,7 @@ export async function terminadosEsteAnio(usuarioId: number, limite = 40): Promis
       e.titulo                                    as titulo,
       coalesce(string_agg(distinct a.nombre, ', '), '') as autor,
       e.paginas                                   as paginas,
-      (e.portada_ruta is not null)                as "tienePortada"
+      (e.portada_ruta is not null or e.portada_externa_ruta is not null) as "tienePortada"
     from lectura l
     join edicion e on e.id = l.edicion_id
     left join obra_autor oa on oa.obra_id = e.obra_id

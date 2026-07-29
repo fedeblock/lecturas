@@ -1,8 +1,9 @@
 import { db } from '../db';
-import { edicion, ejemplar, trabajoEnriquecimiento } from '../db/schema';
+import { edicion, ejemplar, trabajoEnriquecimiento, usuario } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import { altaLibro, resolver, type LibroEntrante } from '../catalogo/resolver';
 import { normalizarIsbn } from '../catalogo/normalizar';
+import { esUbicacionDelHogar } from '../ejemplares/ubicaciones';
 import { buscarMetadatosPorIsbn } from './buscar';
 import { guardarPortadaExterna } from './portadas';
 import type { ResultadoEnriquecimiento } from './tipos';
@@ -11,7 +12,7 @@ export type BuscarMetadatosPorIsbn = (isbn13: string) => Promise<ResultadoEnriqu
 export type GuardarPortada = (url: string) => Promise<string | null>;
 
 export type ResultadoEscaneo =
-  | { estado: 'guardado'; enriquecido: boolean; edicionId: number; obraId: number }
+  | { estado: 'guardado'; enriquecido: boolean; edicionId: number; obraId: number; ejemplarId: number; creado: Date }
   | { estado: 'revision'; enriquecido: boolean; edicionId?: undefined; obraId?: undefined };
 
 function entradaMinima(isbn: string): LibroEntrante {
@@ -38,6 +39,8 @@ async function encolarEnriquecimiento(isbn13: string, ultimoError?: string) {
 export async function registrarEscaneo(opciones: {
   isbn: string;
   propietarioId: number;
+  ubicacionId?: number | null;
+  notaEjemplar?: string | null;
   buscar?: BuscarMetadatosPorIsbn;
   guardarPortada?: GuardarPortada;
 }): Promise<ResultadoEscaneo> {
@@ -61,11 +64,21 @@ export async function registrarEscaneo(opciones: {
   const alta = await altaLibro(libro, resolucion);
   if (!alta) return { estado: 'revision', enriquecido: metadatos !== null };
 
-  await db.insert(ejemplar).values({
+  if (opciones.ubicacionId !== undefined && opciones.ubicacionId !== null) {
+    const [propietario] = await db.select({ hogarId: usuario.hogarId }).from(usuario)
+      .where(eq(usuario.id, opciones.propietarioId)).limit(1);
+    if (!propietario || !(await esUbicacionDelHogar(propietario.hogarId, opciones.ubicacionId))) {
+      throw new Error('Esa ubicación no es de tu casa.');
+    }
+  }
+
+  const [copia] = await db.insert(ejemplar).values({
     edicionId: alta.edicionId,
     propietarioId: opciones.propietarioId,
-    tipo: 'fisico'
-  });
+    tipo: 'fisico',
+    ubicacionId: opciones.ubicacionId ?? null,
+    notaEjemplar: opciones.notaEjemplar?.trim() || null
+  }).returning();
 
   if (metadatos?.portadaUrl) {
     const guardar = opciones.guardarPortada
@@ -93,6 +106,8 @@ export async function registrarEscaneo(opciones: {
     estado: 'guardado',
     enriquecido: metadatos !== null,
     edicionId: alta.edicionId,
-    obraId: alta.obraId
+    obraId: alta.obraId,
+    ejemplarId: copia.id,
+    creado: copia.creado
   };
 }
