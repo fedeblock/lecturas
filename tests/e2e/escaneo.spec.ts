@@ -38,3 +38,18 @@ test('conserva la ubicación al confirmar un ISBN consultado', async ({ page }) 
   await expect(ubicacion).toHaveValue('1');
   await expect(page.getByRole('listitem').filter({ hasText: '9788499180304' }).getByRole('combobox')).toHaveValue('1');
 });
+
+test('permite buscar sin ubicación y conserva la búsqueda al pedirla para guardar', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/escanear');
+
+  await page.getByLabel('ISBN').fill('9788499180304');
+  await page.getByRole('button', { name: 'Buscar ISBN' }).click();
+  await expect(page.getByRole('heading', { name: 'Confirmar libro' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Agregar ejemplar' }).click();
+
+  await expect(page.getByText('Elegí una ubicación para esta sesión.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Confirmar libro' })).toBeVisible();
+  await expect(page.getByLabel('ISBN')).toHaveValue('9788499180304');
+});

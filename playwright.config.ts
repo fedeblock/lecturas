@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { defineConfig } from '@playwright/test';
 
 const DATABASE_URL_E2E = process.env.DATABASE_URL_E2E;
+const PUERTO_E2E = Number(process.env.PLAYWRIGHT_PORT ?? '4173');
 if (!DATABASE_URL_E2E) {
   throw new Error('Falta DATABASE_URL_E2E: agregala a .env (ver .env.example).');
 }
@@ -11,10 +12,10 @@ export default defineConfig({
   // globalSetup recrea lecturas_e2e, la migra y la siembra antes de correr
   // nada. Corre en el mismo proceso de Playwright, no en el del webServer.
   globalSetup: './tests/e2e/global-setup.ts',
-  use: { baseURL: 'http://localhost:4173' },
+  use: { baseURL: `http://localhost:${PUERTO_E2E}` },
   webServer: {
-    command: 'npm run build && npm run preview',
-    port: 4173,
+    command: `npm run build && npm run preview -- --port ${PUERTO_E2E}`,
+    port: PUERTO_E2E,
     // false a propósito: un servidor reutilizado de una corrida anterior
     // tendría abierta la conexión a la lecturas_e2e VIEJA (la que este mismo
     // globalSetup está a punto de borrar y recrear), y serviría con código

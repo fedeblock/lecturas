@@ -15,6 +15,7 @@
   let camaraSolicitada = $state(false);
   let ubicacionId = $state('');
   let ubicacionDeFormularioProcesada = $state<string | null>(null);
+  let isbnDeFormularioProcesado = $state<string | null>(null);
   let ubicaciones = $state<typeof data.ubicaciones>([]);
   let sesion = $state<Array<{ id: number; isbn: string; ubicacionId: number; notaEjemplar: string | null; creado: string }>>([]);
   const CLAVE_UBICACION = 'lecturas.escanear.ubicacion';
@@ -67,6 +68,11 @@
 
   $effect(() => {
     if (ubicaciones.length === 0 && data.ubicaciones.length > 0) ubicaciones = data.ubicaciones;
+    const isbnDeResultado = form && 'isbn' in form ? form.isbn : undefined;
+    if (isbnDeResultado && isbnDeResultado !== isbnDeFormularioProcesado) {
+      isbnDeFormularioProcesado = isbnDeResultado;
+      isbn = isbnDeResultado;
+    }
     const ubicacionDeResultado = form && 'ubicacionId' in form ? form.ubicacionId : undefined;
     if (ubicacionDeResultado && ubicacionDeResultado !== ubicacionDeFormularioProcesada) {
       ubicacionDeFormularioProcesada = ubicacionDeResultado;
@@ -105,7 +111,7 @@
 {#if errorCamara}<p class="error">{errorCamara}</p>{/if}
 
 <form bind:this={formularioConsulta} method="POST" action="?/consultar" use:enhance>
-  <div class="campo"><label for="ubicacionId">Ubicación de esta sesión</label><select id="ubicacionId" name="ubicacionId" bind:value={ubicacionId} onchange={cambiarUbicacion} required><option value="">Elegí una ubicación</option>{#each ubicaciones as ubicacion (ubicacion.id)}<option value={String(ubicacion.id)}>{ubicacion.nombre}</option>{/each}<option value="nueva">Crear nueva ubicación…</option></select></div>
+  <div class="campo"><label for="ubicacionId">Ubicación de esta sesión</label><select id="ubicacionId" name="ubicacionId" bind:value={ubicacionId} onchange={cambiarUbicacion}><option value="">Elegí una ubicación</option>{#each ubicaciones as ubicacion (ubicacion.id)}<option value={String(ubicacion.id)}>{ubicacion.nombre}</option>{/each}<option value="nueva">Crear nueva ubicación…</option></select></div>
   <div class="campo"><label for="isbn">ISBN</label><input id="isbn" name="isbn" bind:value={isbn} inputmode="numeric" placeholder="9788499180304" required /></div>
   {#if form?.error}<p class="error">{form.error}</p>{/if}
   <button type="submit">Buscar ISBN</button>
