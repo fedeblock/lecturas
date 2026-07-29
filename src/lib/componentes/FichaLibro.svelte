@@ -74,7 +74,7 @@
     <Lomo titulo={libro.titulo} autor={libro.autores} paginas={libro.paginas ?? null} alto={66} />
   {/if}
 
-  <span class="datos">
+  <div class="datos">
     {#if conEnlace}
       <strong>{libro.titulo}</strong>
     {:else}
@@ -83,31 +83,31 @@
     <span class="autores">{libro.autores}</span>
 
     {#each datos as d (d.etiqueta)}
-      <span class="dato-extra"><span class="conteo">{d.etiqueta}</span> {d.valor}</span>
+      <p class="dato-extra"><span class="conteo">{d.etiqueta}</span> {d.valor}</p>
     {/each}
 
-    {#if nota}<span class="dato-extra">{nota}</span>{/if}
+    {#if nota}<p class="dato-extra">{nota}</p>{/if}
 
     {#if progreso !== null}
       <Progreso pct={progreso} paginas={libro.paginas ?? null} />
     {/if}
 
     {#if valoracion !== null}
-      <span class="sello estrellas" aria-label="Valoración: {valoracion} de 5"
-      >{'★'.repeat(valoracion)}</span>
+      <p><span class="sello estrellas" aria-label="Valoración: {valoracion} de 5"
+      >{'★'.repeat(valoracion)}</span></p>
     {/if}
 
-    <span class="formatos">
+    <div class="formatos">
       <!--
         El formato es un dato, así que va en sello neutro. Lo que se colorea es
         la disponibilidad, que estas pantallas todavía no responden.
       -->
       {#if libro.tieneFisico}<span class="sello">Físico</span>{/if}
       {#if libro.tieneDigital}<span class="sello">Ebook</span>{/if}
-    </span>
+    </div>
 
-    {#if acciones}<span class="acciones">{@render acciones()}</span>{/if}
-  </span>
+    {#if acciones}<div class="acciones">{@render acciones()}</div>{/if}
+  </div>
 {/snippet}
 
 {#if acciones}

@@ -1147,5 +1147,19 @@ nav[aria-label='Principal'] .secundarios {
   align-items: flex-start;
 }
 .tarjeta.con-portada .datos {
+  /* Columna, y no el flujo por defecto: la ficha lleva bloques dentro —la raya
+     de progreso, las líneas de metadatos, los botones— y sin dirección
+     explícita quedaban unos al lado de otros. `min-width: 0` es lo que permite
+     que un título largo se parta en vez de estirar la columna de la rejilla. */
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  flex: 1;
   min-width: 0;
+}
+
+/* Los párrafos de dentro de la ficha no llevan el margen de 0.75rem del
+   elemento: la separación la pone el `gap` de la columna. */
+.tarjeta.con-portada .datos > p {
+  margin: 0;
 }

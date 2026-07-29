@@ -720,3 +720,24 @@ test('el segmentado del estado de lectura tiene su caja', async ({ page }) => {
     .evaluate((el) => getComputedStyle(el).borderTopWidth);
   expect(borde).toBe('1px');
 });
+
+test('la ficha de libro se arma en columna, con la raya de progreso en su renglón', async ({ page }) => {
+  // `.datos` era un <span> sin dirección, y la ficha ahora lleva bloques
+  // dentro: `Progreso` renderiza un <div>, que dentro de un <span> es
+  // anidamiento inválido. Se veía como una ficha desarmada.
+  await entrar(page);
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+  const leyendo = page.getByRole('button', { name: 'Leyendo' });
+  await leyendo.click();
+  await expect(leyendo).toHaveClass(/\bactivo\b/);
+
+  await page.goto('/lecturas');
+  const datos = page.locator('.tarjeta .datos').first();
+  await expect(datos).toHaveCSS('flex-direction', 'column');
+
+  // El título y la raya de progreso ocupan renglones distintos.
+  const titulo = await page.locator('.tarjeta .datos strong').first().boundingBox();
+  const barra = await page.locator('.tarjeta .barra').first().boundingBox();
+  expect(barra!.y).toBeGreaterThan(titulo!.y + titulo!.height - 1);
+});
