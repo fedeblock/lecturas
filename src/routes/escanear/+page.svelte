@@ -81,14 +81,16 @@
 </div>
 {#if errorCamara}<p class="error">{errorCamara}</p>{/if}
 
-<div class="campo"><label for="nueva-ubicacion">Nueva ubicación</label><form method="POST" action="?/crearUbicacion" use:enhance class="en-linea"><input id="nueva-ubicacion" name="nombre" placeholder="Living, estante 3" required /><button type="submit" class="secundario">Crear ubicación</button></form></div>
-
 <form bind:this={formularioConsulta} method="POST" action="?/consultar" use:enhance>
-  <div class="campo"><label for="ubicacionId">Ubicación de esta sesión</label><select id="ubicacionId" bind:value={ubicacionId} required><option value="">Elegí una ubicación</option>{#each ubicaciones as ubicacion (ubicacion.id)}<option value={String(ubicacion.id)}>{ubicacion.nombre}</option>{/each}</select></div>
+  <div class="campo"><label for="ubicacionId">Ubicación de esta sesión</label><select id="ubicacionId" bind:value={ubicacionId} required><option value="">Elegí una ubicación</option>{#each ubicaciones as ubicacion (ubicacion.id)}<option value={String(ubicacion.id)}>{ubicacion.nombre}</option>{/each}<option value="nueva">Crear nueva ubicación…</option></select></div>
   <div class="campo"><label for="isbn">ISBN</label><input id="isbn" name="isbn" bind:value={isbn} inputmode="numeric" placeholder="9788499180304" required /></div>
   {#if form?.error}<p class="error">{form.error}</p>{/if}
   <button type="submit">Buscar ISBN</button>
 </form>
+
+{#if ubicacionId === 'nueva'}
+  <form method="POST" action="?/crearUbicacion" use:enhance class="en-linea"><label for="nueva-ubicacion">Nueva ubicación</label><input id="nueva-ubicacion" name="nombre" placeholder="Living, estante 3" required /><button type="submit" class="secundario">Crear ubicación</button></form>
+{/if}
 
 {#if form?.paso === 'confirmar'}
   <hr class="separador" />

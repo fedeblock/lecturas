@@ -15,6 +15,7 @@ test('la pantalla de escaneo ofrece cámara e ISBN manual antes de pedir datos e
   await expect(page.getByRole('heading', { name: 'Escanear libros' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Abrir cámara' })).toBeVisible();
   await expect(page.getByLabel('Ubicación de esta sesión')).toBeVisible();
+  await page.getByLabel('Ubicación de esta sesión').selectOption('nueva');
   await expect(page.getByLabel('Nueva ubicación')).toBeVisible();
   await expect(page.getByLabel('ISBN')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Buscar ISBN' })).toBeVisible();
