@@ -653,6 +653,20 @@ a.sello:hover {
   margin-bottom: 0.75rem;
 }
 
+/* El desplegable de una acción destructiva.
+   El filete al margen es el mismo recurso que usan `.error` y `.exito`: dice
+   de qué color es la consecuencia sin gritar. Y el color no va solo — al
+   abrirlo hay una frase que explica exactamente qué se pierde. */
+.aviso-destructivo {
+  border-left: 3px solid var(--alarma);
+  padding-left: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.aviso-destructivo > summary {
+  color: var(--alarma);
+}
+
 .error,
 .exito {
   padding: 0.7rem 0.8rem;

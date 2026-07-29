@@ -105,7 +105,9 @@ test('crear una lista colaborativa y añadirle un libro', async ({ page }) => {
   await page.getByRole('button', { name: 'Crear' }).click();
 
   await expect(page.getByRole('heading', { name: 'Para el verano' })).toBeVisible();
-  await expect(page.getByText('Colaborativa')).toBeVisible();
+  // Al subtítulo, no al documento entero: «Colaborativa» ahora también es la
+  // etiqueta de una casilla dentro del formulario de edición.
+  await expect(page.locator('p.subtitulo').filter({ hasText: 'Colaborativa' })).toBeVisible();
 });
 
 // Antes esta prueba buscaba "Rayuela" — el TÍTULO del libro creado en la
@@ -556,4 +558,103 @@ test('una lectura en curso muestra la raya de progreso', async ({ page }) => {
   // El único gráfico del sistema: 3px, con la cifra siempre al lado.
   await expect(page.locator('.barra').first()).toBeVisible();
   await expect(page.getByText(/^\d+%$|^pág\. \d+ de \d+$/).first()).toBeVisible();
+});
+
+// Listas editables: el dueño manda, siempre.
+test('el dueño edita el nombre, la descripción y las etiquetas de su lista', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/listas');
+  await page.getByRole('button', { name: 'Nueva lista' }).click();
+  await page.getByLabel('Nombre').fill('Para el verano');
+  // `crear` redirige al detalle, así que ya estamos en la lista nueva.
+  await page.getByRole('button', { name: 'Crear' }).click();
+  await expect(page).toHaveURL(/\/listas\/\d+/);
+
+  await page.locator('summary', { hasText: 'Editar lista' }).click();
+  await page.getByLabel('Nombre').fill('Para el invierno');
+  await page.getByLabel('Descripción (opcional)').fill('Novela negra');
+  await page.getByLabel('Etiquetas').fill('playa, regalos');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Para el invierno' })).toBeVisible();
+  await expect(page.getByText('Novela negra')).toBeVisible();
+  await expect(page.getByText('playa', { exact: true })).toBeVisible();
+  await expect(page.getByText('regalos', { exact: true })).toBeVisible();
+});
+
+test('borrar avisa qué se destruye, y el botón no está a la vista hasta desplegarlo', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/listas');
+  await page.getByRole('button', { name: 'Nueva lista' }).click();
+  await page.getByLabel('Nombre').fill('Efímera');
+  // `crear` redirige al detalle, así que ya estamos en la lista nueva.
+  await page.getByRole('button', { name: 'Crear' }).click();
+  await expect(page).toHaveURL(/\/listas\/\d+/);
+
+  // Esto es lo que sustituye al modal, que este sistema no tiene: el botón
+  // existe pero está plegado, así que borrar exige un gesto deliberado.
+  const borrar = page.getByRole('button', { name: /^Borrar «/ });
+  await expect(borrar).toBeHidden();
+
+  await page.locator('summary', { hasText: 'Borrar esta lista' }).click();
+  await expect(page.getByText(/no se puede deshacer/i)).toBeVisible();
+  await borrar.click();
+
+  await expect(page).toHaveURL('/listas');
+  await expect(page.getByRole('link', { name: 'Efímera' })).toHaveCount(0);
+});
+
+test('quien no es dueño no ve editar ni borrar', async ({ browser }) => {
+  // Fede crea una lista familiar; Ana la ve pero no puede tocarla.
+  const deFede = await browser.newContext();
+  const fede = await deFede.newPage();
+  await entrar(fede);
+  await fede.goto('/listas');
+  await fede.getByRole('button', { name: 'Nueva lista' }).click();
+  await fede.getByLabel('Nombre').fill('De Fede');
+  await fede.getByLabel('Visible para la familia').check();
+  await fede.getByRole('button', { name: 'Crear' }).click();
+
+  // Cuenta propia para esta prueba: la de Ana la desactiva el test de
+  // administración de más arriba, y estos corren en serie sobre la misma base.
+  await fede.goto('/admin/usuarios');
+  await fede.getByLabel('Nombre').fill('Bruno');
+  await fede.getByLabel('Email').fill('bruno@ejemplo.com');
+  await fede.getByLabel('Contraseña inicial').fill('secreto123');
+  await fede.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(fede.getByText('Cuenta creada para Bruno.')).toBeVisible();
+
+  const deBruno = await browser.newContext();
+  const bruno = await deBruno.newPage();
+  await bruno.goto('/entrar');
+  await bruno.getByLabel('Email').fill('bruno@ejemplo.com');
+  await bruno.getByLabel('Contraseña').fill('secreto123');
+  await bruno.getByRole('button', { name: 'Entrar' }).click();
+  await expect(bruno).toHaveURL('/');
+
+  await bruno.goto('/listas');
+  await bruno.getByRole('link', { name: 'De Fede' }).click();
+  await expect(bruno.getByText('Editar lista')).toHaveCount(0);
+  await expect(bruno.getByText('Borrar esta lista')).toHaveCount(0);
+
+  await deFede.close();
+  await deBruno.close();
+});
+
+test('no hay scroll horizontal a 320px en el detalle de una lista', async ({ page }) => {
+  await entrar(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/listas');
+  await page.getByRole('button', { name: 'Nueva lista' }).click();
+  await page.getByLabel('Nombre').fill('Angosta');
+  // `crear` redirige al detalle, así que ya estamos en la lista nueva.
+  await page.getByRole('button', { name: 'Crear' }).click();
+  await expect(page).toHaveURL(/\/listas\/\d+/);
+
+  await page.locator('summary', { hasText: 'Editar lista' }).click();
+  await page.locator('summary', { hasText: 'Borrar esta lista' }).click();
+  const desborda = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+  );
+  expect(desborda).toBe(false);
 });

@@ -18,11 +18,24 @@
   <ul class="lista-simple">
     {#each data.listas as l (l.id)}
       <li>
-        <a class="tarjeta" href="/listas/{l.id}">
+        <a class="tarjeta" class:con-portada={l.imagenRuta} href="/listas/{l.id}">
+          {#if l.imagenRuta}
+            <img
+              class="portada portada-lista"
+              src="/listas/{l.id}/imagen"
+              alt=""
+              width="44"
+              height="66"
+              loading="lazy"
+              decoding="async"
+            />
+          {/if}
+          <span class="datos">
           <strong>{l.nombre}</strong>
           <span class="subtitulo">
             {l.visibilidad === 'familia' ? 'Familiar' : 'Privada'}
             {#if l.colaborativa} · Colaborativa{/if}
+          </span>
           </span>
         </a>
       </li>
