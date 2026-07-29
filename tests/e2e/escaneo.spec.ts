@@ -20,3 +20,21 @@ test('la pantalla de escaneo ofrece cámara e ISBN manual antes de pedir datos e
   await expect(page.getByLabel('ISBN')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Buscar ISBN' })).toBeVisible();
 });
+
+test('conserva la ubicación al confirmar un ISBN consultado', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/escanear');
+
+  const ubicacion = page.getByLabel('Ubicación de esta sesión');
+  await ubicacion.selectOption({ label: 'Living, estante 3' });
+  await page.getByLabel('ISBN').fill('9788499180304');
+  await page.getByRole('button', { name: 'Buscar ISBN' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Confirmar libro' })).toBeVisible();
+  await expect(ubicacion).toHaveValue('1');
+  await page.getByRole('button', { name: 'Agregar ejemplar' }).click();
+
+  await expect(page.getByText('Ejemplar guardado.')).toBeVisible();
+  await expect(ubicacion).toHaveValue('1');
+  await expect(page.getByRole('listitem').filter({ hasText: '9788499180304' }).getByRole('combobox')).toHaveValue('1');
+});

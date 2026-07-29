@@ -23,26 +23,29 @@ function idDe(datos: FormData, campo: string) {
 export const actions: Actions = {
   consultar: async ({ request, locals }) => {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
-    const isbn = isbnDe(await request.formData());
-    if (!isbn) return fail(400, { error: 'Escribí o escaneá un ISBN válido.' });
+    const datos = await request.formData();
+    const isbn = isbnDe(datos);
+    const ubicacionId = String(datos.get('ubicacionId') ?? '');
+    if (!isbn) return fail(400, { error: 'Escribí o escaneá un ISBN válido.', ubicacionId });
     try {
       const resultado = await buscarMetadatosPorIsbn(isbn);
-      if (!resultado) return { paso: 'sin-datos' as const, isbn };
-      return { paso: 'confirmar' as const, isbn, libro: resultado.libro, tienePortada: resultado.portadaUrl !== null, resultado };
+      if (!resultado) return { paso: 'sin-datos' as const, isbn, ubicacionId };
+      return { paso: 'confirmar' as const, isbn, ubicacionId, libro: resultado.libro, tienePortada: resultado.portadaUrl !== null, resultado };
     } catch {
-      return { paso: 'sin-datos' as const, isbn };
+      return { paso: 'sin-datos' as const, isbn, ubicacionId };
     }
   },
   confirmar: async ({ request, locals }) => {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
     const datos = await request.formData();
     const isbn = isbnDe(datos);
-    if (!isbn) return fail(400, { error: 'El ISBN ya no es válido.' });
+    const ubicacionEnFormulario = String(datos.get('ubicacionId') ?? '');
+    if (!isbn) return fail(400, { error: 'El ISBN ya no es válido.', ubicacionId: ubicacionEnFormulario });
     try {
       const previsualizacion = resultadoDeConfirmacion(String(datos.get('metadatos') ?? ''), isbn);
       const sinDatos = datos.get('sinDatos') === '1';
       const ubicacionId = idDe(datos, 'ubicacionId');
-      if (!ubicacionId) return fail(400, { error: 'Elegí una ubicación para esta sesión.' });
+      if (!ubicacionId) return fail(400, { error: 'Elegí una ubicación para esta sesión.', ubicacionId: ubicacionEnFormulario });
       const resultado = await registrarEscaneo({
         isbn,
         propietarioId: locals.usuario.id,
@@ -52,9 +55,10 @@ export const actions: Actions = {
           ? async () => previsualizacion
           : sinDatos ? async () => null : undefined
       });
-      if (resultado.estado === 'revision') return { paso: 'revision' as const, isbn };
+      if (resultado.estado === 'revision') return { paso: 'revision' as const, isbn, ubicacionId: ubicacionEnFormulario };
       return {
         paso: 'esperando' as const,
+        ubicacionId: ubicacionEnFormulario,
         mensaje: resultado.enriquecido ? 'Ejemplar guardado.' : 'ISBN guardado para completar después.',
         ejemplar: resultado.estado === 'guardado' ? {
           id: resultado.ejemplarId, isbn, ubicacionId, notaEjemplar: String(datos.get('notaEjemplar') ?? '') || null,
@@ -62,7 +66,10 @@ export const actions: Actions = {
         } : null
       };
     } catch (error) {
-      return fail(400, { error: error instanceof Error ? error.message : 'No se pudo guardar el libro.' });
+      return fail(400, {
+        error: error instanceof Error ? error.message : 'No se pudo guardar el libro.',
+        ubicacionId: String(datos.get('ubicacionId') ?? '')
+      });
     }
   }
   ,

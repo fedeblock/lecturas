@@ -14,6 +14,7 @@
   let errorCamara = $state<string | null>(null);
   let camaraSolicitada = $state(false);
   let ubicacionId = $state('');
+  let ubicacionDeFormularioProcesada = $state<string | null>(null);
   let ubicaciones = $state<typeof data.ubicaciones>([]);
   let sesion = $state<Array<{ id: number; isbn: string; ubicacionId: number; notaEjemplar: string | null; creado: string }>>([]);
   const CLAVE_UBICACION = 'lecturas.escanear.ubicacion';
@@ -55,9 +56,22 @@
     if (guardada) ubicacionId = guardada;
   });
 
+  function seleccionarUbicacion(elegida: string) {
+    ubicacionId = elegida;
+    if (browser && elegida && elegida !== 'nueva') sessionStorage.setItem(CLAVE_UBICACION, elegida);
+  }
+
+  function cambiarUbicacion(evento: Event) {
+    seleccionarUbicacion((evento.currentTarget as HTMLSelectElement).value);
+  }
+
   $effect(() => {
     if (ubicaciones.length === 0 && data.ubicaciones.length > 0) ubicaciones = data.ubicaciones;
-    if (browser && ubicacionId && ubicacionId !== 'nueva') sessionStorage.setItem(CLAVE_UBICACION, ubicacionId);
+    const ubicacionDeResultado = form && 'ubicacionId' in form ? form.ubicacionId : undefined;
+    if (ubicacionDeResultado && ubicacionDeResultado !== ubicacionDeFormularioProcesada) {
+      ubicacionDeFormularioProcesada = ubicacionDeResultado;
+      seleccionarUbicacion(ubicacionDeResultado);
+    }
     const nuevo = form?.ejemplar;
     if (nuevo && !sesion.some((item) => item.id === nuevo.id)) sesion.unshift(nuevo);
     if (form?.ejemplarActualizado) {
@@ -67,7 +81,7 @@
     const creada = form?.ubicacionCreada;
     if (creada && !ubicaciones.some((item) => item.id === creada.id)) {
       ubicaciones = [...ubicaciones, creada];
-      ubicacionId = String(creada.id);
+      seleccionarUbicacion(String(creada.id));
     }
   });
 
@@ -91,7 +105,7 @@
 {#if errorCamara}<p class="error">{errorCamara}</p>{/if}
 
 <form bind:this={formularioConsulta} method="POST" action="?/consultar" use:enhance>
-  <div class="campo"><label for="ubicacionId">Ubicación de esta sesión</label><select id="ubicacionId" bind:value={ubicacionId} required><option value="">Elegí una ubicación</option>{#each ubicaciones as ubicacion (ubicacion.id)}<option value={String(ubicacion.id)}>{ubicacion.nombre}</option>{/each}<option value="nueva">Crear nueva ubicación…</option></select></div>
+  <div class="campo"><label for="ubicacionId">Ubicación de esta sesión</label><select id="ubicacionId" name="ubicacionId" bind:value={ubicacionId} onchange={cambiarUbicacion} required><option value="">Elegí una ubicación</option>{#each ubicaciones as ubicacion (ubicacion.id)}<option value={String(ubicacion.id)}>{ubicacion.nombre}</option>{/each}<option value="nueva">Crear nueva ubicación…</option></select></div>
   <div class="campo"><label for="isbn">ISBN</label><input id="isbn" name="isbn" bind:value={isbn} inputmode="numeric" placeholder="9788499180304" required /></div>
   {#if form?.error}<p class="error">{form.error}</p>{/if}
   <button type="submit">Buscar ISBN</button>
