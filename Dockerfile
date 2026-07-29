@@ -1,12 +1,12 @@
-FROM node:22-slim AS build
+FROM node:24-slim AS build
 WORKDIR /app
 
 # better-sqlite3 (usado por el sincronizador de Calibre para leer
 # metadata.db) es un módulo nativo. Si prebuild-install no encuentra un
 # binario ya compilado para esta plataforma (por ejemplo arm64), npm cae a
 # compilarlo desde código fuente con node-gyp, que necesita python3, make y
-# g++ — node:22-slim no los trae. Se instalan solo en esta etapa de build;
-# la imagen final (FROM node:22-slim de abajo) no los lleva.
+# g++ — node:24-slim no los trae. Se instalan solo en esta etapa de build;
+# la imagen final (FROM node:24-slim de abajo) no los lleva.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 make g++ \
   && rm -rf /var/lib/apt/lists/*
@@ -25,7 +25,7 @@ COPY . .
 RUN DATABASE_URL=postgres://build:build@localhost:5432/build npm run build \
   && npm prune --omit=dev
 
-FROM node:22-slim
+FROM node:24-slim
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/build ./build
