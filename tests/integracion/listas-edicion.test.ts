@@ -10,8 +10,8 @@ import { mkdtempSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
-  guardarImagenLista, borrarImagenLista, rutaImagenLista, BYTES_MAXIMOS
-} from '../../src/lib/server/social/imagenes';
+  guardarImagenSubida, borrarImagenSubida, rutaImagenSubida, BYTES_MAXIMOS
+} from '../../src/lib/server/imagenes';
 import { limpiarTablas } from '../ayudas/db';
 
 describe('esquema de listas editables', () => {
@@ -158,8 +158,20 @@ describe('imagen de una lista', () => {
   const comoFichero = (bytes: Buffer, nombre = 'foto.png', tipo = 'image/png') =>
     new File([new Uint8Array(bytes)], nombre, { type: tipo });
 
+  it('el largo del nombre lo decide quien llama, no la función', async () => {
+    // Las portadas externas comparten directorio con las que descarga el
+    // enriquecimiento, nombradas con el SHA-256 de su URL, y
+    // `miniaturaPortadaExterna` exige esa forma exacta: una subida con nombre
+    // de 32 se guardaba bien y se rechazaba al servirla.
+    const corto = await guardarImagenSubida(comoFichero(PNG), dir);
+    const largo = await guardarImagenSubida(comoFichero(PNG), dir, { bytesNombre: 32 });
+    expect(corto).toMatch(/^[a-f0-9]{32}\.webp$/);
+    expect(largo).toMatch(/^[a-f0-9]{64}\.webp$/);
+    expect(rutaImagenSubida(largo, dir)).not.toBeNull();
+  });
+
   it('guarda la imagen como webp con un nombre puesto por el servidor', async () => {
-    const nombre = await guardarImagenLista(comoFichero(PNG), dir);
+    const nombre = await guardarImagenSubida(comoFichero(PNG), dir);
     // El nombre del usuario no sobrevive: sería una travesía de directorios
     // esperando a pasar.
     expect(nombre).not.toContain('foto');
@@ -168,7 +180,7 @@ describe('imagen de una lista', () => {
   });
 
   it('lo guardado es un webp de verdad, no los bytes recibidos', async () => {
-    const nombre = await guardarImagenLista(comoFichero(PNG), dir);
+    const nombre = await guardarImagenSubida(comoFichero(PNG), dir);
     const guardado = readFileSync(join(dir, nombre));
     // Cabecera RIFF....WEBP
     expect(guardado.subarray(0, 4).toString('ascii')).toBe('RIFF');
@@ -180,12 +192,12 @@ describe('imagen de una lista', () => {
     // El Content-Type lo pone el cliente y puede mentir: la decisión la toma
     // sharp al intentar decodificar.
     const falso = comoFichero(Buffer.from('MZ\x90\x00 no soy un png'), 'foto.png', 'image/png');
-    await expect(guardarImagenLista(falso, dir)).rejects.toThrow(/imagen/i);
+    await expect(guardarImagenSubida(falso, dir)).rejects.toThrow(/imagen/i);
   });
 
   it('no deja un temporal tirado cuando el fichero no era una imagen', async () => {
     const antes = readdirSync(dir).length;
-    await expect(guardarImagenLista(comoFichero(Buffer.from('basura')), dir)).rejects.toThrow();
+    await expect(guardarImagenSubida(comoFichero(Buffer.from('basura')), dir)).rejects.toThrow();
     expect(readdirSync(dir).length).toBe(antes);
   });
 
@@ -193,22 +205,22 @@ describe('imagen de una lista', () => {
     // Una imagen puede ser chica comprimida y enorme en memoria, así que el
     // primer filtro es el tamaño del fichero.
     const enorme = comoFichero(Buffer.alloc(BYTES_MAXIMOS + 1));
-    await expect(guardarImagenLista(enorme, dir)).rejects.toThrow(/pesa/i);
+    await expect(guardarImagenSubida(enorme, dir)).rejects.toThrow(/pesa/i);
   });
 
   it('borra el fichero, y no revienta si ya no está', () => {
-    expect(() => borrarImagenLista('inexistente.webp', dir)).not.toThrow();
-    expect(() => borrarImagenLista(null, dir)).not.toThrow();
+    expect(() => borrarImagenSubida('inexistente.webp', dir)).not.toThrow();
+    expect(() => borrarImagenSubida(null, dir)).not.toThrow();
   });
 
   it('no deja salir del directorio con un nombre con ../', () => {
     // El nombre sale de la base y lo puso el servidor, pero se valida igual:
     // es la misma disciplina que `resolverDentroDeBiblioteca` con las portadas.
-    expect(rutaImagenLista('../../etc/passwd', dir)).toBeNull();
-    expect(rutaImagenLista('a/b.webp', dir)).toBeNull();
+    expect(rutaImagenSubida('../../etc/passwd', dir)).toBeNull();
+    expect(rutaImagenSubida('a/b.webp', dir)).toBeNull();
     // Solo se acepta la forma exacta que genera el servidor.
-    expect(rutaImagenLista('abc.webp', dir)).toBeNull();
+    expect(rutaImagenSubida('abc.webp', dir)).toBeNull();
     const valido = 'a'.repeat(32) + '.webp';
-    expect(rutaImagenLista(valido, dir)).toBe(join(dir, valido));
+    expect(rutaImagenSubida(valido, dir)).toBe(join(dir, valido));
   });
 });

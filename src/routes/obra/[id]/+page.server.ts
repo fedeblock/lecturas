@@ -8,7 +8,8 @@ import {
 } from '$lib/server/catalogo/editar';
 import { buscarMetadatosPorIsbn, guardarPortadaExterna } from '$lib/server/enriquecimiento';
 import { resultadoDeConfirmacion } from '$lib/server/enriquecimiento/confirmacion';
-import { guardarImagenLista } from '$lib/server/social/imagenes';
+import { guardarImagenSubida } from '$lib/server/imagenes';
+import { normalizarIsbn } from '$lib/server/catalogo/normalizar';
 import {
   lecturaAbierta, ultimaLectura, marcarEstado, actualizarProgreso, valorar
 } from '$lib/server/lecturas';
@@ -150,9 +151,14 @@ export const actions: Actions = {
     const edicionId = idPositivo(datos.get('edicionId'));
     if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
 
-    const isbn = await isbnDe(edicionId);
+    // El ISBN puede venir escrito en el momento: exigir guardarlo primero
+    // obligaba a dos pasos para lo que es uno solo, y las fichas que más
+    // necesitan esto —las que el escaneo dejó sin metadatos— a veces no lo
+    // tienen todavía.
+    const escrito = normalizarIsbn(String(datos.get('isbn') ?? ''));
+    const isbn = escrito ?? (await isbnDe(edicionId));
     if (!isbn) {
-      return fail(400, { error: 'Esta edición no tiene ISBN. Escribilo y guardá primero.' });
+      return fail(400, { error: 'Escribí un ISBN para buscar sus datos.' });
     }
 
     const encontrado = await buscarMetadatosPorIsbn(isbn);
@@ -172,7 +178,9 @@ export const actions: Actions = {
     const edicionId = idPositivo(datos.get('edicionId'));
     if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
 
-    const isbn = await isbnDe(edicionId);
+    // El ISBN de la propuesta viaja con ella: puede no estar guardado todavía,
+    // porque `buscarIsbn` acepta uno escrito en el momento.
+    const isbn = normalizarIsbn(String(datos.get('isbn') ?? '')) ?? (await isbnDe(edicionId));
     const propuesta = isbn
       ? resultadoDeConfirmacion(String(datos.get('serializado') ?? ''), isbn)
       : null;
@@ -215,9 +223,12 @@ export const actions: Actions = {
     }
 
     try {
-      // Nunca se guardan los bytes recibidos: `guardarImagenLista` los pasa por
+      // Nunca se guardan los bytes recibidos: `guardarImagenSubida` los pasa por
       // sharp y devuelve un WebP con nombre puesto por el servidor.
-      const nombre = await guardarImagenLista(fichero, directorioPortadas());
+      // 32 bytes = 64 hex, que es la forma que `miniaturaPortadaExterna` exige
+      // porque comparte directorio con las portadas que descarga el
+      // enriquecimiento, nombradas con el SHA-256 de su URL.
+      const nombre = await guardarImagenSubida(fichero, directorioPortadas(), { bytesNombre: 32 });
       await ponerPortadaExterna(edicionId, nombre);
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la portada.' });

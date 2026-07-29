@@ -405,6 +405,7 @@
               <form method="POST" action="?/aplicarIsbn" class="en-linea" use:enhance>
                 <input type="hidden" name="edicionId" value={e.id} />
                 <input type="hidden" name="serializado" value={form.propuesta.serializado} />
+                <input type="hidden" name="isbn" value={form.propuesta.isbn} />
                 <button type="submit">Reemplazar con estos datos</button>
               </form>
             </div>
@@ -456,9 +457,15 @@
             <hr class="separador" />
 
             <!-- Los datos del proveedor no se aplican de una: primero se ven. -->
+            <!-- El ISBN se puede escribir acá sin guardarlo antes: las fichas
+                 que más necesitan esto son las que el escaneo dejó sin
+                 metadatos, y a veces todavía no lo tienen. -->
             <form method="POST" action="?/buscarIsbn" class="en-linea" use:enhance>
               <input type="hidden" name="edicionId" value={e.id} />
-              <button type="submit" class="secundario">Buscar datos por el ISBN</button>
+              <label for="isbn-buscar-{e.id}">ISBN</label>
+              <input id="isbn-buscar-{e.id}" name="isbn" class="dato" type="text"
+                value={e.isbn13 ?? ''} placeholder="978…" />
+              <button type="submit" class="secundario">Buscar datos</button>
             </form>
 
             <form method="POST" action="?/portadaPropia" enctype="multipart/form-data" use:enhance>

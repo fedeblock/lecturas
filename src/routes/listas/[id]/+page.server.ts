@@ -5,7 +5,7 @@ import { lista } from '$lib/server/db/schema';
 import {
   verLista, quitarDeLista, editarLista, borrarLista, etiquetasDeLista, resumenBorrado
 } from '$lib/server/social/listas';
-import { guardarImagenLista, borrarImagenLista } from '$lib/server/social/imagenes';
+import { guardarImagenSubida, borrarImagenSubida } from '$lib/server/imagenes';
 import type { Actions, PageServerLoad } from './$types';
 
 // Number(null) es 0 y Number.isInteger(0) es true: exigir > 0 descarta un
@@ -95,11 +95,11 @@ export const actions: Actions = {
       if (fichero instanceof File && fichero.size > 0) {
         const dir = directorioImagenes();
         const anterior = (await verLista(locals.usuario, listaId))?.lista.imagenRuta ?? null;
-        const nombre = await guardarImagenLista(fichero, dir);
+        const nombre = await guardarImagenSubida(fichero, dir);
         await db.update(lista).set({ imagenRuta: nombre }).where(eq(lista.id, listaId));
         // La anterior se borra RECIÉN cuando la nueva está guardada y apuntada:
         // si sharp rechaza el fichero, la que había sigue en su sitio.
-        borrarImagenLista(anterior, dir);
+        borrarImagenSubida(anterior, dir);
       }
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la lista.' });
@@ -113,7 +113,7 @@ export const actions: Actions = {
 
     try {
       const { imagenRuta } = await borrarLista(locals.usuario, listaId);
-      borrarImagenLista(imagenRuta, directorioImagenes());
+      borrarImagenSubida(imagenRuta, directorioImagenes());
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo borrar la lista.' });
     }

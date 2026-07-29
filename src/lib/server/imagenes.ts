@@ -15,7 +15,7 @@ export const BYTES_MAXIMOS = 5 * 1024 * 1024;
 export const ANCHO_MAXIMO = 1200;
 
 /**
- * Guarda la imagen de una lista y devuelve el NOMBRE del fichero.
+ * Guarda una imagen subida por alguien y devuelve el NOMBRE del fichero.
  *
  * Es la primera superficie del producto que acepta un fichero del usuario, así
  * que las tres reglas van juntas y ninguna es opcional:
@@ -29,13 +29,22 @@ export const ANCHO_MAXIMO = 1200;
  * 3. **El tipo lo decide sharp**, no el `Content-Type` que declare el
  *    navegador: ese campo lo rellena el cliente y puede mentir.
  */
-export async function guardarImagenLista(fichero: File, dir: string): Promise<string> {
+export async function guardarImagenSubida(
+  fichero: File,
+  dir: string,
+  opciones: { bytesNombre?: number } = {}
+): Promise<string> {
   if (fichero.size > BYTES_MAXIMOS) {
     throw new Error(`La imagen pesa más de ${Math.round(BYTES_MAXIMOS / 1024 / 1024)} MB.`);
   }
 
   const bytes = Buffer.from(await fichero.arrayBuffer());
-  const nombre = `${randomBytes(16).toString('hex')}.webp`;
+  // El largo del nombre lo decide el directorio de destino, no esta función:
+  // las portadas externas conviven con las que descarga el enriquecimiento,
+  // cuyo nombre es un SHA-256 de la URL, y `miniaturaPortadaExterna` exige esa
+  // forma exacta. Una subida con nombre de 32 se guardaba bien y se rechazaba
+  // al servirla.
+  const nombre = `${randomBytes(opciones.bytesNombre ?? 16).toString('hex')}.webp`;
 
   mkdirSync(dir, { recursive: true });
   const destino = join(dir, nombre);
@@ -68,12 +77,15 @@ export async function guardarImagenLista(fichero: File, dir: string): Promise<st
  * falta; se valida igual, porque es la misma disciplina que
  * `resolverDentroDeBiblioteca` aplica a las portadas y cuesta tres líneas.
  */
-export function rutaImagenLista(nombre: string, dir: string): string | null {
+export function rutaImagenSubida(nombre: string, dir: string): string | null {
   // Se exige un nombre PLANO, no solo uno que caiga dentro del directorio:
-  // `guardarImagenLista` siempre genera `[hex].webp` sin separadores, así que
+  // `guardarImagenSubida` siempre genera `[hex].webp` sin separadores, así que
   // cualquier otra forma —`a/b.webp` incluido— es algo que este código nunca
   // escribió. Rechazarla es más barato que razonar sobre si es inofensiva.
-  if (!/^[a-f0-9]{32}\.webp$/.test(nombre)) return null;
+  //
+  // 32 para las imágenes de lista, 64 para las portadas: las dos formas que
+  // genera este módulo, y ninguna otra.
+  if (!/^([a-f0-9]{32}|[a-f0-9]{64})\.webp$/.test(nombre)) return null;
 
   const base = resolve(dir);
   const ruta = resolve(base, nombre);
@@ -84,14 +96,14 @@ export function rutaImagenLista(nombre: string, dir: string): string | null {
 }
 
 /** Borra el fichero. Borrar dos veces no es un error, así que no revienta. */
-export function borrarImagenLista(nombre: string | null, dir: string): void {
+export function borrarImagenSubida(nombre: string | null, dir: string): void {
   if (!nombre) return;
-  const ruta = rutaImagenLista(nombre, dir);
+  const ruta = rutaImagenSubida(nombre, dir);
   if (ruta) rmSync(ruta, { force: true });
 }
 
 /** Si el fichero existe de verdad en el volumen. */
-export function existeImagenLista(nombre: string, dir: string): boolean {
-  const ruta = rutaImagenLista(nombre, dir);
+export function existeImagenSubida(nombre: string, dir: string): boolean {
+  const ruta = rutaImagenSubida(nombre, dir);
   return ruta !== null && existsSync(ruta);
 }

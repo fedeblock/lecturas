@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { createReadStream, statSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { verLista } from '$lib/server/social/listas';
-import { rutaImagenLista, existeImagenLista } from '$lib/server/social/imagenes';
+import { rutaImagenSubida, existeImagenSubida } from '$lib/server/imagenes';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
@@ -24,10 +24,10 @@ export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
 
   // Una imagen que la base cree que existe y el volumen ya no tiene da 404,
   // no un 500: pasa si alguien limpia el volumen a mano.
-  if (!existeImagenLista(vista.lista.imagenRuta, dir)) {
+  if (!existeImagenSubida(vista.lista.imagenRuta, dir)) {
     throw error(404, 'No encontramos la imagen.');
   }
-  const ruta = rutaImagenLista(vista.lista.imagenRuta, dir)!;
+  const ruta = rutaImagenSubida(vista.lista.imagenRuta, dir)!;
 
   // `private` y no `public`: quién puede verla depende de quién pregunta, así
   // que una caché compartida no debe guardarla.
