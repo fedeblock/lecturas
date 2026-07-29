@@ -13,6 +13,7 @@
   let errorCamara = $state<string | null>(null);
   let camaraSolicitada = $state(false);
   let ubicacionId = $state('');
+  let ubicaciones = $state<typeof data.ubicaciones>([]);
   let sesion = $state<Array<{ id: number; isbn: string; ubicacionId: number; notaEjemplar: string | null; creado: string }>>([]);
 
   async function abrirCamara() {
@@ -47,12 +48,18 @@
   onDestroy(cerrarCamara);
 
   $effect(() => {
+    if (ubicaciones.length === 0 && data.ubicaciones.length > 0) ubicaciones = data.ubicaciones;
     const nuevo = form?.ejemplar;
     if (nuevo && !sesion.some((item) => item.id === nuevo.id)) sesion.unshift(nuevo);
     if (form?.ejemplarActualizado) {
       sesion = sesion.map((item) => item.id === form.ejemplarActualizado.id ? { ...item, ...form.ejemplarActualizado } : item);
     }
     if (form?.ejemplarBorradoId) sesion = sesion.filter((item) => item.id !== form.ejemplarBorradoId);
+    const creada = form?.ubicacionCreada;
+    if (creada && !ubicaciones.some((item) => item.id === creada.id)) {
+      ubicaciones = [...ubicaciones, creada];
+      ubicacionId = String(creada.id);
+    }
   });
 
   $effect(() => {
@@ -74,8 +81,10 @@
 </div>
 {#if errorCamara}<p class="error">{errorCamara}</p>{/if}
 
+<div class="campo"><label for="nueva-ubicacion">Nueva ubicación</label><form method="POST" action="?/crearUbicacion" use:enhance class="en-linea"><input id="nueva-ubicacion" name="nombre" placeholder="Living, estante 3" required /><button type="submit" class="secundario">Crear ubicación</button></form></div>
+
 <form bind:this={formularioConsulta} method="POST" action="?/consultar" use:enhance>
-  <div class="campo"><label for="ubicacionId">Ubicación de esta sesión</label><select id="ubicacionId" bind:value={ubicacionId} required><option value="">Elegí una ubicación</option>{#each data.ubicaciones as ubicacion (ubicacion.id)}<option value={String(ubicacion.id)}>{ubicacion.nombre}</option>{/each}</select></div>
+  <div class="campo"><label for="ubicacionId">Ubicación de esta sesión</label><select id="ubicacionId" bind:value={ubicacionId} required><option value="">Elegí una ubicación</option>{#each ubicaciones as ubicacion (ubicacion.id)}<option value={String(ubicacion.id)}>{ubicacion.nombre}</option>{/each}</select></div>
   <div class="campo"><label for="isbn">ISBN</label><input id="isbn" name="isbn" bind:value={isbn} inputmode="numeric" placeholder="9788499180304" required /></div>
   {#if form?.error}<p class="error">{form.error}</p>{/if}
   <button type="submit">Buscar ISBN</button>
@@ -108,7 +117,7 @@
   <h2>Escaneados en esta sesión</h2>
   <ul class="lista-simple">
     {#each sesion as item (item.id)}
-      <li><form method="POST" action="?/editarEjemplar" use:enhance class="en-linea"><input type="hidden" name="ejemplarId" value={item.id} /><strong>{item.isbn}</strong><span class="subtitulo">Agregado {new Date(item.creado).toLocaleString('es-ES')}</span><select name="ubicacionId" value={item.ubicacionId}>{#each data.ubicaciones as ubicacion (ubicacion.id)}<option value={ubicacion.id}>{ubicacion.nombre}</option>{/each}</select><input name="notaEjemplar" value={item.notaEjemplar ?? ''} placeholder="Nota" /><button type="submit" class="secundario">Guardar</button></form><form method="POST" action="?/borrarEjemplar" use:enhance><input type="hidden" name="ejemplarId" value={item.id} /><button type="submit" class="secundario">Borrar copia</button></form></li>
+      <li><form method="POST" action="?/editarEjemplar" use:enhance class="en-linea"><input type="hidden" name="ejemplarId" value={item.id} /><strong>{item.isbn}</strong><span class="subtitulo">Agregado {new Date(item.creado).toLocaleString('es-ES')}</span><select name="ubicacionId" value={item.ubicacionId}>{#each ubicaciones as ubicacion (ubicacion.id)}<option value={ubicacion.id}>{ubicacion.nombre}</option>{/each}</select><input name="notaEjemplar" value={item.notaEjemplar ?? ''} placeholder="Nota" /><button type="submit" class="secundario">Guardar</button></form><form method="POST" action="?/borrarEjemplar" use:enhance><input type="hidden" name="ejemplarId" value={item.id} /><button type="submit" class="secundario">Borrar copia</button></form></li>
     {/each}
   </ul>
 {/if}

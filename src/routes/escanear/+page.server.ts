@@ -4,7 +4,7 @@ import { buscarMetadatosPorIsbn } from '$lib/server/enriquecimiento/buscar';
 import { resultadoDeConfirmacion } from '$lib/server/enriquecimiento/confirmacion';
 import { registrarEscaneo } from '$lib/server/enriquecimiento/ingesta';
 import { actualizarEjemplarEscaneado, borrarEjemplarEscaneado } from '$lib/server/ejemplares/escaneo';
-import { ubicacionesDelHogar } from '$lib/server/ejemplares/ubicaciones';
+import { crearUbicacion, ubicacionesDelHogar } from '$lib/server/ejemplares/ubicaciones';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => ({
@@ -89,6 +89,15 @@ export const actions: Actions = {
       return { ejemplarBorradoId: ejemplarId };
     } catch (error) {
       return fail(400, { error: error instanceof Error ? error.message : 'No se pudo borrar el ejemplar.' });
+    }
+  },
+  crearUbicacion: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    try {
+      const creada = await crearUbicacion(locals.usuario, String((await request.formData()).get('nombre') ?? ''));
+      return { ubicacionCreada: creada };
+    } catch (error) {
+      return fail(400, { error: error instanceof Error ? error.message : 'No se pudo crear la ubicación.' });
     }
   }
 };
