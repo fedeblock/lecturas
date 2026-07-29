@@ -1,0 +1,97 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, rmSync, renameSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import sharp from 'sharp';
+
+/**
+ * Tope de bytes ANTES de decodificar. Una imagen puede ser chica comprimida y
+ * enorme una vez descomprimida —una PNG de 30.000 × 30.000 píxeles ocupa unos
+ * pocos KB y 3,6 GB en memoria—, así que el primer filtro es el tamaño del
+ * fichero, no lo que sharp diga después.
+ */
+export const BYTES_MAXIMOS = 5 * 1024 * 1024;
+
+/** Tope de ancho al re-codificar. Una lista no necesita más que esto. */
+export const ANCHO_MAXIMO = 1200;
+
+/**
+ * Guarda la imagen de una lista y devuelve el NOMBRE del fichero.
+ *
+ * Es la primera superficie del producto que acepta un fichero del usuario, así
+ * que las tres reglas van juntas y ninguna es opcional:
+ *
+ * 1. **Nunca se guardan los bytes recibidos.** Todo pasa por sharp y sale como
+ *    WebP. Un ejecutable renombrado a `.png` no sobrevive a la decodificación,
+ *    y de paso se descarta el EXIF — que en una foto de teléfono lleva las
+ *    coordenadas GPS de dónde se sacó.
+ * 2. **El nombre lo pone el servidor**, aleatorio. Un nombre elegido por quien
+ *    sube es una travesía de directorios esperando a pasar.
+ * 3. **El tipo lo decide sharp**, no el `Content-Type` que declare el
+ *    navegador: ese campo lo rellena el cliente y puede mentir.
+ */
+export async function guardarImagenLista(fichero: File, dir: string): Promise<string> {
+  if (fichero.size > BYTES_MAXIMOS) {
+    throw new Error(`La imagen pesa más de ${Math.round(BYTES_MAXIMOS / 1024 / 1024)} MB.`);
+  }
+
+  const bytes = Buffer.from(await fichero.arrayBuffer());
+  const nombre = `${randomBytes(16).toString('hex')}.webp`;
+
+  mkdirSync(dir, { recursive: true });
+  const destino = join(dir, nombre);
+
+  // Se escribe a un temporal y se renombra: el rename es atómico dentro del
+  // mismo sistema de ficheros, así que una petición no puede dejar un webp a
+  // medio escribir servido como bueno.
+  const temporal = `${destino}.${process.pid}.tmp`;
+  try {
+    await sharp(bytes)
+      .resize({ width: ANCHO_MAXIMO, withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toFile(temporal);
+  } catch {
+    // El temporal se limpia sí o sí: si no, cada intento fallido deja peso
+    // muerto en un volumen que nadie mira.
+    rmSync(temporal, { force: true });
+    throw new Error('Eso no parece una imagen.');
+  }
+  renameSync(temporal, destino);
+
+  return nombre;
+}
+
+/**
+ * La ruta absoluta del fichero, o null si el nombre intenta salir del
+ * directorio.
+ *
+ * El nombre sale de la base y lo puso el servidor, así que en teoría no hace
+ * falta; se valida igual, porque es la misma disciplina que
+ * `resolverDentroDeBiblioteca` aplica a las portadas y cuesta tres líneas.
+ */
+export function rutaImagenLista(nombre: string, dir: string): string | null {
+  // Se exige un nombre PLANO, no solo uno que caiga dentro del directorio:
+  // `guardarImagenLista` siempre genera `[hex].webp` sin separadores, así que
+  // cualquier otra forma —`a/b.webp` incluido— es algo que este código nunca
+  // escribió. Rechazarla es más barato que razonar sobre si es inofensiva.
+  if (!/^[a-f0-9]{32}\.webp$/.test(nombre)) return null;
+
+  const base = resolve(dir);
+  const ruta = resolve(base, nombre);
+  // El cinturón además del tirante: si algún día cambia el patrón de arriba,
+  // esto sigue impidiendo salir del directorio.
+  if (!ruta.startsWith(base + sep)) return null;
+  return ruta;
+}
+
+/** Borra el fichero. Borrar dos veces no es un error, así que no revienta. */
+export function borrarImagenLista(nombre: string | null, dir: string): void {
+  if (!nombre) return;
+  const ruta = rutaImagenLista(nombre, dir);
+  if (ruta) rmSync(ruta, { force: true });
+}
+
+/** Si el fichero existe de verdad en el volumen. */
+export function existeImagenLista(nombre: string, dir: string): boolean {
+  const ruta = rutaImagenLista(nombre, dir);
+  return ruta !== null && existsSync(ruta);
+}

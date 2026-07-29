@@ -6,6 +6,12 @@ import {
   crearLista, agregarALista, listasVisibles,
   borrarLista, editarLista, etiquetasDeLista, resumenBorrado
 } from '../../src/lib/server/social/listas';
+import { mkdtempSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import {
+  guardarImagenLista, borrarImagenLista, rutaImagenLista, BYTES_MAXIMOS
+} from '../../src/lib/server/social/imagenes';
 import { limpiarTablas } from '../ayudas/db';
 
 describe('esquema de listas editables', () => {
@@ -136,5 +142,73 @@ describe('borrar y editar listas', () => {
     expect(await resumenBorrado(l.id, fede.id)).toEqual({
       items: 0, deOtros: 0, nombresDeOtros: []
     });
+  });
+});
+
+describe('imagen de una lista', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'listas-img-'));
+
+  // Un PNG real de 4×4, empotrado: unos bytes inventados no probarían nada,
+  // porque justamente lo que se comprueba es que sharp los decodifique.
+  const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC',
+    'base64'
+  );
+
+  const comoFichero = (bytes: Buffer, nombre = 'foto.png', tipo = 'image/png') =>
+    new File([new Uint8Array(bytes)], nombre, { type: tipo });
+
+  it('guarda la imagen como webp con un nombre puesto por el servidor', async () => {
+    const nombre = await guardarImagenLista(comoFichero(PNG), dir);
+    // El nombre del usuario no sobrevive: sería una travesía de directorios
+    // esperando a pasar.
+    expect(nombre).not.toContain('foto');
+    expect(nombre).toMatch(/^[a-f0-9]{32}\.webp$/);
+    expect(existsSync(join(dir, nombre))).toBe(true);
+  });
+
+  it('lo guardado es un webp de verdad, no los bytes recibidos', async () => {
+    const nombre = await guardarImagenLista(comoFichero(PNG), dir);
+    const guardado = readFileSync(join(dir, nombre));
+    // Cabecera RIFF....WEBP
+    expect(guardado.subarray(0, 4).toString('ascii')).toBe('RIFF');
+    expect(guardado.subarray(8, 12).toString('ascii')).toBe('WEBP');
+    expect(guardado.equals(PNG)).toBe(false);
+  });
+
+  it('rechaza lo que no es una imagen, aunque el navegador diga que lo es', async () => {
+    // El Content-Type lo pone el cliente y puede mentir: la decisión la toma
+    // sharp al intentar decodificar.
+    const falso = comoFichero(Buffer.from('MZ\x90\x00 no soy un png'), 'foto.png', 'image/png');
+    await expect(guardarImagenLista(falso, dir)).rejects.toThrow(/imagen/i);
+  });
+
+  it('no deja un temporal tirado cuando el fichero no era una imagen', async () => {
+    const antes = readdirSync(dir).length;
+    await expect(guardarImagenLista(comoFichero(Buffer.from('basura')), dir)).rejects.toThrow();
+    expect(readdirSync(dir).length).toBe(antes);
+  });
+
+  it('rechaza un fichero por encima del tope ANTES de decodificarlo', async () => {
+    // Una imagen puede ser chica comprimida y enorme en memoria, así que el
+    // primer filtro es el tamaño del fichero.
+    const enorme = comoFichero(Buffer.alloc(BYTES_MAXIMOS + 1));
+    await expect(guardarImagenLista(enorme, dir)).rejects.toThrow(/pesa/i);
+  });
+
+  it('borra el fichero, y no revienta si ya no está', () => {
+    expect(() => borrarImagenLista('inexistente.webp', dir)).not.toThrow();
+    expect(() => borrarImagenLista(null, dir)).not.toThrow();
+  });
+
+  it('no deja salir del directorio con un nombre con ../', () => {
+    // El nombre sale de la base y lo puso el servidor, pero se valida igual:
+    // es la misma disciplina que `resolverDentroDeBiblioteca` con las portadas.
+    expect(rutaImagenLista('../../etc/passwd', dir)).toBeNull();
+    expect(rutaImagenLista('a/b.webp', dir)).toBeNull();
+    // Solo se acepta la forma exacta que genera el servidor.
+    expect(rutaImagenLista('abc.webp', dir)).toBeNull();
+    const valido = 'a'.repeat(32) + '.webp';
+    expect(rutaImagenLista(valido, dir)).toBe(join(dir, valido));
   });
 });

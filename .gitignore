@@ -27,3 +27,7 @@ vite.config.ts.timestamp-*
 test-results
 playwright-report
 .cache
+
+# Las imágenes de las listas en desarrollo. En producción esto es un volumen
+# de Docker; acá es un directorio suelto que no tiene por qué entrar al repo.
+.datos
