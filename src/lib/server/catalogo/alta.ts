@@ -65,6 +65,8 @@ async function crearEdicion(e: LibroEntrante, obraId: number) {
     tituloNorm: normalizarTitulo(e.titulo),
     idioma: e.idioma,
     isbn13: normalizarIsbn(e.isbn),
+    asin: e.asin ?? null,
+    goodreadsId: e.goodreadsId ?? null,
     editorial: e.editorial ?? null,
     anio: e.anio ?? null,
     paginas: e.paginas ?? null,

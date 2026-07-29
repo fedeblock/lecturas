@@ -157,6 +157,10 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
   // null, y el desfase de UTC del 31 de diciembre ya viene corregido.
   if (aporta(libro.anio, e.anio)) cambios.anio = libro.anio ?? null;
   if (aporta(libro.sinopsis, e.sinopsis)) cambios.sinopsis = libro.sinopsis ?? null;
+  // Se completan y se corrigen como el resto, con la misma regla de `aporta`:
+  // un valor ausente en Calibre nunca borra el guardado.
+  if (aporta(libro.asin, e.asin)) cambios.asin = libro.asin ?? null;
+  if (aporta(libro.goodreadsId, e.goodreadsId)) cambios.goodreadsId = libro.goodreadsId ?? null;
 
   const autoresTexto = libro.autores.join(', ');
   if (aporta(autoresTexto, e.autoresTexto)) cambios.autoresTexto = autoresTexto;

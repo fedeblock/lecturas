@@ -63,6 +63,19 @@ const CONSULTA = `
       where bl.book = b.id limit 1)                  as idioma,
     (select i.val from identifiers i
       where i.book = b.id and i.type = 'isbn' limit 1) as isbn,
+    -- Calibre admite varios tipos de ASIN y un libro puede traer más de uno:
+    -- el orden de abajo fija cuál gana, para que dos corridas no devuelvan uno
+    -- distinto. Sirve para emparejar con Goodreads cuando no hay ISBN, que en
+    -- esta biblioteca son 150 libros.
+    (select i.val from identifiers i
+      where i.book = b.id
+        and i.type in ('amazon', 'amazon_es', 'mobi-asin', 'asin', 'oasin')
+      order by case i.type
+        when 'asin' then 0 when 'amazon' then 1 when 'amazon_es' then 2
+        when 'mobi-asin' then 3 else 4 end
+      limit 1)                                       as asin,
+    (select i.val from identifiers i
+      where i.book = b.id and i.type = 'goodreads' limit 1) as goodreadsId,
     (select c.text from comments c where c.book = b.id limit 1) as sinopsis,
     (select p.name from books_publishers_link bp
        join publishers p on p.id = bp.publisher
@@ -245,6 +258,8 @@ export function leerLibrosCalibre(rutaLibreria: string): LibroCalibre[] {
       autores: String(f.autores ?? '').split('|').map((s) => s.trim()).filter(Boolean),
       idioma: String(f.idioma ?? 'spa'),
       isbn: f.isbn ? String(f.isbn) : null,
+      asin: f.asin ? String(f.asin).trim() || null : null,
+      goodreadsId: f.goodreadsId ? String(f.goodreadsId).trim() || null : null,
       editorial: f.editorial ? String(f.editorial) : null,
       anio: anioDePubdate(f.pubdate),
       // `|| null`, no la cadena vacía: una sinopsis que era solo etiquetas

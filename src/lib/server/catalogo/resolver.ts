@@ -8,6 +8,14 @@ export type LibroEntrante = {
   autores: string[];
   idioma: string;
   isbn?: string | null;
+  /**
+   * Identificadores que Calibre guarda en su tabla `identifiers` y que hasta
+   * ahora se descartaban. El ASIN sirve para emparejar con Goodreads cuando no
+   * hay ISBN — 150 libros de la biblioteca están en ese caso — y `goodreadsId`
+   * es directamente el id de la ficha allá, en 13 libros.
+   */
+  asin?: string | null;
+  goodreadsId?: string | null;
   editorial?: string | null;
   anio?: number | null;
   paginas?: number | null;

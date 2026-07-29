@@ -23,6 +23,11 @@ export type FormatoFixture = string | { formato: string; bytes: number };
 export type LibroFixture = {
   id: number; title: string; author: string; authors?: string[]; lang?: string;
   isbn?: string; comments?: string; formats?: FormatoFixture[]; publisher?: string;
+  /**
+   * Otros identificadores de la tabla `identifiers`. `asin` se guarda con el
+   * tipo 'amazon_es', que es el más frecuente en la biblioteca real.
+   */
+  asin?: string; goodreads?: string;
   /** Crea un cover.jpg real en la carpeta del libro y marca has_cover. */
   cover?: boolean;
   /**
@@ -86,6 +91,8 @@ export function crearLibreriaFixture(libros: LibroFixture[]): string {
     db.prepare('insert into languages (id, lang_code) values (?, ?)').run(l.id, l.lang ?? 'spa');
     db.prepare('insert into books_languages_link (book, lang_code) values (?, ?)').run(l.id, l.id);
     if (l.isbn) db.prepare("insert into identifiers (book, type, val) values (?, 'isbn', ?)").run(l.id, l.isbn);
+    if (l.asin) db.prepare("insert into identifiers (book, type, val) values (?, 'amazon_es', ?)").run(l.id, l.asin);
+    if (l.goodreads) db.prepare("insert into identifiers (book, type, val) values (?, 'goodreads', ?)").run(l.id, l.goodreads);
     if (l.comments) db.prepare('insert into comments (book, text) values (?, ?)').run(l.id, l.comments);
     if (l.publisher) {
       db.prepare('insert into publishers (id, name) values (?, ?)').run(l.id, l.publisher);
