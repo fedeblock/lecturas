@@ -108,7 +108,7 @@
   <h2>Escaneados en esta sesión</h2>
   <ul class="lista-simple">
     {#each sesion as item (item.id)}
-      <li><form method="POST" action="?/editarEjemplar" use:enhance class="en-linea"><input type="hidden" name="ejemplarId" value={item.id} /><strong>{item.isbn}</strong><select name="ubicacionId" value={item.ubicacionId}>{#each data.ubicaciones as ubicacion (ubicacion.id)}<option value={ubicacion.id}>{ubicacion.nombre}</option>{/each}</select><input name="notaEjemplar" value={item.notaEjemplar ?? ''} placeholder="Nota" /><button type="submit" class="secundario">Guardar</button></form><form method="POST" action="?/borrarEjemplar" use:enhance><input type="hidden" name="ejemplarId" value={item.id} /><button type="submit" class="secundario">Borrar copia</button></form></li>
+      <li><form method="POST" action="?/editarEjemplar" use:enhance class="en-linea"><input type="hidden" name="ejemplarId" value={item.id} /><strong>{item.isbn}</strong><span class="subtitulo">Agregado {new Date(item.creado).toLocaleString('es-ES')}</span><select name="ubicacionId" value={item.ubicacionId}>{#each data.ubicaciones as ubicacion (ubicacion.id)}<option value={ubicacion.id}>{ubicacion.nombre}</option>{/each}</select><input name="notaEjemplar" value={item.notaEjemplar ?? ''} placeholder="Nota" /><button type="submit" class="secundario">Guardar</button></form><form method="POST" action="?/borrarEjemplar" use:enhance><input type="hidden" name="ejemplarId" value={item.id} /><button type="submit" class="secundario">Borrar copia</button></form></li>
     {/each}
   </ul>
 {/if}
