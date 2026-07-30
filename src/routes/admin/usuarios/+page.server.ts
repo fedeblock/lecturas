@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import {
-  crearUsuario, estadisticasUsuarios, cambiarActivo, hogaresDisponibles, ErrorAltaUsuario
+  crearUsuario, estadisticasUsuarios, cambiarActivo, cambiarRol, cambiarHogar,
+  restablecerPassword, editarCuenta, hogaresDisponibles, ErrorAltaUsuario
 } from '$lib/server/admin/usuarios';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -15,14 +16,22 @@ export const load: PageServerLoad = async ({ locals }) => {
   if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
 
   const [usuarios, hogares] = await Promise.all([estadisticasUsuarios(), hogaresDisponibles()]);
-  return { usuarios, hogares };
+  return { usuarios, hogares, yo: locals.usuario.id };
 };
 
+/**
+ * TODAS las acciones repiten la guarda de admin, y no es copia y pega
+ * innecesaria: en un POST el `load` no corre, así que la comprobación de la
+ * carga no protege nada. Los servicios de `admin/usuarios.ts` tampoco comprueban
+ * quién los llama —lo dice su docblock—, así que esta línea es la única guarda
+ * real de cada una.
+ *
+ * Lo que NO se repite es la invariante del último admin: vive en el servicio,
+ * porque tres operaciones distintas llegan al mismo estado roto y acá se
+ * implementaría una y se olvidarían las otras dos.
+ */
 export const actions: Actions = {
   crear: async ({ request, locals }) => {
-    // `crearUsuario` no comprueba quién la llama, y en un POST el `load` no
-    // corre: esta línea es la única guarda real de esta acción. Sin ella,
-    // cualquiera con sesión podría darse a sí mismo una cuenta de admin.
     if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
 
     const datos = await request.formData();
@@ -38,8 +47,8 @@ export const actions: Actions = {
       const creado = await crearUsuario({ nombre, email, password, rol, hogarId });
       return { creado: creado.nombre };
     } catch (e) {
-      // Los mensajes de ErrorAltaUsuario están escritos para leerse;
-      // cualquier otro fallo es del servidor y no se le enseña a nadie.
+      // Los mensajes de ErrorAltaUsuario están escritos para leerse; cualquier
+      // otro fallo es del servidor y no se le enseña a nadie.
       if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message, nombre, email });
       throw e;
     }
@@ -53,14 +62,92 @@ export const actions: Actions = {
     const activo = datos.get('activo') === 'true';
     if (id === null) return fail(400, { error: 'Usuario inválido.' });
 
-    // Un admin que se desactiva a sí mismo pierde el acceso en la petición
-    // siguiente y, si es el único, deja el sistema sin nadie que pueda
-    // reactivarlo — habría que entrar por `scripts/crear-admin.ts`.
+    // Desactivarse a sí mismo se rechaza acá aunque queden otros admins: es un
+    // disparo al pie inmediato —se pierde el acceso en la petición siguiente— y
+    // no hay ningún motivo para quererlo. La invariante del último admin, que es
+    // otra cosa, la comprueba `cambiarActivo`.
     if (id === locals.usuario.id && !activo) {
       return fail(400, { error: 'No podés desactivar tu propia cuenta.' });
     }
 
-    await cambiarActivo(id, activo);
+    try {
+      await cambiarActivo(id, activo);
+    } catch (e) {
+      if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message });
+      throw e;
+    }
     return { ok: true };
+  },
+
+  rol: async ({ request, locals }) => {
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+
+    const datos = await request.formData();
+    const id = idPositivo(datos.get('id'));
+    if (id === null) return fail(400, { error: 'Usuario inválido.' });
+    const rol = datos.get('rol') === 'admin' ? 'admin' : 'miembro';
+
+    try {
+      await cambiarRol(id, rol);
+    } catch (e) {
+      if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message });
+      throw e;
+    }
+    return { ok: true };
+  },
+
+  hogar: async ({ request, locals }) => {
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+
+    const datos = await request.formData();
+    const id = idPositivo(datos.get('id'));
+    const hogarId = idPositivo(datos.get('hogarId'));
+    if (id === null || hogarId === null) return fail(400, { error: 'Datos inválidos.' });
+
+    try {
+      await cambiarHogar(id, hogarId);
+    } catch (e) {
+      if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message });
+      throw e;
+    }
+    return { ok: true };
+  },
+
+  editar: async ({ request, locals }) => {
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+
+    const datos = await request.formData();
+    const id = idPositivo(datos.get('id'));
+    if (id === null) return fail(400, { error: 'Usuario inválido.' });
+
+    try {
+      await editarCuenta(id, {
+        nombre: String(datos.get('nombre') ?? ''),
+        email: String(datos.get('email') ?? '')
+      });
+    } catch (e) {
+      if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message });
+      throw e;
+    }
+    return { editado: id };
+  },
+
+  password: async ({ request, locals }) => {
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+
+    const datos = await request.formData();
+    const id = idPositivo(datos.get('id'));
+    if (id === null) return fail(400, { error: 'Usuario inválido.' });
+
+    try {
+      await restablecerPassword(id, String(datos.get('password') ?? ''));
+    } catch (e) {
+      if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message });
+      throw e;
+    }
+    // No se devuelve la contraseña: se la acaba de escribir quien la puso, y
+    // repetirla en la respuesta la deja en el HTML y en el historial del
+    // navegador de un equipo que puede no ser el suyo.
+    return { passwordPuesta: id };
   }
 };

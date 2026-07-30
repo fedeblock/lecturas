@@ -231,16 +231,27 @@ test('un admin da de alta una cuenta y ve su actividad', async ({ page }) => {
   await entrar(page);
   await page.goto('/admin/usuarios');
 
-  await page.getByLabel('Nombre').fill('Ana');
-  await page.getByLabel('Email').fill('ana@ejemplo.com');
-  await page.getByLabel('Contraseña inicial').fill('secreto123');
+  // Acotado al formulario de alta: cada cuenta de la lista trae ahora su propio
+  // formulario de edición con un campo «Nombre», así que sin esto el localizador
+  // encuentra varios.
+  const alta = page.getByRole('form', { name: 'Dar de alta una cuenta' });
+  await alta.getByLabel('Nombre').fill('Ana');
+  await alta.getByLabel('Email').fill('ana@ejemplo.com');
+  await alta.getByLabel('Contraseña inicial').fill('secreto123');
   await page.getByRole('button', { name: 'Crear cuenta' }).click();
 
   await expect(page.getByText('Cuenta creada para Ana.')).toBeVisible();
   // Recién creada: toda la actividad en cero, y sin valoración media.
   const ficha = page.locator('li.tarjeta').filter({ hasText: 'ana@ejemplo.com' });
   await expect(ficha).toContainText('0 terminados');
-  await expect(ficha.getByRole('button', { name: 'Desactivar' })).toBeVisible();
+
+  // Todo lo que cambia una cuenta vive detrás de un <details>, igual que el
+  // borrado de una lista: con cinco cuentas y cinco controles cada una, la
+  // pantalla abierta serían veinticinco controles y ninguna forma de leer de un
+  // vistazo quién tiene cuenta.
+  await expect(ficha.getByRole('button', { name: 'Desactivar la cuenta' })).not.toBeVisible();
+  await ficha.locator('summary').click();
+  await expect(ficha.getByRole('button', { name: 'Desactivar la cuenta' })).toBeVisible();
 });
 
 test('la cuenta nueva entra pero no llega a la administración', async ({ page }) => {
@@ -308,9 +319,10 @@ test('desactivar una cuenta echa a quien ya tenía la sesión abierta', async ({
   const admin = await deAdmin.newPage();
   await entrar(admin);
   await admin.goto('/admin/usuarios');
-  await admin.locator('li.tarjeta').filter({ hasText: 'ana@ejemplo.com' })
-    .getByRole('button', { name: 'Desactivar' }).click();
-  await expect(admin.getByRole('button', { name: 'Reactivar' })).toBeVisible();
+  const deAnaFicha = admin.locator('li.tarjeta').filter({ hasText: 'ana@ejemplo.com' });
+  await deAnaFicha.locator('summary').click();
+  await deAnaFicha.getByRole('button', { name: 'Desactivar la cuenta' }).click();
+  await expect(admin.getByRole('button', { name: 'Reactivar la cuenta' })).toBeVisible();
 
   // Sin volver a entrar: la sesión que Ana ya tenía deja de validar.
   await ana.goto('/buscar');
@@ -746,9 +758,10 @@ test('quien no es dueño no ve editar ni borrar', async ({ browser }) => {
   // Cuenta propia para esta prueba: la de Ana la desactiva el test de
   // administración de más arriba, y estos corren en serie sobre la misma base.
   await fede.goto('/admin/usuarios');
-  await fede.getByLabel('Nombre').fill('Bruno');
-  await fede.getByLabel('Email').fill('bruno@ejemplo.com');
-  await fede.getByLabel('Contraseña inicial').fill('secreto123');
+  const altaBruno = fede.getByRole('form', { name: 'Dar de alta una cuenta' });
+  await altaBruno.getByLabel('Nombre').fill('Bruno');
+  await altaBruno.getByLabel('Email').fill('bruno@ejemplo.com');
+  await altaBruno.getByLabel('Contraseña inicial').fill('secreto123');
   await fede.getByRole('button', { name: 'Crear cuenta' }).click();
   await expect(fede.getByText('Cuenta creada para Bruno.')).toBeVisible();
 

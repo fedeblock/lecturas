@@ -83,6 +83,55 @@ export async function crearUsuario(datos: NuevoUsuario) {
 }
 
 /**
+ * LA INVARIANTE: siempre tiene que quedar al menos un admin activo.
+ *
+ * Se comprueba acá y no en las acciones de la ruta porque **tres operaciones
+ * distintas llegan al mismo estado roto**, y puestas en la ruta se implementa
+ * una, se copia la segunda y se olvida la tercera:
+ *
+ *   1. Bajarse uno mismo a `miembro`.
+ *   2. Desactivarse uno mismo.
+ *   3. Bajar o desactivar al OTRO admin cuando quedan dos —que no se siente
+ *      peligroso, y deja la casa con un solo admin que puede ser el que se
+ *      desactive después.
+ *
+ * Sin esto, la única salida de un hogar sin admins es el CLI del servidor por
+ * ssh, o un UPDATE a mano en Postgres. En una app familiar eso es un
+ * ladrillo.
+ *
+ * `activo` entra en la cuenta a propósito: un admin desactivado no puede
+ * entrar, así que para esta invariante no existe.
+ */
+async function adminsActivosSin(usuarioId: number): Promise<number> {
+  const filas = await db.execute(sql`
+    select count(*) as n from usuario
+    where rol = 'admin' and activo = true and id <> ${usuarioId}
+  `);
+  return Number(filas[0]?.n ?? 0);
+}
+
+/**
+ * Se lanza si la operación QUITARÍA el último admin activo.
+ *
+ * Hacen falta los dos estados, antes y después, y no solo el de después: si la
+ * cuenta no era un admin activo, el cambio no puede reducir la cuenta de admins
+ * y la invariante no tiene nada que decir.
+ *
+ * Mirar solo el después estaba mal y lo atraparon dos pruebas que ya existían:
+ * desactivar a un MIEMBRO en una instalación sin ningún admin —el caso de una
+ * base recién sembrada— daba «es la única cuenta de administración», que además
+ * de bloquear algo legítimo era falso.
+ */
+async function exigirUnAdmin(usuarioId: number, era: boolean, sera: boolean) {
+  if (!era || sera) return;
+  if (await adminsActivosSin(usuarioId)) return;
+  throw new ErrorAltaUsuario(
+    'Esa es la única cuenta de administración activa. Nombrá otro administrador antes de tocarla, ' +
+    'o te quedás sin forma de entrar a Administración.'
+  );
+}
+
+/**
  * Activa o desactiva una cuenta.
  *
  * No hay borrado: un usuario borrado se llevaría por delante sus lecturas y
@@ -92,7 +141,136 @@ export async function crearUsuario(datos: NuevoUsuario) {
  * siguiente— y no destruye nada.
  */
 export async function cambiarActivo(usuarioId: number, activo: boolean) {
+  const [u] = await db.select({ rol: usuario.rol, activo: usuario.activo })
+    .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
+  if (!u) throw new ErrorAltaUsuario('Esa cuenta no existe.');
+
+  // Desactivar a un admin lo saca de la cuenta de admins activos. Desactivar a
+  // un miembro no toca esa cuenta, así que la invariante no se mete.
+  const esAdmin = u.rol === 'admin';
+  await exigirUnAdmin(usuarioId, esAdmin && u.activo, esAdmin && activo);
+
   await db.update(usuario).set({ activo }).where(eq(usuario.id, usuarioId));
+}
+
+/** Cambia el rol, sin dejar el hogar sin administración. */
+export async function cambiarRol(usuarioId: number, rol: 'admin' | 'miembro') {
+  const [u] = await db.select({ rol: usuario.rol, activo: usuario.activo })
+    .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
+  if (!u) throw new ErrorAltaUsuario('Esa cuenta no existe.');
+
+  await exigirUnAdmin(
+    usuarioId,
+    u.rol === 'admin' && u.activo,
+    rol === 'admin' && u.activo
+  );
+
+  await db.update(usuario).set({ rol }).where(eq(usuario.id, usuarioId));
+}
+
+/**
+ * Muda una cuenta a otro hogar.
+ *
+ * No es un cambio cosmético: el hogar decide qué ejemplares se ven y en qué
+ * ubicaciones se pueden guardar, así que mudar a alguien le cambia el catálogo
+ * bajo los pies. Por eso no está en el perfil propio.
+ */
+export async function cambiarHogar(usuarioId: number, hogarId: number) {
+  const [casa] = await db.select({ id: hogar.id }).from(hogar)
+    .where(eq(hogar.id, hogarId)).limit(1);
+  if (!casa) throw new ErrorAltaUsuario('Ese hogar no existe.');
+  await db.update(usuario).set({ hogarId }).where(eq(usuario.id, usuarioId));
+}
+
+/**
+ * Le pone una contraseña nueva a una cuenta, sin pedir la anterior.
+ *
+ * Es la salida para «me olvidé la contraseña» en una casa sin servidor de
+ * correo: no hay email de recuperación que mandar, así que la recuperación es
+ * que un admin ponga una y la diga en voz alta. No invalida las sesiones
+ * abiertas de esa cuenta a propósito — quien está usando la app en el sillón no
+ * tiene por qué quedar afuera porque otro le restableció la clave.
+ */
+export async function restablecerPassword(usuarioId: number, password: string) {
+  if (password.length < MINIMO_PASSWORD) {
+    throw new ErrorAltaUsuario(`La contraseña necesita al menos ${MINIMO_PASSWORD} caracteres.`);
+  }
+  const [u] = await db.select({ id: usuario.id })
+    .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
+  if (!u) throw new ErrorAltaUsuario('Esa cuenta no existe.');
+
+  await db.update(usuario)
+    .set({ hashPassword: await hashearPassword(password) })
+    .where(eq(usuario.id, usuarioId));
+}
+
+/**
+ * Cambia el nombre y el email de una cuenta.
+ *
+ * El email es la identidad con la que se entra, así que se normaliza igual que
+ * en el alta —minúsculas y sin espacios, porque `/entrar` busca así— y se
+ * comprueba que no lo tenga otro. Sin esa comprobación el índice único aborta la
+ * petición con un 500 en vez de decir qué pasó.
+ */
+export async function editarCuenta(
+  usuarioId: number, datos: { nombre: string; email: string }
+) {
+  const nombre = datos.nombre.trim();
+  const email = datos.email.trim().toLowerCase();
+
+  if (!nombre) throw new ErrorAltaUsuario('Poné un nombre.');
+  if (!email.includes('@')) throw new ErrorAltaUsuario('Ese email no parece válido.');
+
+  const [otro] = await db.select({ id: usuario.id }).from(usuario)
+    .where(eq(usuario.email, email)).limit(1);
+  if (otro && otro.id !== usuarioId) {
+    throw new ErrorAltaUsuario('Ya hay una cuenta con ese email.');
+  }
+
+  await db.update(usuario).set({ nombre, email }).where(eq(usuario.id, usuarioId));
+}
+
+/** Crea un hogar. Es lo que necesita el alta de la primera cuenta de una casa. */
+export async function crearHogar(nombre: string) {
+  const limpio = nombre.trim();
+  if (!limpio) throw new ErrorAltaUsuario('Poné un nombre para el hogar.');
+
+  const [ya] = await db.select({ id: hogar.id }).from(hogar)
+    .where(eq(hogar.nombre, limpio)).limit(1);
+  if (ya) throw new ErrorAltaUsuario('Ya hay un hogar con ese nombre.');
+
+  const [nuevo] = await db.insert(hogar).values({ nombre: limpio })
+    .returning({ id: hogar.id, nombre: hogar.nombre });
+  return nuevo;
+}
+
+export async function renombrarHogar(hogarId: number, nombre: string) {
+  const limpio = nombre.trim();
+  if (!limpio) throw new ErrorAltaUsuario('Poné un nombre para el hogar.');
+
+  const [otro] = await db.select({ id: hogar.id }).from(hogar)
+    .where(eq(hogar.nombre, limpio)).limit(1);
+  if (otro && otro.id !== hogarId) {
+    throw new ErrorAltaUsuario('Ya hay un hogar con ese nombre.');
+  }
+
+  await db.update(hogar).set({ nombre: limpio }).where(eq(hogar.id, hogarId));
+}
+
+/** Los hogares con cuántas cuentas y cuántas ubicaciones tiene cada uno. */
+export async function hogaresConUso() {
+  const filas = await db.execute(sql`
+    select h.id, h.nombre,
+      (select count(*) from usuario u where u.hogar_id = h.id)   as cuentas,
+      (select count(*) from ubicacion b where b.hogar_id = h.id) as ubicaciones
+    from hogar h order by h.nombre
+  `);
+  return filas.map((f) => ({
+    id: Number(f.id),
+    nombre: String(f.nombre),
+    cuentas: Number(f.cuentas),
+    ubicaciones: Number(f.ubicaciones)
+  }));
 }
 
 export type EstadisticasUsuario = {
@@ -101,7 +279,10 @@ export type EstadisticasUsuario = {
   email: string;
   rol: 'admin' | 'miembro';
   activo: boolean;
+  hogarId: number;
   hogarNombre: string;
+  avatar: string | null;
+  bio: string | null;
   creado: Date;
   terminados: number;
   leyendo: number;
@@ -134,7 +315,8 @@ export type EstadisticasUsuario = {
 export async function estadisticasUsuarios(): Promise<EstadisticasUsuario[]> {
   const filas = await db.execute(sql`
     select
-      u.id, u.nombre, u.email, u.rol, u.activo, u.creado,
+      u.id, u.nombre, u.email, u.rol, u.activo, u.creado, u.avatar, u.bio,
+      u.hogar_id as "hogarId",
       h.nombre as "hogarNombre",
       (select count(*) from lectura l
         where l.usuario_id = u.id and l.estado = 'terminado')   as terminados,
@@ -169,7 +351,10 @@ export async function estadisticasUsuarios(): Promise<EstadisticasUsuario[]> {
     email: String(f.email),
     rol: f.rol as 'admin' | 'miembro',
     activo: f.activo === true,
+    hogarId: Number(f.hogarId),
     hogarNombre: String(f.hogarNombre),
+    avatar: f.avatar === null ? null : String(f.avatar),
+    bio: f.bio === null ? null : String(f.bio),
     creado: new Date(f.creado as string),
     terminados: Number(f.terminados),
     leyendo: Number(f.leyendo),

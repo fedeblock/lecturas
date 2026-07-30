@@ -51,6 +51,10 @@ services:
       # agregaron las imágenes de lista; lo destapó la comparación entre las
       # variables que lee el código y las que define este archivo.
       LISTAS_IMAGENES_PATH: /datos/listas
+      # Los avatares de perfil. Como el de arriba: sin esta variable
+      # `directorioAvatares()` lanza, y la ruta que sirve el fichero devolvería
+      # un 500 en cada avatar. Va con su volumen propio, abajo.
+      AVATARES_PATH: /datos/avatares
       # Recepción de Goodreads. Sin la clave la aplicación funciona igual, pero
       # cae siempre al respaldo sin clave, que Cloudflare corta a las pocas
       # peticiones: en la práctica el bloque no aparecería casi nunca.
@@ -73,6 +77,8 @@ services:
       # A diferencia del anterior, este NO es un caché: guarda las imágenes
       # que sube la gente a sus listas y no se puede regenerar. Respaldalo.
       - lecturas-listas:/datos/listas
+      # Tampoco es caché: los avatares no se regeneran. Respaldalo.
+      - lecturas-avatares:/datos/avatares
       - lecturas-portadas-externas:/cache/portadas-externas
 
 volumes:
@@ -84,6 +90,9 @@ volumes:
   # no vive ni en Postgres ni en Calibre, así que borrarlo pierde algo que no
   # se puede recuperar de ningún lado. Entra en la política de respaldo.
   lecturas-listas:
+  # Los avatares de perfil. Mismo caso que el anterior: no vive ni en Postgres
+  # ni en Calibre, así que borrarlo pierde algo que no se puede recuperar.
+  lecturas-avatares:
   # Portadas normalizadas descargadas al escanear libros físicos. No modifica
   # la biblioteca de Calibre ni sus archivos.
   lecturas-portadas-externas:

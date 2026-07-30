@@ -92,6 +92,7 @@
         </svg>
       </a>
       <span class="secundarios">
+        <a href="/perfil" class:activo={page.url.pathname.startsWith('/perfil')}>Tu cuenta</a>
         <a href="/ubicaciones" class:activo={page.url.pathname.startsWith('/ubicaciones')}>Ubicaciones</a>
         {#if data.usuario.rol === 'admin'}
           <a href="/admin" class:activo={page.url.pathname.startsWith('/admin')}>Admin</a>

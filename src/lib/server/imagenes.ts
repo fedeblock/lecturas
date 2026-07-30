@@ -15,6 +15,14 @@ export const BYTES_MAXIMOS = 5 * 1024 * 1024;
 export const ANCHO_MAXIMO = 1200;
 
 /**
+ * Tope de ancho de un avatar. Se dibuja a 120px como máximo —la cabecera del
+ * perfil— así que 256 cubre las pantallas de densidad doble y nada más. Guardar
+ * un avatar de 1200px sería multiplicar por veinte el peso de un volumen que
+ * entra en la política de respaldo, para píxeles que nadie ve.
+ */
+export const ANCHO_AVATAR = 256;
+
+/**
  * Guarda una imagen subida por alguien y devuelve el NOMBRE del fichero.
  *
  * Es la primera superficie del producto que acepta un fichero del usuario, así
@@ -32,7 +40,7 @@ export const ANCHO_MAXIMO = 1200;
 export async function guardarImagenSubida(
   fichero: File,
   dir: string,
-  opciones: { bytesNombre?: number } = {}
+  opciones: { bytesNombre?: number; ancho?: number; cuadrada?: boolean } = {}
 ): Promise<string> {
   if (fichero.size > BYTES_MAXIMOS) {
     throw new Error(`La imagen pesa más de ${Math.round(BYTES_MAXIMOS / 1024 / 1024)} MB.`);
@@ -54,8 +62,18 @@ export async function guardarImagenSubida(
   // medio escribir servido como bueno.
   const temporal = `${destino}.${process.pid}.tmp`;
   try {
+    // `cuadrada` recorta al centro en vez de encajar dentro: un avatar se
+    // dibuja en una caja fija, y una foto vertical metida ahí con barras a los
+    // costados se ve peor que la misma foto recortada. Es la misma decisión que
+    // `object-fit: cover` toma para las portadas, solo que acá se hace al
+    // guardar, porque el recorte de un avatar no cambia nunca.
+    const ancho = opciones.ancho ?? ANCHO_MAXIMO;
     await sharp(bytes)
-      .resize({ width: ANCHO_MAXIMO, withoutEnlargement: true })
+      .resize(
+        opciones.cuadrada
+          ? { width: ancho, height: ancho, fit: 'cover', position: 'centre', withoutEnlargement: true }
+          : { width: ancho, withoutEnlargement: true }
+      )
       .webp({ quality: 82 })
       .toFile(temporal);
   } catch {

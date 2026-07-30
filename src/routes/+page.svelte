@@ -3,6 +3,7 @@
   import Progreso from '$lib/componentes/Progreso.svelte';
   import Estante from '$lib/componentes/Estante.svelte';
   import Lomo from '$lib/componentes/Lomo.svelte';
+  import Avatar from '$lib/componentes/Avatar.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -19,10 +20,25 @@
 
 <div class="fila">
   <h1>Buenas, {data.usuario?.nombre}</h1>
-  {#if data.usuario?.rol === 'admin'}
-    <!-- Admin sale de la barra: es para una persona y de vez en cuando. §6. -->
-    <a class="conteo" href="/admin">Admin</a>
-  {/if}
+  <span class="enlaces-cabecera">
+    <!-- Tu cuenta va acá y no en la barra por el mismo criterio que Admin: se
+         entra de vez en cuando, y la barra son los cinco sitios donde se está.
+         El avatar hace de enlace porque es lo que ya identifica a cada uno en
+         préstamos y listas: si dice «vos», es acá. -->
+    <a class="mi-cuenta" href="/perfil" aria-label="Tu cuenta">
+      <Avatar
+        nombre={data.usuario?.nombre ?? ''}
+        usuarioId={data.usuario?.id}
+        avatar={data.usuario?.avatar ?? null}
+        tamano="fila"
+      />
+      <span class="conteo">Tu cuenta</span>
+    </a>
+    {#if data.usuario?.rol === 'admin'}
+      <!-- Admin sale de la barra: es para una persona y de vez en cuando. §6. -->
+      <a class="conteo" href="/admin">Admin</a>
+    {/if}
+  </span>
 </div>
 
 <!-- El buscador vive acá y no en una pestaña: es lo primero que se necesita
@@ -207,5 +223,29 @@
   .tema .n {
     color: var(--texto-apagado);
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Los enlaces de la cabecera en una línea, sin que el avatar se despegue de
+     su palabra. `flex-wrap` para que en un teléfono angosto caigan debajo del
+     saludo en vez de apretarlo. */
+  .enlaces-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--espacio-6);
+  }
+
+  .mi-cuenta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espacio-3);
+    text-decoration: none;
+  }
+
+  /* El subrayado va en la palabra, no en el avatar: una raya debajo de una foto
+     de 24px se lee como un borde torcido. */
+  .mi-cuenta:hover .conteo {
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
   }
 </style>

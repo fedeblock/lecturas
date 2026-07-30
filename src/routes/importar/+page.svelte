@@ -62,7 +62,7 @@
     <input type="hidden" name="filas" value={JSON.stringify(form.filas)} />
     <input type="hidden" name="mapeo" value={JSON.stringify({ ...form.mapeo, ...mapeoEditable })} />
 
-    <div style="overflow-x:auto">
+    <div class="tabla-scroll">
       <table>
         <thead>
           <tr><th>Columna del CSV</th><th>Campo</th></tr>
@@ -102,7 +102,7 @@
   </ul>
 
   <h3>Muestra</h3>
-  <div style="overflow-x:auto">
+  <div class="tabla-scroll">
     <table>
       <thead>
         <tr><th>Fila</th><th>Título</th><th>Destino</th></tr>

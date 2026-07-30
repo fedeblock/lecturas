@@ -1019,6 +1019,68 @@ a.sello:hover {
   border-bottom: none;
 }
 
+/* Las tablas solo aparecen en administración, y SIEMPRE dentro de un contenedor
+   con scroll horizontal: es una regla del sistema, no una precaución. Una tabla
+   de cinco columnas en un teléfono desborda la página entera, y el `overflow-x`
+   lo confina a la tabla.
+
+   Existe como clase y no como `style="overflow-x:auto"` en cada plantilla porque
+   estaba repetido en las tres tablas de administración y la cuarta se iba a
+   olvidar. */
+.tabla-scroll {
+  overflow-x: auto;
+}
+
+/* Avatar
+   -------------------------------------------------------------------------
+   La segunda imagen que admite el sistema, después de la portada. Se declara
+   acá y no en el componente porque las dos formas —la foto y las iniciales—
+   tienen que medir EXACTAMENTE lo mismo: si no, una fila de personas donde una
+   subió foto y otra no queda desalineada.
+
+   Cuadrado con el radio de 3px del sistema, no un círculo: acá todo es papel
+   apoyado con un filete de 1px, y una foto redonda sería el único elemento del
+   producto con forma propia. Tres tamaños y ninguno más, como las portadas. */
+.avatar {
+  flex: none;
+  border: var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie-hundida);
+  object-fit: cover;
+}
+
+.avatar.fila { width: 1.5rem; height: 1.5rem; }
+.avatar.ficha { width: 2.75rem; height: 2.75rem; }
+.avatar.cabecera { width: 6rem; height: 6rem; }
+
+/* Las iniciales van en mono: son un dato de catálogo, como un sello. Centradas
+   con `inline-flex` para que el mismo elemento sirva dentro de una fila. */
+.avatar.iniciales {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--texto-apagado);
+  font-family: var(--fuente-catalogo);
+  font-weight: var(--peso-medio);
+  letter-spacing: 0.04em;
+  /* Sin esto, dos letras dentro de 1.5rem desbordan la caja. */
+  line-height: 1;
+}
+
+.avatar.iniciales.fila { font-size: 0.625rem; }
+.avatar.iniciales.ficha { font-size: var(--texto-menor); }
+.avatar.iniciales.cabecera { font-size: 1.75rem; }
+
+/* La cabecera del perfil: el avatar al lado del nombre y las cifras. Envuelve
+   en un teléfono en vez de apretar el nombre contra la foto. */
+.cabecera-perfil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio);
+  margin-bottom: var(--espacio-9);
+}
+
 /* Filtro activo: un sello que se puede sacar. Es UN control, no un sello con
    una cruz adentro — meter un objetivo de 20px dentro de otro de 44 es la forma
    más barata de que alguien pierda el filtro que quería conservar. Se toca en
