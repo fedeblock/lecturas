@@ -105,7 +105,8 @@
 
 <!-- 4. No sé qué leer. Los temas son, según §6, el activo más desaprovechado
      del catálogo: van crudos de Calibre, con el ruido que eso trae. -->
-<Rotulo accionHref="/explorar" accionTexto="Explorar →">Temas</Rotulo>
+<!-- Directo a la faceta, no a /explorar, que ya solo redirige. -->
+<Rotulo accionHref="/explorar/etiqueta" accionTexto="Explorar →">Temas</Rotulo>
 <div class="temas">
   {#each data.temas as t (t.id)}
     <a class="tema" href="/explorar/etiqueta/{t.id}">
