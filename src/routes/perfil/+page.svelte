@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms';
   import Avatar from '$lib/componentes/Avatar.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
+  import { untrack } from 'svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -14,8 +15,15 @@
 
   // El contador de la bio se actualiza al escribir: el tope es del servidor y sin
   // esto solo se descubre al guardar.
-  let bio = $state('');
-  $effect(() => { bio = perfil.bio ?? ''; });
+  //
+  // Se inicializa UNA vez y no con un `$effect` que copie `perfil.bio`: ese
+  // efecto se vuelve a ejecutar cada vez que cambian los datos de la página, y
+  // `use:enhance` los recarga tras CUALQUIER acción — así que subir un avatar
+  // pisaba la bio a medio escribir con la que estaba guardada.
+  // `untrack` no es adorno: dice explícitamente «leer una vez y no suscribirse»,
+  // que es justo lo que hace falta, y evita el aviso de svelte-check sobre
+  // capturar solo el valor inicial de `data`.
+  let bio = $state(untrack(() => data.perfil.bio ?? ''));
 </script>
 
 <svelte:head><title>Tu cuenta · BlockReads</title></svelte:head>

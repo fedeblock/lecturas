@@ -41,6 +41,10 @@
     no se la puede bajar de rol ni desactivar. Nombrá a otra persona administradora primero.
   </p>
 {/if}
+<p class="subtitulo">
+  Y en ningún caso podés desactivar tu propia cuenta, ni habiendo otros administradores:
+  perderías el acceso en la petición siguiente. Que lo haga otro.
+</p>
 
 <Rotulo contador={data.usuarios.length}>Quién tiene cuenta</Rotulo>
 <ul class="lista-simple">

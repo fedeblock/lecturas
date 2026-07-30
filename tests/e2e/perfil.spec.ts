@@ -86,6 +86,49 @@ test('el avatar no se sirve sin sesión', async ({ page, browser }) => {
   await anonimo.close();
 });
 
+test('un miembro ve el avatar de otra persona', async ({ page, browser }) => {
+  // Es la decisión que el docblock de `avatarDe` declara y que ninguna prueba
+  // tocaba: solo se había probado pedir el propio y pedirlo sin sesión. Un
+  // avatar es cómo se reconoce a alguien en un préstamo o al pie de una lista
+  // compartida, así que cualquiera con sesión ve el de cualquiera.
+  await entrar(page);
+  await page.goto('/perfil');
+  await page.getByLabel('Imagen').setInputFiles({
+    name: 'yo.png', mimeType: 'image/png', buffer: PNG
+  });
+  await page.getByRole('button', { name: 'Subir avatar' }).click();
+  await expect(page.getByText('Avatar actualizado.')).toBeVisible();
+
+  const mio = (await page.locator('img.avatar.cabecera').getAttribute('src'))!;
+
+  // Una cuenta que NO es admin, creada para esto.
+  await page.goto('/admin/usuarios');
+  const alta = page.getByRole('form', { name: 'Dar de alta una cuenta' });
+  await alta.getByLabel('Nombre').fill('Vecina');
+  await alta.getByLabel('Email').fill('vecina@ejemplo.com');
+  await alta.getByLabel('Contraseña inicial').fill('secreto123');
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await expect(page.getByText('Cuenta creada para Vecina.')).toBeVisible();
+
+  const deVecina = await browser.newContext();
+  const vecina = await deVecina.newPage();
+  await vecina.goto('/entrar');
+  await vecina.getByLabel('Email').fill('vecina@ejemplo.com');
+  await vecina.getByLabel('Contraseña').fill('secreto123');
+  await vecina.getByRole('button', { name: 'Entrar' }).click();
+  await expect(vecina).toHaveURL('/');
+
+  const r = await vecina.request.get(mio);
+  expect(r.status()).toBe(200);
+  expect(r.headers()['content-type']).toBe('image/webp');
+
+  // Y no por ser admin: Vecina es miembro y no llega a la administración.
+  const adm = await vecina.request.get('/admin', { maxRedirects: 0 });
+  expect(adm.status()).toBe(403);
+
+  await deVecina.close();
+});
+
 test('el nombre y la bio se guardan y se ven donde importa', async ({ page }) => {
   await entrar(page);
   await page.goto('/perfil');
@@ -97,6 +140,29 @@ test('el nombre y la bio se guardan y se ven donde importa', async ({ page }) =>
   // La bio aparece en la lista de cuentas de administración.
   await page.goto('/admin/usuarios');
   await expect(page.getByText('«Leo de noche, con la persiana baja.»')).toBeVisible();
+});
+
+test('subir un avatar no pisa la bio a medio escribir', async ({ page }) => {
+  // `use:enhance` recarga los datos de la página tras CUALQUIER acción. Con la
+  // bio copiada desde `perfil.bio` en un `$effect`, ese efecto se volvía a
+  // ejecutar y pisaba lo que la persona estaba escribiendo.
+  await entrar(page);
+  await page.goto('/perfil');
+
+  await page.getByLabel('Sobre vos').fill('Primera versión.');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Datos guardados.')).toBeVisible();
+
+  // Se escribe algo nuevo SIN guardar, y se sube un avatar.
+  await page.getByLabel('Sobre vos').fill('Segunda versión, sin guardar.');
+  await page.getByLabel('Imagen').setInputFiles({
+    name: 'yo.png', mimeType: 'image/png', buffer: PNG
+  });
+  await page.getByRole('button', { name: 'Subir avatar' }).click();
+  await expect(page.getByText('Avatar actualizado.')).toBeVisible();
+
+  // Lo escrito sigue ahí.
+  await expect(page.getByLabel('Sobre vos')).toHaveValue('Segunda versión, sin guardar.');
 });
 
 test('cambiar la contraseña exige la actual', async ({ page }) => {
