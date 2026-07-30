@@ -216,10 +216,12 @@
       <div class="bloque-lectura">
         {#if varias}<p class="subtitulo dato">{rotuloEdicion(e.idioma)}</p>{/if}
 
-        <!-- Un control segmentado que POR DENTRO sigue siendo cuatro botones de
-             envío en un mismo form: eso es lo que lo hace funcionar sin
-             JavaScript. No convertirlo en otra cosa. -->
-        <form method="POST" action="?/marcarLectura" class="segmentado" use:enhance>
+        <!-- POR DENTRO siguen siendo cuatro botones de envío en un mismo form:
+             eso es lo que lo hace funcionar sin JavaScript. No convertirlo en
+             otra cosa; lo que cambió es solo cómo se reparten en el espacio.
+             `.estado-lectura` es una rejilla de 2×2 y no el segmentado que se
+             desliza: en esta columna, deslizarse dejaba «Abandonado» fuera. -->
+        <form method="POST" action="?/marcarLectura" class="estado-lectura" use:enhance>
           <input type="hidden" name="edicionId" value={e.id} />
           {#each ESTADOS as opcion (opcion.valor)}
             <button

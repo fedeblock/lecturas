@@ -496,11 +496,16 @@ button:disabled {
 
    El CSS solo los junta; ninguno de los dos lleva JavaScript.
 
-   NO envuelve: se desliza. Plegarlo a 2×2 dejaba la última opción sola en su
-   renglón, estirada, con un hueco blanco al lado — se veía como una caja rota.
-   El deslizamiento es lo que hace el kit, y además mantiene el control legible
-   dentro de una columna lateral angosta, no solo en un teléfono. Es el segundo
-   sitio del sistema con scroll horizontal, junto con el estante. */
+   NO envuelve: se desliza, que es lo que hace el kit. Es el segundo sitio del
+   sistema con scroll horizontal, junto con el estante.
+
+   OJO con el alcance: deslizarse sirve cuando el control ocupa el renglón entero,
+   que es el caso de /lecturas. Dentro de la columna de «Tu lectura» de la ficha de
+   obra NO servía —dejaba «Abandonado» fuera de la vista, y una opción que no se ve
+   es una opción que no existe—, así que ese control es otro: `.estado-lectura`,
+   una rejilla de 2×2. El comentario viejo decía que el deslizamiento «mantiene el
+   control legible dentro de una columna lateral angosta»; era falso y se comprobó
+   midiendo el desborde. */
 .segmentado {
   display: flex;
   flex-flow: row nowrap;
@@ -1031,6 +1036,61 @@ a.sello:hover {
   overflow-x: auto;
 }
 
+/* El estado de lectura: cuatro opciones en una rejilla de 2×2.
+   -------------------------------------------------------------------------
+   NO usa `.segmentado`, que se desliza. Deslizarse funcionaba cuando el control
+   era lo único de su renglón; dentro de la columna de «Tu lectura» —16rem con
+   riel— dejaba «Abandonado» fuera de la vista, y una opción que no se ve es una
+   opción que no existe.
+
+   2×2 y no `auto-fit`: con cuatro opciones, dos columnas llenan las dos filas
+   exactas y nunca queda una sola estirada en el último renglón con un hueco al
+   lado, que es lo que se veía como una caja rota la primera vez que se intentó
+   plegar. Si algún día hay cinco estados, esto hay que repensarlo — los filetes
+   internos dan por sentado que son cuatro.
+
+   `minmax(0, 1fr)` y `min-width: 0` son lo que impide el desborde: sin ellos el
+   ancho del texto fija el de la celda y la rejilla crece más que su caja. */
+.estado-lectura {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  border: var(--borde-marcado);
+  border-radius: var(--radio);
+  /* Recorta las esquinas de los botones, que no tienen radio propio. */
+  overflow: hidden;
+}
+
+.estado-lectura button {
+  min-width: 0;
+  min-height: var(--toque-min);
+  margin: 0;
+  padding: 0.4rem 0.5rem;
+  border: none;
+  border-radius: 0;
+  background: var(--superficie-ficha);
+  color: var(--texto-cuerpo);
+  font-size: var(--texto-menor);
+  font-weight: var(--peso-normal);
+  white-space: nowrap;
+  transition: var(--transicion-props);
+}
+
+/* Los filetes internos de la rejilla. `nth-of-type` y no `nth-child` porque el
+   primer hijo del formulario es el input oculto del id de edición. */
+.estado-lectura button:nth-of-type(odd) { border-right: 1px solid var(--linea-fuerte); }
+.estado-lectura button:nth-of-type(-n + 2) { border-bottom: 1px solid var(--linea-fuerte); }
+
+.estado-lectura button:hover { background: var(--superficie-hundida); }
+
+/* El elegido, con el material del sistema: tinta plena de día, papel levantado de
+   noche. Nunca solo color. */
+.estado-lectura button.activo {
+  background: var(--accion-elegida-fondo);
+  color: var(--accion-elegida-texto);
+  font-weight: var(--peso-semi);
+}
+
 /* Avatar
    -------------------------------------------------------------------------
    La segunda imagen que admite el sistema, después de la portada. Se declara
@@ -1302,11 +1362,21 @@ a.filtro { text-decoration: none; }
   margin-top: var(--espacio-9);
 }
 
-/* La sinopsis se sigue topando en 38rem, que es la medida de lectura: eso no se
-   toca. Lo que cambió es que el resto de la columna —etiquetas, valoración de
-   Goodreads— usa el ancho, y que al costado hay algo en vez de aire. */
-.obra-y-lectura > .sobre-la-obra { flex: 3 1 24rem; min-width: 0; }
-.obra-y-lectura > .tu-lectura { flex: 1 1 16rem; min-width: 0; }
+/* Apilado por defecto. Las dos columnas entran SOLO con riel —ver la consulta de
+   contenedor de más abajo— para que el costado baje en el mismo momento en que la
+   navegación lateral se convierte en menú inferior.
+
+   Antes el corte lo decidía el `flex-basis` (24rem + 16rem + hueco ≈ 42rem), así
+   que entre 60rem y 42rem la navegación ya era una barra abajo y la ficha seguía
+   en dos columnas: dos criterios distintos de «angosto» en la misma pantalla. Con
+   esto hay uno solo, y sigue siendo el único punto de quiebre del sistema. */
+.obra-y-lectura > .sobre-la-obra,
+.obra-y-lectura > .tu-lectura {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+
 
 /* Explorar: el índice de la faceta a la izquierda y los libros a la derecha, en
    la MISMA pantalla. Antes eran tres cargas de página —menú de facetas, índice,
@@ -1485,6 +1555,12 @@ nav[aria-label='Principal'] .lupa {
   nav[aria-label='Principal'] .secundarios a { font-size: var(--texto-menor); }
 
   nav[aria-label='Principal'] .solo-riel { display: flex; }
+
+  /* Con riel, la ficha de obra se abre en dos columnas: la sinopsis se topa en
+     38rem —eso no se toca, un párrafo más ancho es un defecto— y el espacio que
+     dejaba lo ocupa lo que se decide sobre el libro. */
+  .obra-y-lectura > .sobre-la-obra { flex: 3 1 24rem; }
+  .obra-y-lectura > .tu-lectura { flex: 1 1 16rem; }
 
   /* Y al revés: con riel, el inicio NO repite «Además» ni «Cómo se ve». Son el
      sustituto del riel para el teléfono, no un segundo menú — con los dos a la

@@ -833,16 +833,94 @@ test('la ficha pone tu lectura al costado de la sinopsis, y debajo al angostar',
   expect(d.y).toBeGreaterThan(c.y);
 });
 
-test('el segmentado del estado de lectura tiene su caja', async ({ page }) => {
-  // `--borde-marcado` ya es un shorthand completo, así que anteponerle
-  // «1px solid» producía una declaración inválida y el navegador la descartaba
-  // entera: el control estuvo sin caja desde que se escribió.
+test('el costado baja EN EL MISMO punto en que el riel se vuelve barra', async ({ page }) => {
+  // Antes eran dos criterios distintos de «angosto» en la misma pantalla: el riel
+  // pasaba a barra a 60rem y la ficha seguía en dos columnas hasta ~42rem, porque
+  // el corte lo decidía el `flex-basis`. Ahora el punto es uno solo.
   await entrar(page);
   await page.goto('/buscar?q=Macondo');
   await page.locator('.tarjeta').first().click();
-  const borde = await page.locator('.segmentado').first()
-    .evaluate((el) => getComputedStyle(el).borderTopWidth);
-  expect(borde).toBe('1px');
+  await page.waitForURL(/\/obra\/\d+/);
+
+  const enDosColumnas = async () => {
+    const a = (await page.locator('.sobre-la-obra').boundingBox())!;
+    const b = (await page.locator('.tu-lectura').boundingBox())!;
+    return b.x > a.x + 1;
+  };
+  const rielALaIzquierda = async () => {
+    const caja = (await page.getByRole('navigation', { name: 'Principal' }).boundingBox())!;
+    return caja.width < 300;   // riel de 13rem; la barra ocupa todo el ancho
+  };
+
+  // Justo por encima del quiebre: riel Y dos columnas.
+  await page.setViewportSize({ width: 1000, height: 900 });
+  expect(await rielALaIzquierda()).toBe(true);
+  expect(await enDosColumnas()).toBe(true);
+
+  // Justo por debajo: barra abajo Y apilado. En este ancho la versión vieja
+  // seguía en dos columnas, que era el defecto.
+  await page.setViewportSize({ width: 900, height: 900 });
+  expect(await rielALaIzquierda()).toBe(false);
+  expect(await enDosColumnas()).toBe(false);
+});
+
+test('el estado de lectura no desborda su columna en ningún ancho', async ({ page }) => {
+  // «Abandonado» quedaba fuera de la vista en la columna de 16rem: el control se
+  // deslizaba y una opción que no se ve es una opción que no existe.
+  await entrar(page);
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+  await page.waitForURL(/\/obra\/\d+/);
+
+  const control = page.locator('.estado-lectura');
+
+  for (const ancho of [1440, 1100, 1000, 900, 600, 390, 320]) {
+    await page.setViewportSize({ width: ancho, height: 950 });
+
+    // Nada de scroll interno: el contenido cabe en la caja.
+    const desborda = await control.evaluate(
+      (n) => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1
+    );
+    expect(desborda, `el control desborda a ${ancho}px`).toBe(false);
+
+    // Y las CUATRO opciones se ven de verdad, dentro de la caja del control.
+    const caja = (await control.boundingBox())!;
+    const botones = await control.getByRole('button').all();
+    expect(botones).toHaveLength(4);
+    for (const b of botones) {
+      const c = (await b.boundingBox())!;
+      expect(c.width, `una opción quedó sin ancho a ${ancho}px`).toBeGreaterThan(20);
+      expect(c.x + c.width, `una opción se sale del control a ${ancho}px`)
+        .toBeLessThanOrEqual(caja.x + caja.width + 1);
+    }
+
+    // Se reparte en dos filas: la tercera opción arranca más abajo que la primera.
+    const primera = (await botones[0].boundingBox())!;
+    const tercera = (await botones[2].boundingBox())!;
+    expect(tercera.y, `no se repartió en dos filas a ${ancho}px`)
+      .toBeGreaterThan(primera.y);
+  }
+});
+
+test('los dos controles de estado tienen su caja', async ({ page }) => {
+  // `--borde-marcado` ya es un shorthand completo, así que anteponerle
+  // «1px solid» producía una declaración inválida y el navegador la descartaba
+  // entera: el control estuvo sin caja desde que se escribió.
+  //
+  // Ahora hay DOS controles y los dos pueden caer en ese error: la rejilla de la
+  // ficha de obra (`.estado-lectura`) y el segmentado de /lecturas, que sí se
+  // desliza porque ahí ocupa el renglón entero.
+  await entrar(page);
+
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+  await page.waitForURL(/\/obra\/\d+/);
+  expect(await page.locator('.estado-lectura').first()
+    .evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px');
+
+  await page.goto('/lecturas');
+  expect(await page.locator('.segmentado').first()
+    .evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px');
 });
 
 test('la ficha de libro se arma en columna, con la raya de progreso en su renglón', async ({ page }) => {
