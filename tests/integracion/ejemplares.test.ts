@@ -4,7 +4,7 @@ import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, sitio, obra, edicion, ejemplar, prestamo } from '../../src/lib/server/db/schema';
 import {
   moverEjemplar, asignarSitioEnBloque, crearSitio, renombrarSitio, borrarSitio,
-  sitiosConConteo, sitiosDeLocalizacion
+  sitiosConConteo, sitiosDeLocalizacion, sitiosAgrupados
 } from '../../src/lib/server/ejemplares/sitios';
 import {
   prestar, devolver, traspasar, borrarPrestamo,
@@ -26,6 +26,10 @@ async function contexto() {
   }).returning();
   const [living] = await db.insert(sitio).values({ localizacionId: casaF.id, nombre: 'Living' }).returning();
   const [altillo] = await db.insert(sitio).values({ localizacionId: casaF.id, nombre: 'Altillo' }).returning();
+  // Un sitio en la OTRA localización: es lo que hace comprobable que un libro pueda
+  // mudarse de casa. Sin él, «mover a cualquier lugar» no se puede distinguir de
+  // «mover dentro de la tuya».
+  const [oficina] = await db.insert(sitio).values({ localizacionId: casaA.id, nombre: 'Oficina' }).returning();
   const [o] = await db.insert(obra).values({ tituloCanonico: 'Dune', tituloNorm: 'dune' }).returning();
   const [ed] = await db.insert(edicion).values({
     obraId: o.id, titulo: 'Dune', tituloNorm: 'dune', idioma: 'spa'
@@ -33,7 +37,7 @@ async function contexto() {
   const [ej] = await db.insert(ejemplar).values({
     edicionId: ed.id, propietarioId: fede.id, tipo: 'fisico', sitioId: living.id
   }).returning();
-  return { fede, ana, admin, living, altillo, ed, ej };
+  return { fede, ana, admin, casaF, casaA, living, altillo, oficina, ed, ej };
 }
 
 describe('sitios', () => {
@@ -78,6 +82,59 @@ describe('sitios', () => {
       edicionId: ed.id, propietarioId: fede.id, tipo: 'digital', calibreBookId: 1
     }).returning();
     await expect(moverEjemplar(fede, digital.id, altillo.id)).rejects.toThrow();
+  });
+});
+
+describe('un libro se mueve a cualquier lugar, no solo dentro de su localización', () => {
+  beforeEach(limpiarTablas);
+
+  // Alguien se lleva un libro a la oficina y ahí se queda. Antes no se podía decir:
+  // el desplegable de «Mover» solo ofrecía los sitios de la localización de la
+  // cuenta. El modelo nunca lo impidió —`moverEjemplar` jamás miró la localización—
+  // así que lo que se arregla es lo que se OFRECE, y esto lo fija.
+  it('el propietario lleva su libro a un sitio de otra localización', async () => {
+    const { fede, oficina, ej } = await contexto();
+    await moverEjemplar(fede, ej.id, oficina.id);
+
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.sitioId).toBe(oficina.id);
+  });
+
+  it('el desplegable ofrece los sitios de TODAS las localizaciones, agrupados', async () => {
+    const { casaF, casaA } = await contexto();
+    const todos = await sitiosAgrupados();
+
+    expect(todos.map((s) => s.nombre).sort()).toEqual(['Altillo', 'Living', 'Oficina']);
+    expect(new Set(todos.map((s) => s.localizacionId))).toEqual(new Set([casaF.id, casaA.id]));
+    // Cada uno trae el nombre de su localización: es el rótulo del `<optgroup>`.
+    expect(todos.find((s) => s.nombre === 'Oficina')!.localizacionNombre).toBe('Casa de Ana');
+  });
+
+  it('las filas vienen juntas por localización, para no abrir dos veces el mismo grupo', async () => {
+    await contexto();
+    const localizaciones = (await sitiosAgrupados()).map((s) => s.localizacionId);
+
+    // Ningún id reaparece después de haber cambiado a otro. Es la propiedad de la
+    // que depende el agrupado de la plantilla, que recorre la lista una sola vez.
+    const bloques: number[] = [];
+    for (const id of localizaciones) if (bloques.at(-1) !== id) bloques.push(id);
+    expect(bloques.length).toBe(new Set(bloques).size);
+  });
+
+  it('un sitio inventado no se acepta: el error lo da la aplicación, no la clave foránea', async () => {
+    const { fede, ej } = await contexto();
+    await expect(moverEjemplar(fede, ej.id, 999_999)).rejects.toThrow('No existe ese sitio');
+  });
+
+  it('vaciar un estante también puede mandar los libros a otra localización', async () => {
+    // Vaciar ES mover, así que vale lo mismo. Antes decía «Ese sitio no existe en
+    // esta localización» y obligaba a dejar los libros sin sitio.
+    const { fede, living, oficina, ej } = await contexto();
+    const resultado = await borrarSitio(fede, living.id, { moverA: oficina.id });
+
+    expect(resultado).toEqual({ movidos: 1, aSitio: oficina.id });
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.sitioId).toBe(oficina.id);
   });
 });
 
@@ -437,13 +494,24 @@ describe('borrar un sitio', () => {
     expect(tras.sitioId).toBeNull();
   });
 
-  it('no mueve a un sitio de OTRA localización', async () => {
-    // Un libro de esta casa no está en el estante de otra. Es correctitud, no
-    // seguridad: todas las cuentas ven todos los sitios.
-    const { fede, ana, living } = await contexto();
+  it('SÍ mueve a un sitio de otra localización', async () => {
+    // Esta prueba decía lo contrario —«no mueve a un sitio de OTRA localización»,
+    // con el argumento de que un libro de esta casa no está en el estante de otra— y
+    // se invirtió a pedido: un libro se lleva a la oficina y ahí se queda. Vaciar un
+    // estante es mover libros, así que sigue la misma regla que «Mover».
+    const { fede, ana, living, ej } = await contexto();
     const ajeno = await crearSitio(ana, 'Estante de Ana');
     await expect(borrarSitio(fede, living.id, { moverA: ajeno.id }))
-      .rejects.toThrow(/no existe en esta localización/);
+      .resolves.toEqual({ movidos: 1, aSitio: ajeno.id });
+
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.sitioId).toBe(ajeno.id);
+  });
+
+  it('un sitio inventado sigue sin valer como destino', async () => {
+    const { fede, living } = await contexto();
+    await expect(borrarSitio(fede, living.id, { moverA: 999_999 }))
+      .rejects.toThrow(/No existe ese sitio/);
   });
 
   it('no se mueve a sí mismo', async () => {

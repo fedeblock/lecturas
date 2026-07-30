@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { ejemplar, sitio, type Sitio } from '../db/schema';
+import { ejemplar, localizacion, sitio, type Sitio } from '../db/schema';
 import { exigirModificarEjemplar } from '../auth/permisos';
 import type { Usuario } from '../auth/session';
 
@@ -11,8 +11,16 @@ const NOMBRE_MAX = 120;
  *
  * El filtro por `localizacionId` NO es una guarda de seguridad — en esta aplicación
  * `localizacion` no es un límite de seguridad y todas las cuentas ven todos los
- * libros y todas los sitios. Es correctitud: el desplegable de "Mover"
- * tiene que ofrecer estantes de la casa donde está el libro, no de otra.
+ * libros y todos los sitios.
+ *
+ * Es para las pantallas que dan de alta un libro DONDE ESTÁ QUIEN LO CARGA: el
+ * alta manual, el escaneo con la cámara, el lote de un CSV. Ahí ofrecer los
+ * estantes de la oficina de otra persona es ruido.
+ *
+ * MOVER un libro es lo contrario y usa `sitiosAgrupados`: un libro sí pasa de la
+ * casa a la consulta. El comentario que estaba acá decía que el desplegable de
+ * «Mover» tenía que ofrecer solo los estantes de una localización; era una
+ * decisión, no un hecho, y se revirtió.
  */
 export function sitiosDeLocalizacion(localizacionId: number): Promise<Sitio[]> {
   return db.select().from(sitio)
@@ -40,16 +48,48 @@ export async function sitiosConConteo(localizacionId: number) {
 }
 
 /**
- * Si un sitio existe y es de la localización indicado. Lo usan las pantallas que
- * reciben un `sitioId` por formulario: un id de otra casa pasa cualquier
- * validación de "entero positivo" y dejaría libros apuntando a un estante
- * ajeno. Es correctitud, no seguridad: todas las cuentas ven todas las
- * sitios, pero un libro de esta casa no está en el estante de otra.
+ * Todos los sitios de la instalación, con el nombre de su localización.
+ *
+ * Es lo que ofrece «Mover»: un libro puede estar en cualquier lugar. Vivía en un
+ * solo sitio de una sola localización porque el desplegable solo mostraba esos, no
+ * porque el modelo lo impidiera — `moverEjemplar` nunca comprobó la localización.
+ *
+ * El orden es POR LOCALIZACIÓN primero y después por el de cada sitio, y no es
+ * cosmético: el desplegable los agrupa con `<optgroup>`, y si las filas vinieran
+ * intercaladas habría que abrir dos veces el mismo grupo.
+ */
+export function sitiosAgrupados() {
+  return db.select({
+    id: sitio.id,
+    nombre: sitio.nombre,
+    localizacionId: sitio.localizacionId,
+    localizacionNombre: localizacion.nombre
+  })
+    .from(sitio)
+    .innerJoin(localizacion, eq(localizacion.id, sitio.localizacionId))
+    .orderBy(asc(localizacion.nombre), asc(sitio.orden), asc(sitio.nombre));
+}
+
+/**
+ * Si un sitio existe y es de la localización indicada. Lo usan las pantallas que
+ * dan de alta un libro donde está quien lo carga —alta manual, escaneo, lote de un
+ * CSV—: ahí el desplegable ofrece una sola localización, así que un id de otra
+ * significa un formulario manipulado o un error de programación, y las dos cosas
+ * merecen un no.
+ *
+ * No la usa «Mover», que acepta cualquier sitio: ver `esSitio`.
  */
 export async function esSitioDeLocalizacion(localizacionId: number, sitioId: number): Promise<boolean> {
   const [fila] = await db.select({ id: sitio.id }).from(sitio)
     .where(and(eq(sitio.id, sitioId), eq(sitio.localizacionId, localizacionId)))
     .limit(1);
+  return Boolean(fila);
+}
+
+/** Si un sitio existe, sin más. Lo que necesita mover un libro a cualquier lugar. */
+export async function esSitio(sitioId: number): Promise<boolean> {
+  const [fila] = await db.select({ id: sitio.id }).from(sitio)
+    .where(eq(sitio.id, sitioId)).limit(1);
   return Boolean(fila);
 }
 
@@ -150,12 +190,24 @@ export async function renombrarSitio(
   return renombrada;
 }
 
+/**
+ * Mueve un ejemplar a CUALQUIER sitio, de cualquier localización.
+ *
+ * Que un libro pueda cruzar de la casa a la consulta es el caso real: alguien se
+ * lleva un libro a la oficina y ahí se queda. La localización no interviene, y
+ * nunca intervino acá — la restricción vivía en el desplegable, que solo ofrecía
+ * una localización, y era eso lo que había que arreglar.
+ *
+ * Sí se comprueba que el sitio EXISTA: sin eso, un id inventado llegaba a la clave
+ * foránea y el error del motor salía a la pantalla como «no se pudo mover».
+ */
 export async function moverEjemplar(u: Usuario, ejemplarId: number, sitioId: number) {
   await exigirModificarEjemplar(u, ejemplarId);
 
   const [actual] = await db.select().from(ejemplar).where(eq(ejemplar.id, ejemplarId)).limit(1);
   if (!actual) throw new Error('No existe ese ejemplar.');
   if (actual.tipo !== 'fisico') throw new Error('Solo los ejemplares físicos tienen sitio.');
+  if (!(await esSitio(sitioId))) throw new Error('No existe ese sitio.');
 
   await db.update(ejemplar).set({ sitioId }).where(eq(ejemplar.id, ejemplarId));
 }
@@ -188,8 +240,9 @@ export async function asignarSitioEnBloque(
  *
  * Por eso el destino es obligatorio cuando el sitio tiene algo dentro:
  *
- *   - `{ moverA: id }` — los libros pasan a otro sitio de LA MISMA localización.
- *     De otra no: un libro de esta casa no está en el estante de otra.
+ *   - `{ moverA: id }` — los libros pasan a otro sitio, de cualquier localización.
+ *     Vaciar un estante ES mover libros, así que vale lo mismo que «Mover»: un
+ *     libro puede estar en cualquier lugar.
  *   - `{ dejarSinSitio: true }` — quedan sin sitio, que es un estado válido: así
  *     entran los lotes de un CSV, que no traen estante.
  *
@@ -216,10 +269,7 @@ export async function borrarSitio(
 
   if (destino.moverA !== undefined) {
     if (destino.moverA === sitioId) throw new Error('Ese es el sitio que estás borrando.');
-    const [otro] = await db.select({ id: sitio.id }).from(sitio)
-      .where(and(eq(sitio.id, destino.moverA), eq(sitio.localizacionId, actual.localizacionId)))
-      .limit(1);
-    if (!otro) throw new Error('Ese sitio no existe en esta localización.');
+    if (!(await esSitio(destino.moverA))) throw new Error('No existe ese sitio.');
   }
 
   // Mover y borrar son un solo hecho: si se borra el sitio sin mover los libros,

@@ -15,7 +15,7 @@ import {
   lecturaAbierta, ultimaLectura, marcarEstado, actualizarProgreso, valorar
 } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
-import { moverEjemplar, sitiosDeLocalizacion } from '$lib/server/ejemplares/sitios';
+import { moverEjemplar, sitiosAgrupados } from '$lib/server/ejemplares/sitios';
 import { miembrosDeLocalizacion } from '$lib/server/social/miembros';
 import { historialDeEjemplar, traspasar, borrarPrestamo } from '$lib/server/ejemplares/prestamos';
 import { prestar, devolver } from '$lib/server/ejemplares/prestamos';
@@ -80,7 +80,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
       )
     );
 
-  const sitios = await sitiosDeLocalizacion(u.localizacionId);
+  // TODOS los sitios, de todas las localizaciones: mover un libro es justamente
+  // poder llevarlo de la casa a la consulta. La ficha los agrupa por localización.
+  const sitios = await sitiosAgrupados();
 
   // listasVisibles trae toda lista familiar visible, pero agregarALista solo
   // deja escribir al dueño o, en una colaborativa familiar, a cualquiera. Si

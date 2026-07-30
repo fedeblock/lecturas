@@ -10,6 +10,25 @@
 
   let { data, form }: PageProps = $props();
 
+  /**
+   * Los sitios en grupos, uno por localización, para los `<optgroup>` de «Mover».
+   *
+   * Recorrido lineal y no `Map` con `sort`: la consulta YA viene ordenada por
+   * localización, así que alcanza con abrir un grupo cuando el id cambia. Si algún
+   * día el orden se rompiera, esto abriría dos grupos con el mismo rótulo — que es
+   * un síntoma visible, y mejor que un reordenamiento silencioso acá que oculte
+   * que la consulta dejó de ordenar.
+   */
+  function porLocalizacion(sitios: typeof data.sitios) {
+    const grupos: { id: number; nombre: string; sitios: typeof sitios }[] = [];
+    for (const s of sitios) {
+      const ultimo = grupos.at(-1);
+      if (ultimo?.id === s.localizacionId) ultimo.sitios.push(s);
+      else grupos.push({ id: s.localizacionId, nombre: s.localizacionNombre, sitios: [s] });
+    }
+    return grupos;
+  }
+
   // Un ebook sin tamaño conocido sigue siendo descargable: lo que no se sabe
   // es cuánto ocupa, así que se dice, en vez de callarlo o inventar un 0 B.
   const etiquetaTamano = (bytes: number | null) =>
@@ -453,16 +472,29 @@
                            el formulario no se podía enviar y no había ninguna pista
                            de por qué. -->
                       <p class="vacio">
-                        Todavía no hay ningún sitio en tu casa.
+                        Todavía no hay ningún sitio en ninguna parte.
                         <a href="/sitios">Creá el primero en «Sitios»</a> y volvé acá.
                       </p>
                     {:else}
                       <form method="POST" action="?/mover" class="en-linea" use:enhance>
                         <input type="hidden" name="ejemplarId" value={ej.id} />
                         <label for="sitio-{ej.id}">Nuevo sitio</label>
+                        <!--
+                          Se ofrecen los sitios de TODAS las localizaciones: un libro
+                          se lleva a la oficina y ahí se queda, y antes eso no se
+                          podía decir. Agrupados con `<optgroup>` porque «estante 3»
+                          se repite entre casas y sin el grupo no se sabe cuál es
+                          cuál. Un solo grupo por localización: la consulta ya viene
+                          ordenada por localización, así que basta con abrir uno
+                          nuevo cuando cambia.
+                        -->
                         <select id="sitio-{ej.id}" name="sitioId" required>
-                          {#each data.sitios as ub (ub.id)}
-                            <option value={ub.id}>{ub.nombre}</option>
+                          {#each porLocalizacion(data.sitios) as grupo (grupo.id)}
+                            <optgroup label={grupo.nombre}>
+                              {#each grupo.sitios as s (s.id)}
+                                <option value={s.id}>{s.nombre}</option>
+                              {/each}
+                            </optgroup>
                           {/each}
                         </select>
                         <button type="submit" class="secundario">Mover</button>
