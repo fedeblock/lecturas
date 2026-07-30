@@ -58,6 +58,14 @@
       </form>
 
       <a href="/" class:activo={page.url.pathname === '/'}>Inicio</a>
+      <!-- Explorar estaba construido —seis facetas, índices, paginación— y no
+           había forma de llegar salvo un enlace al costado del bloque de temas
+           del inicio. Una función a la que solo se llega de casualidad no
+           existe. Apunta a /explorar/etiqueta y no a /explorar para no pagar la
+           redirección en cada visita. -->
+      <a href="/explorar/etiqueta" class:activo={page.url.pathname.startsWith('/explorar')}>
+        Explorar
+      </a>
       <a href="/lecturas" class:activo={page.url.pathname.startsWith('/lecturas')}>Lecturas</a>
       <a href="/listas" class:activo={page.url.pathname.startsWith('/listas')}>Listas</a>
       <a href="/prestamos" class:activo={page.url.pathname.startsWith('/prestamos')}>Préstamos</a>

@@ -1,54 +1,40 @@
-import { error, redirect } from '@sveltejs/kit';
-import { faceta } from '$lib/server/explorar/facetas';
-import { acotar } from '$lib/server/explorar/consultas';
+import { redirect } from '@sveltejs/kit';
+import { FACETAS, faceta } from '$lib/server/explorar/facetas';
+import type { Filtro } from '$lib/server/explorar/consultas';
+import { pantallaExplorar, urlExplorar, type Activos } from '$lib/server/explorar/pantalla';
 import type { PageServerLoad } from './$types';
-
-const POR_PAGINA = 100;
 
 export const load: PageServerLoad = async ({ params, url }) => {
   const f = faceta(params.faceta);
-  if (!f) error(404, 'No existe esa forma de explorar.');
 
-  const iniciales = await f.iniciales();
+  // En títulos la letra ES el filtro: no hay nada que listar entre «la C» y los
+  // libros que empiezan con C, así que este nivel sin valor se salta y se abre
+  // la primera letra con contenido. En autor o editorial las letras indexan
+  // AUTORES, no libros, y ahí el nivel sin valor sí significa algo.
+  //
+  // Los filtros que ya venían puestos viajan con la redirección: perderlos acá
+  // sería empezar de nuevo sin que nadie lo pidiera.
+  if (f?.clave === 'titulo') {
+    const activos: Activos = {};
+    const filtros: Filtro[] = [];
+    for (const otra of FACETAS) {
+      if (otra.clave === 'titulo') continue;
+      const v = url.searchParams.get(otra.clave);
+      if (!v) continue;
+      activos[otra.clave] = v;
+      filtros.push({ campo: otra.campo, valor: v });
+    }
 
-  // En títulos la letra ES el filtro: no hay nada que listar entre «la C» y
-  // los libros que empiezan con C, así que este nivel intermedio sobraba y se
-  // salta. En autor o editorial las letras indexan AUTORES, no libros, y ahí
-  // el nivel intermedio sí significa algo.
-  if (f.clave === 'titulo' && iniciales.length > 0) {
+    const iniciales = await f.iniciales(filtros);
     const pedida = url.searchParams.get('inicial');
-    const destino = iniciales.find((i) => i.valor === pedida)?.valor ?? iniciales[0].valor;
-    redirect(307, `/explorar/titulo/${encodeURIComponent(destino)}`);
+    const conLibros = iniciales.filter((i) => i.conteo > 0);
+    const destino = conLibros.find((i) => i.valor === pedida)?.valor ?? conLibros[0]?.valor;
+
+    // Sin ninguna letra con contenido no se redirige: con el catálogo vacío —o
+    // con filtros que no dejan nada— la pantalla tiene que poder decirlo en vez
+    // de rebotar a una letra que tampoco tiene libros.
+    if (destino) redirect(307, urlExplorar('titulo', { ...activos, titulo: destino }));
   }
 
-  // La inicial pedida, o la primera que tenga contenido. Sin este respaldo,
-  // /explorar/autor abriría con la fila de letras y ninguna entrada debajo,
-  // que parece una pantalla rota.
-  const pedida = url.searchParams.get('inicial');
-  const inicial = f.porInicial
-    ? (iniciales.find((i) => i.valor === pedida)?.valor ?? iniciales[0]?.valor)
-    : undefined;
-
-  const pagina = Math.max(Number(url.searchParams.get('pagina') ?? 1) || 1, 1);
-  const { limite, desplazamiento } = acotar({
-    limite: POR_PAGINA, desplazamiento: (pagina - 1) * POR_PAGINA
-  });
-
-  const entradas = await f.indice({ inicial, limite, desplazamiento });
-
-  // Con exactamente POR_PAGINA entradas no se sabe si hay más sin contar
-  // aparte; se pide una de más y se descarta. Es más barato que un count()
-  // sobre 1233 etiquetas en cada carga.
-  const hayMas = entradas.length === limite;
-
-  return {
-    clave: f.clave,
-    rotuloCorto: f.rotuloCorto,
-    porInicial: f.porInicial,
-    iniciales,
-    inicial: inicial ?? null,
-    entradas,
-    pagina,
-    hayMas
-  };
+  return { datos: await pantallaExplorar(params.faceta, null, url) };
 };

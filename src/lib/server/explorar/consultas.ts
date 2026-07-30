@@ -18,6 +18,9 @@ export type Pagina = { limite?: number; desplazamiento?: number };
 
 export type CampoFiltro = 'inicialTitulo' | 'autor' | 'etiqueta' | 'editorial' | 'anio' | 'idioma';
 
+/** Un filtro puesto: qué campo y con qué valor. */
+export type Filtro = { campo: CampoFiltro; valor: string };
+
 /**
  * Acota límite y desplazamiento. Los dos suelen llegar de un query string, así
  * que un negativo o un no-finito se corrigen en vez de convertirse en un
@@ -60,10 +63,11 @@ const INICIAL = (columna: SQL) => sql`
 const ORDEN_INICIAL = (columna: SQL) =>
   sql`case when ${INICIAL(columna)} = '#' then 1 else 0 end, 1`;
 
-export async function inicialesDeTitulo(): Promise<EntradaIndice[]> {
+export async function inicialesDeTitulo(filtros: Filtro[] = []): Promise<EntradaIndice[]> {
   const filas = await db.execute(sql`
     select ${INICIAL(sql`e.titulo_norm`)} as valor, count(*) as conteo
     from edicion e
+    where ${dondeDe(filtros)}
     group by 1 order by ${ORDEN_INICIAL(sql`e.titulo_norm`)}
   `);
   return filas.map((f) => ({
@@ -71,11 +75,16 @@ export async function inicialesDeTitulo(): Promise<EntradaIndice[]> {
   }));
 }
 
-export async function inicialesDeAutor(): Promise<EntradaIndice[]> {
+export async function inicialesDeAutor(filtros: Filtro[] = []): Promise<EntradaIndice[]> {
+  // El join con `edicion` no está por gusto: sin él la cifra de cada letra
+  // cuenta autores del catálogo entero y no los que quedan con los filtros
+  // puestos, así que la B diría 47 y al abrirla habría tres.
   const filas = await db.execute(sql`
     select ${INICIAL(sql`a.nombre_norm`)} as valor, count(distinct a.id) as conteo
     from autor a
     join obra_autor oa on oa.autor_id = a.id
+    join edicion e on e.obra_id = oa.obra_id
+    where ${dondeDe(filtros)}
     group by 1 order by ${ORDEN_INICIAL(sql`a.nombre_norm`)}
   `);
   return filas.map((f) => ({
@@ -83,12 +92,13 @@ export async function inicialesDeAutor(): Promise<EntradaIndice[]> {
   }));
 }
 
-export async function inicialesDeEditorial(): Promise<EntradaIndice[]> {
+export async function inicialesDeEditorial(filtros: Filtro[] = []): Promise<EntradaIndice[]> {
   const filas = await db.execute(sql`
     select ${INICIAL(sql`lower(unaccent(e.editorial))`)} as valor,
            count(distinct e.editorial) as conteo
     from edicion e
     where e.editorial is not null and e.editorial <> ''
+      and ${dondeDe(filtros)}
     group by 1 order by ${ORDEN_INICIAL(sql`lower(unaccent(e.editorial))`)}
   `);
   return filas.map((f) => ({
@@ -96,14 +106,19 @@ export async function inicialesDeEditorial(): Promise<EntradaIndice[]> {
   }));
 }
 
-export async function autoresPorInicial(inicial: string, p: Pagina = {}): Promise<EntradaIndice[]> {
+export async function autoresPorInicial(
+  inicial: string, filtros: Filtro[] = [], p: Pagina = {}
+): Promise<EntradaIndice[]> {
   const { limite, desplazamiento } = acotar(p);
+  // El join interno ya descarta a los autores que quedan en cero: nada de lo
+  // que se ve en el índice devuelve una lista vacía.
   const filas = await db.execute(sql`
     select a.id as valor, a.nombre as etiqueta, count(distinct e.id) as conteo
     from autor a
     join obra_autor oa on oa.autor_id = a.id
     join edicion e on e.obra_id = oa.obra_id
     where ${INICIAL(sql`a.nombre_norm`)} = ${inicial}
+      and ${dondeDe(filtros)}
     group by a.id, a.nombre
     order by a.nombre_norm asc
     limit ${limite} offset ${desplazamiento}
@@ -113,13 +128,16 @@ export async function autoresPorInicial(inicial: string, p: Pagina = {}): Promis
   }));
 }
 
-export async function editorialesPorInicial(inicial: string, p: Pagina = {}): Promise<EntradaIndice[]> {
+export async function editorialesPorInicial(
+  inicial: string, filtros: Filtro[] = [], p: Pagina = {}
+): Promise<EntradaIndice[]> {
   const { limite, desplazamiento } = acotar(p);
   const filas = await db.execute(sql`
     select e.editorial as valor, e.editorial as etiqueta, count(*) as conteo
     from edicion e
     where e.editorial is not null and e.editorial <> ''
       and ${INICIAL(sql`lower(unaccent(e.editorial))`)} = ${inicial}
+      and ${dondeDe(filtros)}
     group by e.editorial
     order by lower(unaccent(e.editorial)) asc
     limit ${limite} offset ${desplazamiento}
@@ -133,12 +151,16 @@ export async function editorialesPorInicial(inicial: string, p: Pagina = {}): Pr
  * Las etiquetas van por cantidad y no alfabéticamente: con 1233 etiquetas sin
  * curar, lo útil es ver primero la que tiene 348 libros, no la que tiene uno.
  */
-export async function etiquetasPorFrecuencia(p: Pagina = {}): Promise<EntradaIndice[]> {
+export async function etiquetasPorFrecuencia(
+  filtros: Filtro[] = [], p: Pagina = {}
+): Promise<EntradaIndice[]> {
   const { limite, desplazamiento } = acotar(p);
   const filas = await db.execute(sql`
     select t.id as valor, t.nombre as etiqueta, count(*) as conteo
     from tag t
     join edicion_tag et on et.tag_id = t.id
+    join edicion e on e.id = et.edicion_id
+    where ${dondeDe(filtros)}
     group by t.id, t.nombre
     order by count(*) desc, t.nombre asc
     limit ${limite} offset ${desplazamiento}
@@ -158,11 +180,12 @@ export async function etiquetasPorFrecuencia(p: Pagina = {}): Promise<EntradaInd
  * Las ediciones sin año simplemente no aparecen: son un dato que falta, no una
  * década más.
  */
-export async function aniosPorDecada(): Promise<EntradaIndice[]> {
+export async function aniosPorDecada(filtros: Filtro[] = []): Promise<EntradaIndice[]> {
   const filas = await db.execute(sql`
     select e.anio as anio, (e.anio / 10) * 10 as decada, count(*) as conteo
     from edicion e
     where e.anio is not null
+      and ${dondeDe(filtros)}
     group by 1, 2
     order by 1 desc
   `);
@@ -174,10 +197,11 @@ export async function aniosPorDecada(): Promise<EntradaIndice[]> {
   }));
 }
 
-export async function idiomasPorFrecuencia(): Promise<EntradaIndice[]> {
+export async function idiomasPorFrecuencia(filtros: Filtro[] = []): Promise<EntradaIndice[]> {
   const filas = await db.execute(sql`
     select e.idioma as valor, count(*) as conteo
     from edicion e
+    where ${dondeDe(filtros)}
     group by 1 order by count(*) desc, 1 asc
   `);
   return filas.map((f) => ({
@@ -221,6 +245,27 @@ function condicion(campo: CampoFiltro, valor: string): SQL | null {
 }
 
 /**
+ * La condición de VARIOS filtros a la vez, unidos por AND. Es lo que hace que
+ * Explorar sea angostar y no empezar de nuevo: etiqueta más año más idioma.
+ *
+ * Todas las condiciones hablan de `e`, así que sirve en cualquier consulta que
+ * tenga `edicion e` en su FROM — el índice de cada faceta y la lista de libros
+ * usan la misma.
+ *
+ * Un valor ilegible —una etiqueta que no es un número, un año que no es un
+ * año— devuelve `false` y no se descarta: descartarlo AMPLIARÍA el resultado, y
+ * una URL retocada a mano terminaría mostrando más libros que la buena. Con
+ * `false` la lista queda vacía, que es lo que corresponde a un filtro que no se
+ * puede cumplir.
+ */
+function dondeDe(filtros: Filtro[]): SQL {
+  if (filtros.length === 0) return sql`true`;
+  const condiciones = filtros.map((f) => condicion(f.campo, f.valor));
+  if (condiciones.some((c) => c === null)) return sql`false`;
+  return sql.join(condiciones as SQL[], sql` and `);
+}
+
+/**
  * Las ediciones de una faceta, con la MISMA forma que devuelve `buscarTexto`,
  * para que la tarjeta de resultado sea una sola en toda la aplicación.
  *
@@ -229,11 +274,10 @@ function condicion(campo: CampoFiltro, valor: string): SQL | null {
  * que hace falta acá. `puntuacion` va en 0 porque hojear no ordena por
  * relevancia; el orden es alfabético.
  */
-export async function edicionesPor(
-  campo: CampoFiltro, valor: string, p: Pagina = {}
+export async function edicionesFiltradas(
+  filtros: Filtro[], p: Pagina = {}
 ): Promise<ResultadoBusqueda[]> {
-  const donde = condicion(campo, valor);
-  if (!donde) return [];
+  const donde = dondeDe(filtros);
   const { limite, desplazamiento } = acotar(p);
 
   const filas = await db.execute(sql`
@@ -271,9 +315,31 @@ export async function edicionesPor(
   }));
 }
 
-export async function contarEdicionesPor(campo: CampoFiltro, valor: string): Promise<number> {
-  const donde = condicion(campo, valor);
-  if (!donde) return 0;
-  const filas = await db.execute(sql`select count(*) as n from edicion e where ${donde}`);
+export async function contarFiltradas(filtros: Filtro[]): Promise<number> {
+  const filas = await db.execute(sql`
+    select count(*) as n from edicion e where ${dondeDe(filtros)}
+  `);
   return Number(filas[0]?.n ?? 0);
+}
+
+/**
+ * La obra de un libro cualquiera de los que quedaron, o null si no quedó
+ * ninguno. Es «Al azar»: con 2000 libros y ninguna gana en particular, es la
+ * salida más honesta del catálogo.
+ *
+ * Respeta los filtros puestos a propósito — al azar DENTRO de lo que se está
+ * mirando, no del catálogo entero: si alguien acotó a «Filosofía en francés»,
+ * un libro de cocina en inglés no es una respuesta a lo que preguntó.
+ *
+ * `order by random()` ordena la tabla entera para devolver una fila, y con
+ * ~2000 ediciones eso es intrascendente. Con dos órdenes de magnitud más habría
+ * que cambiarlo por un salteo sobre el conteo.
+ */
+export async function unaAlAzar(filtros: Filtro[]): Promise<number | null> {
+  const filas = await db.execute(sql`
+    select e.obra_id as "obraId" from edicion e
+    where ${dondeDe(filtros)}
+    order by random() limit 1
+  `);
+  return filas[0] ? Number(filas[0].obraId) : null;
 }

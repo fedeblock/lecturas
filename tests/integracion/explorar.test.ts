@@ -4,10 +4,15 @@ import { hogar, usuario, ejemplar, tag, edicionTag } from '../../src/lib/server/
 import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
 import {
   inicialesDeTitulo, inicialesDeAutor, autoresPorInicial, etiquetasPorFrecuencia,
-  aniosPorDecada, idiomasPorFrecuencia, edicionesPor, contarEdicionesPor, acotar
+  aniosPorDecada, idiomasPorFrecuencia, edicionesFiltradas, contarFiltradas,
+  unaAlAzar, acotar, type CampoFiltro, type Filtro
 } from '../../src/lib/server/explorar/consultas';
 import { FACETAS, faceta } from '../../src/lib/server/explorar/facetas';
+
 import { limpiarTablas } from '../ayudas/db';
+
+/** Azúcar para el caso de un solo filtro, que es la mayoría de las pruebas. */
+const uno = (campo: CampoFiltro, valor: string): Filtro[] => [{ campo, valor }];
 
 async function sembrar(libro: LibroEntrante) {
   return altaLibro(libro, await resolver(libro));
@@ -153,7 +158,7 @@ describe('resultados de Explorar', () => {
   it('devuelve las ediciones de un autor por su id', async () => {
     await biblioteca();
     const [cortazar] = await autoresPorInicial('j');
-    const r = await edicionesPor('autor', cortazar.valor);
+    const r = await edicionesFiltradas(uno('autor', cortazar.valor));
     expect(r.map((x) => x.titulo)).toEqual(['Rayuela']);
     // La forma es la misma que devuelve `buscarTexto`, para que la tarjeta de
     // resultado sea una sola en toda la aplicación.
@@ -164,27 +169,31 @@ describe('resultados de Explorar', () => {
   it('devuelve las ediciones de una etiqueta', async () => {
     await biblioteca();
     const [novela] = await etiquetasPorFrecuencia();
-    const r = await edicionesPor('etiqueta', novela.valor);
+    const r = await edicionesFiltradas(uno('etiqueta', novela.valor));
     expect(r.map((x) => x.titulo).sort()).toEqual(['Cien años de soledad', 'Rayuela']);
   });
 
   it('devuelve las ediciones de un año, una editorial y un idioma', async () => {
     await biblioteca();
-    expect((await edicionesPor('anio', '1967')).map((x) => x.titulo)).toEqual(['Cien años de soledad']);
-    expect((await edicionesPor('editorial', 'Sudamericana'))).toHaveLength(2);
-    expect((await edicionesPor('idioma', 'eng')).map((x) => x.titulo)).toEqual(['Dune']);
+    expect((await edicionesFiltradas(uno('anio', '1967'))).map((x) => x.titulo))
+      .toEqual(['Cien años de soledad']);
+    expect(await edicionesFiltradas(uno('editorial', 'Sudamericana'))).toHaveLength(2);
+    expect((await edicionesFiltradas(uno('idioma', 'eng'))).map((x) => x.titulo)).toEqual(['Dune']);
   });
 
   it('devuelve las ediciones de una inicial de título', async () => {
     await biblioteca();
-    expect((await edicionesPor('inicialTitulo', 'u')).map((x) => x.titulo)).toEqual(['Últimos testigos']);
-    expect((await edicionesPor('inicialTitulo', '#')).map((x) => x.titulo)).toEqual(['1984']);
+    expect((await edicionesFiltradas(uno('inicialTitulo', 'u'))).map((x) => x.titulo))
+      .toEqual(['Últimos testigos']);
+    expect((await edicionesFiltradas(uno('inicialTitulo', '#'))).map((x) => x.titulo))
+      .toEqual(['1984']);
   });
 
   it('cuenta el total aparte del límite, para poder paginar', async () => {
     await biblioteca();
-    expect(await contarEdicionesPor('editorial', 'Sudamericana')).toBe(2);
-    expect(await edicionesPor('editorial', 'Sudamericana', { limite: 1 })).toHaveLength(1);
+    expect(await contarFiltradas(uno('editorial', 'Sudamericana'))).toBe(2);
+    expect(await edicionesFiltradas(uno('editorial', 'Sudamericana'), { limite: 1 }))
+      .toHaveLength(1);
   });
 
   it('acota límite y desplazamiento fuera de rango en vez de fallar', async () => {
@@ -198,9 +207,107 @@ describe('resultados de Explorar', () => {
 
   it('devuelve vacío, sin error, para un valor que no existe', async () => {
     await biblioteca();
-    expect(await edicionesPor('etiqueta', '999999')).toEqual([]);
-    expect(await edicionesPor('anio', 'no-es-un-año')).toEqual([]);
-    expect(await edicionesPor('editorial', "'; drop table edicion; --")).toEqual([]);
+    expect(await edicionesFiltradas(uno('etiqueta', '999999'))).toEqual([]);
+    expect(await edicionesFiltradas(uno('anio', 'no-es-un-año'))).toEqual([]);
+    expect(await edicionesFiltradas(uno('editorial', "'; drop table edicion; --"))).toEqual([]);
+  });
+});
+
+describe('filtros que se suman', () => {
+  beforeEach(limpiarTablas);
+
+  it('combina dos facetas con AND, no con OR', async () => {
+    await biblioteca();
+    // Sudamericana tiene dos (Cien años, Rayuela); de esos, uno es de 1967.
+    const r = await edicionesFiltradas([
+      { campo: 'editorial', valor: 'Sudamericana' },
+      { campo: 'anio', valor: '1967' }
+    ]);
+    expect(r.map((x) => x.titulo)).toEqual(['Cien años de soledad']);
+    expect(await contarFiltradas([
+      { campo: 'editorial', valor: 'Sudamericana' },
+      { campo: 'anio', valor: '1967' }
+    ])).toBe(1);
+  });
+
+  it('sin filtros devuelve el catálogo entero, no vacío', async () => {
+    await biblioteca();
+    // `dondeDe([])` tiene que ser `true`: con `false` la pantalla de Explorar
+    // sin nada elegido no mostraría un solo libro.
+    expect(await contarFiltradas([])).toBe(5);
+  });
+
+  it('una combinación imposible devuelve vacío, no todo el catálogo', async () => {
+    await biblioteca();
+    expect(await contarFiltradas([
+      { campo: 'idioma', valor: 'eng' },
+      { campo: 'editorial', valor: 'Sudamericana' }
+    ])).toBe(0);
+  });
+
+  it('un filtro ilegible vacía el resultado en vez de ampliarlo', async () => {
+    await biblioteca();
+    // Es la parte que importa: si `dondeDe` DESCARTARA la condición ilegible en
+    // vez de convertirla en `false`, una URL retocada a mano («?anio=abc»)
+    // mostraría MÁS libros que la buena, que es el peor resultado posible.
+    expect(await contarFiltradas([{ campo: 'anio', valor: 'abc' }])).toBe(0);
+    expect(await contarFiltradas([
+      { campo: 'idioma', valor: 'spa' },
+      { campo: 'etiqueta', valor: 'no-es-un-id' }
+    ])).toBe(0);
+  });
+
+  it('las cifras del índice se cuentan contra los OTROS filtros', async () => {
+    await biblioteca();
+    // Novela son dos libros en total, los dos en español. Con el filtro de
+    // inglés puesto, la etiqueta «Novela» no tiene que aparecer en el índice
+    // —cero libros— y «Ciencia ficción» tiene que quedar en uno.
+    const e = await etiquetasPorFrecuencia([{ campo: 'idioma', valor: 'eng' }]);
+    const porNombre = Object.fromEntries(e.map((x) => [x.etiqueta, x.conteo]));
+    expect(porNombre['Ciencia ficción']).toBe(1);
+    // Nada de lo que se ve en el índice devuelve una lista vacía: las entradas
+    // en cero no se emiten.
+    expect(porNombre['Novela']).toBeUndefined();
+    expect(porNombre['Realismo mágico']).toBeUndefined();
+  });
+
+  it('los años, los idiomas y los autores del índice también respetan los filtros', async () => {
+    await biblioteca();
+    const anios = await aniosPorDecada([{ campo: 'idioma', valor: 'eng' }]);
+    expect(anios.map((x) => x.valor)).toEqual(['1965']);   // solo Dune
+
+    const idiomas = await idiomasPorFrecuencia([{ campo: 'editorial', valor: 'Sudamericana' }]);
+    expect(idiomas.map((x) => x.valor)).toEqual(['spa']);
+
+    // Cortázar no publicó en inglés en esta biblioteca: su letra desaparece.
+    const letras = await inicialesDeAutor([{ campo: 'idioma', valor: 'eng' }]);
+    expect(letras.map((x) => x.valor)).toEqual(['f']);     // Frank Herbert
+
+    const autores = await autoresPorInicial('j', [{ campo: 'idioma', valor: 'eng' }]);
+    expect(autores).toEqual([]);
+  });
+
+  it('las iniciales de título se cuentan contra los filtros puestos', async () => {
+    await biblioteca();
+    const i = await inicialesDeTitulo([{ campo: 'idioma', valor: 'eng' }]);
+    expect(i.map((x) => x.valor)).toEqual(['d']);          // Dune
+  });
+
+  it('«Al azar» sortea DENTRO de los filtros, no en el catálogo entero', async () => {
+    const { dune } = await biblioteca();
+    // Con un solo libro posible el azar es determinista, que es lo que hace la
+    // prueba útil: si ignorara los filtros, saldría cualquiera de los cinco.
+    for (let n = 0; n < 5; n++) {
+      expect(await unaAlAzar([{ campo: 'idioma', valor: 'eng' }])).toBe(dune!.obraId);
+    }
+  });
+
+  it('«Al azar» devuelve null si no quedó ningún libro', async () => {
+    await biblioteca();
+    expect(await unaAlAzar([
+      { campo: 'idioma', valor: 'eng' },
+      { campo: 'editorial', valor: 'Sudamericana' }
+    ])).toBeNull();
   });
 });
 

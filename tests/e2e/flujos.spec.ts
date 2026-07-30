@@ -320,19 +320,81 @@ test('desactivar una cuenta echa a quien ya tenía la sesión abierta', async ({
   await deAdmin.close();
 });
 
-// Explorar: el recorrido completo del hub, hub → índice → resultados. Se hace
-// por HTTP y no contra la base porque lo que importa es que los tres niveles
-// se enlacen entre sí, no que las consultas devuelvan filas.
+// Explorar es UNA pantalla: el índice y los libros conviven, y la faceta es un
+// control y no un nivel de navegación. El hub de seis facetas —un menú de menús
+// que no mostraba ni un título— ya no existe: /explorar abre en etiqueta.
 test('se puede hojear el catálogo por autor y llegar a un libro', async ({ page }) => {
   await entrar(page);
   await page.goto('/explorar');
-  await page.getByRole('link', { name: /Por autor/ }).click();
-  await expect(page.getByRole('heading', { name: 'Autor' })).toBeVisible();
+  await expect(page).toHaveURL(/\/explorar\/etiqueta/);
+
+  // Desde la primera pantalla ya se ven libros: no hay un paso previo sin nada.
+  await expect(page.locator('.rejilla .tarjeta').first()).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Explorar por' })
+    .getByRole('link', { name: 'Autor' }).click();
+  await expect(page).toHaveURL(/\/explorar\/autor/);
 
   await page.locator('.indice a').first().click();
   await expect(page.getByRole('heading', { name: 'Elena Ríos' })).toBeVisible();
 
-  await page.locator('.tarjeta').first().click();
+  await page.locator('.rejilla .tarjeta').first().click();
+  await expect(page).toHaveURL(/\/obra\/\d+/);
+});
+
+test('los filtros se suman y se sacan de a uno', async ({ page }) => {
+  // Explorar es angostar, no empezar de nuevo. Es la diferencia con el diseño
+  // viejo, donde elegir otra faceta perdía lo anterior.
+  await entrar(page);
+  await page.goto('/explorar/idioma/spa');
+
+  const antes = Number((await page.locator('.resultados .conteo').first().textContent())!
+    .replace(/\D/g, ''));
+
+  // Cambiar de faceta CONSERVA el idioma: baja al query string.
+  await page.getByRole('navigation', { name: 'Explorar por' })
+    .getByRole('link', { name: 'Año' }).click();
+  await expect(page).toHaveURL(/idioma=spa/);
+
+  // Y sumar el año angosta todavía más.
+  await page.locator('.indice a').first().click();
+  await expect(page).toHaveURL(/\/explorar\/anio\/\d+\?idioma=spa/);
+
+  const despues = Number((await page.locator('.resultados .conteo').first().textContent())!
+    .replace(/\D/g, ''));
+  expect(despues).toBeLessThanOrEqual(antes);
+
+  // Los dos filtros se ven como sellos, y sacar el del idioma deja el otro.
+  await expect(page.locator('.filtros .filtro')).toHaveCount(2);
+  await page.locator('.filtros .filtro').first().click();
+  await expect(page.locator('.filtros .filtro')).toHaveCount(1);
+  await expect(page).not.toHaveURL(/idioma=spa/);
+});
+
+test('las cifras del índice no prometen listas vacías', async ({ page }) => {
+  // La regla que sostiene Explorar: los conteos se cuentan contra los filtros ya
+  // puestos. Si se contaran sobre el catálogo entero, una entrada diría «12» y
+  // al abrirla no habría ninguno.
+  await entrar(page);
+  await page.goto('/explorar/etiqueta?idioma=spa');
+
+  const entradas = page.locator('.indice a');
+  const cuantas = await entradas.count();
+  expect(cuantas).toBeGreaterThan(0);
+
+  const prometido = Number((await entradas.first().locator('.conteo').textContent())!.trim());
+  await entradas.first().click();
+  await expect(page).toHaveURL(/\/explorar\/etiqueta\/\d+\?idioma=spa/);
+
+  // `toHaveCount` y no `count()`: el segundo no espera la navegación y contaba
+  // las fichas de la pantalla anterior.
+  await expect(page.locator('.rejilla .tarjeta')).toHaveCount(prometido);
+});
+
+test('«Al azar» abre un libro de los que quedaron', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/explorar/idioma/spa');
+  await page.getByRole('link', { name: /Al azar/ }).click();
   await expect(page).toHaveURL(/\/obra\/\d+/);
 });
 
@@ -438,17 +500,51 @@ test('la letra abierta se distingue sin recuadro', async ({ page }) => {
 });
 
 // La migración de la arquitectura de información de §6.
-test('la barra tiene los cuatro destinos de §6, sin Buscar ni Admin', async ({ page }) => {
+test('la barra tiene los cinco destinos de §6, sin Buscar ni Admin', async ({ page }) => {
   await entrar(page);
   await page.setViewportSize({ width: 390, height: 800 });
   const barra = page.getByRole('navigation', { name: 'Principal' });
 
-  // En el teléfono la barra son los cuatro destinos más la lupa. La marca, el
+  // En el teléfono la barra son los cinco destinos más la lupa. La marca, el
   // campo de búsqueda y los secundarios están en el marcado pero ocultos:
   // aparecen en el riel, a partir de 60rem, donde hay sitio de sobra.
+  //
+  // Explorar entró acá porque estaba construido —seis facetas, índices,
+  // paginación— y solo se llegaba por un enlace al costado del bloque de temas
+  // del inicio: una función a la que solo se llega de casualidad no existe.
   const conTexto = barra.getByRole('link').filter({ visible: true, hasText: /\S/ });
-  await expect(conTexto).toHaveText(['Inicio', 'Lecturas', 'Listas', 'Préstamos']);
+  await expect(conTexto).toHaveText(['Inicio', 'Explorar', 'Lecturas', 'Listas', 'Préstamos']);
   await expect(barra.getByRole('link', { name: 'Buscar' })).toBeVisible();
+});
+
+test('los cinco destinos y la lupa siguen entrando en una barra de teléfono', async ({ page }) => {
+  // El handout escribió la regla de cinco destinos suponiendo cuatro palabras y
+  // ningún icono. Con Explorar son seis objetivos en 3.5rem de alto, así que el
+  // ancho hay que medirlo y no suponerlo: a 320px cada uno tiene que quedar
+  // pulsable y con su palabra entera, sin desbordar la barra.
+  await entrar(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  const barra = page.getByRole('navigation', { name: 'Principal' });
+  const objetivos = barra.getByRole('link').filter({ visible: true });
+
+  await expect(objetivos).toHaveCount(6);
+
+  const anchoBarra = (await barra.boundingBox())!.width;
+  let suma = 0;
+  for (const o of await objetivos.all()) {
+    const caja = (await o.boundingBox())!;
+    suma += caja.width;
+    // Ninguno queda tan angosto que no se pueda tocar.
+    expect(caja.width).toBeGreaterThanOrEqual(24);
+    expect(caja.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(suma).toBeLessThanOrEqual(anchoBarra + 1);
+
+  // Y ninguna palabra se corta: el ancho de contenido no supera el de la caja.
+  for (const o of await objetivos.filter({ hasText: /\S/ }).all()) {
+    const recortado = await o.evaluate((n) => n.scrollWidth > n.clientWidth + 1);
+    expect(recortado).toBe(false);
+  }
 });
 
 test('a partir de 60rem la barra se convierte en el riel de la izquierda', async ({ page }) => {
@@ -486,10 +582,10 @@ test('Admin no es una pestaña: está en la cabecera del inicio y en el riel', a
   const visibles = page.getByRole('link', { name: 'Admin', exact: true }).filter({ visible: true });
   await expect(visibles).toHaveCount(1);
 
-  // Y no es uno de los cuatro destinos de la barra.
+  // Y no es uno de los cinco destinos de la barra.
   const destinos = page.getByRole('navigation', { name: 'Principal' })
     .getByRole('link').filter({ visible: true, hasText: /\S/ });
-  await expect(destinos).toHaveText(['Inicio', 'Lecturas', 'Listas', 'Préstamos']);
+  await expect(destinos).toHaveText(['Inicio', 'Explorar', 'Lecturas', 'Listas', 'Préstamos']);
 });
 
 test('/obra/nueva sigue siendo alcanzable sin la lista de enlaces', async ({ page }) => {

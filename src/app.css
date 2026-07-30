@@ -32,54 +32,76 @@
 
 /* Colores
    -------------------------------------------------------------------------
-   Crema fría del lado del verde, papel MÁS CLARO encima (la ficha está
-   apoyada sobre la página, no es un hueco en ella), tinta casi negra que tira
-   a verde, y dos colores de imprenta.
+   Dos diseños, no uno con una variante apagada.
+
+   LA NOCHE ES LA BASE. La mitad larga del uso es en la cama con la luz
+   apagada, o de pie frente a un estante con la persiana baja; el día es la
+   excepción y entra por `prefers-color-scheme: light`. Está al revés de lo
+   que había acá, y el cambio no es de forma: quien no expresa preferencia
+   —un navegador nuevo, un WebView, `no-preference`— ahora recibe la noche.
+
+   Noche: papel verde-carbón, NO azul. El azul con latón da el frío de una
+   pantalla de aeropuerto, y era lo que pasaba con la paleta anterior
+   (`#13161a`, `#1c2126`, `#2b3138`: todos del lado del azul). Tinta clara y
+   CÁLIDA —#ece9de, papel viejo, no blanco.
+
+   Día: crema fría del lado del verde, la ficha MÁS CLARA que la página —está
+   apoyada encima, no es un hueco—, tinta casi negra que tira a verde.
 
    Los tokens se llaman --acento y --alarma, no --verde y --rojo, porque de
-   noche el acento es latón: el nombre dice la función, no el pigmento. */
+   noche el acento es latón: el nombre dice la función, no el pigmento.
+
+   --elegido es el único token que NO es el mismo material en los dos temas.
+   De día lo elegido es tinta plena, la lengüeta negra de un fichero. De noche
+   eso sería un rectángulo blanco en una habitación oscura —lo peor que se le
+   puede hacer a la pupila de alguien que está leyendo—, así que es papel
+   LEVANTADO dos tonos con la tinta entera encima. Por eso no se cablea a
+   --tinta: ver --accion-elegida-fondo en la sección de semántica. */
 :root {
-  --lino: #e9eae2;
-  --papel: #fafbf6;
-  --papel-hundido: #f1f3ec;
-  --tinta: #1a201b;
-  --tinta-media: #525a52;
-  --tinta-tenue: #848c83;
-  --linea: #d5d9cf;
-  --linea-fuerte: #b0b7aa;
-  --acento: #1f4a3a;
-  --acento-activo: #163629;
-  --acento-lavado: #e0e9e2;
-  --alarma: #a03127;
-  --alarma-activo: #7f251d;
-  --alarma-lavado: #f6e6e3;
-  color-scheme: light;
+  --lino: #151814;
+  --papel: #1e221c;
+  --papel-hundido: #191d17;
+  --tinta: #ece9de;
+  --tinta-media: #a9a89b;
+  --tinta-tenue: #7e7e71;
+  --linea: #2d312a;
+  --linea-fuerte: #4a5045;
+  --acento: #cfa75a;
+  --acento-activo: #e3bd76;
+  --acento-lavado: #262114;
+  --alarma: #e3796a;
+  --alarma-activo: #ef9384;
+  --alarma-lavado: #2b1a17;
+  --elegido: #3b4235;
+  --elegido-texto: #f2efe6;
+  color-scheme: dark;
 }
 
-/* Noche. La mitad del uso es en la cama o con la luz apagada, así que no es
-   una variante apagada de la paleta de día: es su propio diseño. El verde
-   botella y el rojo ladrillo se apagan sobre negro, así que cambian de
-   material — latón y coral. */
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: light) {
   :root {
-    --lino: #13161a;
-    --papel: #1c2126;
-    --papel-hundido: #171c20;
-    --tinta: #eae7df;
-    --tinta-media: #a6a49c;
-    --tinta-tenue: #7c7a73;
-    --linea: #2b3138;
-    --linea-fuerte: #414952;
-    --acento: #c9a356;
-    --acento-activo: #dab86f;
-    --acento-lavado: #262019;
-    --alarma: #e0776b;
-    --alarma-activo: #eb9084;
-    --alarma-lavado: #2a1c1a;
-    color-scheme: dark;
+    --lino: #e9eae2;
+    --papel: #fafbf6;
+    --papel-hundido: #f1f3ec;
+    --tinta: #1a201b;
+    --tinta-media: #525a52;
+    --tinta-tenue: #848c83;
+    --linea: #d5d9cf;
+    --linea-fuerte: #b0b7aa;
+    --acento: #1f4a3a;
+    --acento-activo: #163629;
+    --acento-lavado: #e0e9e2;
+    --alarma: #a03127;
+    --alarma-activo: #7f251d;
+    --alarma-lavado: #f6e6e3;
+    --elegido: #1a201b;
+    --elegido-texto: #fafbf6;
+    color-scheme: light;
   }
 }
 
+/* Escape para forzar un tema en un subárbol, sin depender del ajuste del
+   sistema operativo. El de noche va último a propósito: es la base del
+   producto, y así gana también cuando el sistema operativo pide día. */
 [data-tema='dia'] {
   --lino: #e9eae2;
   --papel: #fafbf6;
@@ -95,24 +117,28 @@
   --alarma: #a03127;
   --alarma-activo: #7f251d;
   --alarma-lavado: #f6e6e3;
+  --elegido: #1a201b;
+  --elegido-texto: #fafbf6;
   color-scheme: light;
 }
 
 [data-tema='noche'] {
-  --lino: #13161a;
-  --papel: #1c2126;
-  --papel-hundido: #171c20;
-  --tinta: #eae7df;
-  --tinta-media: #a6a49c;
-  --tinta-tenue: #7c7a73;
-  --linea: #2b3138;
-  --linea-fuerte: #414952;
-  --acento: #c9a356;
-  --acento-activo: #dab86f;
-  --acento-lavado: #262019;
-  --alarma: #e0776b;
-  --alarma-activo: #eb9084;
-  --alarma-lavado: #2a1c1a;
+  --lino: #151814;
+  --papel: #1e221c;
+  --papel-hundido: #191d17;
+  --tinta: #ece9de;
+  --tinta-media: #a9a89b;
+  --tinta-tenue: #7e7e71;
+  --linea: #2d312a;
+  --linea-fuerte: #4a5045;
+  --acento: #cfa75a;
+  --acento-activo: #e3bd76;
+  --acento-lavado: #262114;
+  --alarma: #e3796a;
+  --alarma-activo: #ef9384;
+  --alarma-lavado: #2b1a17;
+  --elegido: #3b4235;
+  --elegido-texto: #f2efe6;
   color-scheme: dark;
 }
 
@@ -226,8 +252,11 @@
   --accion-secundaria-borde: var(--linea-fuerte);
   --accion-secundaria-texto: var(--tinta);
   --accion-secundaria-fondo-activo: var(--acento-lavado);
-  --accion-elegida-fondo: var(--tinta);
-  --accion-elegida-texto: var(--papel);
+  /* Lo elegido no es «tinta plena» a secas: de noche eso sería un bloque
+     blanco en una habitación oscura. Sale de --elegido, que cada tema define
+     con su propio material — tinta plena de día, papel levantado de noche. */
+  --accion-elegida-fondo: var(--elegido);
+  --accion-elegida-texto: var(--elegido-texto);
   --accion-peligro-fondo: var(--alarma);
   --accion-peligro-texto: var(--papel);
 
@@ -870,7 +899,8 @@ a.sello:hover {
    teléfono. Lo que se quita es lo VISIBLE —borde, fondo, recuadro—; el área
    pulsable sigue midiendo los 44px que exige §2, porque el relleno la
    conserva aunque no se vea. Se lee como texto, se toca como un control. */
-.letras a {
+.letras a,
+.letras span {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -886,6 +916,16 @@ a.sello:hover {
 
 .letras a:hover {
   color: var(--texto-enlace);
+}
+
+/* Una letra sin entradas se EMITE, en tenue, en vez de esconderse: el hueco es
+   información —«no hay ningún autor con W»— y además la fila no cambia de
+   largo al filtrar, así que la Q no se mueve de sitio bajo el pulgar cuando se
+   agrega un idioma. Va como <span> y no como <a> desactivado porque no hay
+   nada que enlazar. */
+.letras span[aria-disabled] {
+  color: var(--texto-tenue);
+  opacity: var(--opacidad-desactivado);
 }
 
 /* La inicial abierta: tinta plena y peso, que es todo lo que hace falta para
@@ -917,20 +957,52 @@ a.sello:hover {
   border-bottom: var(--borde);
 }
 
-.indice a {
+/* Una entrada del índice es un enlace cuando agrega un filtro nuevo, y un
+   botón cuando lo quita (va dentro de un <form> con el resto de los filtros ya
+   puestos). Se ven igual porque son la misma cosa: el reset del botón está acá
+   y no en `button` a secas para no tocar el resto de los controles. */
+.indice a,
+.indice button {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  width: 100%;
   min-height: var(--toque-min);
   padding: 0.5rem 0.25rem;
+  border: none;
+  border-left: 2px solid transparent;
+  background: transparent;
   color: var(--texto-cuerpo);
+  text-align: left;
   text-decoration: none;
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
   transition: var(--transicion-props);
 }
 
-.indice a:hover {
+.indice a:hover,
+.indice button:hover {
   background: var(--superficie-hundida);
+}
+
+/* La entrada elegida: filete de acento a la izquierda MÁS fondo hundido y
+   peso. El color no va nunca solo. El relleno compensa el filete para que el
+   texto no se corra 2px al elegirlo. */
+.indice a.activo,
+.indice button.activo {
+  border-left-color: var(--acento);
+  background: var(--superficie-hundida);
+  padding-left: 0.5rem;
+  font-weight: var(--peso-semi);
+}
+
+/* El vacío del índice ocupa la fila entera y no lleva el filete de las
+   entradas: no es una entrada. */
+.indice li.vacio {
+  grid-column: 1 / -1;
+  border-bottom: none;
 }
 
 /* El nombre puede ser largo («Society and social sciences»): se parte en vez
@@ -946,6 +1018,74 @@ a.sello:hover {
   grid-column: 1 / -1;
   border-bottom: none;
 }
+
+/* Filtro activo: un sello que se puede sacar. Es UN control, no un sello con
+   una cruz adentro — meter un objetivo de 20px dentro de otro de 44 es la forma
+   más barata de que alguien pierda el filtro que quería conservar. Se toca en
+   cualquier parte y se quita; al pasar por encima se pone en alarma, que es lo
+   que va a pasar. */
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3);
+  margin: var(--espacio-6) 0;
+}
+
+/* Va como <a> y no como <button>: quitar un filtro es una NAVEGACIÓN —cambia la
+   URL, se puede abrir en otra pestaña, se puede volver atrás— y así funciona sin
+   JavaScript. El sistema de diseño lo declara como `button.filtro` porque allá
+   es un componente React con onClick; acá los dos selectores comparten regla. */
+button.filtro,
+a.filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--toque-min);
+  padding: 0 0.6rem;
+  border: var(--borde-marcado);
+  border-radius: var(--radio);
+  background: var(--acento-lavado);
+  color: var(--texto-cuerpo);
+  font-family: var(--fuente-interfaz);
+  font-size: var(--texto-secundario);
+  cursor: pointer;
+  transition: var(--transicion-props);
+}
+
+button.filtro:hover,
+a.filtro:hover {
+  border-color: var(--alarma);
+  color: var(--alarma);
+  /* El subrayado de enlace no va acá: el sello ya es la caja pulsable, y la
+     raya debajo de dos palabras dentro de un recuadro se lee como un renglón
+     tachado. */
+  text-decoration: none;
+}
+
+/* Qué campo es, en versalitas de catálogo: sin esto «1975» no dice si es un año
+   o una página, y «spa» no dice nada. */
+button.filtro .campo,
+a.filtro .campo {
+  font-family: var(--fuente-catalogo);
+  font-size: var(--texto-sello);
+  text-transform: uppercase;
+  letter-spacing: var(--letra-sello);
+  color: var(--texto-tenue);
+}
+
+button.filtro .cruz,
+a.filtro .cruz {
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--texto-apagado);
+}
+
+button.filtro:hover .cruz,
+a.filtro:hover .cruz { color: var(--alarma); }
+
+/* Un enlace normal se subraya; este es un sello. */
+a.filtro { text-decoration: none; }
 
 /* La ficha de una faceta: el rótulo a la izquierda y la cifra a la derecha.
    La usan el hub y el bloque «Explorar» del inicio. `flex-wrap` para que en un
@@ -1095,6 +1235,24 @@ a.sello:hover {
 .dos-columnas > .principal { flex: 3 1 24rem; min-width: 0; }
 .dos-columnas > .lateral { flex: 1 1 16rem; min-width: 0; }
 
+/* Explorar: el índice de la faceta a la izquierda y los libros a la derecha, en
+   la MISMA pantalla. Antes eran tres cargas de página —menú de facetas, índice,
+   libros— y el primer nivel era un menú de menús que no mostraba ni un título.
+   Peor: índice y resultados vivían en pantallas distintas, así que pasar de
+   «Filosofía» a «Psicoanálisis» costaba dos veces atrás.
+
+   No es `.dos-columnas`: ahí la dirección es `row-reverse` para que el costado
+   quede arriba en un teléfono, y acá hace falta justo eso —primero se elige,
+   después se mira—, que es lo que da el orden del marcado. */
+.explorar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--espacio-10);
+}
+.explorar > .indice-col { flex: 1 1 15rem; min-width: 0; }
+.explorar > .resultados { flex: 3 1 26rem; min-width: 0; }
+
 /* La nav es texto, cuatro destinos y nada más: el sistema no tiene iconos. La
    pestaña activa se marca con un filete de acento, como la lengüeta de un
    fichero, y además con tinta plena y peso — el color nunca va solo. */
@@ -1119,7 +1277,13 @@ nav[aria-label='Principal'] a {
   border-top: 2px solid transparent;
   color: var(--texto-apagado);
   text-decoration: none;
-  font-size: var(--texto-menor);
+  /* Cinco destinos más la lupa entran en la barra de cualquier teléfono real:
+     medido, a 360px sobra sitio. A 320px —el ancho más angosto que el producto
+     sostiene— «Préstamos» se recortaba 4px, y el cuerpo se ata al ancho del
+     armazón en vez de meter un segundo punto de quiebre, que es la regla del
+     sistema. `min()` deja los 13px en cuanto hay sitio (a partir de ~371px) y
+     solo achica en las pantallas más estrechas: 12,6px a 360, 11,2px a 320. */
+  font-size: min(var(--texto-menor), 3.5cqw);
   font-weight: var(--peso-medio);
   transition: var(--transicion-props);
 }
@@ -1192,6 +1356,20 @@ nav[aria-label='Principal'] .lupa {
   }
 
   nav[aria-label='Principal'] .lupa { display: none; }
+
+  /* El índice queda pegado arriba mientras se barren los resultados: es lo que
+     permite saltar de «Filosofía» a «Psicoanálisis» sin volver atrás. Solo con
+     riel — en un teléfono el índice ES la pantalla hasta que se elige algo, y
+     pegarlo ahí le comería el alto a los libros.
+     El scroller es `.contenido`, no la ventana, así que `top` se mide contra su
+     borde de relleno y el tope de alto se calcula con el mismo margen. */
+  .explorar > .indice-col {
+    position: sticky;
+    top: 0;
+    max-height: calc(100dvh - var(--espacio-10) * 3);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
 
   /* El campo de búsqueda del riel. `form` es una columna en este sistema, así
      que acá se pisa: es un solo campo y no necesita apilarse. */

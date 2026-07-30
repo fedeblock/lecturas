@@ -1,0 +1,163 @@
+<script lang="ts">
+  import FichaLibro from './FichaLibro.svelte';
+  import Rotulo from './Rotulo.svelte';
+  import { nombreDeIdioma } from '$lib/idiomas';
+  import type { DatosExplorar } from '$lib/server/explorar/pantalla';
+
+  let { datos }: { datos: DatosExplorar } = $props();
+
+  // Dos facetas no se leen solas: el valor de «título» es una letra suelta y el
+  // de «idioma» es un código ISO de Calibre. Las demás ya vienen legibles.
+  const comoSeLee = (clave: string, texto: string) =>
+    clave === 'idioma' ? nombreDeIdioma(texto) : texto;
+
+  const encabezado = $derived(
+    datos.nombre === null
+      ? 'Explorar'
+      : datos.clave === 'titulo'
+        ? `Títulos con ${datos.nombre}`
+        : comoSeLee(datos.clave, datos.nombre)
+  );
+</script>
+
+<svelte:head><title>{encabezado} · Explorar · BlockReads</title></svelte:head>
+
+<h1>{encabezado}</h1>
+
+<!--
+  La faceta es un CONTROL, no una pantalla. Antes el primer nivel de Explorar era
+  un menú de seis facetas que no mostraba ni un título: un menú de menús.
+  Etiqueta va primera porque es la respuesta a «no sé qué leer». Título va
+  tercero: un recorrido alfabético sirve cuando ya se sabe qué se busca, y para
+  eso está el buscador.
+  Cambiar de faceta CONSERVA los filtros — el href de cada una los lleva puestos.
+-->
+<nav class="segmentado" aria-label="Explorar por">
+  {#each datos.facetas as f (f.clave)}
+    <a href={f.href} class:activo={f.activa} aria-current={f.activa ? 'page' : undefined}>
+      {f.rotuloCorto}
+    </a>
+  {/each}
+</nav>
+
+<!--
+  Los filtros puestos, cada uno un sello que se saca. Explorar es angostar, no
+  empezar de nuevo: acá se ve qué se acumuló y se deshace de a uno.
+-->
+{#if datos.filtros.length > 0}
+  <div class="filtros">
+    {#each datos.filtros as f (f.clave)}
+      <a
+        class="filtro"
+        href={f.href}
+        aria-label="Quitar el filtro {f.rotuloCorto}: {comoSeLee(f.clave, f.nombre)}"
+      >
+        <span class="campo">{f.rotuloCorto}</span>
+        <span>{comoSeLee(f.clave, f.nombre)}</span>
+        <span class="cruz" aria-hidden="true">×</span>
+      </a>
+    {/each}
+  </div>
+{/if}
+
+<div class="explorar">
+  <div class="indice-col">
+    {#if datos.porInicial}
+      <!--
+        Las letras SIN entradas se emiten en tenue en vez de esconderse: el hueco
+        es información —«no hay ningún autor con W»— y la fila no cambia de largo
+        al filtrar, así que la Q no se corre de sitio bajo el pulgar.
+      -->
+      <nav class="letras" aria-label="Iniciales">
+        {#each datos.iniciales as i (i.valor)}
+          {#if i.href === null}
+            <span aria-disabled="true" title="Sin entradas">{i.etiqueta}</span>
+          {:else}
+            <a
+              href={i.href}
+              class:activo={i.valor === datos.inicial}
+              aria-current={i.valor === datos.inicial ? 'page' : undefined}
+            >{i.etiqueta}</a>
+          {/if}
+        {/each}
+      </nav>
+    {/if}
+
+    {#if datos.entradas.length > 0}
+      <Rotulo>{datos.rotuloCorto}</Rotulo>
+      <ul class="indice">
+        {#each datos.entradas as e, n (e.valor)}
+          <!-- Solo la faceta de año trae `decada`, y solo se dibuja cuando
+               cambia: es el encabezado que agrupa los años sueltos. -->
+          {#if e.decada && e.decada !== datos.entradas[n - 1]?.decada}
+            <li class="encabezado-grupo"><h3>Años {e.decada}</h3></li>
+          {/if}
+          <li>
+            <a href={e.href} class:activo={e.activa} aria-current={e.activa ? 'page' : undefined}>
+              <span class="nombre">{comoSeLee(datos.clave, e.etiqueta)}</span>
+              <span class="conteo">{e.conteo}</span>
+            </a>
+          </li>
+        {/each}
+        {#if datos.hayMasEntradas}
+          <li class="vacio">Se muestran las primeras 100.</li>
+        {/if}
+      </ul>
+    {/if}
+  </div>
+
+  <div class="resultados">
+    <div class="fila">
+      <span class="conteo">
+        {datos.total === 1 ? '1 libro' : `${datos.total.toLocaleString('es-AR')} libros`}
+      </span>
+      <!--
+        «Al azar» toma uno de los libros que QUEDARON —no del catálogo entero— y
+        lo abre. Con 2000 libros y ninguna gana en particular, es la salida más
+        honesta del catálogo.
+      -->
+      <!--
+        `data-sveltekit-reload` porque /explorar/azar es un endpoint y no una
+        página: sin él, el router del cliente intercepta el clic, no encuentra
+        ninguna ruta de página que coincida y dibuja su propio 404 en vez de
+        dejar que el navegador siga la redirección del servidor.
+        `preload-data="off"` para que pasar el mouse por encima no sortee un
+        libro; `nofollow` por lo mismo con cualquier cosa que rastree enlaces.
+      -->
+      {#if datos.total > 1}
+        <a
+          href={datos.hrefAzar}
+          data-sveltekit-reload
+          data-sveltekit-preload-data="off"
+          rel="nofollow"
+        >Al azar →</a>
+      {/if}
+    </div>
+
+    {#if datos.libros.length === 0}
+      <p class="vacio">
+        {datos.filtros.length > 0
+          ? 'No queda ningún libro con estos filtros. Sacá alguno y volvé a mirar.'
+          : 'Todavía no hay ningún libro en el catálogo.'}
+      </p>
+    {:else}
+      <ul class="rejilla">
+        {#each datos.libros as libro (libro.edicionId)}
+          <li><FichaLibro {libro} /></li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if datos.totalPaginas > 1}
+      <nav class="paginacion" aria-label="Paginación">
+        {#if datos.hrefAnterior}
+          <a href={datos.hrefAnterior}>← Anterior</a>
+        {:else}<span></span>{/if}
+        <span class="conteo">Página {datos.pagina} de {datos.totalPaginas}</span>
+        {#if datos.hrefSiguiente}
+          <a href={datos.hrefSiguiente}>Siguiente →</a>
+        {:else}<span></span>{/if}
+      </nav>
+    {/if}
+  </div>
+</div>

@@ -4,8 +4,19 @@ import {
   inicialesDeTitulo, inicialesDeAutor, inicialesDeEditorial,
   autoresPorInicial, editorialesPorInicial, etiquetasPorFrecuencia,
   aniosPorDecada, idiomasPorFrecuencia,
-  type EntradaIndice, type Pagina, type CampoFiltro
+  type EntradaIndice, type Pagina, type CampoFiltro, type Filtro
 } from './consultas';
+
+/**
+ * Lo que recibe el índice de una faceta: la inicial abierta si la tiene, y los
+ * filtros que YA están puestos.
+ *
+ * Los filtros que llegan acá son los de las OTRAS facetas, nunca el propio:
+ * contar la etiqueta sobre un conjunto que ya está filtrado por esa misma
+ * etiqueta colapsaría el índice a una sola entrada. La ruta es la que los
+ * separa; acá solo se aplican.
+ */
+export type OpcionesIndice = { inicial?: string; filtros?: Filtro[] } & Pagina;
 
 export type ClaveFaceta = 'titulo' | 'autor' | 'etiqueta' | 'editorial' | 'anio' | 'idioma';
 
@@ -25,8 +36,9 @@ export type Faceta = {
   /** El campo con el que `edicionesPor` filtra. */
   campo: CampoFiltro;
   total(): Promise<number>;
-  iniciales(): Promise<EntradaIndice[]>;
-  indice(o?: { inicial?: string } & Pagina): Promise<EntradaIndice[]>;
+  /** La fila A-Z, con las cifras contadas contra los filtros ya puestos. */
+  iniciales(filtros?: Filtro[]): Promise<EntradaIndice[]>;
+  indice(o?: OpcionesIndice): Promise<EntradaIndice[]>;
   /** El nombre legible de un valor, o null si no existe: eso es un 404. */
   nombreDe(valor: string): Promise<string | null>;
 };
@@ -71,7 +83,8 @@ export const FACETAS: Faceta[] = [
       select count(distinct a.id) as n from autor a join obra_autor oa on oa.autor_id = a.id
     `),
     iniciales: inicialesDeAutor,
-    indice: (o = {}) => (o.inicial ? autoresPorInicial(o.inicial, o) : Promise.resolve([])),
+    indice: (o = {}) =>
+      o.inicial ? autoresPorInicial(o.inicial, o.filtros ?? [], o) : Promise.resolve([]),
     nombreDe: async (valor) => {
       const id = idValido(valor);
       if (id === null) return null;
@@ -89,7 +102,7 @@ export const FACETAS: Faceta[] = [
       select count(distinct t.id) as n from tag t join edicion_tag et on et.tag_id = t.id
     `),
     iniciales: SIN_ENTRADAS,
-    indice: (o = {}) => etiquetasPorFrecuencia(o),
+    indice: (o = {}) => etiquetasPorFrecuencia(o.filtros ?? [], o),
     nombreDe: async (valor) => {
       const id = idValido(valor);
       if (id === null) return null;
@@ -107,7 +120,8 @@ export const FACETAS: Faceta[] = [
       select count(distinct editorial) as n from edicion where editorial is not null and editorial <> ''
     `),
     iniciales: inicialesDeEditorial,
-    indice: (o = {}) => (o.inicial ? editorialesPorInicial(o.inicial, o) : Promise.resolve([])),
+    indice: (o = {}) =>
+      o.inicial ? editorialesPorInicial(o.inicial, o.filtros ?? [], o) : Promise.resolve([]),
     // La editorial es texto libre, sin tabla: el valor de la URL ES el nombre.
     // Se confirma que exista alguna edición con ese nombre exacto, para que
     // una editorial inventada dé 404 y no una lista vacía.
@@ -126,7 +140,7 @@ export const FACETAS: Faceta[] = [
     campo: 'anio',
     total: () => unaCifra(sql`select count(distinct anio) as n from edicion where anio is not null`),
     iniciales: SIN_ENTRADAS,
-    indice: () => aniosPorDecada(),
+    indice: (o = {}) => aniosPorDecada(o.filtros ?? []),
     nombreDe: async (valor) => {
       const anio = Number(valor);
       if (!Number.isInteger(anio)) return null;
@@ -144,7 +158,7 @@ export const FACETAS: Faceta[] = [
     campo: 'idioma',
     total: () => unaCifra(sql`select count(distinct idioma) as n from edicion`),
     iniciales: SIN_ENTRADAS,
-    indice: () => idiomasPorFrecuencia(),
+    indice: (o = {}) => idiomasPorFrecuencia(o.filtros ?? []),
     nombreDe: async (valor) => {
       const filas = await db.execute(sql`
         select idioma from edicion where idioma = ${valor} limit 1
