@@ -4,6 +4,7 @@
   import Estante from '$lib/componentes/Estante.svelte';
   import Lomo from '$lib/componentes/Lomo.svelte';
   import Avatar from '$lib/componentes/Avatar.svelte';
+  import SelectorTema from '$lib/componentes/SelectorTema.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -144,11 +145,44 @@
 
 <hr class="separador" />
 
-<!-- El único acceso a /obra/nueva en toda la aplicación: al desaparecer la
-     lista de enlaces, sin esto la pantalla queda inalcanzable. /importar no
-     lo necesita: ya cuelga de /admin, que es donde corresponde. -->
-<p><a href="/obra/nueva">Agregar un libro a mano →</a></p>
-<p><a href="/escanear">Escanear libros →</a></p>
+<!--
+  El menú del inicio: todo lo que el producto sabe hacer y no es un destino de la
+  barra.
+
+  Existe porque la barra tiene sitio para cinco palabras más la lupa —medido: a
+  320px ya se recorta la más larga— y el resto tenía que vivir en algún lado. Lo
+  que NO puede pasar es que viva solo en el riel: los `secundarios` están ocultos
+  en un teléfono, así que «Sitios» quedó sin ninguna forma de alcanzarse desde un
+  móvil. Una pantalla construida a la que no se llega es una pantalla borrada.
+
+  La regla, entonces: si el producto tiene una pantalla y la barra no la lleva,
+  aparece acá. Con la estética del sistema —una lista de enlaces de continuación
+  con su flecha— y no como un menú aparte.
+-->
+<Rotulo>Además</Rotulo>
+<ul class="lista-simple menu-inicio">
+  <li><a href="/obra/nueva">Agregar un libro a mano →</a></li>
+  <li><a href="/escanear">Escanear libros con la cámara →</a></li>
+  <li><a href="/sitios">Sitios: los estantes y cajas de tu casa →</a></li>
+  <li><a href="/perfil">Tu cuenta: avatar, nombre y contraseña →</a></li>
+  {#if data.usuario?.rol === 'admin'}
+    <li><a href="/admin">Administración →</a></li>
+  {/if}
+</ul>
+
+<!--
+  El tema también acá y no solo en «Tu cuenta»: es lo que se quiere cambiar justo
+  al abrir la app de noche, y hacer dos toques para llegar a una preferencia que
+  se usa a diario es un toque de más.
+-->
+<Rotulo>Cómo se ve</Rotulo>
+<p class="subtitulo">
+  «Como el sistema» sigue el ajuste de tu teléfono y se pone oscuro cuando él lo
+  hace. Las otras dos lo fijan.
+</p>
+{#if data.usuario}
+  <SelectorTema actual={data.usuario.tema} volver="/" />
+{/if}
 
 <style>
   /* El buscador va en línea: el campo se estira y el botón ocupa el ancho de
@@ -223,6 +257,12 @@
   .tema .n {
     color: var(--texto-apagado);
     font-variant-numeric: tabular-nums;
+  }
+
+  /* El menú del inicio: enlaces de continuación, uno por renglón. `gap` propio
+     porque `.lista-simple` separa tarjetas y acá son solo enlaces. */
+  .menu-inicio {
+    gap: var(--espacio-4);
   }
 
   /* Los enlaces de la cabecera en una línea, sin que el avatar se despegue de
