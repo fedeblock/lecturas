@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import {
-  crearLocalizacion, renombrarLocalizacion, localizacionesConUso, ErrorAltaUsuario
+  crearLocalizacion, renombrarLocalizacion, borrarLocalizacion,
+  localizacionesConUso, ErrorAltaUsuario
 } from '$lib/server/admin/usuarios';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -58,5 +59,21 @@ export const actions: Actions = {
       throw e;
     }
     return { renombrado: id };
+  },
+
+  borrar: async ({ request, locals }) => {
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+
+    const datos = await request.formData();
+    const id = idPositivo(datos.get('id'));
+    if (id === null) return fail(400, { error: 'Localización inválida.' });
+
+    try {
+      await borrarLocalizacion(id);
+    } catch (e) {
+      if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message });
+      throw e;
+    }
+    return { borrado: true };
   }
 };

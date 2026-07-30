@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { localizacion, usuario } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, sitio } from '../../src/lib/server/db/schema';
 import {
   crearUsuario, cambiarActivo, cambiarRol, cambiarLocalizacion, restablecerPassword,
-  editarCuenta, crearLocalizacion, renombrarLocalizacion, localizacionesConUso, estadisticasUsuarios,
+  editarCuenta, crearLocalizacion, renombrarLocalizacion, borrarLocalizacion,
+  localizacionesConUso, estadisticasUsuarios,
   ErrorAltaUsuario
 } from '../../src/lib/server/admin/usuarios';
 import { verificarPassword } from '../../src/lib/server/auth/password';
@@ -249,6 +250,43 @@ describe('localizaciones', () => {
     expect(porNombre['Con gente'].cuentas).toBe(1);
     expect(porNombre['Vacío'].cuentas).toBe(0);
     expect(porNombre['Vacío'].sitios).toBe(0);
+  });
+});
+
+describe('borrar una localización', () => {
+  beforeEach(limpiarTablas);
+
+  it('una vacía se borra', async () => {
+    const l = await crearLocalizacion('Vacía');
+    await borrarLocalizacion(l.id);
+    expect((await localizacionesConUso()).map((x) => x.id)).not.toContain(l.id);
+  });
+
+  it('con cuentas NO: dejaría a esas personas sin localización', async () => {
+    // `usuario.localizacion_id` es NOT NULL y media aplicación lo lee: /sitios,
+    // «Mover», el alta de ejemplares. El mensaje dice cuántas hay.
+    const l = await casa('Con gente');
+    await alta({ localizacionId: l.id, email: 'x@e.com' });
+    await expect(borrarLocalizacion(l.id)).rejects.toThrow(/1 cuenta/);
+  });
+
+  it('con sitios tampoco, y no los borra en cascada', async () => {
+    // Un sitio puede tener libros, y decidir qué pasa con ellos es lo que pide
+    // `borrarSitio`. Encadenarlo acá movería libros sin que nadie lo pidiera.
+    const l = await casa('Con estantes');
+    await db.insert(sitio).values({ localizacionId: l.id, nombre: 'Living' });
+    await expect(borrarLocalizacion(l.id)).rejects.toThrow(/1 sitio/);
+  });
+
+  it('dice las DOS cosas cuando faltan las dos', async () => {
+    const l = await casa('Con todo');
+    await alta({ localizacionId: l.id, email: 'y@e.com' });
+    await db.insert(sitio).values({ localizacionId: l.id, nombre: 'Living' });
+    await expect(borrarLocalizacion(l.id)).rejects.toThrow(/1 cuenta y 1 sitio/);
+  });
+
+  it('una que no existe da un mensaje, no un fallo del servidor', async () => {
+    await expect(borrarLocalizacion(999999)).rejects.toThrow(/no existe/);
   });
 });
 

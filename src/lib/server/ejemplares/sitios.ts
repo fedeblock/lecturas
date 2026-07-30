@@ -78,9 +78,48 @@ async function exigirNombreLibre(localizacionId: number, nombre: string, excepto
   }
 }
 
-export async function crearSitio(u: Usuario, nombre: string): Promise<Sitio> {
+/**
+ * En qué localización puede trabajar esta cuenta.
+ *
+ * Un miembro solo en la suya; un admin en cualquiera, que es el mismo criterio que
+ * `puedeModificarEjemplar` — «lo que la propiedad determina es quién puede
+ * MODIFICAR», y el admin puede todo. Se pasa el id explícito y no se asume
+ * `u.localizacionId`, porque la pantalla de sitios agrupa por localización y un
+ * admin edita las de toda la instalación desde ahí.
+ */
+function exigirLocalizacion(u: Usuario, localizacionId: number) {
+  if (u.rol !== 'admin' && localizacionId !== u.localizacionId) {
+    throw new Error('Esa localización no es tuya.');
+  }
+}
+
+/**
+ * Un sitio existente que esta cuenta puede tocar, o revienta.
+ *
+ * EL MISMO MENSAJE para «no existe» y «es de otra casa», y no es pereza: tocar el
+ * estante de otra localización es un error de la aplicación, no una opción que
+ * haya que explicarle a nadie. Distinguirlos además diría a quien prueba ids si
+ * ese sitio existe o no.
+ *
+ * Por eso no reusa `exigirLocalizacion`, que sí distingue: ahí el id de
+ * localización lo manda el formulario a propósito —un admin eligiendo en qué casa
+ * crear un estante— y «esa localización no es tuya» es la respuesta correcta.
+ */
+async function sitioModificable(u: Usuario, sitioId: number): Promise<Sitio> {
+  const [actual] = await db.select().from(sitio).where(eq(sitio.id, sitioId)).limit(1);
+  if (!actual) throw new Error('No existe ese sitio.');
+  if (u.rol !== 'admin' && actual.localizacionId !== u.localizacionId) {
+    throw new Error('No existe ese sitio.');
+  }
+  return actual;
+}
+
+export async function crearSitio(
+  u: Usuario, nombre: string, localizacionId = u.localizacionId
+): Promise<Sitio> {
+  exigirLocalizacion(u, localizacionId);
   const limpio = nombreValido(nombre);
-  await exigirNombreLibre(u.localizacionId, limpio);
+  await exigirNombreLibre(localizacionId, limpio);
 
   // `orden` se asigna al final para que la lista quede en el orden en que se
   // fueron creando, que es el orden en que alguien recorre su casa cargando
@@ -89,10 +128,10 @@ export async function crearSitio(u: Usuario, nombre: string): Promise<Sitio> {
   const [{ ultimo } = { ultimo: null }] = await db
     .select({ ultimo: max(sitio.orden) })
     .from(sitio)
-    .where(eq(sitio.localizacionId, u.localizacionId));
+    .where(eq(sitio.localizacionId, localizacionId));
 
   const [creada] = await db.insert(sitio).values({
-    localizacionId: u.localizacionId, nombre: limpio, orden: (ultimo ?? -1) + 1
+    localizacionId, nombre: limpio, orden: (ultimo ?? -1) + 1
   }).returning();
   return creada;
 }
@@ -101,15 +140,8 @@ export async function renombrarSitio(
   u: Usuario, sitioId: number, nombre: string
 ): Promise<Sitio> {
   const limpio = nombreValido(nombre);
-
-  const [actual] = await db.select().from(sitio)
-    .where(and(eq(sitio.id, sitioId), eq(sitio.localizacionId, u.localizacionId)))
-    .limit(1);
-  // Mismo mensaje para "no existe" y "es de otra casa": renombrar el estante
-  // de otra localización es un error de la aplicación, no una opción a explicar.
-  if (!actual) throw new Error('No existe ese sitio.');
-
-  await exigirNombreLibre(u.localizacionId, limpio, sitioId);
+  const actual = await sitioModificable(u, sitioId);
+  await exigirNombreLibre(actual.localizacionId, limpio, sitioId);
 
   // Renombrar y no borrar-y-recrear es deliberado: los ejemplares apuntan a
   // esta fila por id. Cambiarle el nombre conserva dónde está cada libro.
@@ -145,4 +177,62 @@ export async function asignarSitioEnBloque(
   const movidos = await db.update(ejemplar).set({ sitioId })
     .where(condicion).returning({ id: ejemplar.id });
   return movidos.length;
+}
+
+/**
+ * Borra un sitio, decidiendo qué pasa con los libros que estaban en él.
+ *
+ * Es la única operación de este módulo que destruye una fila, y NO se puede hacer
+ * a ciegas: `ejemplar.sitio_id` apunta acá, así que borrar sin decidir dejaría
+ * cuarenta libros sin sitio de golpe y sin que nadie lo haya pedido.
+ *
+ * Por eso el destino es obligatorio cuando el sitio tiene algo dentro:
+ *
+ *   - `{ moverA: id }` — los libros pasan a otro sitio de LA MISMA localización.
+ *     De otra no: un libro de esta casa no está en el estante de otra.
+ *   - `{ dejarSinSitio: true }` — quedan sin sitio, que es un estado válido: así
+ *     entran los lotes de un CSV, que no traen estante.
+ *
+ * Un sitio vacío se borra sin decir nada más.
+ */
+export async function borrarSitio(
+  u: Usuario,
+  sitioId: number,
+  destino: { moverA?: number; dejarSinSitio?: boolean } = {}
+) {
+  const actual = await sitioModificable(u, sitioId);
+
+  const [{ cuantos } = { cuantos: 0 }] = await db
+    .select({ cuantos: sql<number>`count(*)::int` })
+    .from(ejemplar)
+    .where(eq(ejemplar.sitioId, sitioId));
+
+  if (cuantos > 0 && !destino.dejarSinSitio && destino.moverA === undefined) {
+    throw new Error(
+      `«${actual.nombre}» tiene ${cuantos} ${cuantos === 1 ? 'ejemplar' : 'ejemplares'}. ` +
+      'Decí a qué sitio van, o que queden sin sitio.'
+    );
+  }
+
+  if (destino.moverA !== undefined) {
+    if (destino.moverA === sitioId) throw new Error('Ese es el sitio que estás borrando.');
+    const [otro] = await db.select({ id: sitio.id }).from(sitio)
+      .where(and(eq(sitio.id, destino.moverA), eq(sitio.localizacionId, actual.localizacionId)))
+      .limit(1);
+    if (!otro) throw new Error('Ese sitio no existe en esta localización.');
+  }
+
+  // Mover y borrar son un solo hecho: si se borra el sitio sin mover los libros,
+  // la clave foránea aborta la petición y el sitio queda a medio borrar según el
+  // motor. La transacción los ata.
+  await db.transaction(async (tx) => {
+    if (cuantos > 0) {
+      await tx.update(ejemplar)
+        .set({ sitioId: destino.moverA ?? null })
+        .where(eq(ejemplar.sitioId, sitioId));
+    }
+    await tx.delete(sitio).where(eq(sitio.id, sitioId));
+  });
+
+  return { movidos: cuantos, aSitio: destino.moverA ?? null };
 }

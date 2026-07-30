@@ -1,72 +1,148 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import Rotulo from '$lib/componentes/Rotulo.svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
 
   // Qué sitio tiene el formulario de renombrar abierto. null = ninguno.
   let renombrando = $state<number | null>(null);
+
+  const plural = (n: number, uno: string, varios: string) =>
+    `${n} ${n === 1 ? uno : varios}`;
 </script>
 
 <svelte:head><title>Sitios · BlockReads</title></svelte:head>
 
 <h1>Sitios</h1>
 <p class="subtitulo">
-  Dónde está cada libro físico: «Living, estante 3», «Caja del altillo». Un ejemplar solo se puede
-  mover a un sitio que exista, así que esta pantalla es el primer paso antes de ordenar la
-  biblioteca.
+  Dónde está cada libro físico: «Living, estante 3», «Caja del altillo». Un sitio
+  está siempre <strong>dentro de una localización</strong> —la casa, la oficina— y
+  acá se ven agrupados así. Un ejemplar solo se puede mover a un sitio de su propia
+  localización.
 </p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
-
-{#if data.sitios.length === 0}
-  <p class="vacio">Todavía no hay ningún sitio. Creá el primero acá abajo.</p>
-{:else}
-  <ul class="lista-simple">
-    {#each data.sitios as u (u.id)}
-      <li class="tarjeta">
-        {#if renombrando === u.id}
-          <form method="POST" action="?/renombrar" class="en-linea" use:enhance={() => async ({ update }) => {
-            await update();
-            renombrando = null;
-          }}>
-            <input type="hidden" name="id" value={u.id} />
-            <label for="nombre-{u.id}">Nuevo nombre</label>
-            <input id="nombre-{u.id}" name="nombre" type="text" value={u.nombre} required />
-            <button type="submit">Guardar</button>
-            <button type="button" class="secundario" onclick={() => (renombrando = null)}>Cancelar</button>
-          </form>
-        {:else}
-          <div class="fila">
-            <span>
-              <strong>{u.nombre}</strong>
-              <span class="subtitulo">
-                {u.ejemplares} {u.ejemplares === 1 ? 'ejemplar' : 'ejemplares'}
-              </span>
-            </span>
-            <button type="button" class="secundario" onclick={() => (renombrando = u.id)}>
-              Renombrar {u.nombre}
-            </button>
-          </div>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+{#if form?.creado}<p class="exito">Sitio «{form.creado}» creado.</p>{/if}
+{#if form?.renombrado}<p class="exito">Nombre cambiado.</p>{/if}
+{#if form?.borrado}
+  <p class="exito">
+    Sitio borrado.{#if form.borrado.movidos > 0}
+      {' '}Sus {plural(form.borrado.movidos, 'ejemplar', 'ejemplares')}
+      {form.borrado.aSitio === null ? 'quedaron sin sitio' : 'se movieron al sitio elegido'}.
+    {/if}
+  </p>
 {/if}
 
-<hr class="separador" />
+{#each data.localizaciones as loc (loc.id)}
+  <!-- El grupo es la localización: su nombre es el rótulo, y la cifra dice cuántos
+       sitios tiene. Con una sola localización se lee igual; con dos, se ve a cuál
+       pertenece cada estante sin tener que deducirlo. -->
+  <Rotulo contador={loc.sitios.length}>{loc.nombre}</Rotulo>
 
-<h2>Nuevo sitio</h2>
-<form method="POST" action="?/crear" use:enhance>
-  <div class="campo">
-    <label for="nombre-nuevo">Nombre</label>
-    <input
-      id="nombre-nuevo"
-      name="nombre"
-      type="text"
-      placeholder="Living, estante 3"
-      required
-    />
-  </div>
-  <button type="submit">Crear</button>
-</form>
+  {#if loc.sitios.length === 0}
+    <p class="vacio">Todavía no hay ningún sitio acá. Creá el primero abajo.</p>
+  {:else}
+    <ul class="lista-simple">
+      {#each loc.sitios as s (s.id)}
+        <li class="tarjeta">
+          {#if renombrando === s.id}
+            <form
+              method="POST"
+              action="?/renombrar"
+              class="en-linea"
+              use:enhance={() => async ({ update }) => {
+                await update();
+                renombrando = null;
+              }}
+            >
+              <input type="hidden" name="id" value={s.id} />
+              <label for="nombre-{s.id}">Nuevo nombre</label>
+              <input id="nombre-{s.id}" name="nombre" type="text" value={s.nombre} required />
+              <button type="submit">Guardar</button>
+              <button type="button" class="secundario" onclick={() => (renombrando = null)}>
+                Cancelar
+              </button>
+            </form>
+          {:else}
+            <div class="fila">
+              <span>
+                <strong>{s.nombre}</strong>
+                <span class="subtitulo">{plural(s.ejemplares, 'ejemplar', 'ejemplares')}</span>
+              </span>
+              <button type="button" class="secundario" onclick={() => (renombrando = s.id)}>
+                Renombrar
+              </button>
+            </div>
+
+            <!--
+              Borrar pide decidir qué pasa con los libros que estaban dentro, y no
+              lo decide solo: `ejemplar.sitio_id` apunta acá, así que borrar a
+              ciegas dejaría cuarenta libros sin estante sin que nadie lo pidiera.
+            -->
+            <details>
+              <summary>Borrar «{s.nombre}»</summary>
+              <form method="POST" action="?/borrar" use:enhance>
+                <input type="hidden" name="id" value={s.id} />
+
+                {#if s.ejemplares === 0}
+                  <p class="subtitulo">Está vacío: no hay ningún libro que mover.</p>
+                {:else}
+                  <p class="subtitulo">
+                    Tiene {plural(s.ejemplares, 'ejemplar', 'ejemplares')}. Los libros
+                    no se borran: hay que decir dónde van.
+                  </p>
+                  <div class="campo">
+                    <label for="adonde-{s.id}">Sus libros</label>
+                    <select id="adonde-{s.id}" name="aDonde">
+                      {#each loc.sitios.filter((o) => o.id !== s.id) as otro (otro.id)}
+                        <option value={otro.id}>Al sitio «{otro.nombre}»</option>
+                      {/each}
+                      <option value="sin-sitio">Quedan sin sitio</option>
+                    </select>
+                    <small class="subtitulo">
+                      «Sin sitio» es un estado válido: así entran los lotes de un CSV,
+                      que no traen estante. Se les asigna después.
+                    </small>
+                  </div>
+                  <!--
+                    Un solo campo: `aDonde` lleva el id cuando se elige un sitio y el
+                    literal `sin-sitio` cuando no. Son opciones excluyentes de la
+                    misma pregunta, así que dos campos solo daban lugar a que uno
+                    quedara vacío — que es exactamente lo que pasó.
+                  -->
+                {/if}
+
+                <button type="submit" class="peligro">Borrar el sitio</button>
+              </form>
+            </details>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
+  <details>
+    <summary>Nuevo sitio en «{loc.nombre}»</summary>
+    <form method="POST" action="?/crear" class="en-linea" use:enhance>
+      <input type="hidden" name="localizacionId" value={loc.id} />
+      <label for="nuevo-{loc.id}">Nombre</label>
+      <input
+        id="nuevo-{loc.id}"
+        name="nombre"
+        type="text"
+        placeholder="Living, estante 3"
+        required
+      />
+      <button type="submit">Crear sitio</button>
+    </form>
+  </details>
+{/each}
+
+{#if data.esAdmin}
+  <hr class="separador" />
+  <p class="subtitulo">
+    Las localizaciones se crean, renombran y borran en
+    <a href="/admin/localizaciones">Administración → Localizaciones</a>.
+  </p>
+{/if}

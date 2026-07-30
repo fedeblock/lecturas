@@ -128,7 +128,7 @@
           <form method="POST" action="?/localizacion" use:enhance>
             <input type="hidden" name="id" value={u.id} />
             <div class="campo">
-              <label for="localizacion-{u.id}">Localizacion</label>
+              <label for="localizacion-{u.id}">Localización</label>
               <select id="localizacion-{u.id}" name="localizacionId">
                 {#each data.localizaciones as h (h.id)}
                   <option value={h.id} selected={h.id === u.localizacionId}>{h.nombre}</option>
@@ -139,7 +139,7 @@
                 guardarlos. No es cosmético.
               </small>
             </div>
-            <button type="submit" class="secundario">Mudar de localizacion</button>
+            <button type="submit" class="secundario">Mudar de localización</button>
           </form>
 
           <form method="POST" action="?/password" use:enhance>
@@ -210,7 +210,7 @@
     </div>
 
     <div class="campo">
-      <label for="localizacionId">Localizacion</label>
+      <label for="localizacionId">Localización</label>
       <select id="localizacionId" name="localizacionId" required>
         {#each data.localizaciones as h (h.id)}
           <option value={h.id}>{h.nombre}</option>

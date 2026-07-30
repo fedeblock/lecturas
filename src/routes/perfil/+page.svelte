@@ -140,10 +140,10 @@
 <hr class="separador" />
 
 <!-- El email y la localización no se cambian desde acá: el email es la identidad con la
-     que se entra, y cambiar de localizacion es mudarse —se lleva por delante qué
+     que se entra, y cambiar de localización es mudarse —se lleva por delante qué
      ejemplares se ven y qué sitios existen. Las dos son de administración. -->
 <p class="subtitulo">
-  Para cambiar tu email o mudarte de localizacion, pedíselo a un administrador de la casa.
+  Para cambiar tu email o mudarte de localización, pedíselo a un administrador de la casa.
 </p>
 
 <form method="POST" action="/salir">

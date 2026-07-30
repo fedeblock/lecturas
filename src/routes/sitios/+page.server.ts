@@ -1,46 +1,93 @@
-import { fail } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import {
-  sitiosConConteo, crearSitio, renombrarSitio
+  sitiosConConteo, crearSitio, renombrarSitio, borrarSitio
 } from '$lib/server/ejemplares/sitios';
+import { localizacionesConUso } from '$lib/server/admin/usuarios';
 import type { Actions, PageServerLoad } from './$types';
 
-// Number(null) es 0 y Number.isInteger(0) es true: exigir > 0 descarta un
-// campo ausente además de negativos, ya que los ids son seriales de Postgres.
 function idPositivo(valor: FormDataEntryValue | null): number | null {
   const n = Number(valor);
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-// Cualquier cuenta con sesión puede administrar los sitios de SU localizacion:
-// no es una pantalla de administración. `hooks.server.ts` ya redirige a
-// /entrar sin sesión, y la localización del que se leen y en el que se escriben las
-// sitios sale siempre de `locals.usuario`, nunca del formulario.
-export const load: PageServerLoad = async ({ locals }) => ({
-  sitios: await sitiosConConteo(locals.usuario!.localizacionId)
-});
+/**
+ * Un sitio está DENTRO de una localización, y la pantalla lo muestra así: un grupo
+ * por localización, con sus sitios debajo.
+ *
+ * Un miembro ve la suya, que es la única donde puede trabajar. Un admin ve todas:
+ * es quien administra la instalación, y con dos casas compartiendo el catálogo la
+ * alternativa era entrar y salir de cuentas para ordenar los estantes de cada una.
+ */
+export const load: PageServerLoad = async ({ locals }) => {
+  const u = locals.usuario;
+  if (!u) error(401, 'Necesitás iniciar sesión.');
+
+  const todas = await localizacionesConUso();
+  const visibles = u.rol === 'admin' ? todas : todas.filter((l) => l.id === u.localizacionId);
+
+  return {
+    esAdmin: u.rol === 'admin',
+    localizaciones: await Promise.all(
+      visibles.map(async (l) => ({ ...l, sitios: await sitiosConConteo(l.id) }))
+    )
+  };
+};
 
 export const actions: Actions = {
   crear: async ({ request, locals }) => {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
     const datos = await request.formData();
+    const nombre = String(datos.get('nombre') ?? '');
+    // Sin `localizacionId` se crea en la propia: es el caso de un miembro, cuya
+    // pantalla no ofrece elegir.
+    const localizacionId = idPositivo(datos.get('localizacionId')) ?? undefined;
 
     try {
-      await crearSitio(locals.usuario, String(datos.get('nombre') ?? ''));
+      await crearSitio(locals.usuario, nombre, localizacionId);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo crear el sitio.' });
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo crear el sitio.', nombre });
     }
+    return { creado: nombre.trim() };
   },
 
   renombrar: async ({ request, locals }) => {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
-    if (id === null) return fail(400, { error: 'Sitio inválida.' });
+    if (id === null) return fail(400, { error: 'Sitio inválido.' });
 
     try {
       await renombrarSitio(locals.usuario, id, String(datos.get('nombre') ?? ''));
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo renombrar.' });
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo renombrar el sitio.' });
+    }
+    return { renombrado: id };
+  },
+
+  borrar: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const id = idPositivo(datos.get('id'));
+    if (id === null) return fail(400, { error: 'Sitio inválido.' });
+
+    // El destino de los libros que estaban dentro viene en UN campo: el
+    // desplegable manda o el id de otro sitio, o el literal `sin-sitio`. Un solo
+    // campo y no dos porque son opciones excluyentes de la misma pregunta — la
+    // primera versión leía el id de un `moverA` aparte que siempre iba vacío, así
+    // que el servicio recibía «sin destino» y se negaba con razón.
+    //
+    // `sin-sitio` es explícito y no el valor por omisión: dejar cuarenta libros sin
+    // estante tiene que ser algo que alguien eligió.
+    const aDonde = String(datos.get('aDonde') ?? '');
+    const destino = aDonde === 'sin-sitio'
+      ? { dejarSinSitio: true }
+      : { moverA: idPositivo(aDonde) ?? undefined };
+
+    try {
+      const { movidos, aSitio } = await borrarSitio(locals.usuario, id, destino);
+      return { borrado: { movidos, aSitio } };
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo borrar el sitio.' });
     }
   }
 };

@@ -67,7 +67,7 @@
     <a class="tarjeta fila" href="/admin/usuarios">
       <span>
         <strong>Cuentas</strong>
-        <span class="subtitulo">Alta, rol, localizacion, contraseña y actividad de cada una</span>
+        <span class="subtitulo">Alta, rol, localización, contraseña y actividad de cada una</span>
       </span>
       <span class="conteo">
         {plural(data.cuentas, 'cuenta', 'cuentas')}{#if data.cuentasInactivas > 0}, {data.cuentasInactivas} sin acceso{/if}

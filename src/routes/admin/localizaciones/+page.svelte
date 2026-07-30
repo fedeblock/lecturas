@@ -21,8 +21,9 @@
 </p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
-{#if form?.creado}<p class="exito">Localizacion «{form.creado}» creado.</p>{/if}
+{#if form?.creado}<p class="exito">Localización «{form.creado}» creada.</p>{/if}
 {#if form?.renombrado}<p class="exito">Nombre cambiado.</p>{/if}
+{#if form?.borrado}<p class="exito">Localización borrada.</p>{/if}
 
 <Rotulo contador={data.localizaciones.length}>Las que hay</Rotulo>
 {#if data.localizaciones.length === 0}
@@ -43,14 +44,40 @@
 
         <details>
           <summary>Cambiarle el nombre</summary>
-          <form method="POST" action="?/renombrar" use:enhance>
+          <form method="POST" action="?/renombrar" class="en-linea" use:enhance>
             <input type="hidden" name="id" value={h.id} />
-            <div class="campo">
-              <label for="nombre-{h.id}">Nombre</label>
-              <input id="nombre-{h.id}" name="nombre" value={h.nombre} required />
-            </div>
+            <label for="nombre-{h.id}">Nombre</label>
+            <input id="nombre-{h.id}" name="nombre" value={h.nombre} required />
             <button type="submit" class="secundario">Guardar</button>
           </form>
+        </details>
+
+        <!--
+          Borrar solo si no cuelga nada. Las dos guardas protegen cosas distintas y
+          el mensaje del servidor dice cuánto falta: con cuentas, la aplicación no
+          arranca desde una cuenta sin localización; con sitios, decidir qué pasa con
+          los libros de dentro es lo que pide la pantalla de Sitios, y encadenarlo
+          acá movería cuarenta libros sin que nadie lo pidiera.
+        -->
+        <details>
+          <summary>Borrar «{h.nombre}»</summary>
+          {#if h.cuentas > 0 || h.sitios > 0}
+            <p class="subtitulo">
+              No se puede todavía: tiene
+              {#if h.cuentas > 0}{plural(h.cuentas, 'cuenta', 'cuentas')}{/if}{#if h.cuentas > 0 && h.sitios > 0}{' y '}{/if}{#if h.sitios > 0}{plural(h.sitios, 'sitio', 'sitios')}{/if}.
+              {#if h.cuentas > 0}
+                Mudá las cuentas desde <a href="/admin/usuarios">Cuentas</a>{/if}{#if h.cuentas > 0 && h.sitios > 0}, y borrá{:else if h.sitios > 0}Borrá{/if}{#if h.sitios > 0}
+                los sitios desde <a href="/sitios">Sitios</a>{/if}.
+            </p>
+          {:else}
+            <p class="subtitulo">
+              Está vacía: sin cuentas ni sitios. Borrarla no se lleva ningún libro.
+            </p>
+            <form method="POST" action="?/borrar" use:enhance>
+              <input type="hidden" name="id" value={h.id} />
+              <button type="submit" class="peligro">Borrar la localización</button>
+            </form>
+          {/if}
         </details>
       </li>
     {/each}
@@ -67,5 +94,5 @@
     <label for="nombre">Nombre</label>
     <input id="nombre" name="nombre" placeholder="Casa de Villa Crespo" required />
   </div>
-  <button type="submit">Crear localizacion</button>
+  <button type="submit">Crear localización</button>
 </form>

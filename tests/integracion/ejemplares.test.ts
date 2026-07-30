@@ -3,7 +3,8 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, sitio, obra, edicion, ejemplar, prestamo } from '../../src/lib/server/db/schema';
 import {
-  moverEjemplar, asignarSitioEnBloque, crearSitio, renombrarSitio, sitiosConConteo
+  moverEjemplar, asignarSitioEnBloque, crearSitio, renombrarSitio, borrarSitio,
+  sitiosConConteo, sitiosDeLocalizacion
 } from '../../src/lib/server/ejemplares/sitios';
 import {
   prestar, devolver, traspasar, prestamosAbiertos, prestamosDevueltos, historialDeEjemplar
@@ -333,5 +334,76 @@ describe('el registro de préstamos', () => {
 
     const abiertos = await prestamosAbiertos();
     expect(abiertos[0].desde.getTime()).toBeLessThan(abiertos.at(-1)!.desde.getTime());
+  });
+});
+
+describe('borrar un sitio', () => {
+  beforeEach(limpiarTablas);
+
+  it('un sitio vacío se borra sin más', async () => {
+    const { fede, altillo } = await contexto();
+    await borrarSitio(fede, altillo.id);
+    const quedan = await sitiosDeLocalizacion(altillo.localizacionId);
+    expect(quedan.map((s) => s.id)).not.toContain(altillo.id);
+  });
+
+  it('con libros dentro SE NIEGA si no se dice a dónde van', async () => {
+    // `ejemplar.sitio_id` apunta acá: borrar a ciegas dejaría los libros sin
+    // estante sin que nadie lo haya pedido. El mensaje trae la cuenta.
+    const { fede, living } = await contexto();
+    await expect(borrarSitio(fede, living.id)).rejects.toThrow(/1 ejemplar/);
+  });
+
+  it('mueve los libros al sitio elegido y después borra', async () => {
+    const { fede, living, altillo, ej } = await contexto();
+    const r = await borrarSitio(fede, living.id, { moverA: altillo.id });
+
+    expect(r).toEqual({ movidos: 1, aSitio: altillo.id });
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.sitioId).toBe(altillo.id);
+    expect(await sitiosDeLocalizacion(living.localizacionId))
+      .not.toContainEqual(expect.objectContaining({ id: living.id }));
+  });
+
+  it('o los deja sin sitio, que es un estado válido', async () => {
+    // Así entran los lotes de un CSV: no traen estante y se asignan después.
+    const { fede, living, ej } = await contexto();
+    const r = await borrarSitio(fede, living.id, { dejarSinSitio: true });
+
+    expect(r.movidos).toBe(1);
+    expect(r.aSitio).toBeNull();
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.sitioId).toBeNull();
+  });
+
+  it('no mueve a un sitio de OTRA localización', async () => {
+    // Un libro de esta casa no está en el estante de otra. Es correctitud, no
+    // seguridad: todas las cuentas ven todos los sitios.
+    const { fede, ana, living } = await contexto();
+    const ajeno = await crearSitio(ana, 'Estante de Ana');
+    await expect(borrarSitio(fede, living.id, { moverA: ajeno.id }))
+      .rejects.toThrow(/no existe en esta localización/);
+  });
+
+  it('no se mueve a sí mismo', async () => {
+    const { fede, living } = await contexto();
+    await expect(borrarSitio(fede, living.id, { moverA: living.id }))
+      .rejects.toThrow(/que estás borrando/);
+  });
+
+  it('un miembro no toca los sitios de otra localización, un admin sí', async () => {
+    const { ana, admin, altillo } = await contexto();
+    await expect(borrarSitio(ana, altillo.id)).rejects.toThrow();
+    await borrarSitio(admin, altillo.id);   // el admin administra la instalación
+    expect(await sitiosDeLocalizacion(altillo.localizacionId))
+      .not.toContainEqual(expect.objectContaining({ id: altillo.id }));
+  });
+
+  it('el conteo de la pantalla refleja el borrado', async () => {
+    const { fede, living, altillo } = await contexto();
+    await borrarSitio(fede, living.id, { moverA: altillo.id });
+    const con = await sitiosConConteo(living.localizacionId);
+    expect(con).toHaveLength(1);
+    expect(con[0]).toMatchObject({ id: altillo.id, ejemplares: 1 });
   });
 });

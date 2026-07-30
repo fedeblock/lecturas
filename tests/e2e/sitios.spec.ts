@@ -1,0 +1,139 @@
+import { test, expect, type Page } from '@playwright/test';
+
+/**
+ * Crea un sitio en el primer grupo.
+ *
+ * Abre el `<details>` solo si está cerrado: `use:enhance` actualiza la página sin
+ * recargarla, así que tras el primer alta el desplegable sigue ABIERTO y un clic en
+ * el resumen lo cerraría. Comprobarlo en vez de suponerlo es lo que hace que dos
+ * altas seguidas funcionen.
+ */
+async function crearSitio(page: Page, nombre: string) {
+  const bloque = page.locator('details').filter({ hasText: 'Nuevo sitio en' }).first();
+  if (!(await bloque.evaluate((n: HTMLDetailsElement) => n.open))) {
+    await bloque.locator('summary').click();
+  }
+  const alta = bloque.locator('form[action="?/crear"]');
+  await alta.locator('input[name="nombre"]').fill(nombre);
+  await alta.getByRole('button', { name: 'Crear sitio' }).click();
+  await expect(page.getByText(`Sitio «${nombre}» creado`)).toBeVisible();
+}
+
+async function entrar(page: Page) {
+  await page.goto('/entrar');
+  await page.getByLabel('Email').fill('fede@ejemplo.com');
+  await page.getByLabel('Contraseña').fill('secreto123');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL('/');
+}
+
+test('los sitios se ven agrupados por su localización', async ({ page }) => {
+  // Un sitio está DENTRO de una localización, y la pantalla lo dice: el nombre de
+  // la localización es el rótulo del grupo, con la cifra de sitios que tiene.
+  await entrar(page);
+  await page.goto('/sitios');
+
+  const grupo = page.getByRole('heading', { name: /Casa de Fede/ });
+  await expect(grupo).toBeVisible();
+
+  // Y el estante sembrado cuelga de ese grupo, no de una lista suelta.
+  await expect(page.locator('li.tarjeta').filter({ hasText: 'Living, estante 3' })).toHaveCount(1);
+});
+
+test('crear, renombrar y borrar un sitio vacío', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/sitios');
+
+  await crearSitio(page, 'Caja del altillo');
+
+  await page.locator('li.tarjeta').filter({ hasText: 'Caja del altillo' })
+    .getByRole('button', { name: 'Renombrar' }).click();
+
+  // A partir de acá se acota por FORMULARIO y no por el texto de la ficha: al abrir
+  // el renombrado, el nombre pasa a ser el `value` de un input y deja de ser texto
+  // del nodo, así que `hasText` ya no lo encuentra.
+  const renombrar = page.locator('form[action="?/renombrar"]');
+  await renombrar.locator('input[name="nombre"]').fill('Caja del garaje');
+  await renombrar.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Nombre cambiado')).toBeVisible();
+
+  // Vacío: se borra sin preguntar a dónde van los libros.
+  const renombrada = page.locator('li.tarjeta').filter({ hasText: 'Caja del garaje' });
+  await renombrada.getByText(/^Borrar «/).click();
+  await expect(renombrada.getByText('Está vacío')).toBeVisible();
+  await renombrada.getByRole('button', { name: 'Borrar el sitio' }).click();
+
+  await expect(page.getByText('Sitio borrado')).toBeVisible();
+  await expect(page.locator('li.tarjeta').filter({ hasText: 'Caja del garaje' })).toHaveCount(0);
+});
+
+test('borrar un sitio CON libros obliga a decir a dónde van', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/sitios');
+  await crearSitio(page, 'Con libros');
+  await crearSitio(page, 'Destino');
+
+  // El libro se crea PARA esta prueba y se le asigna el sitio en el alta. Antes
+  // usaba el libro sembrado y lo movía, y era frágil: otros ficheros lo prestan y
+  // lo mueven —Playwright paraleliza por fichero—, así que «el estante que tiene
+  // libros» no era un hecho estable. Un libro propio no lo toca nadie.
+  await page.goto('/obra/nueva');
+  await page.getByLabel('Título').fill('Libro para probar sitios');
+  await page.getByLabel('Autor').fill('Nadie');
+  await page.getByLabel('Sitio (opcional)').selectOption({ label: 'Con libros' });
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByRole('heading', { name: 'Libro para probar sitios', level: 1 }))
+    .toBeVisible();
+
+  await page.goto('/sitios');
+  const conLibros = page.locator('li.tarjeta').filter({ hasText: 'Con libros' });
+  await conLibros.getByText(/^Borrar «/).click();
+
+  // Dice cuántos hay y ofrece el destino: no se borra a ciegas.
+  await expect(conLibros.getByText(/Tiene 1 ejemplar/)).toBeVisible();
+  const opciones = conLibros.locator('select[name="aDonde"] option');
+  await expect(opciones.filter({ hasText: 'Destino' })).toHaveCount(1);
+  await expect(opciones.filter({ hasText: 'Quedan sin sitio' })).toHaveCount(1);
+
+  await conLibros.locator('select[name="aDonde"]').selectOption({ label: 'Al sitio «Destino»' });
+  await conLibros.getByRole('button', { name: 'Borrar el sitio' }).click();
+
+  await expect(page.getByText(/se movieron al sitio elegido/)).toBeVisible();
+  // El libro no se perdió: está en el destino.
+  // `exact`: el aviso de borrado del propio Destino también dice «1 ejemplar».
+  await expect(
+    page.locator('li.tarjeta').filter({ hasText: 'Destino' })
+      .getByText('1 ejemplar', { exact: true })
+  ).toBeVisible();
+});
+
+test('una localización con cuentas o sitios no se puede borrar, y dice por qué', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/admin/localizaciones');
+
+  const ficha = page.locator('li.tarjeta').filter({ hasText: 'Casa de Fede' });
+  await ficha.getByText(/^Borrar «/).click();
+
+  // El aviso trae las cifras: «no se puede» sin el número obliga a ir a contar.
+  // Acotado al párrafo del aviso: «cuenta» también aparece en la cifra del grupo.
+  await expect(ficha.getByText(/No se puede todavía: tiene/)).toBeVisible();
+  // Y no ofrece el botón: no hay forma de intentarlo.
+  await expect(ficha.getByRole('button', { name: 'Borrar la localización' })).toHaveCount(0);
+});
+
+test('una localización vacía sí se borra', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/admin/localizaciones');
+
+  await page.getByLabel('Nombre').last().fill('Oficina de prueba');
+  await page.getByRole('button', { name: 'Crear localización' }).click();
+  await expect(page.getByText('Localización «Oficina de prueba» creada')).toBeVisible();
+
+  const ficha = page.locator('li.tarjeta').filter({ hasText: 'Oficina de prueba' });
+  await ficha.getByText(/^Borrar «/).click();
+  await expect(ficha.getByText(/Está vacía/)).toBeVisible();
+  await ficha.getByRole('button', { name: 'Borrar la localización' }).click();
+
+  await expect(page.getByText('Localización borrada')).toBeVisible();
+  await expect(page.locator('li.tarjeta').filter({ hasText: 'Oficina de prueba' })).toHaveCount(0);
+});

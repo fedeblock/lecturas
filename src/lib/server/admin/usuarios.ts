@@ -257,7 +257,52 @@ export async function renombrarLocalizacion(localizacionId: number, nombre: stri
   await db.update(localizacion).set({ nombre: limpio }).where(eq(localizacion.id, localizacionId));
 }
 
-/** Las localizaciones con cuántas cuentas y cuántas sitios tiene cada uno. */
+/**
+ * Borra una localización. Solo si no cuelga nada de ella.
+ *
+ * Las dos guardas no son simetría burocrática, protegen cosas distintas:
+ *
+ *   - **Con cuentas no se puede.** `usuario.localizacion_id` es NOT NULL, así que
+ *     borrar dejaría a esas personas sin localización, y la aplicación no arranca
+ *     desde ahí: `/sitios`, «Mover» y el alta de ejemplares leen ese campo. Hay
+ *     que mudarlas primero, que es lo que hace «Mudar de localización» en Cuentas.
+ *   - **Con sitios tampoco.** No se borran en cascada a propósito: un sitio puede
+ *     tener libros dentro, y decidir qué pasa con ellos es justamente lo que pide
+ *     `borrarSitio`. Encadenarlo acá movería cuarenta libros sin que nadie lo
+ *     haya pedido.
+ *
+ * El mensaje dice CUÁNTOS hay de cada cosa: «no se puede» sin el número obliga a
+ * ir a contarlos a mano.
+ */
+export async function borrarLocalizacion(localizacionId: number) {
+  const filas = await db.execute(sql`
+    select
+      (select count(*) from usuario u where u.localizacion_id = ${localizacionId}) as cuentas,
+      (select count(*) from sitio s where s.localizacion_id = ${localizacionId})   as sitios,
+      (select nombre from localizacion where id = ${localizacionId})               as nombre
+  `);
+  const uso = filas[0];
+  if (!uso || uso.nombre === null) throw new ErrorAltaUsuario('Esa localización no existe.');
+
+  const cuentas = Number(uso.cuentas);
+  const sitios = Number(uso.sitios);
+
+  if (cuentas > 0 || sitios > 0) {
+    const partes = [
+      cuentas > 0 ? `${cuentas} ${cuentas === 1 ? 'cuenta' : 'cuentas'}` : null,
+      sitios > 0 ? `${sitios} ${sitios === 1 ? 'sitio' : 'sitios'}` : null
+    ].filter(Boolean);
+    throw new ErrorAltaUsuario(
+      `«${String(uso.nombre)}» todavía tiene ${partes.join(' y ')}. ` +
+      (cuentas > 0 ? 'Mudá las cuentas a otra localización' : 'Borrá los sitios') +
+      ' antes de borrarla.'
+    );
+  }
+
+  await db.delete(localizacion).where(eq(localizacion.id, localizacionId));
+}
+
+/** Las localizaciones con cuántas cuentas y cuántos sitios tiene cada una. */
 export async function localizacionesConUso() {
   const filas = await db.execute(sql`
     select h.id, h.nombre,
