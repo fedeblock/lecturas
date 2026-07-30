@@ -6,6 +6,34 @@ import { sesion, usuario } from '../db/schema';
 const DURACION_MS = 1000 * 60 * 60 * 24 * 30; // 30 días
 export const COOKIE_SESION = 'lecturas_sesion';
 
+/**
+ * Si la cookie de sesión lleva el atributo `Secure`.
+ *
+ * Se decide por el esquema de `ORIGIN`, no por `NODE_ENV`. La pregunta que
+ * importa es «¿esta instancia se sirve por HTTPS?», y `NODE_ENV` no la
+ * contesta: una instancia de producción detrás de un proxy que todavía no
+ * tiene certificado —o una prueba en la LAN por `http://servidor:3000`— es
+ * `production` y **no** es HTTPS.
+ *
+ * Con la regla vieja (`NODE_ENV === 'production'`) el login era imposible en
+ * ese caso, y de la forma más confusa posible: el POST devolvía 200, la sesión
+ * se creaba en la base, y el navegador descartaba la cookie en silencio por
+ * venir marcada `Secure` sobre HTTP. La pantalla volvía a `/entrar` sin ningún
+ * mensaje de error. Se diagnosticó mirando la cabecera `set-cookie` de una
+ * respuesta real.
+ *
+ * `localhost` no necesita excepción: los navegadores lo tratan como contexto
+ * seguro y aceptan cookies `Secure` sobre HTTP ahí.
+ *
+ * Sin `ORIGIN` se cae a `NODE_ENV`, que es el comportamiento de siempre para
+ * el servidor de desarrollo.
+ */
+export function cookieSegura(): boolean {
+  const origen = process.env.ORIGIN;
+  if (origen) return origen.startsWith('https:');
+  return process.env.NODE_ENV === 'production';
+}
+
 export type Usuario = typeof usuario.$inferSelect;
 
 function nuevoId(): string {

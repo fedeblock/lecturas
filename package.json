@@ -14,6 +14,7 @@
 		"test:e2e": "playwright test",
 		"enriquecer": "tsx scripts/procesar-enriquecimiento.ts",
 		"usuarios": "node --env-file=.env --experimental-strip-types --import ./scripts/lib/registrar-hooks.mjs scripts/usuarios.ts",
+		"deploy": "bash scripts/desplegar.sh",
 		"db:up": "docker compose -f docker-compose.dev.yml up -d",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate"

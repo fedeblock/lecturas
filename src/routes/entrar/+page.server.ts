@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { usuario } from '$lib/server/db/schema';
 import { verificarPassword, hashSenuelo } from '$lib/server/auth/password';
-import { crearSesion, COOKIE_SESION } from '$lib/server/auth/session';
+import { crearSesion, COOKIE_SESION, cookieSegura } from '$lib/server/auth/session';
 import type { Actions } from './$types';
 
 export const actions: Actions = {
@@ -32,7 +32,7 @@ export const actions: Actions = {
     const s = await crearSesion(u.id);
     cookies.set(COOKIE_SESION, s.id, {
       path: '/', httpOnly: true, sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production', expires: s.expira
+      secure: cookieSegura(), expires: s.expira
     });
     throw redirect(303, '/');
   }

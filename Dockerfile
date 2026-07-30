@@ -34,14 +34,24 @@ COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/package.json ./
 
 # Scripts operativos que se ejecutan con `docker compose exec web node
-# --experimental-strip-types scripts/...` — no forman parte del build de
-# SvelteKit, así que hay que copiarlos a mano. Ambos son autocontenidos
-# (solo importan paquetes de node_modules, nunca src/lib), así que no hace
-# falta copiar nada más: un import relativo a src/ desde scripts/ fallaría
-# en tiempo de ejecución (Node resuelve ES modules sin inferir extensión
-# de archivo ni index de directorio, a diferencia de Vite/SvelteKit).
-COPY --from=build /app/scripts/aplicar-migraciones.ts ./scripts/aplicar-migraciones.ts
-COPY --from=build /app/scripts/crear-admin.ts ./scripts/crear-admin.ts
+# --experimental-strip-types scripts/...`. No forman parte del build de
+# SvelteKit, así que hay que copiarlos a mano.
+#
+# Va el directorio entero, no fichero por fichero: `scripts/usuarios.ts` llama
+# a los servicios de `src/lib/server/admin/usuarios.ts` en vez de reimplementar
+# la validación de alta y el hash de contraseña, y para eso necesita el hook de
+# `scripts/lib/`, que reescribe la resolución de módulos (Node no infiere la
+# extensión de un fichero ni el index de un directorio, a diferencia de Vite).
+#
+# Copiar un fichero suelto fue exactamente el error anterior: `usuarios.ts`
+# llegaba a la imagen y su hook no, así que fallaba con ERR_MODULE_NOT_FOUND
+# recién al ejecutarlo en el servidor.
+COPY --from=build /app/scripts ./scripts
+
+# El código de servidor en TypeScript, para que esos scripts puedan importar
+# los servicios. El bundle de `build/` no sirve para eso: no expone módulos
+# individuales. Node les quita los tipos al cargarlos.
+COPY --from=build /app/src/lib ./src/lib
 
 EXPOSE 3000
 CMD ["node", "build"]
