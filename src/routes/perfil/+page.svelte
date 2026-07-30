@@ -98,6 +98,43 @@
   <button type="submit">Guardar</button>
 </form>
 
+<Rotulo>Preferencias</Rotulo>
+<p class="subtitulo">
+  La mitad del uso de esta aplicación es en la cama con la luz apagada, así que
+  <strong>«Como el sistema» sigue el ajuste de tu teléfono</strong> y se pone oscuro
+  cuando él lo hace. Las otras dos opciones lo fijan y no le hacen caso.
+</p>
+
+<!--
+  Se guarda en la cuenta y no en el navegador: elegido en el teléfono, vale
+  también en la computadora. Y lo emite el servidor en el `<html>`, así que no hay
+  un destello de la paleta equivocada al cargar.
+
+  ESTE formulario es el único de la pantalla SIN `use:enhance`, y es a propósito:
+  el atributo `data-tema` lo pone `transformPageChunk` en `hooks.server.ts`, que
+  solo corre cuando el servidor renderiza el documento entero. Con `enhance`, la
+  acción se ejecutaba y la paleta no cambiaba hasta recargar a mano. Sin él, el
+  POST devuelve la página completa y el tema nuevo entra con ella — que además es
+  lo correcto acá, porque lo que cambia es la página entera y no un trozo.
+-->
+<form method="POST" action="?/tema">
+  <nav class="segmentado" aria-label="Tema">
+    {#each [
+      { valor: 'sistema', texto: 'Como el sistema' },
+      { valor: 'dia', texto: 'Siempre claro' },
+      { valor: 'noche', texto: 'Siempre oscuro' }
+    ] as opcion (opcion.valor)}
+      <button
+        type="submit"
+        name="tema"
+        value={opcion.valor}
+        class:activo={perfil.tema === opcion.valor}
+        aria-pressed={perfil.tema === opcion.valor}
+      >{opcion.texto}</button>
+    {/each}
+  </nav>
+</form>
+
 <Rotulo>Tu contraseña</Rotulo>
 {#if form?.errorPassword}<p class="error">{form.errorPassword}</p>{/if}
 {#if form?.hechoPassword}<p class="exito">{form.hechoPassword}</p>{/if}

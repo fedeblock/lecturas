@@ -24,6 +24,10 @@ import { MINIMO_PASSWORD } from './admin/usuarios';
  *     `crearUsuario` lo normaliza. Cambiarlo es una operación de admin.
  */
 
+/** Los tres valores que admite el tema. `sistema` deja decidir al navegador. */
+export const TEMAS = ['sistema', 'dia', 'noche'] as const;
+export type Tema = (typeof TEMAS)[number];
+
 /** Tope del texto libre de la bio. Dos o tres líneas, no una biografía. */
 export const MAXIMO_BIO = 280;
 
@@ -38,6 +42,7 @@ export type Perfil = {
   localizacionNombre: string;
   avatar: string | null;
   bio: string | null;
+  tema: Tema;
   creado: Date;
   terminados: number;
   leyendo: number;
@@ -55,7 +60,7 @@ export type Perfil = {
 export async function verPerfil(usuarioId: number): Promise<Perfil | null> {
   const filas = await db.execute(sql`
     select
-      u.id, u.nombre, u.email, u.rol, u.avatar, u.bio, u.creado,
+      u.id, u.nombre, u.email, u.rol, u.avatar, u.bio, u.tema, u.creado,
       h.nombre as "localizacionNombre",
       (select count(*) from lectura l
         where l.usuario_id = u.id and l.estado = 'terminado') as terminados,
@@ -80,6 +85,7 @@ export async function verPerfil(usuarioId: number): Promise<Perfil | null> {
     localizacionNombre: String(f.localizacionNombre),
     avatar: f.avatar === null ? null : String(f.avatar),
     bio: f.bio === null ? null : String(f.bio),
+    tema: f.tema as Tema,
     creado: new Date(f.creado as string),
     terminados: Number(f.terminados),
     leyendo: Number(f.leyendo),
@@ -106,6 +112,20 @@ export async function actualizarPerfil(
   await db.update(usuario)
     .set({ nombre, bio: bio || null })
     .where(eq(usuario.id, usuarioId));
+}
+
+/**
+ * Elige qué paleta ve esta cuenta.
+ *
+ * Un valor que no está en la lista se guarda como `sistema` en vez de rechazarse:
+ * viene de un `<select>`, así que un valor raro es una URL retocada a mano y no
+ * un error que alguien pueda corregir leyendo un mensaje. Volver al
+ * comportamiento por defecto es la respuesta correcta.
+ */
+export async function cambiarTema(usuarioId: number, valor: string) {
+  const tema: Tema = (TEMAS as readonly string[]).includes(valor) ? (valor as Tema) : 'sistema';
+  await db.update(usuario).set({ tema }).where(eq(usuario.id, usuarioId));
+  return tema;
 }
 
 /**

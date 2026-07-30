@@ -134,6 +134,13 @@
       "when": 1785412800000,
       "tag": "0018_localizacion_y_sitio",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1785416314531,
+      "tag": "0019_thin_xorn",
+      "breakpoints": true
     }
   ]
 }

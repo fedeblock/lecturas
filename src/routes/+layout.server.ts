@@ -15,7 +15,12 @@ export const load: LayoutServerLoad = async ({ locals }) => ({
         // decidir entre la foto y las iniciales. No revela nada: el fichero se
         // pide por `/avatar/[id]`, que exige sesión y no acepta este nombre como
         // parámetro.
-        avatar: locals.usuario.avatar
+        avatar: locals.usuario.avatar,
+        // El tema viaja en la carga del layout para que el HTML del SERVIDOR ya
+        // lleve `data-tema` puesto. Resuelto en el cliente habría un destello de
+        // la paleta equivocada en cada carga, que es justo lo que no se le hace
+        // a alguien que abre la app de noche.
+        tema: locals.usuario.tema
       }
     : null
 });

@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import {
-  verPerfil, actualizarPerfil, cambiarPasswordPropia, ponerAvatar,
+  verPerfil, actualizarPerfil, cambiarPasswordPropia, ponerAvatar, cambiarTema,
   ErrorPerfil, MAXIMO_BIO
 } from '$lib/server/perfil';
 import {
@@ -40,6 +40,26 @@ export const actions: Actions = {
       throw e;
     }
     return { hecho: 'Datos guardados.' };
+  },
+
+  /**
+   * Cambiar el tema TERMINA EN UNA REDIRECCIÓN, y no es ceremonia.
+   *
+   * El atributo `data-tema` lo pone `transformPageChunk` a partir de
+   * `locals.usuario`, y `hooks.server.ts` lo carga al ARRANCAR la petición —o sea
+   * antes de que esta acción toque la base—. Devolviendo la página desde el POST,
+   * el HTML sale con el tema VIEJO y hay que recargar a mano para ver el cambio:
+   * comprobado, el atributo venía vacío.
+   *
+   * Con 303 el navegador hace un GET nuevo, el hook vuelve a leer la cuenta y el
+   * documento ya sale con la paleta puesta. Y no hace falta mensaje de éxito: que
+   * la pantalla entera cambie de color es la confirmación más clara que hay.
+   */
+  tema: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    await cambiarTema(locals.usuario.id, String(datos.get('tema') ?? ''));
+    redirect(303, '/perfil');
   },
 
   password: async ({ request, locals }) => {

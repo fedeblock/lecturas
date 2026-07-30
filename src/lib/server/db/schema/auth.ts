@@ -5,6 +5,20 @@ import {
 export const rolUsuario = pgEnum('rol_usuario', ['admin', 'miembro']);
 
 /**
+ * Qué paleta ve esta cuenta.
+ *
+ * `sistema` es el valor por defecto y no es lo mismo que `dia`: deja decidir al
+ * ajuste del sistema operativo, así que sigue al teléfono cuando se pone en
+ * oscuro de noche. Los otros dos lo fuerzan.
+ *
+ * Está en la base y no en `localStorage` porque la elección tiene que seguir a la
+ * persona de la cama al teléfono, y porque así el servidor puede emitir el tema
+ * correcto en el HTML — sin eso habría un destello de la paleta equivocada en
+ * cada carga.
+ */
+export const temaUsuario = pgEnum('tema_usuario', ['sistema', 'dia', 'noche']);
+
+/**
  * Una localización: el sitio del mundo donde hay libros de esta biblioteca.
  *
  * Se llamaba `hogar` y el nombre mentía por lo estrecho: los valores reales son
@@ -43,6 +57,7 @@ export const usuario = pgTable('usuario', {
   avatar: text('avatar'),
   /** Dos líneas sobre quién es, para la capa social. Opcional y en su idioma. */
   bio: text('bio'),
+  tema: temaUsuario('tema').notNull().default('sistema'),
   creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow()
 }, (t) => [uniqueIndex('usuario_email_uq').on(t.email)]);
 
