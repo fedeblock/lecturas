@@ -25,7 +25,12 @@
 
   // Un formulario de 76rem de ancho es tan ilegible como un párrafo: el ojo
   // recorre media pantalla entre la etiqueta y el campo.
-  const ANGOSTAS = ['/obra/nueva', '/importar', '/sitios', '/entrar'];
+  //
+  // `/sitios` SALIÓ de esta lista: era un formulario con una lista corta al lado y
+  // ahora es un listado agrupado por localización, con fichas. La regla del sistema
+  // es prosa y formularios en la medida de lectura, catálogo a 76rem — y esto es
+  // catálogo.
+  const ANGOSTAS = ['/obra/nueva', '/importar', '/entrar'];
 </script>
 
 <div class="app">
