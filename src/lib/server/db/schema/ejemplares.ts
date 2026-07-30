@@ -1,5 +1,9 @@
 import {
-  pgTable, serial, text, integer, timestamp, pgEnum, uniqueIndex, index, check, jsonb
+  pgTable, serial, text, integer, timestamp, pgEnum, uniqueIndex, index, check, jsonb,
+  // Para la autorreferencia de `prestamo.desdePrestamoId`: sin anotar el tipo de
+  // retorno, TypeScript tiene que inferir la tabla mientras la está definiendo y
+  // se queda en un ciclo.
+  type AnyPgColumn
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { usuario, sitio } from './auth';
@@ -70,8 +74,26 @@ export const prestamo = pgTable('prestamo', {
    * sobrevive.
    *
    * `null` es lo normal: un préstamo que empezó con el libro en casa.
+   *
+   * `ON DELETE SET NULL`, y la alternativa importa. Un eslabón de la cadena se
+   * puede borrar —`borrarPrestamo` existe para el error de carga— y hay tres
+   * opciones para lo que le pasa al siguiente:
+   *
+   *   - **RESTRICT** obligaría a borrar la cadena de atrás para adelante:
+   *     «me equivoqué al cargar» se vuelve un problema de integridad referencial
+   *     que quien usa la app no puede resolver.
+   *   - **CASCADE** borraría los préstamos posteriores, que son reales.
+   *   - **SET NULL** deja el siguiente préstamo en pie y lo convierte en un
+   *     préstamo normal, que es exactamente lo que es: si la etapa anterior nunca
+   *     existió, esta no vino de ningún traspaso.
+   *
+   * La primera versión de esta columna NO llevaba clave foránea —el comentario
+   * decía que sí y la migración emitió un `integer` pelado— así que un id podía
+   * quedar apuntando a una fila borrada y la ficha seguía diciendo «se lo
+   * pasaron». Se arregló en la migración 0021.
    */
   desdePrestamoId: integer('desde_prestamo_id')
+    .references((): AnyPgColumn => prestamo.id, { onDelete: 'set null' })
 }, (t) => [
   // Índice único parcial: como máximo un préstamo abierto por ejemplar.
   uniqueIndex('prestamo_abierto_uq').on(t.ejemplarId).where(sql`${t.hasta} is null`),

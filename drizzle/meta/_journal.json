@@ -148,6 +148,13 @@
       "when": 1785424802017,
       "tag": "0020_nostalgic_red_ghost",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1785434623661,
+      "tag": "0021_numerous_black_bolt",
+      "breakpoints": true
     }
   ]
 }

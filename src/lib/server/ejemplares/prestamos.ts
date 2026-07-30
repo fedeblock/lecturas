@@ -118,12 +118,21 @@ export async function devolver(u: Usuario, ejemplarId: number) {
  * transacción: si no, quedaría marcado como prestado sin ningún préstamo que lo
  * explique, y no habría forma de arreglarlo desde la interfaz.
  *
- * Un préstamo que es eslabón de una cadena de traspasos se puede borrar, y los
- * que apuntaban a él quedan con `desdePrestamoId` colgando a una fila que ya no
- * está. Es a propósito: la alternativa —negarse, o borrar en cascada— convierte
- * «me equivoqué al cargar» en un problema de integridad referencial que quien usa
- * la app no puede resolver. La consulta del historial solo mira si el campo es
- * nulo o no, así que un enlace roto se sigue leyendo como «se lo pasaron».
+ * Un préstamo que es eslabón de una cadena de traspasos se puede borrar, y el que
+ * venía después queda como un préstamo NORMAL: la clave foránea es
+ * `ON DELETE SET NULL`, así que su `desdePrestamoId` pasa a nulo y la ficha deja de
+ * decir «se lo pasaron». Es lo correcto: si la etapa anterior nunca existió, esta no
+ * vino de ningún traspaso.
+ *
+ * Las alternativas se descartaron por lo que hacen con el error de carga, que es el
+ * caso para el que existe esta función: RESTRICT obligaría a deshacer la cadena de
+ * atrás para adelante —«me equivoqué» se vuelve un problema de integridad
+ * referencial que quien usa la app no puede resolver— y CASCADE borraría préstamos
+ * posteriores que son reales.
+ *
+ * (La primera versión de la columna no tenía clave foránea, aunque su comentario
+ * decía que sí: el id quedaba colgando y el historial seguía mostrando el traspaso.
+ * Lo arregla la migración 0021.)
  */
 export async function borrarPrestamo(u: Usuario, prestamoId: number) {
   const [p] = await db.select({

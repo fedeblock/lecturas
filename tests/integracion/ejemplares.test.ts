@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, sitio, obra, edicion, ejemplar, prestamo } from '../../src/lib/server/db/schema';
 import {
@@ -7,7 +7,8 @@ import {
   sitiosConConteo, sitiosDeLocalizacion
 } from '../../src/lib/server/ejemplares/sitios';
 import {
-  prestar, devolver, traspasar, prestamosAbiertos, prestamosDevueltos, historialDeEjemplar
+  prestar, devolver, traspasar, borrarPrestamo,
+  prestamosAbiertos, prestamosDevueltos, historialDeEjemplar
 } from '../../src/lib/server/ejemplares/prestamos';
 import { limpiarTablas } from '../ayudas/db';
 
@@ -258,6 +259,66 @@ describe('traspasar: el libro cambia de manos sin volver a casa', () => {
     const h = await historialDeEjemplar(ej.id);
     expect(h).toHaveLength(3);
     expect(h.filter((x) => x.traspaso)).toHaveLength(2);
+  });
+
+  it('borrar un eslabón deja al siguiente como préstamo normal', async () => {
+    // La clave foránea es ON DELETE SET NULL: el préstamo posterior queda en pie y
+    // deja de contarse como traspaso, porque la etapa de la que venía ya no existe.
+    // Con RESTRICT habría que deshacer la cadena de atrás para adelante; con
+    // CASCADE se borrarían préstamos reales.
+    const { fede, ana, ej } = await contexto();
+    await prestar(fede, ej.id, { usuarioId: ana.id });
+    await traspasar(fede, ej.id, { texto: 'Cacho' });
+    await traspasar(fede, ej.id, { texto: 'Tita' });
+
+    const antes = await historialDeEjemplar(ej.id);
+    expect(antes.filter((x) => x.traspaso)).toHaveLength(2);
+
+    // Se borra el eslabón del medio: el de Cacho.
+    const cacho = antes.find((x) => x.aTexto === 'Cacho')!;
+    await borrarPrestamo(fede, cacho.prestamoId);
+
+    const despues = await historialDeEjemplar(ej.id);
+    expect(despues).toHaveLength(2);
+    // El de Tita sigue ahí y ya no dice que se lo pasaron.
+    const tita = despues.find((x) => x.aTexto === 'Tita')!;
+    expect(tita.traspaso).toBe(false);
+    // Y sigue siendo el único abierto: borrar no lo cerró.
+    expect(tita.hasta).toBeNull();
+  });
+
+  it('la clave foránea RECHAZA un enlace a un préstamo que no existe', async () => {
+    // Prueba positiva de que la restricción está viva. Las otras dos comprueban el
+    // COMPORTAMIENTO que la restricción produce, y podrían pasar por casualidad si
+    // alguien reimplementara el nulificado a mano en el servicio; esta no: solo
+    // pasa si el motor rechaza el id, que es lo que la migración 0021 agregó.
+    //
+    // Antes de esa migración la columna era un `integer` pelado —el comentario
+    // afirmaba lo contrario— y este INSERT entraba sin protestar.
+    const { fede, ana, ej } = await contexto();
+    await prestar(fede, ej.id, { usuarioId: ana.id });
+
+    await expect(
+      db.update(prestamo).set({ desdePrestamoId: 999999 })
+        .where(eq(prestamo.ejemplarId, ej.id))
+    ).rejects.toThrow();
+  });
+
+  it('no queda ningún enlace apuntando a una fila que no existe', async () => {
+    // Es lo que la clave foránea garantiza y lo que su ausencia permitía: antes de
+    // la migración 0021 el id colgaba y el historial seguía mostrando el traspaso.
+    const { fede, ana, ej } = await contexto();
+    await prestar(fede, ej.id, { usuarioId: ana.id });
+    await traspasar(fede, ej.id, { texto: 'Cacho' });
+    const h = await historialDeEjemplar(ej.id);
+    await borrarPrestamo(fede, h.find((x) => x.aUsuario === 'Ana')!.prestamoId);
+
+    const colgados = await db.execute(sql`
+      select count(*) as n from prestamo p
+      where p.desde_prestamo_id is not null
+        and not exists (select 1 from prestamo q where q.id = p.desde_prestamo_id)
+    `);
+    expect(Number(colgados[0].n)).toBe(0);
   });
 
   it('se niega si el ejemplar NO está prestado', async () => {
