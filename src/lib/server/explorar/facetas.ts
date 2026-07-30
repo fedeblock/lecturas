@@ -47,6 +47,16 @@ export type Faceta = {
   indice(o?: OpcionesIndice): Promise<EntradaIndice[]>;
   /** El nombre legible de un valor, o null si no existe: eso es un 404. */
   nombreDe(valor: string): Promise<string | null>;
+  /**
+   * Lo mismo para MUCHOS valores de una vez, cuando resolverlos juntos cuesta
+   * menos que uno por uno. Opcional: sin esto se llama `nombreDe` en paralelo.
+   *
+   * Existe por «título», cuyo `nombreDe` corre una agregación `GROUP BY` sobre
+   * `edicion` entera para devolver una letra. Con `?titulo=a&titulo=b&…` eso eran
+   * tantas agregaciones de tabla completa como valores trajera la URL; ahora es
+   * una, y las letras se buscan en su resultado.
+   */
+  nombresDe?(valores: string[]): Promise<(string | null)[]>;
 };
 
 async function unaCifra(consulta: SQL): Promise<number> {
@@ -78,6 +88,10 @@ export const FACETAS: Faceta[] = [
     nombreDe: async (valor) => {
       const iniciales = await inicialesDeTitulo();
       return iniciales.find((i) => i.valor === valor)?.etiqueta ?? null;
+    },
+    nombresDe: async (valores) => {
+      const iniciales = await inicialesDeTitulo();
+      return valores.map((v) => iniciales.find((i) => i.valor === v)?.etiqueta ?? null);
     }
   },
   {
@@ -151,7 +165,7 @@ export const FACETAS: Faceta[] = [
     campo: 'anio',
     total: () => unaCifra(sql`select count(distinct anio) as n from edicion where anio is not null`),
     iniciales: SIN_ENTRADAS,
-    indice: (o = {}) => aniosPorDecada(o.filtros ?? []),
+    indice: (o = {}) => aniosPorDecada(o.filtros ?? [], o),
     nombreDe: async (valor) => {
       const anio = Number(valor);
       if (!Number.isInteger(anio)) return null;
@@ -170,7 +184,7 @@ export const FACETAS: Faceta[] = [
     campo: 'idioma',
     total: () => unaCifra(sql`select count(distinct idioma) as n from edicion`),
     iniciales: SIN_ENTRADAS,
-    indice: (o = {}) => idiomasPorFrecuencia(o.filtros ?? []),
+    indice: (o = {}) => idiomasPorFrecuencia(o.filtros ?? [], o),
     nombreDe: async (valor) => {
       const filas = await db.execute(sql`
         select idioma from edicion where idioma = ${valor} limit 1

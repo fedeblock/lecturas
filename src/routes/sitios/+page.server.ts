@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import {
-  sitiosConConteo, crearSitio, renombrarSitio, borrarSitio
+  sitiosConConteo, sitiosAgrupados, crearSitio, renombrarSitio, borrarSitio
 } from '$lib/server/ejemplares/sitios';
 import { localizacionesConUso } from '$lib/server/admin/usuarios';
 import type { Actions, PageServerLoad } from './$types';
@@ -29,7 +29,12 @@ export const load: PageServerLoad = async ({ locals }) => {
     esAdmin: u.rol === 'admin',
     localizaciones: await Promise.all(
       visibles.map(async (l) => ({ ...l, sitios: await sitiosConConteo(l.id) }))
-    )
+    ),
+    // Los destinos posibles al vaciar un estante: TODOS los sitios, no solo los de
+    // `localizaciones`. Son dos listas distintas a propósito — `localizaciones` es
+    // lo que esta cuenta puede ADMINISTRAR (un miembro, solo la suya), y `destinos`
+    // es a dónde pueden IR los libros, que es cualquier parte, igual que en «Mover».
+    destinos: await sitiosAgrupados()
   };
 };
 

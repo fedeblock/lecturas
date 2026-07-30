@@ -6,28 +6,10 @@
   import Progreso from '$lib/componentes/Progreso.svelte';
   import { formatearTamano } from '$lib/tamano';
   import { nombreDeIdioma } from '$lib/idiomas';
+  import { porLocalizacion } from '$lib/sitios';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
-
-  /**
-   * Los sitios en grupos, uno por localización, para los `<optgroup>` de «Mover».
-   *
-   * Recorrido lineal y no `Map` con `sort`: la consulta YA viene ordenada por
-   * localización, así que alcanza con abrir un grupo cuando el id cambia. Si algún
-   * día el orden se rompiera, esto abriría dos grupos con el mismo rótulo — que es
-   * un síntoma visible, y mejor que un reordenamiento silencioso acá que oculte
-   * que la consulta dejó de ordenar.
-   */
-  function porLocalizacion(sitios: typeof data.sitios) {
-    const grupos: { id: number; nombre: string; sitios: typeof sitios }[] = [];
-    for (const s of sitios) {
-      const ultimo = grupos.at(-1);
-      if (ultimo?.id === s.localizacionId) ultimo.sitios.push(s);
-      else grupos.push({ id: s.localizacionId, nombre: s.localizacionNombre, sitios: [s] });
-    }
-    return grupos;
-  }
 
   // Un ebook sin tamaño conocido sigue siendo descargable: lo que no se sabe
   // es cuánto ocupa, así que se dice, en vez de callarlo o inventar un 0 B.

@@ -120,6 +120,15 @@ test('borrar un sitio CON libros obliga a decir a dónde van', async ({ page }) 
   await expect(opciones.filter({ hasText: 'Destino' })).toHaveCount(1);
   await expect(opciones.filter({ hasText: 'Quedan sin sitio' })).toHaveCount(1);
 
+  // Los destinos vienen AGRUPADOS por localización, porque se ofrecen los de todas:
+  // vaciar un estante es mover libros, y mover ya no se limita a una localización.
+  // Antes el select se armaba con los sitios de una sola y no tenía ningún optgroup,
+  // así que quien vaciaba el último estante de la oficina solo podía dejar los libros
+  // sin sitio.
+  const grupos = conLibros.locator('select[name="aDonde"] optgroup');
+  expect(await grupos.count()).toBeGreaterThan(0);
+  await expect(grupos.first()).toHaveAttribute('label', /.+/);
+
   await conLibros.locator('select[name="aDonde"]').selectOption({ label: 'Al sitio «Destino»' });
   await conLibros.getByRole('button', { name: 'Borrar el sitio' }).click();
 

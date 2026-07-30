@@ -500,3 +500,119 @@ describe('registro de facetas', () => {
     expect(await faceta('autor')!.indice({})).toEqual([]);
   });
 });
+
+describe('los índices de año e idioma se paginan', () => {
+  beforeEach(limpiarTablas);
+
+  /**
+   * El defecto: `aniosPorDecada` no tenía LIMIT ni OFFSET, así que devolvía SIEMPRE
+   * todos los años del catálogo. `pantallaExplorar` recortaba a 100 después, con lo
+   * cual los años que sobraban —18 en la base real, de 118— no tenían enlace en
+   * ninguna parte, y `hayMasEntradas` quedaba en true para siempre: el «Más →» se
+   * dibujaba, se podía apretar, y devolvía los mismos 100 años.
+   *
+   * Se siembra por encima del límite a propósito. Con las 5 ediciones de
+   * `biblioteca()` esto no se puede ver, que es justo por qué no se vio.
+   */
+  async function muchosAnios(cuantos: number) {
+    const [o] = await db.insert(obra).values({
+      tituloCanonico: 'Anuario', tituloNorm: 'anuario'
+    }).returning();
+    for (let i = 0; i < cuantos; i++) {
+      await db.insert(edicion).values({
+        obraId: o.id,
+        titulo: `Anuario ${1900 + i}`,
+        tituloNorm: normalizarTitulo(`Anuario ${1900 + i}`),
+        idioma: 'spa',
+        anio: 1900 + i
+      });
+    }
+  }
+
+  it('aniosPorDecada respeta límite y desplazamiento', async () => {
+    await muchosAnios(105);
+
+    const primera = await aniosPorDecada([], { limite: 100, desplazamiento: 0 });
+    expect(primera).toHaveLength(100);
+
+    const segunda = await aniosPorDecada([], { limite: 100, desplazamiento: 100 });
+    expect(segunda).toHaveLength(5);
+
+    // La segunda página trae años DISTINTOS: es lo que fallaba —sin OFFSET, «Más →»
+    // devolvía otra vez los mismos.
+    const enPrimera = new Set(primera.map((e) => e.valor));
+    expect(segunda.every((e) => !enPrimera.has(e.valor))).toBe(true);
+
+    // Y entre las dos está el catálogo completo, sin agujeros: los años de 1900 a
+    // 2004. Sin el arreglo, los 5 más viejos no aparecían en ninguna página.
+    const todos = [...primera, ...segunda].map((e) => Number(e.valor)).sort((a, b) => a - b);
+    expect(todos).toHaveLength(105);
+    expect(todos[0]).toBe(1900);
+    expect(todos.at(-1)).toBe(2004);
+  });
+
+  it('la faceta «anio» le pasa la paginación a la consulta', async () => {
+    // Acá vivía el defecto de verdad: la consulta podía estar paginada y la faceta
+    // llamaba `aniosPorDecada(o.filtros ?? [])`, tirando el límite a la basura.
+    await muchosAnios(105);
+    const f = faceta('anio')!;
+
+    expect(await f.indice({ limite: 7, desplazamiento: 0 })).toHaveLength(7);
+
+    const pagina2 = await f.indice({ limite: 7, desplazamiento: 7 });
+    const pagina1 = await f.indice({ limite: 7, desplazamiento: 0 });
+    expect(pagina2.map((e) => e.valor)).not.toEqual(pagina1.map((e) => e.valor));
+  });
+
+  it('la faceta «idioma» también, aunque hoy sobre sitio', async () => {
+    // Con 7 idiomas nunca se llega al recorte, así que el defecto era invisible. Se
+    // fija igual: la próxima faceta se escribe copiando una de estas dos.
+    await biblioteca();
+    const f = faceta('idioma')!;
+    const todos = await f.indice({});
+    expect(todos.length).toBeGreaterThan(1);
+    expect(await f.indice({ limite: 1, desplazamiento: 0 })).toHaveLength(1);
+
+    const [primero] = await f.indice({ limite: 1, desplazamiento: 0 });
+    const [segundo] = await f.indice({ limite: 1, desplazamiento: 1 });
+    expect(segundo.valor).not.toBe(primero.valor);
+  });
+});
+
+describe('los nombres de varios valores se resuelven en lote', () => {
+  beforeEach(limpiarTablas);
+
+  it('«título» devuelve todas las letras con UNA sola agregación', async () => {
+    // `nombreDe` de esta faceta corre un `GROUP BY` sobre `edicion` entera para
+    // devolver una letra, y `filtrosDeQuery` lo llamaba una vez por valor de la URL,
+    // en serie: `?titulo=a&titulo=b&…` eran tantas agregaciones de tabla completa
+    // como valores trajera. `nombresDe` las junta en una.
+    await biblioteca();
+    const f = faceta('titulo')!;
+    expect(f.nombresDe).toBeDefined();
+
+    const nombres = await f.nombresDe!(['c', 'r', 'd']);
+    expect(nombres).toEqual(['C', 'R', 'D']);
+  });
+
+  it('respeta el orden pedido y devuelve null para lo que no existe', async () => {
+    // El orden importa: `filtrosDeQuery` empareja por índice con los valores que
+    // pidió, y un null es un 404. Si el lote reordenara, el sello de una faceta
+    // llevaría el nombre de otra.
+    await biblioteca();
+    const f = faceta('titulo')!;
+
+    expect(await f.nombresDe!(['d', 'q', 'c'])).toEqual(['D', null, 'C']);
+    expect(await f.nombresDe!([])).toEqual([]);
+  });
+
+  it('coincide con lo que devolvería uno por uno', async () => {
+    await biblioteca();
+    const f = faceta('titulo')!;
+    const valores = ['c', 'r', 'd', 'u', '#', 'z'];
+
+    const enLote = await f.nombresDe!(valores);
+    const unoAUno = await Promise.all(valores.map((v) => f.nombreDe(v)));
+    expect(enLote).toEqual(unoAUno);
+  });
+});

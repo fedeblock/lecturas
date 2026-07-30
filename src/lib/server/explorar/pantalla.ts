@@ -170,15 +170,25 @@ async function filtrosDeQuery(url: URL, abierta: ClaveFaceta) {
     // La faceta ABIERTA también se lee acá, y no se saltea: su primer valor viaja
     // en el camino y el resto en el query, así que si se la salteara, el segundo
     // autor de `/explorar/autor/3?autor=8` desaparecería.
-    const vistos = new Set<string>();
-    for (const valor of url.searchParams.getAll(f.clave)) {
-      // Repetido en la URL: se ignora en vez de duplicar el sello y el OR.
-      if (!valor || vistos.has(valor)) continue;
-      vistos.add(valor);
-      const nombre = await f.nombreDe(valor);
-      if (nombre === null) error(404, 'No encontramos eso en el catálogo.');
+    // Repetidos en la URL: se ignoran en vez de duplicar el sello y el OR.
+    const valores = [...new Set(url.searchParams.getAll(f.clave).filter(Boolean))];
+    if (valores.length === 0) continue;
+
+    // De a UNA CONSULTA POR FACETA cuando la faceta sabe hacerlo, y en paralelo
+    // cuando no. Antes era un `await` por valor dentro del bucle: con
+    // `?titulo=a&titulo=b&…` eso encadenaba una agregación `GROUP BY` sobre
+    // `edicion` entera por cada valor de la URL, en serie, antes de dibujar nada.
+    const nombres = f.nombresDe
+      ? await f.nombresDe(valores)
+      : await Promise.all(valores.map((v) => f.nombreDe(v)));
+
+    valores.forEach((valor, i) => {
+      const nombre = nombres[i];
+      if (nombre === null || nombre === undefined) {
+        error(404, 'No encontramos eso en el catálogo.');
+      }
       encontrados.push({ f, valor, nombre });
-    }
+    });
   }
   return encontrados;
 }

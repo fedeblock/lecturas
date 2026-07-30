@@ -57,6 +57,43 @@ test('se sube un avatar, se sirve, y se puede quitar', async ({ page }) => {
   await expect(page.locator('.avatar.iniciales.cabecera')).toBeVisible();
 });
 
+test('cambiar el avatar cambia la URL, o el navegador sigue mostrando el viejo', async ({ page }) => {
+  // El endpoint responde `cache-control: private, max-age=3600` sobre `/avatar/{id}`,
+  // que es una URL estable. El nombre del fichero cambia en cada subida, la URL no,
+  // así que el navegador servía la foto vieja de su caché —hasta una hora— mientras
+  // la pantalla decía «Avatar actualizado.». La asimetría era lo peor: «quitar» sí
+  // surtía efecto al instante, porque ahí cambia el elemento.
+  await entrar(page);
+  await page.goto('/perfil');
+
+  const img = page.locator('img.avatar.cabecera');
+
+  await page.getByLabel('Imagen').setInputFiles({
+    name: 'una.png', mimeType: 'image/png', buffer: PNG
+  });
+  await page.getByRole('button', { name: 'Subir avatar' }).click();
+  await expect(page.getByText('Avatar actualizado.')).toBeVisible();
+  const primera = await img.getAttribute('src');
+
+  // La URL lleva una versión, y es el nombre del fichero: lo único que cambia en
+  // cada subida sin agregar nada al modelo.
+  expect(primera, 'la URL del avatar no lleva versión').toMatch(/^\/avatar\/\d+\?v=.+/);
+
+  await page.getByLabel('Imagen').setInputFiles({
+    name: 'otra.png', mimeType: 'image/png', buffer: PNG
+  });
+  await page.getByRole('button', { name: 'Subir avatar' }).click();
+
+  // Se espera el CAMBIO DE `src`, no el cartel: «Avatar actualizado.» ya está en
+  // pantalla desde la subida anterior, así que esperarlo no espera nada y se leía el
+  // src viejo. Es el mismo tipo de trampa que el `<details>` que sigue abierto.
+  await expect(img, 'la URL no cambió al cambiar la foto')
+    .not.toHaveAttribute('src', primera!);
+  const segunda = await img.getAttribute('src');
+  // Y sigue sirviendo: la versión es cosmética para el servidor, que la ignora.
+  expect((await page.request.get(segunda!)).status()).toBe(200);
+});
+
 test('un fichero que no es imagen se rechaza con un motivo', async ({ page }) => {
   await entrar(page);
   await page.goto('/perfil');

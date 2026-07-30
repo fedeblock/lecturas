@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { diasEntre } from '$lib/tiempo';
   import { enhance } from '$app/forms';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import Antiguedad from '$lib/componentes/Antiguedad.svelte';
@@ -148,9 +149,12 @@
             </td>
             <td class="dato">{fecha(d.desde)}</td>
             <td class="dato">{fecha(d.hasta!)}</td>
-            <td class="dato">{Math.max(1, Math.round(
-              (new Date(d.hasta!).getTime() - new Date(d.desde).getTime()) / 86400000
-            ))} d</td>
+            <!-- El mismo cálculo que `Antiguedad`, que dibuja estos mismos préstamos
+                 cerrados en la ficha de la obra. Acá se abrevia a «d» porque es una
+                 columna de tabla, pero el NÚMERO es el de allá: cuando cada pantalla
+                 hacía su propia cuenta, un préstamo devuelto el mismo día decía «1 d»
+                 acá y «0 días» en la ficha. -->
+            <td class="dato">{diasEntre(d.desde, d.hasta)} d</td>
             <td>
               <!-- También se borra un préstamo ya cerrado: el error de carga se
                    descubre casi siempre después de devolver. -->

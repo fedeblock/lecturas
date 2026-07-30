@@ -215,3 +215,29 @@ test('en el registro, el sello de «se lo pasaron» va al lado del nombre y no r
   expect(medidas.centros, 'el sello no está centrado con el nombre').toBeLessThan(1.5);
   expect(medidas.altoCelda, 'el sello estira la fila de la tabla').toBeLessThan(44);
 });
+
+test('la tabla y la ficha cuentan los mismos días para el mismo préstamo', async ({ page }) => {
+  // Un préstamo cargado y devuelto el mismo día decía «1 d» en la tabla de Préstamos
+  // y «0 días» en el historial de la ficha: la tabla hacía su propia cuenta con
+  // `Math.max(1, Math.round(…))` y el componente `Antiguedad` usaba `Math.floor`. Un
+  // solo hecho, dos números, en dos pantallas del mismo producto.
+  await entrar(page);
+  const ficha = await prestarUno(page, 'Delia');
+
+  await page.goto('/prestamos');
+  const suyo = page.locator('li.tarjeta').filter({ hasText: 'A Delia' });
+  await suyo.getByText('Devolver', { exact: true }).click();
+  await suyo.getByRole('button', { name: 'Sí, ya lo devolvió' }).click();
+  await expect(page.getByText('Queda en el registro')).toBeVisible();
+
+  // La tabla: el préstamo duró cero días cumplidos, y eso es lo que dice.
+  const celdaCuanto = page.locator('tbody tr')
+    .filter({ hasText: 'Delia' }).locator('td.dato').nth(2);
+  await expect(celdaCuanto).toHaveText('0 d');
+
+  // Y la ficha, para el mismo préstamo, el mismo número.
+  await page.goto(ficha);
+  await page.getByText(/^Quién lo tuvo/).click();
+  const etapa = page.locator('li').filter({ hasText: 'Delia' }).first();
+  await expect(etapa.locator('.antiguedad')).toContainText('0 días');
+});

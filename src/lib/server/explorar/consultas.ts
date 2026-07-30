@@ -180,7 +180,16 @@ export async function etiquetasPorFrecuencia(
  * Las ediciones sin año simplemente no aparecen: son un dato que falta, no una
  * década más.
  */
-export async function aniosPorDecada(filtros: Filtro[] = []): Promise<EntradaIndice[]> {
+export async function aniosPorDecada(
+  filtros: Filtro[] = [], p: Pagina = {}
+): Promise<EntradaIndice[]> {
+  // El LIMIT/OFFSET no es una optimización: sin él esta consulta devolvía SIEMPRE
+  // los 118 años del catálogo, `pantallaExplorar` recortaba a 100 y los 18 más
+  // viejos —todo lo anterior a ~1927— no tenían enlace en ninguna parte. Y como el
+  // recorte se hacía después, `hayMasEntradas` quedaba en true para siempre: el
+  // «Más →» se dibujaba, se podía apretar, y devolvía los mismos 100 años. Es el
+  // mismo defecto que dejó inalcanzables 1133 etiquetas, una faceta más allá.
+  const { limite, desplazamiento } = acotar(p);
   const filas = await db.execute(sql`
     select e.anio as anio, (e.anio / 10) * 10 as decada, count(*) as conteo
     from edicion e
@@ -188,6 +197,7 @@ export async function aniosPorDecada(filtros: Filtro[] = []): Promise<EntradaInd
       and ${dondeDe(filtros)}
     group by 1, 2
     order by 1 desc
+    limit ${limite} offset ${desplazamiento}
   `);
   return filas.map((f) => ({
     valor: String(f.anio),
@@ -197,12 +207,20 @@ export async function aniosPorDecada(filtros: Filtro[] = []): Promise<EntradaInd
   }));
 }
 
-export async function idiomasPorFrecuencia(filtros: Filtro[] = []): Promise<EntradaIndice[]> {
+export async function idiomasPorFrecuencia(
+  filtros: Filtro[] = [], p: Pagina = {}
+): Promise<EntradaIndice[]> {
+  // Paginada por el mismo motivo que los años, aunque hoy no se note: esta base
+  // tiene 7 idiomas y no llega al recorte de 100. Un catálogo con más los perdería
+  // en silencio igual, y dejar dos firmas distintas invita a que la próxima faceta
+  // copie la equivocada.
+  const { limite, desplazamiento } = acotar(p);
   const filas = await db.execute(sql`
     select e.idioma as valor, count(*) as conteo
     from edicion e
     where ${dondeDe(filtros)}
     group by 1 order by count(*) desc, 1 asc
+    limit ${limite} offset ${desplazamiento}
   `);
   return filas.map((f) => ({
     valor: String(f.valor), etiqueta: String(f.valor), conteo: Number(f.conteo)

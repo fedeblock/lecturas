@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
+  import { porLocalizacion } from '$lib/sitios';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -18,8 +19,8 @@
 <p class="subtitulo">
   Dónde está cada libro físico: «Living, estante 3», «Caja del altillo». Un sitio
   está siempre <strong>dentro de una localización</strong> —la casa, la oficina— y
-  acá se ven agrupados así. Un ejemplar solo se puede mover a un sitio de su propia
-  localización.
+  acá se ven agrupados así. Un ejemplar se puede mover a cualquier sitio, de la
+  localización que sea: un libro se lleva a la oficina y ahí se queda.
 </p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
@@ -94,9 +95,21 @@
                   </p>
                   <div class="campo">
                     <label for="adonde-{s.id}">Sus libros</label>
+                    <!--
+                      Los destinos son TODOS los sitios, de todas las localizaciones,
+                      igual que en «Mover»: vaciar un estante es mover libros. Antes
+                      se armaba con `loc.sitios`, la lista de una sola localización,
+                      así que quien vaciaba el último estante de la oficina no tenía
+                      más opción que dejar los libros sin sitio — aunque el servidor
+                      ya aceptaba mandarlos al living.
+                    -->
                     <select id="adonde-{s.id}" name="aDonde">
-                      {#each loc.sitios.filter((o) => o.id !== s.id) as otro (otro.id)}
-                        <option value={otro.id}>Al sitio «{otro.nombre}»</option>
+                      {#each porLocalizacion(data.destinos.filter((o) => o.id !== s.id)) as grupo (grupo.id)}
+                        <optgroup label={grupo.nombre}>
+                          {#each grupo.sitios as otro (otro.id)}
+                            <option value={otro.id}>Al sitio «{otro.nombre}»</option>
+                          {/each}
+                        </optgroup>
                       {/each}
                       <option value="sin-sitio">Quedan sin sitio</option>
                     </select>

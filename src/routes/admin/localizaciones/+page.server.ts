@@ -19,10 +19,13 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
  * interfaz. La única salida era el CLI del servidor, que resuelve el caso con
  * `asegurarLocalizacion` pero pide ssh.
  *
- * No hay borrado: una localización sin cuentas ni sitios no molesta, y uno con
- * cuentas dejaría a esas personas sin localizacion —`usuario.localizacion_id` es NOT NULL—.
- * Por eso la pantalla muestra cuánto cuelga de cada uno en vez de ofrecer
- * borrarlos.
+ * El borrado SÍ existe, y solo para una localización vacía: con cuentas dejaría a
+ * esas personas sin localización —`usuario.localizacion_id` es NOT NULL— y con sitios
+ * habría que decidir qué pasa con los libros de dentro, que es lo que pregunta la
+ * pantalla de Sitios. Por eso la pantalla muestra cuánto cuelga de cada una: la cifra
+ * dice qué falta vaciar antes de que el borrado se ofrezca.
+ *
+ * Este comentario decía «No hay borrado» y era falso desde que se agregó el botón.
  */
 export const load: PageServerLoad = async ({ locals }) => {
   if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');

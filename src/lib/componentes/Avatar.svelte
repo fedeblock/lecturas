@@ -46,10 +46,20 @@
   );
 </script>
 
+<!--
+  El `?v={avatar}` no lo lee el servidor: está para que la URL CAMBIE cuando cambia
+  la foto. El endpoint responde con `cache-control: private, max-age=3600` sobre
+  `/avatar/{id}`, que es una URL estable, así que al subir una foto nueva el
+  navegador seguía sirviendo la vieja de su caché —hasta una hora— mientras la
+  pantalla decía «Avatar actualizado.». El nombre del fichero es un hex nuevo en
+  cada subida, así que sirve de versión sin agregar nada al modelo. Y la hora de
+  caché se conserva, que es lo que hace que una lista de veinte miembros no pida
+  veinte imágenes en cada visita.
+-->
 {#if avatar && usuarioId}
   <img
     class="avatar {tamano}"
-    src="/avatar/{usuarioId}"
+    src="/avatar/{usuarioId}?v={avatar}"
     alt="Avatar de {nombre}"
     width={tamano === 'cabecera' ? 96 : tamano === 'ficha' ? 44 : 24}
     height={tamano === 'cabecera' ? 96 : tamano === 'ficha' ? 44 : 24}

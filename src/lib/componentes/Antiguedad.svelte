@@ -11,6 +11,8 @@
    * `Progreso`: 3px. Acá no hay un total real —un préstamo no tiene plazo— así
    * que la escala es una CONVENCIÓN de la casa, ver `DIAS_LARGO`.
    */
+  import { diasEntre, haceCuanto } from '$lib/tiempo';
+
   let { desde, hasta = null }: { desde: Date | string; hasta?: Date | string | null } = $props();
 
   /**
@@ -23,25 +25,14 @@
    */
   const DIAS_LARGO = 90;
 
-  const DIA = 24 * 60 * 60 * 1000;
-
   const inicio = $derived(new Date(desde));
   const fin = $derived(hasta === null ? null : new Date(hasta));
-  const dias = $derived(
-    Math.max(0, Math.floor(((fin ?? new Date()).getTime() - inicio.getTime()) / DIA))
-  );
+  // El cálculo vive en `$lib/tiempo` porque la tabla de «Ya volvieron» cuenta los
+  // mismos préstamos y contaba distinto: acá `Math.floor`, allá
+  // `Math.max(1, Math.round(…))`, y el mismo préstamo daba «0 días» y «1 d».
+  const dias = $derived(diasEntre(desde, hasta));
 
-  /** Español a mano, con singular y plural escritos: nunca «1 días». */
-  const cuanto = $derived.by(() => {
-    if (dias === 0) return 'hoy';
-    if (dias === 1) return 'hace 1 día';
-    if (dias < 31) return `hace ${dias} días`;
-    const meses = Math.round(dias / 30);
-    if (meses === 1) return 'hace 1 mes';
-    if (meses < 12) return `hace ${meses} meses`;
-    const anios = Math.floor(dias / 365);
-    return anios === 1 ? 'hace más de 1 año' : `hace más de ${anios} años`;
-  });
+  const cuanto = $derived(haceCuanto(dias));
 
   const fecha = $derived(
     inicio.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })

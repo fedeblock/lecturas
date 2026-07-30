@@ -84,10 +84,11 @@
   </ul>
 {/if}
 
-<Rotulo>Crear uno</Rotulo>
+<Rotulo>Crear una</Rotulo>
 <p class="subtitulo">
-  No se borran: uno vacío no molesta, y uno con cuentas dejaría a esas personas
-  sin localizacion. Por eso acá se ve cuánto cuelga de cada uno.
+  Solo se borra una localización VACÍA: con cuentas dejaría a esas personas sin
+  localización, y con sitios habría que decidir a dónde van los libros de dentro.
+  Por eso arriba se ve cuánto cuelga de cada una — esa cifra dice qué falta vaciar.
 </p>
 <form method="POST" action="?/crear" use:enhance>
   <div class="campo">
