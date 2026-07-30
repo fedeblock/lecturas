@@ -1250,14 +1250,13 @@ test('achicar el cuerpo del botón no achicó el objetivo de toque', async ({ pa
   expect(cuerpo).toBe('14px');
 });
 
-test('los controles de sello miden lo mismo de alto que un sello', async ({ page }) => {
-  // Unificado a mano el 30/07/2026: el selector de tema y el estado de lectura
-  // bajan a la altura de un sello. No se compara contra 21.08 cableado sino
-  // contra el `.sello` que hay en la misma pantalla — así, si algún día cambia el
-  // relleno o la interlínea de los sellos, los tres se mueven juntos o esto falla.
+test('los controles compactos miden 24px, el mínimo de WCAG AA', async ({ page }) => {
+  // Los tres salen del mismo token. 24 y no menos porque WCAG 2.5.8 (AA) pide
+  // 24×24 y estas dos pantallas se usan en un teléfono; sigue siendo una excepción
+  // a los 44px de §2 —que son el AAA— pero una que cumple lo exigible.
   //
-  // ⚠️ Es una excepción consciente a los 44px de §2 y al mínimo de 24×24 de WCAG
-  // 2.5.8. Está anotada en app.css con los números.
+  // Se comparan contra el TOKEN y no contra 24 escrito tres veces: si algún día se
+  // decide subirlo a 44, los tres se mueven juntos y esto sigue pasando.
   await entrar(page);
   await page.setViewportSize({ width: 390, height: 900 });
 
@@ -1274,7 +1273,9 @@ test('los controles de sello miden lo mismo de alto que un sello', async ({ page
     const v = getComputedStyle(document.documentElement).getPropertyValue('--alto-sello');
     return parseFloat(v) * 16;   // el token va en rem
   });
-  expect(token).toBe(21);
+  // El piso de WCAG 2.5.8 (AA). Si alguien vuelve a bajarlo, esto falla acá y no
+  // en la mano de quien no acierta a marcar «Terminado».
+  expect(token).toBeGreaterThanOrEqual(24);
 
   const sello = await alto('.sello');
   expect(sello).toBe(token);

@@ -196,13 +196,24 @@
   /* La app se usa de pie, con una mano, mirando un estante. */
   --toque-min: 2.75rem;
 
-  /* La altura de un sello, 21px. Existe como token porque ahora la comparten tres
-     cosas —el sello, el selector de tema y el estado de lectura— y sin un único
-     sitio cada una la calculaba a partir de su relleno y su interlínea, y salían
-     con 1px de diferencia según si tenían separador interno o no.
-     Con `box-sizing: border-box` incluye los filetes, así que las tres miden
-     exactamente lo mismo tengan borde propio o no. */
-  --alto-sello: 1.3125rem;
+  /* La altura de un sello y de los controles compactos: 24px.
+     -----------------------------------------------------------------------
+     Existe como token porque la comparten tres cosas —el sello, el selector de
+     tema y el estado de lectura— y sin un único sitio cada una la calculaba a
+     partir de su relleno y su interlínea, saliendo con 1px de diferencia según si
+     tenía separador interno o no. Con `box-sizing: border-box` incluye los
+     filetes, así que las tres miden exactamente lo mismo.
+
+     24 y no 21, que es donde estuvo un rato: 21 quedaba por debajo del mínimo de
+     **24×24 de WCAG 2.5.8 (AA)**, y estos controles viven en el inicio y en la
+     ficha de obra, que se usan en un teléfono. Sigue siendo una excepción a los
+     44px de §2 del handout —que son también el mínimo de WCAG 2.5.5, nivel AAA—,
+     pero ahora es una excepción que cumple la norma exigible en vez de saltársela.
+
+     El ancho también hay que cumplirlo, no solo el alto: las cuatro opciones del
+     estado de lectura miden ~128px en la columna de 16rem y las tres del tema
+     ~95px, así que 24×24 se cumple en las dos dimensiones. */
+  --alto-sello: 1.5rem;
 
   --alto-nav: 3.5rem;
 
@@ -1064,20 +1075,25 @@ a.sello:hover {
 
 /* ⚠️ EXCEPCIÓN EXPLÍCITA A LOS 44px DE §2, decidida el 30/07/2026.
    -------------------------------------------------------------------------
-   `.selector-tema` y `.estado-lectura` miden 21,08px de alto —la altura de un
-   sello— en vez de los 44px que el sistema exige para todo control. Es una
-   decisión de producto tomada a sabiendas, no un descuido, y los números que la
-   acompañan son estos:
+   `.selector-tema` y `.estado-lectura` miden 24px de alto —la altura de un sello—
+   en vez de los 44px que el sistema exige para todo control. Es una decisión de
+   producto tomada a sabiendas, no un descuido, y los números que la acompañan son
+   estos:
 
      · §2 del handout pide 44px, que es también el mínimo de WCAG 2.5.5 (AAA).
-     · WCAG 2.5.8 (AA, 2.2) pide 24×24. Con 21,08 tampoco se llega a ese.
+     · WCAG 2.5.8 (AA, 2.2) pide 24×24, y ESTE SÍ SE CUMPLE: 24 de alto, y de
+       ancho sobra —unos 128px cada opción del estado de lectura, unos 95px cada
+       una del selector de tema—.
      · Las dos pantallas donde viven estos controles —el inicio y la ficha de
        obra— se usan en un teléfono.
 
+   Estuvieron un rato en 21,08px, que era el alto natural de un sello y quedaba por
+   debajo del mínimo AA. Los 24 son el mínimo redondeado hacia arriba: se pierde
+   nada visualmente y se gana la conformidad.
+
    El resto de los botones NO baja: siguen en 44px y hay una prueba que los mide
    uno por uno. Si algún día alguien no acierta a marcar «Terminado», esto es lo
-   primero que hay que mirar, y subirlo a 24px cuesta cambiar el relleno de estas
-   dos reglas.
+   primero que hay que mirar.
 
    El sistema ya tenía un precedente parecido pero MEJOR resuelto: `.letras` quita
    lo visible —borde, fondo, recuadro— y conserva los 44px pulsables con relleno.
@@ -1103,9 +1119,8 @@ a.sello:hover {
 .selector-tema button {
   flex: 1 1 auto;
   /* GEOMETRÍA DE SELLO, no solo su cuerpo: mismo font-size, mismo relleno
-     vertical y misma interlínea que `.sello`, así los dos miden 21,08px sin
-     cablear el número en ninguna parte. `min-height: 0` es lo que suelta el piso
-     de 44px de §2 — ver el aviso de más abajo. */
+     vertical y misma interlínea que `.sello`, así los dos miden lo mismo sin
+     cablear el número acá — lo pone `--alto-sello`. */
   min-width: 0;
   /* `min-height: 0` suelta el piso de 44px de §2 —ver el aviso de arriba— y
      `--alto-sello` pone el de un sello en su lugar. */
