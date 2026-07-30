@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, max, ne, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { ejemplar, localizacion, sitio, type Sitio } from '../db/schema';
 import { exigirModificarEjemplar } from '../auth/permisos';
@@ -259,6 +259,40 @@ export async function borrarSitio(
     .select({ cuantos: sql<number>`count(*)::int` })
     .from(ejemplar)
     .where(eq(ejemplar.sitioId, sitioId));
+
+  // NINGÚN ejemplar ajeno se mueve por esta puerta.
+  //
+  // Faltaba, y era un agujero de verdad: el UPDATE de más abajo va por
+  // `sitio_id` y no por propietario, así que cualquier miembro de la localización
+  // podía vaciar un estante y con eso reescribir de dónde salen los cuarenta
+  // libros de otra persona. Lo que se pierde es «Living, estante 3» de cada
+  // ejemplar —el trabajo humano que la edición no tiene cómo reponer, el mismo
+  // que justifica el `onDelete: 'restrict'` del esquema— y no se recupera desde
+  // la aplicación, porque la fila del sitio ya no está.
+  //
+  // Las otras dos operaciones sobre el sitio de un ejemplar sí lo comprobaban:
+  // `moverEjemplar` con `exigirModificarEjemplar`, y `asignarSitioEnBloque`
+  // agregando `eq(ejemplar.propietarioId, u.id)` para los no-admin. Era un hueco,
+  // no una excepción.
+  //
+  // Se RECHAZA en vez de mover solo los propios, que es lo que hace
+  // `asignarSitioEnBloque`: ahí ignorar en silencio no rompe nada, pero acá el
+  // borrado que viene después fallaría contra la clave foránea al quedar
+  // ejemplares apuntando al sitio, y el error saldría por el motor y no por la
+  // pantalla. Mejor decir qué falta.
+  if (cuantos > 0 && u.rol !== 'admin') {
+    const [{ ajenos } = { ajenos: 0 }] = await db
+      .select({ ajenos: sql<number>`count(*)::int` })
+      .from(ejemplar)
+      .where(and(eq(ejemplar.sitioId, sitioId), ne(ejemplar.propietarioId, u.id)));
+
+    if (ajenos > 0) {
+      throw new Error(
+        `«${actual.nombre}» tiene ${ajenos} ${ajenos === 1 ? 'ejemplar' : 'ejemplares'} ` +
+        'de otra persona. Solo sus dueños pueden sacarlos de ahí.'
+      );
+    }
+  }
 
   if (cuantos > 0 && !destino.dejarSinSitio && destino.moverA === undefined) {
     throw new Error(

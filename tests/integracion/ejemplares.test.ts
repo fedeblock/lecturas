@@ -536,3 +536,79 @@ describe('borrar un sitio', () => {
     expect(con[0]).toMatchObject({ id: altillo.id, ejemplares: 1 });
   });
 });
+
+describe('borrar un sitio no toca los libros de otra persona', () => {
+  beforeEach(limpiarTablas);
+
+  /**
+   * El agujero era real y no teórico: el UPDATE de `borrarSitio` va por `sitio_id`,
+   * no por propietario, así que cualquier miembro de la localización podía vaciar un
+   * estante y con eso reescribir de dónde salen los libros de otra persona. Se
+   * pierde «Living, estante 3» de cada ejemplar —el trabajo humano que la edición no
+   * tiene cómo reponer— y no se recupera desde la aplicación, porque la fila del
+   * sitio ya no está.
+   *
+   * Las otras dos operaciones sobre el sitio de un ejemplar sí lo comprobaban:
+   * `moverEjemplar` y `asignarSitioEnBloque`. Era un hueco, no una excepción.
+   */
+  async function otroMiembroDeLaCasa(localizacionId: number) {
+    const [quique] = await db.insert(usuario).values({
+      nombre: 'Quique', email: 'q@e.com', hashPassword: 'x', localizacionId
+    }).returning();
+    return quique;
+  }
+
+  it('un miembro no puede vaciar un estante con libros ajenos', async () => {
+    const { fede, casaF, living, ej } = await contexto();
+    const quique = await otroMiembroDeLaCasa(casaF.id);
+
+    // Quique es de la misma localización que Fede: pasa `sitioModificable`, que es
+    // todo lo que había antes.
+    await expect(borrarSitio(quique, living.id, { dejarSinSitio: true }))
+      .rejects.toThrow(/de otra persona/);
+
+    // Y el libro de Fede sigue donde estaba, con su sitio y su fila intactos.
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.sitioId).toBe(living.id);
+    expect(await sitiosDeLocalizacion(casaF.id)).toHaveLength(2);
+    expect(fede.id).not.toBe(quique.id);
+  });
+
+  it('tampoco moviéndolos a otro sitio, que es la otra puerta', async () => {
+    const { casaF, living, altillo, ej } = await contexto();
+    const quique = await otroMiembroDeLaCasa(casaF.id);
+
+    await expect(borrarSitio(quique, living.id, { moverA: altillo.id }))
+      .rejects.toThrow(/de otra persona/);
+
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.sitioId).toBe(living.id);
+  });
+
+  it('el dueño sí vacía su propio estante', async () => {
+    const { fede, living, altillo, ej } = await contexto();
+    await expect(borrarSitio(fede, living.id, { moverA: altillo.id }))
+      .resolves.toEqual({ movidos: 1, aSitio: altillo.id });
+
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.sitioId).toBe(altillo.id);
+  });
+
+  it('un admin sí, porque puede modificar cualquier ejemplar', async () => {
+    // Mismo criterio que `puedeModificarEjemplar`: lo que la propiedad determina es
+    // quién puede MODIFICAR, y el admin puede todo. Si esto cambiara, un admin no
+    // podría limpiar la instalación que administra.
+    const { admin, living, ej } = await contexto();
+    await expect(borrarSitio(admin, living.id, { dejarSinSitio: true }))
+      .resolves.toEqual({ movidos: 1, aSitio: null });
+
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.sitioId).toBeNull();
+  });
+
+  it('un estante vacío se borra sin importar de quién sea la casa', async () => {
+    const { casaF, altillo } = await contexto();
+    const quique = await otroMiembroDeLaCasa(casaF.id);
+    await expect(borrarSitio(quique, altillo.id)).resolves.toEqual({ movidos: 0, aSitio: null });
+  });
+});
