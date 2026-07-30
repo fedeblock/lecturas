@@ -3,7 +3,8 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { hogar, usuario, edicion, obra, lectura, nota } from '../../src/lib/server/db/schema';
 import {
-  crearUsuario, estadisticasUsuarios, cambiarActivo, ErrorAltaUsuario
+  crearUsuario, estadisticasUsuarios, cambiarActivo, ErrorAltaUsuario,
+  asegurarHogar, usuarioPorEmail
 } from '../../src/lib/server/admin/usuarios';
 import { verificarPassword } from '../../src/lib/server/auth/password';
 import { crearSesion, validarSesion } from '../../src/lib/server/auth/session';
@@ -191,5 +192,84 @@ describe('estadisticasUsuarios', () => {
     });
     const [e] = await estadisticasUsuarios();
     expect(e).not.toHaveProperty('hashPassword');
+  });
+});
+
+describe('asegurarHogar', () => {
+  beforeEach(limpiarTablas);
+
+  it('por id existente devuelve ese hogar y no crea nada', async () => {
+    const id = await casa();
+
+    const r = await asegurarHogar(String(id));
+
+    expect(r).toEqual({ id, nombre: 'Casa', recienCreado: false });
+    expect(await db.select().from(hogar)).toHaveLength(1);
+  });
+
+  /**
+   * Inventar un hogar porque alguien tipeó mal un id deja la casa partida en
+   * dos, y no se nota hasta que media familia no ve los libros de la otra. El
+   * mensaje lista los que hay para que el error se resuelva en el momento.
+   */
+  it('por id inexistente aborta y enumera los hogares que hay', async () => {
+    const id = await casa();
+
+    await expect(asegurarHogar(String(id + 99))).rejects.toThrow(ErrorAltaUsuario);
+    await expect(asegurarHogar(String(id + 99))).rejects.toThrow(/No existe el hogar/);
+    await expect(asegurarHogar(String(id + 99))).rejects.toThrow(new RegExp(`${id} \\(Casa\\)`));
+    expect(await db.select().from(hogar)).toHaveLength(1);
+  });
+
+  it('por nombre existente se une a ese, sin duplicarlo', async () => {
+    const id = await casa();
+
+    const r = await asegurarHogar('Casa');
+
+    expect(r).toEqual({ id, nombre: 'Casa', recienCreado: false });
+    expect(await db.select().from(hogar)).toHaveLength(1);
+  });
+
+  it('por nombre nuevo lo crea y lo dice', async () => {
+    const r = await asegurarHogar('Casa de la abuela');
+
+    expect(r.nombre).toBe('Casa de la abuela');
+    expect(r.recienCreado).toBe(true);
+    expect(await db.select().from(hogar)).toHaveLength(1);
+  });
+
+  it('recorta los espacios y rechaza una referencia vacía', async () => {
+    const id = await casa();
+    expect((await asegurarHogar('  Casa  ')).id).toBe(id);
+    await expect(asegurarHogar('   ')).rejects.toThrow(ErrorAltaUsuario);
+  });
+});
+
+describe('usuarioPorEmail', () => {
+  beforeEach(limpiarTablas);
+
+  it('encuentra la cuenta ignorando mayúsculas y espacios', async () => {
+    const hogarId = await casa();
+    const creado = await crearUsuario({
+      nombre: 'Fede', email: 'fede@ejemplo.com', rol: 'admin', hogarId, password: 'contrasena-larga'
+    });
+
+    for (const busqueda of ['fede@ejemplo.com', 'FEDE@Ejemplo.com', '  fede@ejemplo.com  ']) {
+      expect((await usuarioPorEmail(busqueda))?.id).toBe(creado.id);
+    }
+  });
+
+  it('devuelve null si no existe', async () => {
+    expect(await usuarioPorEmail('nadie@ejemplo.com')).toBeNull();
+  });
+
+  it('nunca devuelve el hash de la contraseña', async () => {
+    const hogarId = await casa();
+    await crearUsuario({
+      nombre: 'Fede', email: 'fede@ejemplo.com', rol: 'admin', hogarId, password: 'contrasena-larga'
+    });
+
+    const u = await usuarioPorEmail('fede@ejemplo.com');
+    expect(u).not.toHaveProperty('hashPassword');
   });
 });

@@ -185,3 +185,60 @@ export async function estadisticasUsuarios(): Promise<EstadisticasUsuario[]> {
 export async function hogaresDisponibles() {
   return db.select({ id: hogar.id, nombre: hogar.nombre }).from(hogar).orderBy(hogar.nombre);
 }
+
+/** Una cuenta por su email, ya normalizado como lo guarda `crearUsuario`. */
+export async function usuarioPorEmail(email: string) {
+  const [u] = await db
+    .select({
+      id: usuario.id, nombre: usuario.nombre, email: usuario.email,
+      rol: usuario.rol, activo: usuario.activo, hogarId: usuario.hogarId
+    })
+    .from(usuario)
+    .where(eq(usuario.email, email.trim().toLowerCase()))
+    .limit(1);
+  return u ?? null;
+}
+
+/**
+ * Resuelve el hogar de una cuenta nueva a partir de un id o de un nombre.
+ *
+ * Tres casos, y la diferencia entre ellos importa:
+ *
+ *   - **Un número**: tiene que existir. Si no, se aborta — inventar un hogar
+ *     porque alguien tipeó mal un id deja la casa partida en dos y no se nota
+ *     hasta que media familia no ve los libros de la otra.
+ *   - **Un nombre que existe**: se une a ese.
+ *   - **Un nombre que no existe**: lo crea.
+ *
+ * Vive acá y no en el script del CLI porque es una regla del producto, no de
+ * la línea de comandos: el día que el alta de usuarios se haga desde `/admin`
+ * va a necesitar exactamente esta misma decisión.
+ */
+export async function asegurarHogar(
+  referencia: string
+): Promise<{ id: number; nombre: string; recienCreado: boolean }> {
+  const texto = referencia.trim();
+  if (!texto) throw new ErrorAltaUsuario('Indicá un hogar por id o por nombre.');
+
+  if (/^\d+$/.test(texto)) {
+    const id = Number(texto);
+    const [casa] = await db.select({ id: hogar.id, nombre: hogar.nombre })
+      .from(hogar).where(eq(hogar.id, id)).limit(1);
+    if (!casa) {
+      const hay = await hogaresDisponibles();
+      const lista = hay.length
+        ? hay.map((h) => `${h.id} (${h.nombre})`).join(', ')
+        : 'ninguno todavía';
+      throw new ErrorAltaUsuario(`No existe el hogar ${id}. Hogares: ${lista}.`);
+    }
+    return { ...casa, recienCreado: false };
+  }
+
+  const [ya] = await db.select({ id: hogar.id, nombre: hogar.nombre })
+    .from(hogar).where(eq(hogar.nombre, texto)).limit(1);
+  if (ya) return { ...ya, recienCreado: false };
+
+  const [nueva] = await db.insert(hogar).values({ nombre: texto })
+    .returning({ id: hogar.id, nombre: hogar.nombre });
+  return { ...nueva, recienCreado: true };
+}
