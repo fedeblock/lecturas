@@ -19,6 +19,31 @@ async function crearSitio(page: Page, nombre: string) {
   await expect(page.getByText(`Sitio «${nombre}» creado`)).toBeVisible();
 }
 
+/**
+ * La ficha de un sitio, acotada por su NOMBRE y no por «algún texto que aparezca
+ * dentro».
+ *
+ * `filter({ hasText: 'Con libros' })` parecía bastar y no bastaba: el panel de
+ * borrado de cualquier sitio CON libros lista los demás como destino —«Al sitio
+ * «Con libros»»—, así que esa otra ficha también contiene el texto y el localizador
+ * resolvía a dos.
+ *
+ * Y solo se veía en la suite completa: hace falta que otro fichero haya dejado un
+ * libro en el estante sembrado para que aparezca su desplegable de destinos. En
+ * aislamiento el estante estaba vacío, el panel decía «Está vacío» sin `<select>`, y
+ * la prueba pasaba. Playwright paraleliza por fichero sobre una sola base, así que
+ * acotar por un texto que otro fichero puede hacer aparecer es una prueba que falla
+ * según el orden.
+ *
+ * El nombre vive en el `<strong>` de la fila, y se compara ENTERO: «Destino» no
+ * puede confundirse con otra ficha que lo mencione.
+ */
+function fichaDeSitio(page: Page, nombre: string) {
+  return page.locator('li.tarjeta').filter({
+    has: page.locator('.fila strong', { hasText: new RegExp(`^${nombre}$`) })
+  });
+}
+
 async function entrar(page: Page) {
   await page.goto('/entrar');
   await page.getByLabel('Email').fill('fede@ejemplo.com');
@@ -37,7 +62,7 @@ test('los sitios se ven agrupados por su localización', async ({ page }) => {
   await expect(grupo).toBeVisible();
 
   // Y el estante sembrado cuelga de ese grupo, no de una lista suelta.
-  await expect(page.locator('li.tarjeta').filter({ hasText: 'Living, estante 3' })).toHaveCount(1);
+  await expect(fichaDeSitio(page, 'Living, estante 3')).toHaveCount(1);
 });
 
 test('crear, renombrar y borrar un sitio vacío', async ({ page }) => {
@@ -46,7 +71,7 @@ test('crear, renombrar y borrar un sitio vacío', async ({ page }) => {
 
   await crearSitio(page, 'Caja del altillo');
 
-  await page.locator('li.tarjeta').filter({ hasText: 'Caja del altillo' })
+  await fichaDeSitio(page, 'Caja del altillo')
     .getByRole('button', { name: 'Renombrar' }).click();
 
   // A partir de acá se acota por FORMULARIO y no por el texto de la ficha: al abrir
@@ -58,13 +83,13 @@ test('crear, renombrar y borrar un sitio vacío', async ({ page }) => {
   await expect(page.getByText('Nombre cambiado')).toBeVisible();
 
   // Vacío: se borra sin preguntar a dónde van los libros.
-  const renombrada = page.locator('li.tarjeta').filter({ hasText: 'Caja del garaje' });
+  const renombrada = fichaDeSitio(page, 'Caja del garaje');
   await renombrada.getByText(/^Borrar «/).click();
   await expect(renombrada.getByText('Está vacío')).toBeVisible();
   await renombrada.getByRole('button', { name: 'Borrar el sitio' }).click();
 
   await expect(page.getByText('Sitio borrado')).toBeVisible();
-  await expect(page.locator('li.tarjeta').filter({ hasText: 'Caja del garaje' })).toHaveCount(0);
+  await expect(fichaDeSitio(page, 'Caja del garaje')).toHaveCount(0);
 });
 
 test('borrar un sitio CON libros obliga a decir a dónde van', async ({ page }) => {
@@ -86,7 +111,7 @@ test('borrar un sitio CON libros obliga a decir a dónde van', async ({ page }) 
     .toBeVisible();
 
   await page.goto('/sitios');
-  const conLibros = page.locator('li.tarjeta').filter({ hasText: 'Con libros' });
+  const conLibros = fichaDeSitio(page, 'Con libros');
   await conLibros.getByText(/^Borrar «/).click();
 
   // Dice cuántos hay y ofrece el destino: no se borra a ciegas.
@@ -101,10 +126,8 @@ test('borrar un sitio CON libros obliga a decir a dónde van', async ({ page }) 
   await expect(page.getByText(/se movieron al sitio elegido/)).toBeVisible();
   // El libro no se perdió: está en el destino.
   // `exact`: el aviso de borrado del propio Destino también dice «1 ejemplar».
-  await expect(
-    page.locator('li.tarjeta').filter({ hasText: 'Destino' })
-      .getByText('1 ejemplar', { exact: true })
-  ).toBeVisible();
+  await expect(fichaDeSitio(page, 'Destino').getByText('1 ejemplar', { exact: true }))
+    .toBeVisible();
 });
 
 test('una localización con cuentas o sitios no se puede borrar, y dice por qué', async ({ page }) => {
