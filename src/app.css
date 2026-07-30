@@ -1458,6 +1458,15 @@ a.filtro { text-decoration: none; }
   min-width: 0;
 }
 
+/* COLAPSADO: la sinopsis usa todo el ancho.
+   El tope de 38rem existe para que al costado del párrafo haya algo —y con riel
+   lo hay: «Tu lectura»—. Apilado no hay nada, así que topar el párrafo solo deja
+   un hueco muerto a su derecha: medido, 260px vacíos a 900px de ventana.
+   El aire lo pone el relleno de `.contenido`, que ya está. */
+.obra-y-lectura > .sobre-la-obra .sinopsis {
+  max-width: none;
+}
+
 
 
 /* Explorar: el índice de la faceta a la izquierda y los libros a la derecha, en
@@ -1638,11 +1647,12 @@ nav[aria-label='Principal'] .lupa {
 
   nav[aria-label='Principal'] .solo-riel { display: flex; }
 
-  /* Con riel, la ficha de obra se abre en dos columnas: la sinopsis se topa en
-     38rem —eso no se toca, un párrafo más ancho es un defecto— y el espacio que
-     dejaba lo ocupa lo que se decide sobre el libro. */
+  /* Con riel, la ficha de obra se abre en dos columnas y la sinopsis RECUPERA su
+     medida de lectura: acá el hueco a su derecha no es hueco, es la columna de
+     «Tu lectura». */
   .obra-y-lectura > .sobre-la-obra { flex: 3 1 24rem; }
   .obra-y-lectura > .tu-lectura { flex: 1 1 16rem; }
+  .obra-y-lectura > .sobre-la-obra .sinopsis { max-width: var(--ancho-lectura); }
 
   /* Y al revés: con riel, el inicio NO repite «Además» ni «Cómo se ve». Son el
      sustituto del riel para el teléfono, no un segundo menú — con los dos a la

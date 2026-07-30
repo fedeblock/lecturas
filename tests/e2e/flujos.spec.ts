@@ -819,8 +819,8 @@ test('la ficha pone tu lectura al costado de la sinopsis, y debajo al angostar',
   const b = (await tuya.boundingBox())!;
   expect(b.x).toBeGreaterThan(a.x);
 
-  // La sinopsis conserva su medida de lectura: 38rem son 608px, y un párrafo más
-  // ancho que eso es un defecto por más sitio que haya.
+  // CON RIEL la sinopsis conserva su medida de lectura —38rem, 608px—: el espacio
+  // a su derecha no es hueco, es la columna de «Tu lectura».
   const anchoSinopsis = (await page.locator('.sobre-la-obra .sinopsis').boundingBox())!.width;
   expect(anchoSinopsis).toBeLessThanOrEqual(608 + 1);
 
@@ -831,6 +831,28 @@ test('la ficha pone tu lectura al costado de la sinopsis, y debajo al angostar',
   const c = (await sobre.boundingBox())!;
   const d = (await tuya.boundingBox())!;
   expect(d.y).toBeGreaterThan(c.y);
+});
+
+test('colapsada, la sinopsis usa el ancho en vez de dejar un hueco', async ({ page }) => {
+  // Apilado no hay nada al costado del párrafo, así que topar en 38rem solo deja
+  // aire muerto a su derecha: medido, 260px a 900px de ventana. El aire lo pone el
+  // relleno de `.contenido`, no un tope.
+  await entrar(page);
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+  await page.waitForURL(/\/obra\/\d+/);
+
+  for (const ancho of [900, 700, 500]) {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    const columna = (await page.locator('.sobre-la-obra').boundingBox())!.width;
+    const parrafo = (await page.locator('.sobre-la-obra .sinopsis').boundingBox())!.width;
+    expect(parrafo, `la sinopsis deja un hueco a ${ancho}px`).toBeCloseTo(columna, 0);
+
+    // Y no toca el borde: el relleno del contenido sigue ahí.
+    const caja = (await page.locator('.sobre-la-obra .sinopsis').boundingBox())!;
+    expect(caja.x).toBeGreaterThanOrEqual(12);
+    expect(caja.x + caja.width).toBeLessThanOrEqual(ancho - 12);
+  }
 });
 
 test('el costado baja EN EL MISMO punto en que el riel se vuelve barra', async ({ page }) => {
