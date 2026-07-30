@@ -22,7 +22,7 @@
 
 <form method="POST" action="/tema">
   <input type="hidden" name="volver" value={volver} />
-  <nav class="segmentado" aria-label="Tema">
+  <nav class="segmentado selector-tema" aria-label="Tema">
     {#each OPCIONES as opcion (opcion.valor)}
       <button
         type="submit"

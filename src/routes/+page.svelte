@@ -114,11 +114,9 @@
 {#if data.terminados.length === 0}
   <p class="vacio">Todavía no terminaste ningún libro este año.</p>
 {:else}
+  <!-- Sin leyenda: el estante se explica solo. Que una tapa se vea de frente y un
+       lomo de canto no hace falta decirlo — es lo que hace un estante. -->
   <Estante libros={data.terminados} />
-  <p class="subtitulo">
-    Las que tienen tapa se ven de frente; las que no, de canto, con el grosor
-    que les dan sus páginas.
-  </p>
 {/if}
 
 <hr class="separador" />

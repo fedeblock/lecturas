@@ -189,3 +189,34 @@ test('el endpoint del tema rechaza un POST de otro sitio', async ({ page }) => {
   });
   expect(r.status()).toBe(403);
 });
+
+test('el selector de tema entra sin deslizarse, hasta a 320px', async ({ page }) => {
+  // Al cuerpo de un botón, «Como el sistema / Siempre claro / Siempre oscuro»
+  // ocupaba más que la pantalla de un teléfono y el segmentado se pasaba a
+  // deslizar — el mismo defecto que tenía el estado de lectura. Con el cuerpo de
+  // sello entran las tres.
+  await entrar(page);
+
+  for (const ancho of [390, 360, 320]) {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await page.goto('/');
+
+    const control = page.locator('.selector-tema');
+    const desborda = await control.evaluate((n) => n.scrollWidth > n.clientWidth + 1);
+    expect(desborda, `el selector de tema desborda a ${ancho}px`).toBe(false);
+
+    // Las tres opciones visibles y dentro de la caja.
+    const caja = (await control.boundingBox())!;
+    const opciones = await control.getByRole('button').all();
+    expect(opciones).toHaveLength(3);
+    for (const o of opciones) {
+      const c = (await o.boundingBox())!;
+      expect(c.width).toBeGreaterThan(20);
+      expect(c.x + c.width).toBeLessThanOrEqual(caja.x + caja.width + 1);
+    }
+  }
+
+  // Y es el tamaño de un sello: 11px.
+  expect(await page.locator('.selector-tema button').first()
+    .evaluate((n) => getComputedStyle(n).fontSize)).toBe('11px');
+});

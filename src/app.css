@@ -155,7 +155,15 @@
   --texto-menor: 0.8125rem;
   --texto-secundario: 0.875rem;
   --texto-base: 1rem;
-  --texto-boton: 0.9375rem;
+  /* El cuerpo de un botón es el de una etiqueta, no uno propio más grande.
+     Estaba en 0.9375rem —un paso por encima— y eso le daba a cada botón un peso
+     visual que no le corresponde: en una pantalla de formularios, el botón es la
+     acción, no el titular.
+
+     Los CAMPOS no bajan con él y se quedan en 16px: por debajo de eso iOS hace
+     zoom al enfocar un input, y ese salto molesta más que la asimetría de que el
+     texto del botón sea un punto más chico que el del campo de al lado. */
+  --texto-boton: 0.875rem;
   --texto-h2: 1.25rem;
   --texto-h1: 1.625rem;
 
@@ -430,8 +438,11 @@ summary:focus-visible {
 /* Un botón ocupa el ancho de su texto. `.bloque` (100%) es solo para el envío
    único de una pantalla que es un formulario entero. */
 button {
+  /* El alto NO baja: `--toque-min` son los 44px de §2 y se usa de pie, con una
+     mano. Lo que se aprieta es el relleno horizontal, que con un cuerpo más chico
+     dejaba el texto flotando en el medio de una caja grande. */
   min-height: var(--toque-min);
-  padding: 0.6rem 1.25rem;
+  padding: 0.5rem 1rem;
   border: 1px solid var(--accion-fondo);
   border-radius: var(--radio);
   background: var(--accion-fondo);
@@ -1034,6 +1045,27 @@ a.sello:hover {
    olvidar. */
 .tabla-scroll {
   overflow-x: auto;
+}
+
+/* El selector de tema con palabras, al tamaño de un sello.
+   -------------------------------------------------------------------------
+   Reutiliza la caja del segmentado y solo le cambia el cuerpo: 11px, el de los
+   sellos y los rótulos. No es una preferencia estética suelta — «Como el sistema
+   / Siempre claro / Siempre oscuro» son tres etiquetas largas, y al cuerpo de un
+   botón el control ocupaba más ancho que la pantalla de un teléfono y se pasaba a
+   deslizar. Con el cuerpo de sello entran las tres.
+
+   Se suelta también el `min-width: 6rem` de las opciones del segmentado, que con
+   este cuerpo dejaba un hueco a los costados del texto: acá cada opción mide lo
+   que mide su palabra y se reparten el ancho disponible.
+
+   NO lleva versalitas ni `letter-spacing`: es el TAMAÑO de un sello, no un sello.
+   Un sello es un dato («EBOOK», «PRESTADO»); esto es un control que se toca. */
+.selector-tema button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.5rem 0.5rem;
+  font-size: var(--texto-sello);
 }
 
 /* El estado de lectura: cuatro opciones en una rejilla de 2×2.

@@ -1106,3 +1106,29 @@ test('el resultado de buscar por ISBN sale junto al buscador, no en otra parte',
   const cajaError = await error.boundingBox();
   expect(cajaError!.y).toBeGreaterThan(cajaBuscar!.y - 200);
 });
+
+test('achicar el cuerpo del botón no achicó el objetivo de toque', async ({ page }) => {
+  // El cuerpo bajó de 15px a 14px —el de una etiqueta— y el relleno horizontal se
+  // apretó. El ALTO no: son los 44px de §2, y esta app se usa de pie con una mano.
+  // Sin esta prueba, «achicar los botones» se convierte en achicar el objetivo.
+  await entrar(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+
+  for (const ruta of ['/', '/listas', '/obra/nueva', '/perfil', '/sitios']) {
+    await page.goto(ruta);
+    // Solo los del contenido: los tres iconos del riel miden 2.25rem a propósito
+    // —el riel existe a partir de 60rem, o sea con ratón— y acá no están.
+    for (const b of await page.locator('main button').filter({ visible: true }).all()) {
+      const caja = (await b.boundingBox())!;
+      const texto = ((await b.textContent()) ?? '').trim().slice(0, 20);
+      expect(caja.height, `«${texto}» en ${ruta} mide ${caja.height}px de alto`)
+        .toBeGreaterThanOrEqual(44);
+    }
+  }
+
+  // Y el cuerpo es el de una etiqueta.
+  await page.goto('/obra/nueva');
+  const cuerpo = await page.locator('main button').first()
+    .evaluate((n) => getComputedStyle(n).fontSize);
+  expect(cuerpo).toBe('14px');
+});
