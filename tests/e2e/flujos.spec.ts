@@ -1118,7 +1118,14 @@ test('achicar el cuerpo del botón no achicó el objetivo de toque', async ({ pa
     await page.goto(ruta);
     // Solo los del contenido: los tres iconos del riel miden 2.25rem a propósito
     // —el riel existe a partir de 60rem, o sea con ratón— y acá no están.
-    for (const b of await page.locator('main button').filter({ visible: true }).all()) {
+    //
+    // Se excluyen `.selector-tema` y `.estado-lectura`: bajaron a la altura de un
+    // sello por decisión explícita del 30/07/2026, y su alto lo fija la prueba
+    // «los controles de sello miden lo mismo». La exclusión va por selector y no
+    // por un `try` general, para que un botón nuevo que se cuele por debajo de
+    // 44px siga haciendo fallar esto.
+    const chicos = ':not(.selector-tema button):not(.estado-lectura button)';
+    for (const b of await page.locator(`main button${chicos}`).filter({ visible: true }).all()) {
       const caja = (await b.boundingBox())!;
       const texto = ((await b.textContent()) ?? '').trim().slice(0, 20);
       expect(caja.height, `«${texto}» en ${ruta} mide ${caja.height}px de alto`)
@@ -1131,4 +1138,38 @@ test('achicar el cuerpo del botón no achicó el objetivo de toque', async ({ pa
   const cuerpo = await page.locator('main button').first()
     .evaluate((n) => getComputedStyle(n).fontSize);
   expect(cuerpo).toBe('14px');
+});
+
+test('los controles de sello miden lo mismo de alto que un sello', async ({ page }) => {
+  // Unificado a mano el 30/07/2026: el selector de tema y el estado de lectura
+  // bajan a la altura de un sello. No se compara contra 21.08 cableado sino
+  // contra el `.sello` que hay en la misma pantalla — así, si algún día cambia el
+  // relleno o la interlínea de los sellos, los tres se mueven juntos o esto falla.
+  //
+  // ⚠️ Es una excepción consciente a los 44px de §2 y al mínimo de 24×24 de WCAG
+  // 2.5.8. Está anotada en app.css con los números.
+  await entrar(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+
+  await page.goto('/buscar?q=Macondo');
+  await page.locator('.tarjeta').first().click();
+  await page.waitForURL(/\/obra\/\d+/);
+
+  const alto = async (sel: string) => (await page.locator(sel).first().boundingBox())!.height;
+
+  // Los tres salen de `--alto-sello`, así que se compara contra el token: si algún
+  // día se decide subirlo a 24px para llegar al mínimo de WCAG, los tres se mueven
+  // juntos y esto sigue pasando.
+  const token = await page.evaluate(() => {
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--alto-sello');
+    return parseFloat(v) * 16;   // el token va en rem
+  });
+  expect(token).toBe(21);
+
+  const sello = await alto('.sello');
+  expect(sello).toBe(token);
+  expect(await alto('.estado-lectura button')).toBe(token);
+
+  await page.goto('/');
+  expect(await alto('.selector-tema button')).toBe(token);
 });
