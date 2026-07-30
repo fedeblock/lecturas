@@ -1283,19 +1283,30 @@ a.filtro { text-decoration: none; }
 .rejilla.angosta { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
 .rejilla.ancha { grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); }
 
-/* Pantalla de detalle: lo que se lee a la izquierda, lo que se decide al
-   costado. `row-reverse` es lo que hace que al envolverse —en un teléfono— el
-   costado quede ARRIBA: el estado de lectura es lo primero que se toca.
-   El marcado va `.lateral` y después `.principal`. */
-.dos-columnas {
+/* La ficha de obra: lo que se LEE del libro y, al costado, lo que se DECIDE
+   sobre él.
+
+   Los nombres dicen QUÉ CONTIENEN, no dónde caen. Reemplazan a `.dos-columnas`,
+   `.principal` y `.lateral`, que describían la posición —y la posición cambia con
+   el ancho, así que el nombre mentía la mitad del tiempo.
+
+   Dirección normal y NO `row-reverse`: al envolverse, `.tu-lectura` cae DEBAJO de
+   la sinopsis. El handout la ponía arriba en un teléfono para tener el estado de
+   lectura a mano; el criterio ahora es el otro — primero se lee de qué va el
+   libro, después se decide sobre él. */
+.obra-y-lectura {
   display: flex;
-  flex-direction: row-reverse;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--espacio-10);
+  margin-top: var(--espacio-9);
 }
-.dos-columnas > .principal { flex: 3 1 24rem; min-width: 0; }
-.dos-columnas > .lateral { flex: 1 1 16rem; min-width: 0; }
+
+/* La sinopsis se sigue topando en 38rem, que es la medida de lectura: eso no se
+   toca. Lo que cambió es que el resto de la columna —etiquetas, valoración de
+   Goodreads— usa el ancho, y que al costado hay algo en vez de aire. */
+.obra-y-lectura > .sobre-la-obra { flex: 3 1 24rem; min-width: 0; }
+.obra-y-lectura > .tu-lectura { flex: 1 1 16rem; min-width: 0; }
 
 /* Explorar: el índice de la faceta a la izquierda y los libros a la derecha, en
    la MISMA pantalla. Antes eran tres cargas de página —menú de facetas, índice,

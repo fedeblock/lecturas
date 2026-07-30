@@ -141,6 +141,24 @@
   <p class="error">{form.error}</p>
 {/if}
 
+<!--
+  La sinopsis se topa en la MEDIDA DE LECTURA (38rem) porque un párrafo de 76rem
+  es un defecto: el ojo pierde el renglón al volver. Lo que estaba mal no era el
+  tope, era que el espacio al costado quedaba VACÍO — ahora lo ocupa lo que se
+  decide sobre el libro.
+
+  Nombres por contenido y no por posición: `.sobre-la-obra` es lo que se lee del
+  libro —sinopsis, etiquetas, cómo lo recibieron— y `.tu-lectura` es la relación
+  de esta persona con él. Reemplazan a `.dos-columnas` / `.principal` /
+  `.lateral`, que decían dónde caía cada cosa y no qué era.
+
+  Dirección normal, NO `row-reverse`: al envolverse, `.tu-lectura` cae DEBAJO de
+  la sinopsis. Es un cambio de criterio respecto del handout, que la ponía arriba
+  en un teléfono para tener el estado de lectura a mano; ahora primero se lee de
+  qué va el libro y después se decide sobre él.
+-->
+<div class="obra-y-lectura">
+  <div class="sobre-la-obra">
 {#if principal?.sinopsis}<p class="sinopsis">{principal.sinopsis}</p>{/if}
 
 {#if principal?.etiquetas.length}
@@ -190,15 +208,9 @@
     {/if}
   </section>
 {/if}
+  </div>
 
-<!--
-  De acá para abajo, dos columnas: a la izquierda lo que se LEE del libro
-  —ejemplares, notas—, al costado lo que se DECIDE sobre él. El costado va
-  primero en el marcado y la columna es `row-reverse`: al envolverse en un
-  teléfono queda ARRIBA, que es donde tiene que estar el estado de lectura.
--->
-<div class="dos-columnas" style="margin-top:1.25rem">
-  <aside class="lateral">
+  <aside class="tu-lectura">
     <Rotulo>Tu lectura</Rotulo>
     {#each data.ficha.ediciones as e (e.id)}
       <div class="bloque-lectura">
@@ -308,293 +320,295 @@
       </form>
     {/if}
   </aside>
+</div>
 
-  <div class="principal">
-    {#each data.ficha.ediciones as e, i (e.id)}
-      <section class="edicion">
-        {#if varias}
-          <Rotulo>{rotuloEdicion(e.idioma)}</Rotulo>
-          <p class="subtitulo dato">
-            {[e.anio, e.editorial, e.paginas ? `${e.paginas} pág.` : null]
-              .filter(Boolean).join(' · ')}
-          </p>
-          {#if i > 0 && e.sinopsis}<p class="sinopsis">{e.sinopsis}</p>{/if}
-        {/if}
+<!--
+  Los ejemplares, las notas y la edición de la ficha van a ancho completo: son
+  tablas, formularios y listas, no prosa, así que el ancho les sirve.
+-->
+  {#each data.ficha.ediciones as e, i (e.id)}
+    <section class="edicion">
+      {#if varias}
+        <Rotulo>{rotuloEdicion(e.idioma)}</Rotulo>
+        <p class="subtitulo dato">
+          {[e.anio, e.editorial, e.paginas ? `${e.paginas} pág.` : null]
+            .filter(Boolean).join(' · ')}
+        </p>
+        {#if i > 0 && e.sinopsis}<p class="sinopsis">{e.sinopsis}</p>{/if}
+      {/if}
 
-        <Rotulo contador={e.ejemplares.length}>Ejemplares</Rotulo>
-        {#if e.ejemplares.length === 0}
-          <p class="vacio">No hay ejemplares de esta edición.</p>
-        {:else}
-          {#each e.ejemplares as ej (ej.id)}
-            <!-- Filas con filete, no fichas: un ejemplar es un renglón de
-                 inventario, no algo que se abra. -->
-            <div class="ejemplar">
-              <div class="fila">
-                <span>
-                  <span class="sello">{ej.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
-                  <span class="sello" class:prestado={ej.estado === 'prestado'}
-                    class:disponible={ej.estado !== 'prestado'}
-                  >{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
-                  <span class="subtitulo">
-                    {[
-                      ej.estado === 'prestado' && ej.prestadoA ? `A ${ej.prestadoA}` : null,
-                      ej.sitioNombre
-                    ].filter(Boolean).join(' · ')}
-                  </span>
+      <Rotulo contador={e.ejemplares.length}>Ejemplares</Rotulo>
+      {#if e.ejemplares.length === 0}
+        <p class="vacio">No hay ejemplares de esta edición.</p>
+      {:else}
+        {#each e.ejemplares as ej (ej.id)}
+          <!-- Filas con filete, no fichas: un ejemplar es un renglón de
+               inventario, no algo que se abra. -->
+          <div class="ejemplar">
+            <div class="fila">
+              <span>
+                <span class="sello">{ej.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
+                <span class="sello" class:prestado={ej.estado === 'prestado'}
+                  class:disponible={ej.estado !== 'prestado'}
+                >{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
+                <span class="subtitulo">
+                  {[
+                    ej.estado === 'prestado' && ej.prestadoA ? `A ${ej.prestadoA}` : null,
+                    ej.sitioNombre
+                  ].filter(Boolean).join(' · ')}
                 </span>
+              </span>
 
-                {#if ej.tipo === 'digital'}
-                  {@const formatos = ej.formatos ?? []}
-                  <!-- Los 2004 libros de un solo formato son el caso común, y
-                       ahí un desplegable estorba: enlace directo. El <details>
-                       solo aparece cuando hay algo que elegir. -->
-                  {#if formatos.length === 1}
-                    <a href="/ebook/{ej.id}/{formatos[0].formato}">
-                      Descargar {formatos[0].formato} ({etiquetaTamano(formatos[0].bytes)})
-                    </a>
-                  {:else if formatos.length > 1}
-                    <details>
-                      <summary>Descargar</summary>
-                      <ul class="lista-simple">
-                        {#each formatos as f (f.formato)}
-                          <li>
-                            <a href="/ebook/{ej.id}/{f.formato}">
-                              {f.formato} ({etiquetaTamano(f.bytes)})
-                            </a>
-                          </li>
-                        {/each}
-                      </ul>
-                    </details>
-                  {/if}
-                {:else if ej.estado === 'prestado'}
-                  <form method="POST" action="?/devolver" use:enhance>
-                    <input type="hidden" name="ejemplarId" value={ej.id} />
-                    <button type="submit" class="secundario">Devolver</button>
-                  </form>
+              {#if ej.tipo === 'digital'}
+                {@const formatos = ej.formatos ?? []}
+                <!-- Los 2004 libros de un solo formato son el caso común, y
+                     ahí un desplegable estorba: enlace directo. El <details>
+                     solo aparece cuando hay algo que elegir. -->
+                {#if formatos.length === 1}
+                  <a href="/ebook/{ej.id}/{formatos[0].formato}">
+                    Descargar {formatos[0].formato} ({etiquetaTamano(formatos[0].bytes)})
+                  </a>
+                {:else if formatos.length > 1}
+                  <details>
+                    <summary>Descargar</summary>
+                    <ul class="lista-simple">
+                      {#each formatos as f (f.formato)}
+                        <li>
+                          <a href="/ebook/{ej.id}/{f.formato}">
+                            {f.formato} ({etiquetaTamano(f.bytes)})
+                          </a>
+                        </li>
+                      {/each}
+                    </ul>
+                  </details>
                 {/if}
-              </div>
-
-              {#if ej.tipo === 'fisico' && ej.estado !== 'prestado'}
-                <div class="acciones-ejemplar">
-                  <details>
-                    <summary>Prestar</summary>
-                    <form method="POST" action="?/prestar" use:enhance>
-                      <input type="hidden" name="ejemplarId" value={ej.id} />
-                      <div class="campo">
-                        <label for="destino-{ej.id}">¿A quién?</label>
-                        <select id="destino-{ej.id}" name="destinoUsuarioId">
-                          <option value="">— Otra persona —</option>
-                          {#each data.miembros as m (m.id)}
-                            <option value={m.id}>{m.nombre}</option>
-                          {/each}
-                        </select>
-                        <span class="subtitulo">De la familia, o escribí un nombre abajo</span>
-                      </div>
-                      <div class="campo">
-                        <label for="destino-texto-{ej.id}">O escribí un nombre</label>
-                        <input id="destino-texto-{ej.id}" name="destinoTexto" type="text" />
-                      </div>
-                      <div class="campo">
-                        <label for="nota-prestamo-{ej.id}">Nota (opcional)</label>
-                        <input id="nota-prestamo-{ej.id}" name="nota" type="text" />
-                      </div>
-                      <button type="submit">Confirmar préstamo</button>
-                    </form>
-                  </details>
-
-                  <details>
-                    <summary>Mover</summary>
-                    {#if data.sitios.length === 0}
-                      <!-- Sin sitios el desplegable quedaba vacío pero
-                           `required`: el formulario no se podía enviar y no
-                           había ninguna pista de por qué. -->
-                      <p class="vacio">
-                        Todavía no hay ningún sitio en tu casa.
-                        <a href="/sitios">Creá la primera en «Sitios»</a> y volvé acá.
-                      </p>
-                    {:else}
-                      <form method="POST" action="?/mover" use:enhance>
-                        <input type="hidden" name="ejemplarId" value={ej.id} />
-                        <div class="campo">
-                          <label for="sitio-{ej.id}">Nuevo sitio</label>
-                          <select id="sitio-{ej.id}" name="sitioId" required>
-                            {#each data.sitios as ub (ub.id)}
-                              <option value={ub.id}>{ub.nombre}</option>
-                            {/each}
-                          </select>
-                        </div>
-                        <button type="submit" class="secundario">Mover</button>
-                      </form>
-                    {/if}
-                  </details>
-                </div>
+              {:else if ej.estado === 'prestado'}
+                <form method="POST" action="?/devolver" use:enhance>
+                  <input type="hidden" name="ejemplarId" value={ej.id} />
+                  <button type="submit" class="secundario">Devolver</button>
+                </form>
               {/if}
             </div>
+
+            {#if ej.tipo === 'fisico' && ej.estado !== 'prestado'}
+              <div class="acciones-ejemplar">
+                <details>
+                  <summary>Prestar</summary>
+                  <form method="POST" action="?/prestar" use:enhance>
+                    <input type="hidden" name="ejemplarId" value={ej.id} />
+                    <div class="campo">
+                      <label for="destino-{ej.id}">¿A quién?</label>
+                      <select id="destino-{ej.id}" name="destinoUsuarioId">
+                        <option value="">— Otra persona —</option>
+                        {#each data.miembros as m (m.id)}
+                          <option value={m.id}>{m.nombre}</option>
+                        {/each}
+                      </select>
+                      <span class="subtitulo">De la familia, o escribí un nombre abajo</span>
+                    </div>
+                    <div class="campo">
+                      <label for="destino-texto-{ej.id}">O escribí un nombre</label>
+                      <input id="destino-texto-{ej.id}" name="destinoTexto" type="text" />
+                    </div>
+                    <div class="campo">
+                      <label for="nota-prestamo-{ej.id}">Nota (opcional)</label>
+                      <input id="nota-prestamo-{ej.id}" name="nota" type="text" />
+                    </div>
+                    <button type="submit">Confirmar préstamo</button>
+                  </form>
+                </details>
+
+                <details>
+                  <summary>Mover</summary>
+                  {#if data.sitios.length === 0}
+                    <!-- Sin sitios el desplegable quedaba vacío pero
+                         `required`: el formulario no se podía enviar y no
+                         había ninguna pista de por qué. -->
+                    <p class="vacio">
+                      Todavía no hay ningún sitio en tu casa.
+                      <a href="/sitios">Creá la primera en «Sitios»</a> y volvé acá.
+                    </p>
+                  {:else}
+                    <form method="POST" action="?/mover" use:enhance>
+                      <input type="hidden" name="ejemplarId" value={ej.id} />
+                      <div class="campo">
+                        <label for="sitio-{ej.id}">Nuevo sitio</label>
+                        <select id="sitio-{ej.id}" name="sitioId" required>
+                          {#each data.sitios as ub (ub.id)}
+                            <option value={ub.id}>{ub.nombre}</option>
+                          {/each}
+                        </select>
+                      </div>
+                      <button type="submit" class="secundario">Mover</button>
+                    </form>
+                  {/if}
+                </details>
+              </div>
+            {/if}
+          </div>
+        {/each}
+      {/if}
+
+      <Rotulo contador={data.notas[e.id]?.length ?? 0}>Notas</Rotulo>
+      {#if data.notas[e.id]?.length}
+        <ul class="lista-simple">
+          {#each data.notas[e.id] ?? [] as n (n.id)}
+            <li class="tarjeta nota">
+              <p class="texto-nota">{n.texto}</p>
+              <span class="sello">{n.visibilidad === 'familia' ? 'Familia' : 'Privada'}</span>
+              {#if n.pagina}<span class="sello">pág. {n.pagina}</span>{/if}
+            </li>
           {/each}
+        </ul>
+      {:else}
+        <p class="vacio">Todavía no hay notas.</p>
+      {/if}
+
+      <!-- Las notas que ya existen van arriba porque leerlas es lo frecuente;
+           escribir una es lo ocasional, y abierto el textarea se comía media
+           pantalla de teléfono. -->
+      {#if data.edicion[e.id]?.editable}
+        <Rotulo>Ficha</Rotulo>
+
+        {#if data.edicion[e.id].respaldadaPorCalibre}
+          <!-- No es una advertencia decorativa: `aporta()` en sync.ts pisa un
+               valor guardado cuando Calibre trae otro distinto. Editar sin
+               decirlo sería prometer algo que la próxima sincronización
+               deshace en silencio. -->
+          <p class="aviso-sync">
+            Esta edición también está en Calibre. La próxima sincronización va
+            a pisar el título, los autores, la editorial, el año y la sinopsis
+            con lo que diga Calibre.
+          </p>
         {/if}
 
-        <Rotulo contador={data.notas[e.id]?.length ?? 0}>Notas</Rotulo>
-        {#if data.notas[e.id]?.length}
-          <ul class="lista-simple">
-            {#each data.notas[e.id] ?? [] as n (n.id)}
-              <li class="tarjeta nota">
-                <p class="texto-nota">{n.texto}</p>
-                <span class="sello">{n.visibilidad === 'familia' ? 'Familia' : 'Privada'}</span>
-                {#if n.pagina}<span class="sello">pág. {n.pagina}</span>{/if}
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="vacio">Todavía no hay notas.</p>
-        {/if}
-
-        <!-- Las notas que ya existen van arriba porque leerlas es lo frecuente;
-             escribir una es lo ocasional, y abierto el textarea se comía media
-             pantalla de teléfono. -->
-        {#if data.edicion[e.id]?.editable}
-          <Rotulo>Ficha</Rotulo>
-
-          {#if data.edicion[e.id].respaldadaPorCalibre}
-            <!-- No es una advertencia decorativa: `aporta()` en sync.ts pisa un
-                 valor guardado cuando Calibre trae otro distinto. Editar sin
-                 decirlo sería prometer algo que la próxima sincronización
-                 deshace en silencio. -->
-            <p class="aviso-sync">
-              Esta edición también está en Calibre. La próxima sincronización va
-              a pisar el título, los autores, la editorial, el año y la sinopsis
-              con lo que diga Calibre.
-            </p>
-          {/if}
-
-
-          <details>
-            <summary>Editar ficha</summary>
-
-            <!-- La búsqueda va PRIMERO y el resultado justo debajo: antes se
-                 buscaba al final del desplegable y la propuesta aparecía
-                 encima de él, a setecientos píxeles, fuera de la vista. Pulsar
-                 y que no pase nada donde estás mirando es lo mismo que estar
-                 roto. Además es el orden en que se usa: probar el ISBN y, si
-                 no da, corregir a mano. -->
-            <!-- El ISBN se puede escribir acá sin guardarlo antes: las fichas
-                 que más necesitan esto son las que el escaneo dejó sin
-                 metadatos, y a veces todavía no lo tienen. -->
-            <form method="POST" action="?/buscarIsbn" class="en-linea" use:enhance>
-              <input type="hidden" name="edicionId" value={e.id} />
-              <label for="isbn-buscar-{e.id}">ISBN</label>
-              <input id="isbn-buscar-{e.id}" name="isbn" class="dato" type="text"
-                value={e.isbn13 ?? ''} placeholder="978…" />
-              <button type="submit" class="secundario">Buscar datos</button>
-            </form>
-
-            {#if form?.error && 'desde' in form && form.desde === 'isbn'}
-              <p class="error">{form.error}</p>
-            {/if}
-
-            {#if form?.propuesta && form.propuesta.edicionId === e.id}
-              <!-- Lo que el proveedor propone, antes de escribir nada. -->
-              <div class="propuesta">
-                <p class="subtitulo dato">Open Library dice, para el ISBN {form.propuesta.isbn}:</p>
-                <dl>
-                  <dt>Título</dt><dd>{form.propuesta.datos.libro.titulo}</dd>
-                  <dt>Autores</dt><dd>{form.propuesta.datos.libro.autores.join(', ') || '—'}</dd>
-                  <dt>Editorial</dt><dd>{form.propuesta.datos.libro.editorial ?? '—'}</dd>
-                  <dt>Año</dt><dd>{form.propuesta.datos.libro.anio ?? '—'}</dd>
-                  <dt>Páginas</dt><dd>{form.propuesta.datos.libro.paginas ?? '—'}</dd>
-                  <dt>Portada</dt><dd>{form.propuesta.datos.portadaUrl ? 'sí' : 'no trae'}</dd>
-                </dl>
-                <form method="POST" action="?/aplicarIsbn" class="en-linea" use:enhance>
-                  <input type="hidden" name="edicionId" value={e.id} />
-                  <input type="hidden" name="serializado" value={form.propuesta.serializado} />
-                  <input type="hidden" name="isbn" value={form.propuesta.isbn} />
-                  <button type="submit">Reemplazar con estos datos</button>
-                </form>
-              </div>
-            {/if}
-
-            <hr class="separador" />
-
-            <form method="POST" action="?/editarFicha" use:enhance>
-              <input type="hidden" name="edicionId" value={e.id} />
-              <div class="campo">
-                <label for="titulo-{e.id}">Título</label>
-                <input id="titulo-{e.id}" name="titulo" type="text" value={e.titulo} required />
-              </div>
-              <div class="campo">
-                <label for="autores-{e.id}">Autores</label>
-                <input id="autores-{e.id}" name="autores" type="text"
-                  value={data.ficha.autores.map((a) => a.nombre).join(', ')} />
-                <span class="subtitulo">Separados por coma.</span>
-              </div>
-              <div class="campo">
-                <label for="editorial-{e.id}">Editorial</label>
-                <input id="editorial-{e.id}" name="editorial" type="text" value={e.editorial ?? ''} />
-              </div>
-              <div class="campo">
-                <label for="anio-{e.id}">Año</label>
-                <input id="anio-{e.id}" name="anio" class="dato" type="number" value={e.anio ?? ''} />
-              </div>
-              <div class="campo">
-                <label for="paginas-{e.id}">Páginas</label>
-                <input id="paginas-{e.id}" name="paginas" class="dato" type="number" value={e.paginas ?? ''} />
-              </div>
-              <div class="campo">
-                <label for="isbn-{e.id}">ISBN</label>
-                <input id="isbn-{e.id}" name="isbn" class="dato" type="text" value={e.isbn13 ?? ''} />
-              </div>
-              <div class="campo">
-                <label for="idioma-edicion-{e.id}">Idioma</label>
-                <input id="idioma-edicion-{e.id}" name="idioma" class="dato" type="text"
-                  value={e.idioma} maxlength="3" />
-                <span class="subtitulo">Código de tres letras: spa, eng, fra.</span>
-              </div>
-              <div class="campo">
-                <label for="sinopsis-{e.id}">Sinopsis</label>
-                <textarea id="sinopsis-{e.id}" name="sinopsis">{e.sinopsis ?? ''}</textarea>
-              </div>
-              <button type="submit">Guardar ficha</button>
-            </form>
-
-            <hr class="separador" />
-
-            <!-- Los datos del proveedor no se aplican de una: primero se ven. -->
-
-            <form method="POST" action="?/portadaPropia" enctype="multipart/form-data" use:enhance>
-              <input type="hidden" name="edicionId" value={e.id} />
-              <div class="campo">
-                <label for="portada-{e.id}">Portada</label>
-                <input id="portada-{e.id}" name="portada" type="file" accept="image/*" />
-                <span class="subtitulo">
-                  Se guarda reducida, aparte de la biblioteca de Calibre.
-                </span>
-              </div>
-              <button type="submit" class="secundario">Subir portada</button>
-            </form>
-          </details>
-        {/if}
 
         <details>
-          <summary>Anotar algo</summary>
-          <form method="POST" action="?/nota" use:enhance>
+          <summary>Editar ficha</summary>
+
+          <!-- La búsqueda va PRIMERO y el resultado justo debajo: antes se
+               buscaba al final del desplegable y la propuesta aparecía
+               encima de él, a setecientos píxeles, fuera de la vista. Pulsar
+               y que no pase nada donde estás mirando es lo mismo que estar
+               roto. Además es el orden en que se usa: probar el ISBN y, si
+               no da, corregir a mano. -->
+          <!-- El ISBN se puede escribir acá sin guardarlo antes: las fichas
+               que más necesitan esto son las que el escaneo dejó sin
+               metadatos, y a veces todavía no lo tienen. -->
+          <form method="POST" action="?/buscarIsbn" class="en-linea" use:enhance>
+            <input type="hidden" name="edicionId" value={e.id} />
+            <label for="isbn-buscar-{e.id}">ISBN</label>
+            <input id="isbn-buscar-{e.id}" name="isbn" class="dato" type="text"
+              value={e.isbn13 ?? ''} placeholder="978…" />
+            <button type="submit" class="secundario">Buscar datos</button>
+          </form>
+
+          {#if form?.error && 'desde' in form && form.desde === 'isbn'}
+            <p class="error">{form.error}</p>
+          {/if}
+
+          {#if form?.propuesta && form.propuesta.edicionId === e.id}
+            <!-- Lo que el proveedor propone, antes de escribir nada. -->
+            <div class="propuesta">
+              <p class="subtitulo dato">Open Library dice, para el ISBN {form.propuesta.isbn}:</p>
+              <dl>
+                <dt>Título</dt><dd>{form.propuesta.datos.libro.titulo}</dd>
+                <dt>Autores</dt><dd>{form.propuesta.datos.libro.autores.join(', ') || '—'}</dd>
+                <dt>Editorial</dt><dd>{form.propuesta.datos.libro.editorial ?? '—'}</dd>
+                <dt>Año</dt><dd>{form.propuesta.datos.libro.anio ?? '—'}</dd>
+                <dt>Páginas</dt><dd>{form.propuesta.datos.libro.paginas ?? '—'}</dd>
+                <dt>Portada</dt><dd>{form.propuesta.datos.portadaUrl ? 'sí' : 'no trae'}</dd>
+              </dl>
+              <form method="POST" action="?/aplicarIsbn" class="en-linea" use:enhance>
+                <input type="hidden" name="edicionId" value={e.id} />
+                <input type="hidden" name="serializado" value={form.propuesta.serializado} />
+                <input type="hidden" name="isbn" value={form.propuesta.isbn} />
+                <button type="submit">Reemplazar con estos datos</button>
+              </form>
+            </div>
+          {/if}
+
+          <hr class="separador" />
+
+          <form method="POST" action="?/editarFicha" use:enhance>
             <input type="hidden" name="edicionId" value={e.id} />
             <div class="campo">
-              <label for="texto-nota-{e.id}">Nueva nota</label>
-              <textarea id="texto-nota-{e.id}" name="texto" required></textarea>
+              <label for="titulo-{e.id}">Título</label>
+              <input id="titulo-{e.id}" name="titulo" type="text" value={e.titulo} required />
             </div>
             <div class="campo">
-              <label for="visibilidad-{e.id}">Quién la ve</label>
-              <select id="visibilidad-{e.id}" name="visibilidad">
-                <option value="privada">Solo yo</option>
-                <option value="familia">Toda la familia</option>
-              </select>
+              <label for="autores-{e.id}">Autores</label>
+              <input id="autores-{e.id}" name="autores" type="text"
+                value={data.ficha.autores.map((a) => a.nombre).join(', ')} />
+              <span class="subtitulo">Separados por coma.</span>
             </div>
-            <button type="submit">Guardar nota</button>
+            <div class="campo">
+              <label for="editorial-{e.id}">Editorial</label>
+              <input id="editorial-{e.id}" name="editorial" type="text" value={e.editorial ?? ''} />
+            </div>
+            <div class="campo">
+              <label for="anio-{e.id}">Año</label>
+              <input id="anio-{e.id}" name="anio" class="dato" type="number" value={e.anio ?? ''} />
+            </div>
+            <div class="campo">
+              <label for="paginas-{e.id}">Páginas</label>
+              <input id="paginas-{e.id}" name="paginas" class="dato" type="number" value={e.paginas ?? ''} />
+            </div>
+            <div class="campo">
+              <label for="isbn-{e.id}">ISBN</label>
+              <input id="isbn-{e.id}" name="isbn" class="dato" type="text" value={e.isbn13 ?? ''} />
+            </div>
+            <div class="campo">
+              <label for="idioma-edicion-{e.id}">Idioma</label>
+              <input id="idioma-edicion-{e.id}" name="idioma" class="dato" type="text"
+                value={e.idioma} maxlength="3" />
+              <span class="subtitulo">Código de tres letras: spa, eng, fra.</span>
+            </div>
+            <div class="campo">
+              <label for="sinopsis-{e.id}">Sinopsis</label>
+              <textarea id="sinopsis-{e.id}" name="sinopsis">{e.sinopsis ?? ''}</textarea>
+            </div>
+            <button type="submit">Guardar ficha</button>
+          </form>
+
+          <hr class="separador" />
+
+          <!-- Los datos del proveedor no se aplican de una: primero se ven. -->
+
+          <form method="POST" action="?/portadaPropia" enctype="multipart/form-data" use:enhance>
+            <input type="hidden" name="edicionId" value={e.id} />
+            <div class="campo">
+              <label for="portada-{e.id}">Portada</label>
+              <input id="portada-{e.id}" name="portada" type="file" accept="image/*" />
+              <span class="subtitulo">
+                Se guarda reducida, aparte de la biblioteca de Calibre.
+              </span>
+            </div>
+            <button type="submit" class="secundario">Subir portada</button>
           </form>
         </details>
-      </section>
-    {/each}
-  </div>
-</div>
+      {/if}
+
+      <details>
+        <summary>Anotar algo</summary>
+        <form method="POST" action="?/nota" use:enhance>
+          <input type="hidden" name="edicionId" value={e.id} />
+          <div class="campo">
+            <label for="texto-nota-{e.id}">Nueva nota</label>
+            <textarea id="texto-nota-{e.id}" name="texto" required></textarea>
+          </div>
+          <div class="campo">
+            <label for="visibilidad-{e.id}">Quién la ve</label>
+            <select id="visibilidad-{e.id}" name="visibilidad">
+              <option value="privada">Solo yo</option>
+              <option value="familia">Toda la familia</option>
+            </select>
+          </div>
+          <button type="submit">Guardar nota</button>
+        </form>
+      </details>
+    </section>
+  {/each}
 
 <style>
   .recepcion {

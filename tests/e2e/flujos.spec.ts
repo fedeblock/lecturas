@@ -586,13 +586,13 @@ test('se busca desde el inicio, que ya no es una lista de enlaces', async ({ pag
     .toBeVisible();
 });
 
-test('Admin no es una pestaña: está en la cabecera del inicio y en el riel', async ({ page }) => {
+test('Admin no es una pestaña: vive en «Además» y en el riel', async ({ page }) => {
   await entrar(page);   // fede@ejemplo.com es admin en el seed
   await page.setViewportSize({ width: 390, height: 800 });
 
-  // En el teléfono, el único Admin visible es el de la cabecera del inicio.
-  const visibles = page.getByRole('link', { name: 'Admin', exact: true }).filter({ visible: true });
-  await expect(visibles).toHaveCount(1);
+  // La cabecera del inicio ya no lleva enlaces: el riel los tiene todos y en un
+  // teléfono los tiene «Además», así que repetirlos arriba era una tercera copia.
+  await expect(page.getByRole('link', { name: 'Administración' })).toBeVisible();
 
   // Y no es uno de los cinco destinos de la barra.
   const destinos = page.getByRole('navigation', { name: 'Principal' })
@@ -804,23 +804,33 @@ test('no hay scroll horizontal a 320px en el detalle de una lista', async ({ pag
   expect(desborda).toBe(false);
 });
 
-test('la ficha de obra pone el estado de lectura al costado, y arriba en el teléfono', async ({ page }) => {
+test('la ficha pone tu lectura al costado de la sinopsis, y debajo al angostar', async ({ page }) => {
   await entrar(page);
   await page.goto('/buscar?q=Macondo');
   await page.locator('.tarjeta').first().click();
 
-  // `.dos-columnas` es row-reverse: en un escritorio el costado va a la
-  // derecha; al envolverse en un teléfono queda ARRIBA, que es donde tiene que
-  // estar el estado de lectura — es lo primero que se toca al abrir un libro.
-  await page.setViewportSize({ width: 1280, height: 900 });
-  const anchoLateral = await page.locator('.lateral').first().boundingBox();
-  const anchoPrincipal = await page.locator('.principal').first().boundingBox();
-  expect(anchoLateral!.x).toBeGreaterThan(anchoPrincipal!.x);
+  const sobre = page.locator('.sobre-la-obra');
+  const tuya = page.locator('.tu-lectura');
 
+  // En un escritorio, al costado: la sinopsis se topa en 38rem y el espacio que
+  // dejaba ya no queda vacío.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const a = (await sobre.boundingBox())!;
+  const b = (await tuya.boundingBox())!;
+  expect(b.x).toBeGreaterThan(a.x);
+
+  // La sinopsis conserva su medida de lectura: 38rem son 608px, y un párrafo más
+  // ancho que eso es un defecto por más sitio que haya.
+  const anchoSinopsis = (await page.locator('.sobre-la-obra .sinopsis').boundingBox())!.width;
+  expect(anchoSinopsis).toBeLessThanOrEqual(608 + 1);
+
+  // Al angostar, DEBAJO de la sinopsis y no encima. Es el cambio de criterio: el
+  // handout la ponía arriba en un teléfono; ahora primero se lee de qué va el
+  // libro y después se decide sobre él.
   await page.setViewportSize({ width: 320, height: 900 });
-  const lat = await page.locator('.lateral').first().boundingBox();
-  const pri = await page.locator('.principal').first().boundingBox();
-  expect(lat!.y).toBeLessThan(pri!.y);
+  const c = (await sobre.boundingBox())!;
+  const d = (await tuya.boundingBox())!;
+  expect(d.y).toBeGreaterThan(c.y);
 });
 
 test('el segmentado del estado de lectura tiene su caja', async ({ page }) => {
