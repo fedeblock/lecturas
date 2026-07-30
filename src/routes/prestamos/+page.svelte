@@ -141,8 +141,10 @@
           <tr>
             <td><a href="/obra/{d.obraId}">{d.titulo}</a></td>
             <td>
-              {d.aUsuario ?? d.aTexto}{#if d.traspaso}
-                <span class="sello">Se lo pasaron</span>{/if}
+              <span class="quien-lo-tuvo">
+                {d.aUsuario ?? d.aTexto}
+                {#if d.traspaso}<span class="sello">Se lo pasaron</span>{/if}
+              </span>
             </td>
             <td class="dato">{fecha(d.desde)}</td>
             <td class="dato">{fecha(d.hasta!)}</td>
@@ -176,6 +178,31 @@
     align-items: baseline;
     gap: var(--espacio-6) var(--espacio-9);
     margin-top: var(--espacio-6);
+  }
+
+  /* El nombre de quien lo tuvo y, al lado, el sello de que se lo pasaron.
+     -------------------------------------------------------------------------
+     El sello suelto dentro de la celda quedaba mal, y se midió por qué: pegado al
+     nombre sin un hueco (0px), colgando 4,2px por debajo de su línea de base, y con
+     la celda en 47px contra los 38,7 de una fila normal. Tres síntomas, una causa:
+     `.sello` trae `margin: 0.375rem 0.375rem 0 0` —pensado para una fila DE sellos,
+     donde el hueco de arriba los separa al envolver y no hace falta el de la
+     izquierda porque el anterior ya puso el suyo— y `min-height: 24px` sobre un
+     `inline-flex`, que en una línea de texto de 15px estira el renglón.
+
+     Acá el sello no está en una fila de sellos: está al lado de un nombre. Así que
+     el hueco lo pone el contenedor por los dos lados, el centrado vertical lo pone
+     `align-items: center` en vez de la línea de base, y el margen se anula. El
+     `wrap` es para un nombre largo: baja el sello a otro renglón en vez de ensanchar
+     la columna. */
+  .quien-lo-tuvo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .quien-lo-tuvo .sello {
+    margin: 0;
   }
 
   /* La nota es una cita, como en la ficha. */

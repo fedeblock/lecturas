@@ -173,3 +173,45 @@ test('la ficha muestra quién tuvo el ejemplar', async ({ page }) => {
   await page.getByText(/^Quién lo tuvo/).click();
   await expect(page.getByText('Elsa')).toBeVisible();
 });
+
+test('en el registro, el sello de «se lo pasaron» va al lado del nombre y no rompe la fila', async ({ page }) => {
+  // Estaba mal, y se midió por qué: pegado al nombre sin hueco (0px), colgando
+  // 4,2px por debajo de su línea de base, y con la celda en 47px contra los 38,7 de
+  // una fila normal. El `margin: 0.375rem 0.375rem 0 0` de `.sello` sirve para una
+  // fila DE sellos, no para uno al lado de un nombre.
+  await entrar(page);
+  await prestarUno(page, 'Cachito');
+
+  await page.goto('/prestamos');
+  const suyo = page.locator('li.tarjeta').filter({ hasText: 'A Cachito' });
+  await suyo.getByText('Se lo pasó a otra persona').click();
+  await suyo.locator('input[name="destinoTexto"]').fill('Mirta la del 3');
+  await suyo.getByRole('button', { name: 'Anotar el cambio' }).click();
+
+  const deMirta = page.locator('li.tarjeta').filter({ hasText: 'A Mirta la del 3' });
+  await deMirta.getByText('Devolver', { exact: true }).click();
+  await deMirta.getByRole('button', { name: 'Sí, ya lo devolvió' }).click();
+
+  // El sello va en la fila de MIRTA y no en la de Cachito: marca al que RECIBIÓ el
+  // libro de otra persona en vez de que se lo prestaran desde casa. Es la lectura
+  // del dato —`desde_prestamo_id` apunta al préstamo anterior— y la que se ve en la
+  // pantalla.
+  const celda = page.locator('tbody .quien-lo-tuvo').filter({ hasText: 'Mirta la del 3' });
+  await expect(celda.locator('.sello')).toHaveCount(1);
+
+  const medidas = await celda.evaluate((n) => {
+    const sello = n.querySelector('.sello')!.getBoundingClientRect();
+    const texto = document.createRange();
+    texto.selectNodeContents(n.firstChild!);
+    const t = texto.getBoundingClientRect();
+    return {
+      hueco: sello.left - t.right,
+      centros: Math.abs((sello.top + sello.bottom) / 2 - (t.top + t.bottom) / 2),
+      altoCelda: n.closest('td')!.getBoundingClientRect().height
+    };
+  });
+
+  expect(medidas.hueco, 'el sello quedó pegado al nombre').toBeGreaterThan(3);
+  expect(medidas.centros, 'el sello no está centrado con el nombre').toBeLessThan(1.5);
+  expect(medidas.altoCelda, 'el sello estira la fila de la tabla').toBeLessThan(44);
+});
