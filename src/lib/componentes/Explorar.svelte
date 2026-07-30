@@ -99,10 +99,24 @@
             </a>
           </li>
         {/each}
-        {#if datos.hayMasEntradas}
-          <li class="vacio">Se muestran las primeras 100.</li>
-        {/if}
       </ul>
+
+      <!--
+        El índice pagina aparte de los libros, y hace falta de verdad: el
+        catálogo tiene 1233 etiquetas distintas y la J sola tiene 251 autores.
+        Sin esto quedaban inalcanzables desde Explorar.
+      -->
+      {#if datos.hrefEntradasAnterior || datos.hrefEntradasSiguiente}
+        <nav class="paginacion" aria-label="Páginas del índice">
+          {#if datos.hrefEntradasAnterior}
+            <a href={datos.hrefEntradasAnterior}>← Anteriores</a>
+          {:else}<span></span>{/if}
+          <span class="conteo">Página {datos.ipagina}</span>
+          {#if datos.hrefEntradasSiguiente}
+            <a href={datos.hrefEntradasSiguiente}>Más →</a>
+          {:else}<span></span>{/if}
+        </nav>
+      {/if}
     {/if}
   </div>
 

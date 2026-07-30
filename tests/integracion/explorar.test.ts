@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, ejemplar, tag, edicionTag } from '../../src/lib/server/db/schema';
+import {
+  hogar, usuario, ejemplar, tag, edicionTag, obra, edicion, autor, obraAutor
+} from '../../src/lib/server/db/schema';
+import { normalizarTitulo, normalizarAutor } from '../../src/lib/server/catalogo/normalizar';
 import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
 import {
   inicialesDeTitulo, inicialesDeAutor, autoresPorInicial, etiquetasPorFrecuencia,
@@ -308,6 +311,64 @@ describe('filtros que se suman', () => {
       { campo: 'idioma', valor: 'eng' },
       { campo: 'editorial', valor: 'Sudamericana' }
     ])).toBeNull();
+  });
+});
+
+describe('el índice se pagina', () => {
+  beforeEach(limpiarTablas);
+
+  it('deja llegar más allá de la primera página de etiquetas', async () => {
+    // El catálogo real tiene 1233 etiquetas distintas y la J sola tiene 251
+    // autores, así que un índice topado en 100 dejaba 1133 etiquetas
+    // inalcanzables desde Explorar. La semilla de las otras pruebas tiene dos
+    // etiquetas y no podía ver el defecto: acá hacen falta más de 100.
+    const { cien } = await biblioteca();
+    await etiquetar(cien!.edicionId, Array.from({ length: 130 }, (_, n) =>
+      `Tema ${String(n).padStart(3, '0')}`));
+
+    const primera = await etiquetasPorFrecuencia([], { limite: 100, desplazamiento: 0 });
+    expect(primera).toHaveLength(100);
+
+    const segunda = await etiquetasPorFrecuencia([], { limite: 100, desplazamiento: 100 });
+    // 130 nuevas más las 3 de la semilla.
+    expect(segunda).toHaveLength(33);
+
+    // Y no repite: la segunda página son etiquetas que la primera no trajo.
+    const nombres = new Set(primera.map((e) => e.etiqueta));
+    expect(segunda.every((e) => !nombres.has(e.etiqueta))).toBe(true);
+  });
+
+  it('deja llegar más allá de la primera página de autores de una letra', async () => {
+    await biblioteca();
+
+    // Se insertan a mano y no con `sembrar`: el resolvedor de ediciones junta
+    // títulos parecidos —«Libro de prueba 1» y «Libro de prueba 2» son la misma
+    // obra para él, y con razón—, así que crear 120 libros distintos por su vía
+    // dejaba un solo autor. Acá lo que se prueba es la paginación del índice,
+    // no el resolvedor.
+    for (let n = 0; n < 120; n++) {
+      const titulo = `Zeta ${n} ${'abcdefghij'[n % 10]}${n}`;
+      const [o] = await db.insert(obra).values({
+        tituloCanonico: titulo, tituloNorm: normalizarTitulo(titulo)
+      }).returning();
+      await db.insert(edicion).values({
+        obraId: o.id, titulo, tituloNorm: normalizarTitulo(titulo), idioma: 'spa'
+      });
+      const nombre = `Zoe Autora${String(n).padStart(3, '0')}`;
+      const [a] = await db.insert(autor).values({
+        nombre, nombreNorm: normalizarAutor(nombre)
+      }).returning();
+      await db.insert(obraAutor).values({ obraId: o.id, autorId: a.id });
+    }
+
+    const primera = await autoresPorInicial('z', [], { limite: 100, desplazamiento: 0 });
+    expect(primera).toHaveLength(100);
+    const segunda = await autoresPorInicial('z', [], { limite: 100, desplazamiento: 100 });
+    expect(segunda).toHaveLength(20);
+
+    // Y no se repiten entre páginas: el orden es estable.
+    const vistos = new Set(primera.map((e) => e.valor));
+    expect(segunda.every((e) => !vistos.has(e.valor))).toBe(true);
   });
 });
 

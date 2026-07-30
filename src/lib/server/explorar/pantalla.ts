@@ -58,7 +58,10 @@ export type DatosExplorar = {
   /** null en los extremos: la plantilla dibuja un hueco, no un enlace muerto. */
   hrefAnterior: string | null;
   hrefSiguiente: string | null;
-  hayMasEntradas: boolean;
+  /** El índice pagina aparte de los libros. */
+  ipagina: number;
+  hrefEntradasAnterior: string | null;
+  hrefEntradasSiguiente: string | null;
   /** «Al azar», conservando los filtros puestos. */
   hrefAzar: string;
 };
@@ -73,7 +76,7 @@ export type DatosExplorar = {
 export function urlExplorar(
   clave: ClaveFaceta,
   activos: Activos,
-  extra: { pagina?: number; inicial?: string } = {}
+  extra: { pagina?: number; inicial?: string; ipagina?: number } = {}
 ): string {
   const valor = activos[clave];
   const camino = valor ? `/explorar/${clave}/${encodeURIComponent(valor)}` : `/explorar/${clave}`;
@@ -88,6 +91,10 @@ export function urlExplorar(
   // La página 1 no se escribe: `/explorar/etiqueta/42` y `…?pagina=1` son la
   // misma pantalla, y dos URLs para una son dos entradas en el historial.
   if (extra.pagina && extra.pagina > 1) q.set('pagina', String(extra.pagina));
+  // El índice pagina aparte de los libros: son dos listas de largos muy
+  // distintos —1233 etiquetas contra 1827 ediciones— en la misma pantalla, así
+  // que una sola `pagina` movería las dos a la vez.
+  if (extra.ipagina && extra.ipagina > 1) q.set('ipagina', String(extra.ipagina));
 
   const s = q.toString();
   return s ? `${camino}?${s}` : camino;
@@ -203,14 +210,28 @@ export async function pantallaExplorar(
     limite: POR_PAGINA, desplazamiento: (pagina - 1) * POR_PAGINA
   });
 
-  const [entradas, libros, total] = await Promise.all([
+  // El índice tiene su propia página. No es un lujo: el catálogo real tiene 1233
+  // etiquetas distintas, y la J sola tiene 251 autores. Sin paginarlo, nueve de
+  // las veintisiete letras quedaban truncadas y 1133 etiquetas eran
+  // inalcanzables desde Explorar — justo el activo que el bloque de temas del
+  // inicio llama «el más desaprovechado del catálogo».
+  const ipagina = Math.max(Number(url.searchParams.get('ipagina') ?? 1) || 1, 1);
+
+  const [entradasCrudas, libros, total] = await Promise.all([
     f.indice({
       inicial, filtros: filtrosOtros,
-      limite: ENTRADAS_POR_PAGINA, desplazamiento: 0
+      // Una de más: si vuelve, hay página siguiente. Es más barato que un
+      // count(distinct) sobre 1233 etiquetas en cada carga, que es la razón por
+      // la que el Explorar viejo ya lo hacía así.
+      limite: ENTRADAS_POR_PAGINA + 1,
+      desplazamiento: (ipagina - 1) * ENTRADAS_POR_PAGINA
     }),
     edicionesFiltradas(filtrosTodos, { limite, desplazamiento }),
     contarFiltradas(filtrosTodos)
   ]);
+
+  const hayMasEntradas = entradasCrudas.length > ENTRADAS_POR_PAGINA;
+  const entradas = entradasCrudas.slice(0, ENTRADAS_POR_PAGINA);
 
   const totalPaginas = Math.max(Math.ceil(total / POR_PAGINA), 1);
 
@@ -279,12 +300,21 @@ export async function pantallaExplorar(
     // La paginación conserva la inicial abierta: cambiar de página y perder la
     // letra dejaría la lista en otro sitio del que se estaba mirando.
     hrefAnterior: pagina > 1
-      ? urlExplorar(f.clave, activos, { inicial, pagina: pagina - 1 })
+      ? urlExplorar(f.clave, activos, { inicial, ipagina, pagina: pagina - 1 })
       : null,
     hrefSiguiente: pagina < totalPaginas
-      ? urlExplorar(f.clave, activos, { inicial, pagina: pagina + 1 })
+      ? urlExplorar(f.clave, activos, { inicial, ipagina, pagina: pagina + 1 })
       : null,
-    hayMasEntradas: entradas.length === ENTRADAS_POR_PAGINA,
+
+    // Paginar el índice no mueve los libros: los filtros no cambiaron, así que
+    // la página de libros viaja igual.
+    ipagina,
+    hrefEntradasAnterior: ipagina > 1
+      ? urlExplorar(f.clave, activos, { inicial, pagina, ipagina: ipagina - 1 })
+      : null,
+    hrefEntradasSiguiente: hayMasEntradas
+      ? urlExplorar(f.clave, activos, { inicial, pagina, ipagina: ipagina + 1 })
+      : null,
     hrefAzar: urlAzar(activos)
   };
 }
