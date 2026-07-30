@@ -26,7 +26,12 @@ services:
       # Obligatorio con adapter-node detrás de un proxy: sin ORIGIN,
       # SvelteKit rechaza los envíos de formulario por comprobación de
       # origen cruzado.
-      ORIGIN: https://libros.${DOMINIO}
+      #
+      # Se puede sobreescribir desde el `.env` porque tiene que coincidir con
+      # la URL por la que se entra DE VERDAD: en una prueba por LAN
+      # (`http://servidor:3000`) el valor con dominio y https haría fallar
+      # el propio formulario de login, que es lo primero que se prueba.
+      ORIGIN: ${ORIGIN:-https://libros.${DOMINIO}}
       # El importador CSV reenvía las filas ya parseadas como campos de
       # formulario ocultos entre el paso de previsualización y el de
       # confirmación. Un export de Goodreads de ~3000 filas pesa entre
@@ -40,6 +45,25 @@ services:
       # Las portadas de libros físicos escaneados vienen de fuentes externas:
       # quedan separadas de Calibre y de sus miniaturas.
       PORTADAS_EXTERNAS_CACHE_PATH: /cache/portadas-externas
+      # El volumen de abajo ya montaba /datos/listas, pero sin esta variable
+      # `directorioImagenes()` lanza «Falta LISTAS_IMAGENES_PATH en el
+      # entorno.» y la ficha de una lista responde 500. Faltaba desde que se
+      # agregaron las imágenes de lista; lo destapó la comparación entre las
+      # variables que lee el código y las que define este archivo.
+      LISTAS_IMAGENES_PATH: /datos/listas
+      # Recepción de Goodreads. Sin la clave la aplicación funciona igual, pero
+      # cae siempre al respaldo sin clave, que Cloudflare corta a las pocas
+      # peticiones: en la práctica el bloque no aparecería casi nunca.
+      #
+      # La clave es fija, de un endpoint que Goodreads no documenta, y VA A
+      # ROTAR: cuando deje de funcionar se cambia en el `.env` del servidor y
+      # se reinicia, sin reconstruir la imagen.
+      GOODREADS_GRAPHQL_URL: ${GOODREADS_GRAPHQL_URL:-}
+      GOODREADS_API_KEY: ${GOODREADS_API_KEY:-}
+      # Puesto a 1, la ficha sirve solo lo que ya está en caché y no consulta
+      # nunca. Es la escotilla para el día que rote la clave: lo ya cacheado se
+      # sigue mostrando en vez de desaparecer.
+      GOODREADS_DESACTIVADO: ${GOODREADS_DESACTIVADO:-}
     ports:
       - "3000:3000"
     volumes:
