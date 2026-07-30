@@ -220,3 +220,104 @@ test('el selector de tema entra sin deslizarse, hasta a 320px', async ({ page })
   expect(await page.locator('.selector-tema button').first()
     .evaluate((n) => getComputedStyle(n).fontSize)).toBe('11px');
 });
+
+test('las seis facetas de Explorar se ven todas, sin deslizarse, hasta a 320px', async ({ page }) => {
+  // El mismo defecto que tenían el estado de lectura y el selector de tema, en el
+  // control con MÁS opciones de todos: seis. `.segmentado` se desliza, y a 390px
+  // entran tres — Editorial, Año e Idioma quedaban fuera de la vista. Una faceta
+  // que no se ve es una faceta que no existe.
+  await entrar(page);
+
+  for (const ancho of [390, 360, 320]) {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await page.goto('/explorar/etiqueta');
+
+    const control = page.getByRole('navigation', { name: 'Explorar por' });
+    const desborda = await control.evaluate((n) => n.scrollWidth > n.clientWidth + 1);
+    expect(desborda, `las facetas se deslizan a ${ancho}px`).toBe(false);
+
+    const caja = (await control.boundingBox())!;
+    const opciones = await control.getByRole('link').all();
+    expect(opciones).toHaveLength(6);
+    for (const o of opciones) {
+      const c = (await o.boundingBox())!;
+      expect(c.width, `una faceta quedó sin ancho a ${ancho}px`).toBeGreaterThan(20);
+      expect(c.x + c.width, `una faceta se sale del control a ${ancho}px`)
+        .toBeLessThanOrEqual(caja.x + caja.width + 1);
+    }
+
+    // Fluye HACIA ABAJO y no hacia el costado: la cuarta arranca más abajo que la
+    // primera. Es la mitad que importa — no desbordar se consigue también
+    // recortando, y recortar es justo lo que se está arreglando.
+    const primera = (await opciones[0].boundingBox())!;
+    const cuarta = (await opciones[3].boundingBox())!;
+    expect(cuarta.y, `las facetas no bajaron de renglón a ${ancho}px`)
+      .toBeGreaterThan(primera.y);
+  }
+});
+
+test('el índice comparte el renglón con los libros por debajo de 720px', async ({ page }) => {
+  // A 720 el índice se llevaba el ancho entero EN DOS COLUMNAS y las fichas caían
+  // debajo de las 1133 etiquetas: había que desplazarse para saber que existían.
+  // Dos causas, las dos arregladas: la base del flex (15 + 26rem no entraban) y el
+  // `minmax(14rem, …)` del índice, que no se dejaba achicar y desbordaba su columna.
+  await entrar(page);
+  await page.setViewportSize({ width: 700, height: 900 });
+  await page.goto('/explorar/etiqueta');
+
+  const indice = (await page.locator('.indice-col').boundingBox())!;
+  const libros = (await page.locator('.resultados').boundingBox())!;
+
+  // Mismo renglón: el de la derecha arranca a la altura del de la izquierda.
+  expect(libros.x, 'los libros no quedaron a la derecha del índice')
+    .toBeGreaterThan(indice.x);
+  expect(Math.abs(libros.y - indice.y), 'el índice y los libros no comparten renglón')
+    .toBeLessThan(4);
+
+  // Y el índice en UNA sola columna: la segunda entrada arranca donde la primera.
+  const entradas = page.locator('.indice > li');
+  expect(await entradas.count()).toBeGreaterThan(1);
+  const [uno, dos] = [
+    (await entradas.nth(0).boundingBox())!,
+    (await entradas.nth(1).boundingBox())!
+  ];
+  expect(uno.x, 'el índice quedó en dos columnas').toBeCloseTo(dos.x, 0);
+  expect(dos.y, 'el índice quedó en dos columnas').toBeGreaterThan(uno.y);
+
+  // Nada desborda a lo ancho.
+  expect(await page.evaluate(() =>
+    document.scrollingElement!.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test('dos fichas del mismo renglón miden lo mismo de alto', async ({ page }) => {
+  // Con `align-items: start`, una ficha con más autores o más sellos estiraba su
+  // renglón y la de al lado quedaba flotando con un hueco debajo: dos rectángulos
+  // de altos distintos apoyados en la misma línea, que se lee como una ficha a
+  // medio dibujar.
+  await entrar(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/explorar/etiqueta');
+
+  const fichas = page.locator('.rejilla > li');
+  const cuantas = await fichas.count();
+  test.skip(cuantas < 2, 'hacen falta dos fichas en la rejilla');
+
+  const cajas = [];
+  for (let i = 0; i < cuantas; i++) cajas.push((await fichas.nth(i).boundingBox())!);
+
+  // Se agrupa por `y`: solo las del MISMO renglón tienen que medir lo mismo.
+  const renglones = new Map<number, number[]>();
+  for (const c of cajas) {
+    const fila = Math.round(c.y / 4) * 4;
+    renglones.set(fila, [...(renglones.get(fila) ?? []), c.height]);
+  }
+  let comparados = 0;
+  for (const [y, altos] of renglones) {
+    if (altos.length < 2) continue;
+    comparados++;
+    const [min, max] = [Math.min(...altos), Math.max(...altos)];
+    expect(max - min, `las fichas del renglón ${y} miden distinto`).toBeLessThan(2);
+  }
+  expect(comparados, 'ningún renglón tenía dos fichas para comparar')
+    .toBeGreaterThan(0);
+});

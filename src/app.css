@@ -603,6 +603,58 @@ button:disabled {
   color: inherit;
 }
 
+/* El selector de FACETAS de Explorar: seis opciones que FLUYEN hacia abajo.
+   -------------------------------------------------------------------------
+   No usa el deslizamiento de `.segmentado`. Deslizarse sirve cuando el control
+   ocupa el renglón entero y cabe casi siempre; con SEIS opciones no cabe en un
+   teléfono —a 390px entran tres— así que Editorial, Año e Idioma quedaban fuera de
+   la vista, y una faceta que no se ve es una faceta que no existe. Es el mismo
+   defecto que tenía el estado de lectura y se arregla igual: envolviendo.
+
+   `auto-fit` con `1fr` reparte solo: seis columnas cuando hay sitio, tres y tres en
+   un teléfono, y la última fila se estira para no dejar un hueco al costado —que es
+   lo que hace que una caja plegada se lea como caja rota—. */
+.facetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  border: var(--borde-marcado);
+  border-radius: var(--radio);
+  overflow: hidden;
+  /* Los filetes entre opciones los dibuja el HUECO, no un borde de cada una: el
+     hueco de 1px deja ver el fondo del contenedor. Es lo que resuelve lo que un
+     borde no puede — con `auto-fit` no se sabe en qué columna cae cada opción, así
+     que no hay forma de decir «borde izquierdo salvo en la primera de la fila», y
+     encima haría falta un filete horizontal entre filas. El hueco da los dos. */
+  gap: 1px;
+  background: var(--linea-fuerte);
+}
+
+.facetas a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--toque-min);
+  padding: 0.5rem;
+  border-radius: 0;
+  background: var(--superficie-ficha);
+  color: var(--texto-cuerpo);
+  font-family: var(--fuente-interfaz);
+  font-size: var(--texto-boton);
+  font-weight: var(--peso-normal);
+  text-align: center;
+  text-decoration: none;
+  transition: var(--transicion-props);
+}
+
+.facetas a:hover { background: var(--superficie-hundida); }
+
+.facetas a.activo {
+  background: var(--accion-elegida-fondo);
+  color: var(--accion-elegida-texto);
+  font-weight: var(--peso-semi);
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -979,11 +1031,17 @@ a.sello:hover {
   text-underline-offset: 0.3rem;
 }
 
-/* auto-fit y no un número fijo de columnas: a 320px queda una sola columna y
-   a 38rem entran dos, sin ningún punto de quiebre declarado. */
+/* auto-fit y no un número fijo de columnas: en una columna angosta queda una sola
+   y a 28rem entran dos, sin ningún punto de quiebre declarado.
+
+   El `min(100%, …)` es imprescindible y faltaba: `minmax(14rem, 1fr)` no se deja
+   achicar por debajo de 14rem, así que en un contenedor más angosto que eso la
+   pista desborda. Es lo que hacía que en Explorar el índice se llevara el ancho
+   entero y empujara las fichas de libros a otra fila. Con `min(100%, 14rem)` la
+   única columna se encoge a lo que haya, igual que `.rejilla`. */
 .indice {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   /* El canal entre columnas no es decorativo: sin él, la cifra de la columna
      izquierda queda pegada al nombre de la derecha y «348 General» se lee como
      una sola entrada. El canal vertical sigue en cero porque las filas ya se
@@ -1432,7 +1490,13 @@ a.filtro { text-decoration: none; }
   display: grid;
   gap: var(--espacio-5);
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--rejilla-min)), 1fr));
-  align-items: start;
+  /* `stretch` y no `start`: las fichas de una misma fila miden lo mismo de alto.
+     Con `start`, una ficha de un libro con doce coautores estiraba su fila y la de
+     al lado quedaba flotando con un hueco debajo — dos rectángulos de altos
+     distintos apoyados en la misma línea, que se lee como una ficha a medio
+     dibujar. `.rejilla > li` ya es flex y su hijo `flex: 1`, así que la tarjeta
+     rellena el alto que le da la fila sin tocar nada más. */
+  align-items: stretch;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1499,8 +1563,14 @@ a.filtro { text-decoration: none; }
   align-items: flex-start;
   gap: var(--espacio-10);
 }
-.explorar > .indice-col { flex: 1 1 15rem; min-width: 0; }
-.explorar > .resultados { flex: 3 1 26rem; min-width: 0; }
+/* El índice acompaña a los libros hasta bien abajo. Las bases suman 12 + 24 = 36rem
+   más 1,75rem de hueco = 604px, así que las dos columnas conviven mientras el
+   contenido mida eso — con el relleno del teléfono, hasta unos 640px de ventana.
+   Antes las bases eran 15 y 26rem (716px): a 720 ya se apilaba, el índice tomaba el
+   ancho entero en DOS columnas y los libros caían tan abajo que había que
+   desplazarse para saber que existían. */
+.explorar > .indice-col { flex: 1 1 12rem; min-width: 0; }
+.explorar > .resultados { flex: 3 1 24rem; min-width: 0; }
 
 /* La nav es texto, cuatro destinos y nada más: el sistema no tiene iconos. La
    pestaña activa se marca con un filete de acento, como la lengüeta de un

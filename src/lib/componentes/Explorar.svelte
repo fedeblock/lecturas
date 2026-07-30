@@ -43,7 +43,7 @@
   eso está el buscador.
   Cambiar de faceta CONSERVA los filtros — el href de cada una los lleva puestos.
 -->
-<nav class="segmentado" aria-label="Explorar por">
+<nav class="facetas" aria-label="Explorar por">
   {#each datos.facetas as f (f.clave)}
     <a href={f.href} class:activo={f.activa} aria-current={f.activa ? 'page' : undefined}>
       {f.rotuloCorto}
