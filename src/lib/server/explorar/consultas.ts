@@ -260,9 +260,36 @@ function condicion(campo: CampoFiltro, valor: string): SQL | null {
  */
 function dondeDe(filtros: Filtro[]): SQL {
   if (filtros.length === 0) return sql`true`;
-  const condiciones = filtros.map((f) => condicion(f.campo, f.valor));
-  if (condiciones.some((c) => c === null)) return sql`false`;
-  return sql.join(condiciones as SQL[], sql` and `);
+
+  // OR DENTRO DE UNA FACETA, AND ENTRE FACETAS. Dos autores es «de este O de
+  // aquel»; autor más idioma es «de este Y en francés».
+  //
+  // Que sea OR dentro no es una preferencia: para año e idioma el AND sería
+  // SIEMPRE vacío —una edición tiene un año y un idioma, no dos— así que
+  // «1975 y 1980» no podría devolver nada nunca. Y para etiquetas, con las 1233
+  // sin curar que trae Calibre, exigir todas juntas devolvería cero casi siempre.
+  //
+  // (Si algún día hace falta el AND de etiquetas —«filosofía Y francés» dentro de
+  // la misma faceta— es otra cosa y necesita su propio control en la interfaz: no
+  // se puede deducir de la URL cuál de los dos quiso quien la escribió.)
+  const porCampo = new Map<CampoFiltro, (SQL | null)[]>();
+  for (const f of filtros) {
+    const ya = porCampo.get(f.campo) ?? [];
+    ya.push(condicion(f.campo, f.valor));
+    porCampo.set(f.campo, ya);
+  }
+
+  const grupos: SQL[] = [];
+  for (const condiciones of porCampo.values()) {
+    // Un valor ilegible dentro de un OR no puede descartarse sin más: descartarlo
+    // AMPLIARÍA el grupo. Se convierte en `false`, que dentro de un OR es neutro
+    // y deja que los demás valores del mismo campo sigan valiendo — que es lo que
+    // corresponde cuando alguien retoca una URL con tres etiquetas y una está mal.
+    const partes = condiciones.map((c) => c ?? sql`false`);
+    grupos.push(sql`(${sql.join(partes, sql` or `)})`);
+  }
+
+  return sql.join(grupos, sql` and `);
 }
 
 /**

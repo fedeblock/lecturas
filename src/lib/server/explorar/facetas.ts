@@ -31,6 +31,12 @@ export type Faceta = {
   rotulo: string;
   /** Cómo se lee como título de su índice: «Autor». */
   rotuloCorto: string;
+  /**
+   * El plural, escrito a mano. No se deriva pegándole una «s» al rótulo: eso da
+   * «autors» y «editorials». El español no tiene una regla que un `+ 's'` cubra,
+   * y esto es texto que se le muestra a una persona.
+   */
+  plural: string;
   /** Si su índice se navega con la fila de letras A-Z. */
   porInicial: boolean;
   /** El campo con el que `edicionesPor` filtra. */
@@ -61,6 +67,7 @@ export const FACETAS: Faceta[] = [
     clave: 'titulo',
     rotulo: 'Por título',
     rotuloCorto: 'Título',
+    plural: 'títulos',
     porInicial: true,
     campo: 'inicialTitulo',
     total: () => unaCifra(sql`select count(*) as n from edicion`),
@@ -77,6 +84,7 @@ export const FACETAS: Faceta[] = [
     clave: 'autor',
     rotulo: 'Por autor',
     rotuloCorto: 'Autor',
+    plural: 'autores',
     porInicial: true,
     campo: 'autor',
     total: () => unaCifra(sql`
@@ -96,6 +104,7 @@ export const FACETAS: Faceta[] = [
     clave: 'etiqueta',
     rotulo: 'Por etiqueta',
     rotuloCorto: 'Etiqueta',
+    plural: 'etiquetas',
     porInicial: false,
     campo: 'etiqueta',
     total: () => unaCifra(sql`
@@ -114,6 +123,7 @@ export const FACETAS: Faceta[] = [
     clave: 'editorial',
     rotulo: 'Por editorial',
     rotuloCorto: 'Editorial',
+    plural: 'editoriales',
     porInicial: true,
     campo: 'editorial',
     total: () => unaCifra(sql`
@@ -136,6 +146,7 @@ export const FACETAS: Faceta[] = [
     clave: 'anio',
     rotulo: 'Por año',
     rotuloCorto: 'Año',
+    plural: 'años',
     porInicial: false,
     campo: 'anio',
     total: () => unaCifra(sql`select count(distinct anio) as n from edicion where anio is not null`),
@@ -154,6 +165,7 @@ export const FACETAS: Faceta[] = [
     clave: 'idioma',
     rotulo: 'Por idioma',
     rotuloCorto: 'Idioma',
+    plural: 'idiomas',
     porInicial: false,
     campo: 'idioma',
     total: () => unaCifra(sql`select count(distinct idioma) as n from edicion`),

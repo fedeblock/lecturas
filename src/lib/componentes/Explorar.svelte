@@ -11,12 +11,23 @@
   const comoSeLee = (clave: string, texto: string) =>
     clave === 'idioma' ? nombreDeIdioma(texto) : texto;
 
+  // El h1 nombra el valor cuando hay UNO de esa faceta. Con varios no se puede
+  // titular con uno solo sin mentir —«Realismo mágico» cuando además está puesta
+  // «Ficción»— así que se dice cuántos y los sellos de abajo dicen cuáles.
+  //
+  // «Filtrando por N <plural>» y no «N <plural> elegidas»: el adjetivo obliga a
+  // concordar en género —etiqueta y editorial son femeninas, autor y año
+  // masculinos— y la primera versión decía «2 etiquetas elegidos». Sin adjetivo la
+  // frase sirve para las seis facetas con solo el plural bien escrito.
+  const propios = $derived(datos.filtros.filter((f) => f.clave === datos.clave));
   const encabezado = $derived(
-    datos.nombre === null
-      ? 'Explorar'
-      : datos.clave === 'titulo'
-        ? `Títulos con ${datos.nombre}`
-        : comoSeLee(datos.clave, datos.nombre)
+    propios.length > 1
+      ? `Filtrando por ${propios.length} ${datos.plural}`
+      : datos.nombre === null
+        ? 'Explorar'
+        : datos.clave === 'titulo'
+          ? `Títulos con ${datos.nombre}`
+          : comoSeLee(datos.clave, datos.nombre)
   );
 </script>
 
@@ -46,7 +57,9 @@
 -->
 {#if datos.filtros.length > 0}
   <div class="filtros">
-    {#each datos.filtros as f (f.clave)}
+    <!-- La clave es faceta+valor: con tres etiquetas puestas hay tres sellos, y
+         con solo `f.clave` Svelte los tomaría por el mismo y dibujaría uno. -->
+    {#each datos.filtros as f (`${f.clave}:${f.valor}`)}
       <a
         class="filtro"
         href={f.href}
@@ -93,7 +106,17 @@
             <li class="encabezado-grupo"><h3>Años {e.decada}</h3></li>
           {/if}
           <li>
-            <a href={e.href} class:activo={e.activa} aria-current={e.activa ? 'page' : undefined}>
+            <!-- `aria-current="page"` ya no sirve: puede haber varias entradas
+                 elegidas a la vez y `page` significa «esta es la página actual»,
+                 una sola. Se dice con el texto del `aria-label`, que además
+                 anuncia qué va a pasar al tocarla. -->
+            <a
+              href={e.href}
+              class:activo={e.activa}
+              aria-label={e.activa
+                ? `Quitar ${comoSeLee(datos.clave, e.etiqueta)} del filtro`
+                : `Agregar ${comoSeLee(datos.clave, e.etiqueta)} al filtro`}
+            >
               <span class="nombre">{comoSeLee(datos.clave, e.etiqueta)}</span>
               <span class="conteo">{e.conteo}</span>
             </a>

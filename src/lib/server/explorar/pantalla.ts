@@ -27,21 +27,39 @@ import type { ResultadoBusqueda } from '../busqueda/texto';
 const POR_PAGINA = 50;
 const ENTRADAS_POR_PAGINA = 100;
 
-/** Los filtros puestos, por clave de faceta. Es lo que se serializa a la URL. */
-export type Activos = Partial<Record<ClaveFaceta, string>>;
+/**
+ * Los filtros puestos, por clave de faceta. Es lo que se serializa a la URL.
+ *
+ * VARIOS VALORES por faceta: dos autores, tres etiquetas, cuatro años. Dentro de
+ * una faceta valen en OR —«de este O de aquel»— y entre facetas en AND. Para año
+ * e idioma el AND sería siempre vacío, así que no había alternativa; ver `dondeDe`.
+ */
+export type Activos = Partial<Record<ClaveFaceta, string[]>>;
 
-/** Un filtro dibujado como sello que se puede sacar. */
+/** Los valores de una faceta, siempre como lista. */
+const valores = (activos: Activos, clave: ClaveFaceta): string[] => activos[clave] ?? [];
+
+/** La misma lista con `valor` agregado si faltaba, o quitado si estaba. */
+function alternar(activos: Activos, clave: ClaveFaceta, valor: string): Activos {
+  const ya = valores(activos, clave);
+  const resto = ya.filter((v) => v !== valor);
+  return { ...activos, [clave]: resto.length === ya.length ? [...ya, valor] : resto };
+}
+
+/** Un filtro dibujado como sello que se puede sacar. Uno por VALOR, no por faceta. */
 export type FiltroVisible = {
   clave: ClaveFaceta;
+  valor: string;
   rotuloCorto: string;
   nombre: string;
-  /** La URL SIN este filtro: tocarlo lo quita. */
+  /** La URL sin ESTE valor: tocarlo lo quita y deja los demás. */
   href: string;
 };
 
 export type DatosExplorar = {
   clave: ClaveFaceta;
   rotuloCorto: string;
+  plural: string;
   porInicial: boolean;
   /** El Segmentado de facetas: a dónde va cada una conservando los filtros. */
   facetas: { clave: ClaveFaceta; rotuloCorto: string; href: string; activa: boolean }[];
@@ -78,14 +96,20 @@ export function urlExplorar(
   activos: Activos,
   extra: { pagina?: number; inicial?: string; ipagina?: number } = {}
 ): string {
-  const valor = activos[clave];
-  const camino = valor ? `/explorar/${clave}/${encodeURIComponent(valor)}` : `/explorar/${clave}`;
+  // El PRIMER valor de la faceta abierta va en el camino, para que las URLs de
+  // siempre —`/explorar/etiqueta/42`— sigan significando lo mismo. Los demás
+  // valores de esa misma faceta bajan al query, repetidos: `?etiqueta=7&etiqueta=9`.
+  const propios = valores(activos, clave);
+  const [primero, ...resto] = propios;
+  const camino = primero
+    ? `/explorar/${clave}/${encodeURIComponent(primero)}`
+    : `/explorar/${clave}`;
 
   const q = new URLSearchParams();
+  for (const v of resto) q.append(clave, v);
   for (const f of FACETAS) {
     if (f.clave === clave) continue;
-    const v = activos[f.clave];
-    if (v) q.set(f.clave, v);
+    for (const v of valores(activos, f.clave)) q.append(f.clave, v);
   }
   if (extra.inicial) q.set('inicial', extra.inicial);
   // La página 1 no se escribe: `/explorar/etiqueta/42` y `…?pagina=1` son la
@@ -98,14 +122,6 @@ export function urlExplorar(
 
   const s = q.toString();
   return s ? `${camino}?${s}` : camino;
-}
-
-function sinFiltro(activos: Activos, clave: ClaveFaceta, abierta: ClaveFaceta): string {
-  const resto: Activos = { ...activos };
-  delete resto[clave];
-  // Si lo que se quita es el valor de la faceta abierta, la pantalla sigue
-  // siendo la de esa faceta: se vuelve a su índice completo, no a otra.
-  return urlExplorar(abierta, resto);
 }
 
 /**
@@ -147,12 +163,22 @@ function inicialDe(texto: string): string {
 async function filtrosDeQuery(url: URL, abierta: ClaveFaceta) {
   const encontrados: { f: Faceta; valor: string; nombre: string }[] = [];
   for (const f of FACETAS) {
-    if (f.clave === abierta) continue;
-    const valor = url.searchParams.get(f.clave);
-    if (!valor) continue;
-    const nombre = await f.nombreDe(valor);
-    if (nombre === null) error(404, 'No encontramos eso en el catálogo.');
-    encontrados.push({ f, valor, nombre });
+    // `getAll`, no `get`: una faceta puede traer varios valores repetidos en el
+    // query —`?etiqueta=7&etiqueta=9`— y con `get` se leía solo el primero, así
+    // que los demás se perdían en silencio.
+    //
+    // La faceta ABIERTA también se lee acá, y no se saltea: su primer valor viaja
+    // en el camino y el resto en el query, así que si se la salteara, el segundo
+    // autor de `/explorar/autor/3?autor=8` desaparecería.
+    const vistos = new Set<string>();
+    for (const valor of url.searchParams.getAll(f.clave)) {
+      // Repetido en la URL: se ignora en vez de duplicar el sello y el OR.
+      if (!valor || vistos.has(valor)) continue;
+      vistos.add(valor);
+      const nombre = await f.nombreDe(valor);
+      if (nombre === null) error(404, 'No encontramos eso en el catálogo.');
+      encontrados.push({ f, valor, nombre });
+    }
   }
   return encontrados;
 }
@@ -165,26 +191,48 @@ export async function pantallaExplorar(
   const f = faceta(claveFaceta);
   if (!f) error(404, 'No existe esa forma de explorar.');
 
-  const otros = await filtrosDeQuery(url, f.clave);
-
-  const activos: Activos = {};
-  for (const o of otros) activos[o.f.clave] = o.valor;
+  // Todos los valores de todas las facetas: los del query más el del camino. El
+  // del camino va PRIMERO en su faceta, que es lo que mantiene estable la URL
+  // —`urlExplorar` vuelve a poner el primero en el camino.
+  const delQuery = await filtrosDeQuery(url, f.clave);
 
   let nombre: string | null = null;
+  let puestos = delQuery;
   if (valorRuta !== null) {
     nombre = await f.nombreDe(valorRuta);
     if (nombre === null) error(404, 'No encontramos eso en el catálogo.');
-    activos[f.clave] = valorRuta;
+    // Si el mismo valor viene también repetido en el query, no se cuenta dos veces.
+    puestos = [
+      { f, valor: valorRuta, nombre },
+      ...delQuery.filter((o) => !(o.f.clave === f.clave && o.valor === valorRuta))
+    ];
+  }
+
+  // Ordenados por FACETA, en el mismo orden que el Segmentado de arriba. No por
+  // orden de llegada: de la URL no se puede saber cuál se puso primero, así que
+  // «orden de llegada» habría sido en realidad «el del camino primero», que es
+  // arbitrario y hace que los sellos salten de sitio al cambiar de faceta.
+  const orden = new Map(FACETAS.map((x, i) => [x.clave, i]));
+  puestos = [...puestos].sort((a, b) => orden.get(a.f.clave)! - orden.get(b.f.clave)!);
+
+  const activos: Activos = {};
+  for (const o of puestos) {
+    activos[o.f.clave] = [...(activos[o.f.clave] ?? []), o.valor];
   }
 
   // LA regla que sostiene todo: el índice de una faceta se cuenta contra las
   // OTRAS facetas, nunca contra la propia. Contar la etiqueta sobre un conjunto
   // ya filtrado por esa misma etiqueta dejaría el índice en una sola entrada, y
   // se vería bien hasta que alguien intentara cambiar de etiqueta.
-  const filtrosOtros: Filtro[] = otros.map((o) => ({ campo: o.f.campo, valor: o.valor }));
-  const filtrosTodos: Filtro[] = valorRuta === null
-    ? filtrosOtros
-    : [...filtrosOtros, { campo: f.campo, valor: valorRuta }];
+  //
+  // Con varios valores por faceta esto importa MÁS, no menos: si el índice de
+  // etiquetas se contara contra las etiquetas ya elegidas, agregar la segunda
+  // sería imposible — solo aparecerían las que conviven con la primera en el mismo
+  // libro, y el OR que se quiere es justamente «esta O aquella».
+  const filtrosOtros: Filtro[] = puestos
+    .filter((o) => o.f.clave !== f.clave)
+    .map((o) => ({ campo: o.f.campo, valor: o.valor }));
+  const filtrosTodos: Filtro[] = puestos.map((o) => ({ campo: o.f.campo, valor: o.valor }));
 
   // La inicial abierta: la pedida, o la del valor elegido —si alguien llega a
   // un autor por un enlace de la ficha, el índice abre en SU letra y no en la
@@ -238,6 +286,7 @@ export async function pantallaExplorar(
   return {
     clave: f.clave,
     rotuloCorto: f.rotuloCorto,
+    plural: f.plural,
     porInicial: f.porInicial,
 
     facetas: FACETAS.map((otra) => ({
@@ -258,40 +307,45 @@ export async function pantallaExplorar(
         // En títulos la letra ES el filtro: va al camino. En autor y editorial
         // las letras indexan AUTORES, no libros, así que la letra es la
         // subnavegación del índice y el autor elegido se suelta al cambiarla.
+        // En títulos la letra ES el filtro y va al camino, pero REEMPLAZA en vez
+        // de sumarse: la fila A-Z es un índice alfabético, no una lista de valores.
+        // «Títulos con C o con R» no es algo que nadie quiera, y además rompería el
+        // `aria-current="page"` de la fila, que significa «esta es la actual», una.
+        // La selección múltiple es para las facetas con valores de verdad: autor,
+        // etiqueta, editorial, año, idioma.
         : f.clave === 'titulo'
-          ? urlExplorar(f.clave, { ...activos, [f.clave]: i.valor })
-          : urlExplorar(f.clave, { ...activos, [f.clave]: undefined }, { inicial: i.valor })
+          ? urlExplorar(f.clave, { ...activos, [f.clave]: [i.valor] })
+          : urlExplorar(f.clave, { ...activos, [f.clave]: [] }, { inicial: i.valor })
     })),
     inicial: inicial ?? null,
 
     // Nada de lo que se ve en el índice devuelve una lista vacía: las entradas
     // en cero no se emiten (los joins internos de las consultas ya las
     // descartan), y las cifras son las de los filtros ya puestos.
+    // Cada entrada ALTERNA: si no está puesta, la agrega; si está, la saca. Así el
+    // índice sirve para sumar la segunda etiqueta y también para quitarla desde el
+    // mismo sitio donde se eligió, sin ir a buscar su sello.
     entradas: entradas.map((e) => ({
       ...e,
-      href: urlExplorar(f.clave, { ...activos, [f.clave]: e.valor }),
-      activa: e.valor === valorRuta
+      href: f.clave === 'titulo'
+        ? urlExplorar(f.clave, { ...activos, [f.clave]: [e.valor] })
+        : urlExplorar(f.clave, alternar(activos, f.clave, e.valor)),
+      activa: valores(activos, f.clave).includes(e.valor)
     })),
 
     valor: valorRuta,
     nombre,
 
-    filtros: [
-      ...otros.map((o) => ({
-        clave: o.f.clave,
-        rotuloCorto: o.f.rotuloCorto,
-        nombre: o.nombre,
-        href: sinFiltro(activos, o.f.clave, f.clave)
-      })),
-      ...(valorRuta !== null && nombre !== null
-        ? [{
-            clave: f.clave,
-            rotuloCorto: f.rotuloCorto,
-            nombre,
-            href: sinFiltro(activos, f.clave, f.clave)
-          }]
-        : [])
-    ],
+    // Un sello por VALOR, no por faceta: con tres etiquetas puestas hay tres
+    // sellos, y cada uno se saca solo dejando los otros dos. Van en el orden en
+    // que se pusieron.
+    filtros: puestos.map((o) => ({
+      clave: o.f.clave,
+      valor: o.valor,
+      rotuloCorto: o.f.rotuloCorto,
+      nombre: o.nombre,
+      href: urlExplorar(f.clave, alternar(activos, o.f.clave, o.valor))
+    })),
 
     libros,
     total,
@@ -327,8 +381,7 @@ export async function pantallaExplorar(
 export function urlAzar(activos: Activos): string {
   const q = new URLSearchParams();
   for (const f of FACETAS) {
-    const v = activos[f.clave];
-    if (v) q.set(f.clave, v);
+    for (const v of valores(activos, f.clave)) q.append(f.clave, v);
   }
   const s = q.toString();
   return s ? `/explorar/azar?${s}` : '/explorar/azar';
@@ -342,8 +395,9 @@ export function urlAzar(activos: Activos): string {
 export function filtrosDeAzar(url: URL): Filtro[] {
   const filtros: Filtro[] = [];
   for (const f of FACETAS) {
-    const valor = url.searchParams.get(f.clave);
-    if (valor) filtros.push({ campo: f.campo, valor });
+    for (const valor of url.searchParams.getAll(f.clave)) {
+      if (valor) filtros.push({ campo: f.campo, valor });
+    }
   }
   return filtros;
 }

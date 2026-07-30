@@ -376,9 +376,11 @@ test('los filtros se suman y se sacan de a uno', async ({ page }) => {
     .replace(/\D/g, ''));
   expect(despues).toBeLessThanOrEqual(antes);
 
-  // Los dos filtros se ven como sellos, y sacar el del idioma deja el otro.
+  // Los dos filtros se ven como sellos, y sacar el del idioma deja el otro. Se
+  // elige POR CONTENIDO y no por posición: los sellos van en el orden de las
+  // facetas, así que «el primero» depende de cuáles estén puestas.
   await expect(page.locator('.filtros .filtro')).toHaveCount(2);
-  await page.locator('.filtros .filtro').first().click();
+  await page.locator('.filtros .filtro').filter({ hasText: 'Idioma' }).click();
   await expect(page.locator('.filtros .filtro')).toHaveCount(1);
   await expect(page).not.toHaveURL(/idioma=spa/);
 });
@@ -401,6 +403,87 @@ test('las cifras del índice no prometen listas vacías', async ({ page }) => {
   // `toHaveCount` y no `count()`: el segundo no espera la navegación y contaba
   // las fichas de la pantalla anterior.
   await expect(page.locator('.rejilla .tarjeta')).toHaveCount(prometido);
+});
+
+test('se eligen dos etiquetas a la vez, y se saca una sin perder la otra', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/explorar/etiqueta');
+
+  const entradas = page.locator('.indice a');
+  const primera = (await entradas.nth(0).locator('.nombre').textContent())!.trim();
+  const segunda = (await entradas.nth(1).locator('.nombre').textContent())!.trim();
+
+  await entradas.nth(0).click();
+  await expect(page.locator('.filtros .filtro')).toHaveCount(1);
+
+  // La segunda se SUMA: el índice sigue ofreciéndola porque sus cifras se cuentan
+  // contra las OTRAS facetas, no contra la etiqueta ya elegida. Si se contaran
+  // contra la propia, acá solo aparecerían las que conviven con la primera en el
+  // mismo libro y el OR sería inalcanzable.
+  await page.locator('.indice a').filter({ hasText: segunda }).first().click();
+  await expect(page.locator('.filtros .filtro')).toHaveCount(2);
+
+  // Los dos sellos, con su valor cada uno.
+  const sellos = page.locator('.filtros .filtro');
+  await expect(sellos.nth(0)).toContainText(primera);
+  await expect(sellos.nth(1)).toContainText(segunda);
+
+  // Y la URL lleva las dos, repitiendo el parámetro.
+  expect(page.url()).toMatch(/\/explorar\/etiqueta\/[^?]+\?etiqueta=/);
+
+  // Sacar la primera deja la segunda.
+  await sellos.nth(0).click();
+  await expect(page.locator('.filtros .filtro')).toHaveCount(1);
+  await expect(page.locator('.filtros .filtro')).toContainText(segunda);
+});
+
+test('una entrada ya elegida se quita desde el propio índice', async ({ page }) => {
+  // El índice alterna: sirve para sumar la segunda y también para sacarla sin ir a
+  // buscar su sello.
+  await entrar(page);
+  await page.goto('/explorar/idioma');
+
+  const primera = page.locator('.indice a').first();
+  await primera.click();
+  await expect(page.locator('.filtros .filtro')).toHaveCount(1);
+
+  const elegida = page.locator('.indice a.activo');
+  await expect(elegida).toHaveCount(1);
+  await expect(elegida).toHaveAttribute('aria-label', /^Quitar /);
+
+  await elegida.click();
+  await expect(page.locator('.filtros .filtro')).toHaveCount(0);
+});
+
+test('con dos valores de la misma faceta el título dice cuántos', async ({ page }) => {
+  // Con varios no se puede titular con uno solo sin mentir: los sellos dicen
+  // cuáles y el h1 dice cuántos.
+  await entrar(page);
+  await page.goto('/explorar/idioma');
+  const entradas = page.locator('.indice a');
+  if (await entradas.count() < 2) return;   // la semilla tiene un solo idioma
+
+  await entradas.nth(0).click();
+  await page.locator('.indice a').nth(1).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Filtrando por 2 idiomas');
+});
+
+test('los plurales de las facetas están escritos a mano, no con un «+ s»', async ({ page }) => {
+  // «autors» y «editorials» es lo que sale de pegarle una s al rótulo. Se
+  // comprueba en la pantalla, que es donde se lee.
+  await entrar(page);
+  for (const [ruta, plural] of [
+    ['/explorar/autor', 'autores'],
+    ['/explorar/editorial', 'editoriales'],
+    ['/explorar/anio', 'años']
+  ] as const) {
+    await page.goto(ruta);
+    const dos = await page.locator('.indice a').all();
+    if (dos.length < 2) continue;
+    await dos[0].click();
+    await page.locator('.indice a:not(.activo)').first().click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(`Filtrando por 2 ${plural}`);
+  }
 });
 
 test('«Al azar» abre un libro de los que quedaron', async ({ page }) => {

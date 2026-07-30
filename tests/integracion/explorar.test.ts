@@ -314,6 +314,80 @@ describe('filtros que se suman', () => {
   });
 });
 
+describe('varios valores en la misma faceta', () => {
+  beforeEach(limpiarTablas);
+
+  it('dos valores de la MISMA faceta van en OR', async () => {
+    // «De este autor O de aquel». En AND serían solo los coescritos, que en esta
+    // biblioteca son cero y en cualquier otra son la excepción.
+    await biblioteca();
+    const r = await edicionesFiltradas([
+      { campo: 'idioma', valor: 'spa' },
+      { campo: 'idioma', valor: 'eng' }
+    ]);
+    expect(r).toHaveLength(5);   // el catálogo entero
+  });
+
+  it('para año el AND sería SIEMPRE vacío: por eso es OR', async () => {
+    // Es lo que cierra la discusión: una edición tiene UN año. Si dos años se
+    // combinaran en AND, «1967 y 1963» no podría devolver nada nunca.
+    await biblioteca();
+    const r = await edicionesFiltradas([
+      { campo: 'anio', valor: '1967' },
+      { campo: 'anio', valor: '1963' }
+    ]);
+    expect(r.map((x) => x.titulo).sort()).toEqual(['Cien años de soledad', 'Rayuela']);
+  });
+
+  it('OR dentro de la faceta y AND entre facetas, a la vez', async () => {
+    await biblioteca();
+    // (1967 o 1965) y en español  →  solo Cien años; Dune es de 1965 pero en inglés.
+    const r = await edicionesFiltradas([
+      { campo: 'anio', valor: '1967' },
+      { campo: 'anio', valor: '1965' },
+      { campo: 'idioma', valor: 'spa' }
+    ]);
+    expect(r.map((x) => x.titulo)).toEqual(['Cien años de soledad']);
+  });
+
+  it('tres etiquetas traen los libros de cualquiera de las tres', async () => {
+    await biblioteca();
+    const porNombre = Object.fromEntries(
+      (await etiquetasPorFrecuencia()).map((e) => [e.etiqueta, e.valor])
+    );
+    const r = await edicionesFiltradas([
+      { campo: 'etiqueta', valor: porNombre['Novela'] },
+      { campo: 'etiqueta', valor: porNombre['Ciencia ficción'] }
+    ]);
+    // Novela son dos (Cien años, Rayuela) y Ciencia ficción uno (Dune).
+    expect(r.map((x) => x.titulo).sort())
+      .toEqual(['Cien años de soledad', 'Dune', 'Rayuela']);
+  });
+
+  it('un valor ilegible dentro de un OR no se lleva puesto el grupo', async () => {
+    // Dentro de un OR, `false` es neutro: los demás valores del mismo campo
+    // siguen valiendo. Descartar la condición ilegible en cambio AMPLIARÍA el
+    // grupo, y convertir el grupo entero en `false` perdería los buenos.
+    await biblioteca();
+    const r = await edicionesFiltradas([
+      { campo: 'anio', valor: '1967' },
+      { campo: 'anio', valor: 'no-es-un-año' }
+    ]);
+    expect(r.map((x) => x.titulo)).toEqual(['Cien años de soledad']);
+  });
+
+  it('el conteo respeta el OR de las otras facetas', async () => {
+    await biblioteca();
+    // Con (1967 o 1963) puesto, el índice de idiomas ve solo esos dos libros, los
+    // dos en español.
+    const idiomas = await idiomasPorFrecuencia([
+      { campo: 'anio', valor: '1967' },
+      { campo: 'anio', valor: '1963' }
+    ]);
+    expect(idiomas).toEqual([{ valor: 'spa', etiqueta: 'spa', conteo: 2 }]);
+  });
+});
+
 describe('el índice se pagina', () => {
   beforeEach(limpiarTablas);
 

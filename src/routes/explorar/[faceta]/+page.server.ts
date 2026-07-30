@@ -19,10 +19,11 @@ export const load: PageServerLoad = async ({ params, url }) => {
     const filtros: Filtro[] = [];
     for (const otra of FACETAS) {
       if (otra.clave === 'titulo') continue;
-      const v = url.searchParams.get(otra.clave);
-      if (!v) continue;
-      activos[otra.clave] = v;
-      filtros.push({ campo: otra.campo, valor: v });
+      // `getAll`: una faceta puede traer varios valores repetidos en el query.
+      const vs = url.searchParams.getAll(otra.clave).filter(Boolean);
+      if (vs.length === 0) continue;
+      activos[otra.clave] = vs;
+      for (const v of vs) filtros.push({ campo: otra.campo, valor: v });
     }
 
     const iniciales = await f.iniciales(filtros);
@@ -33,7 +34,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
     // Sin ninguna letra con contenido no se redirige: con el catálogo vacío —o
     // con filtros que no dejan nada— la pantalla tiene que poder decirlo en vez
     // de rebotar a una letra que tampoco tiene libros.
-    if (destino) redirect(307, urlExplorar('titulo', { ...activos, titulo: destino }));
+    if (destino) redirect(307, urlExplorar('titulo', { ...activos, titulo: [destino] }));
   }
 
   return { datos: await pantallaExplorar(params.faceta, null, url) };
