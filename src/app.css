@@ -1362,7 +1362,11 @@ nav[aria-label='Principal'] a[aria-current='page'] {
    sitio de sobra. */
 nav[aria-label='Principal'] .marca,
 nav[aria-label='Principal'] .buscador-nav,
-nav[aria-label='Principal'] .secundarios {
+nav[aria-label='Principal'] .secundarios,
+/* `solo-riel` es un destino que en la barra del teléfono NO cabe: son cinco
+   palabras más la lupa, y a 320px ya se recortaba la más larga. En un móvil se
+   llega por el bloque «Además» del inicio, que existe para eso. */
+nav[aria-label='Principal'] .solo-riel {
   display: none;
 }
 
@@ -1468,6 +1472,62 @@ nav[aria-label='Principal'] .lupa {
   }
 
   nav[aria-label='Principal'] .secundarios a { font-size: var(--texto-menor); }
+
+  nav[aria-label='Principal'] .solo-riel { display: flex; }
+
+  /* Y al revés: con riel, el inicio NO repite «Además» ni «Cómo se ve». Son el
+     sustituto del riel para el teléfono, no un segundo menú — con los dos a la
+     vista, la misma pantalla ofrecía Sitios dos veces y el tema dos veces. */
+  .solo-sin-riel { display: none; }
+
+  /* El interruptor de paleta: tres iconos en una fila, con la caja del
+     Segmentado. Es un `form`, así que se pisa la regla de columna de `form`.
+     Va al pie del riel, después de los enlaces de segunda. */
+  .interruptor-tema {
+    display: flex;
+    flex-direction: row;
+    gap: 0;
+    width: max-content;
+    margin: var(--espacio-5) var(--espacio) 0;
+    border: var(--borde-marcado);
+    border-radius: var(--radio);
+    overflow: hidden;
+  }
+
+  .interruptor-tema button {
+    /* 2.25rem y no los 44px de §2: no es un control que se toque con el pulgar
+       —el riel solo existe a partir de 60rem, o sea con ratón— y tres cuadrados
+       de 44px al pie del riel pesan más que los cinco destinos. */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    background: var(--superficie-ficha);
+    color: var(--texto-apagado);
+    transition: var(--transicion-props);
+  }
+
+  .interruptor-tema button + button {
+    border-left: 1px solid var(--linea-fuerte);
+  }
+
+  .interruptor-tema button:hover {
+    background: var(--superficie-hundida);
+    color: var(--texto-cuerpo);
+  }
+
+  /* El elegido, con el mismo material que el resto de lo elegido del sistema:
+     de día tinta plena, de noche papel levantado. No un icono de otro color —el
+     color nunca va solo. */
+  .interruptor-tema button.activo {
+    background: var(--accion-elegida-fondo);
+    color: var(--accion-elegida-texto);
+  }
 }
 
 /* Pantalla de entrar: sin nav, columna angosta, centrada en el alto. */

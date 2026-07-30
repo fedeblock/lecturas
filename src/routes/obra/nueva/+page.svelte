@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Rotulo from '$lib/componentes/Rotulo.svelte';
   import { enhance } from '$app/forms';
   import type { PageProps } from './$types';
 
@@ -52,10 +53,26 @@
            asignar» siempre está), así que acá alcanza con decir dónde se
            crean; no hace falta ocultar el control. -->
       <span class="subtitulo">
-        Todavía no hay ninguna. Se crean en <a href="/sitios">Sitios</a>.
+        Todavía no hay ninguno. Se crean en <a href="/sitios">Sitios</a>.
       </span>
     {/if}
   </div>
 
   <button type="submit">Guardar</button>
 </form>
+
+<hr class="separador" />
+
+<!--
+  Escanear es OTRA FORMA DE AGREGAR UN LIBRO, no una función aparte: por eso vive
+  acá y ya no cuelga del inicio por su cuenta. Quien viene a dar de alta un libro
+  físico con código de barras no tiene por qué saber de antemano que hay dos
+  pantallas — encuentra la segunda desde la primera.
+-->
+<Rotulo>Con el código de barras</Rotulo>
+<p class="subtitulo">
+  Si el libro tiene ISBN impreso, la cámara lo lee y trae título, autor y portada
+  sin escribir nada. Sirve para varios seguidos: la sesión de escaneo los va
+  sumando.
+</p>
+<p><a href="/escanear">Escanear libros con la cámara →</a></p>

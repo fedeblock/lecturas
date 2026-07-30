@@ -18,6 +18,7 @@
   import '@fontsource/ibm-plex-mono/600.css';
   import '../app.css';
   import { page } from '$app/state';
+  import InterruptorTema from '$lib/componentes/InterruptorTema.svelte';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();
@@ -69,6 +70,17 @@
       <a href="/lecturas" class:activo={page.url.pathname.startsWith('/lecturas')}>Lecturas</a>
       <a href="/listas" class:activo={page.url.pathname.startsWith('/listas')}>Listas</a>
       <a href="/prestamos" class:activo={page.url.pathname.startsWith('/prestamos')}>Préstamos</a>
+      <!--
+        Sitios sube de secundarios: es un destino, no un enlace de segunda. Va
+        con `solo-riel` porque en la barra del teléfono no cabe — son cinco
+        palabras más la lupa y a 320px ya se recorta «Préstamos», medido. En un
+        móvil se llega por el bloque «Además» del inicio.
+      -->
+      <a
+        class="solo-riel"
+        href="/sitios"
+        class:activo={page.url.pathname.startsWith('/sitios')}
+      >Sitios</a>
       <a
         class="lupa"
         href="/buscar"
@@ -91,12 +103,25 @@
           <path d="m21 21-4.3-4.3" />
         </svg>
       </a>
+      <!--
+        Al pie del riel: lo que se hace de vez en cuando, más el interruptor de
+        paleta. Es todo lo que el inicio ofrece en «Además» y «Cómo se ve», así
+        que con riel no hace falta bajar a la pantalla de inicio para nada.
+      -->
       <span class="secundarios">
+        <a href="/obra/nueva" class:activo={page.url.pathname.startsWith('/obra/nueva')}>
+          Agregar un libro
+        </a>
         <a href="/perfil" class:activo={page.url.pathname.startsWith('/perfil')}>Tu cuenta</a>
-        <a href="/sitios" class:activo={page.url.pathname.startsWith('/sitios')}>Sitios</a>
         {#if data.usuario.rol === 'admin'}
           <a href="/admin" class:activo={page.url.pathname.startsWith('/admin')}>Admin</a>
         {/if}
+        <!-- `volver` es dónde se está: cambiar la paleta no debe mover a nadie de
+             pantalla. -->
+        <InterruptorTema
+          actual={data.usuario.tema}
+          volver={page.url.pathname + page.url.search}
+        />
       </span>
     </nav>
   {/if}

@@ -98,6 +98,14 @@ test('los escapes data-tema fuerzan un tema en un subárbol', async ({ page }) =
  * elegida a mano, que tiene que ganarle al ajuste del sistema operativo en las
  * dos direcciones — y emitida por el servidor, no resuelta en el cliente.
  */
+/**
+ * El control con palabras vive en `main`; el riel tiene el de iconos, con los
+ * mismos nombres accesibles. Sin acotar a `main`, el localizador encuentra los
+ * dos y Playwright aborta por ambigüedad.
+ */
+const control = (page: import('@playwright/test').Page, nombre: string) =>
+  page.locator('main').getByRole('button', { name: nombre });
+
 async function entrar(page: import('@playwright/test').Page) {
   await page.goto('/entrar');
   await page.getByLabel('Email').fill('fede@ejemplo.com');
@@ -113,9 +121,9 @@ test('«siempre oscuro» gana aunque el sistema pida claro', async ({ page }) =>
   await page.emulateMedia({ colorScheme: 'light' });
   await entrar(page);
   await page.goto('/perfil');
-  await page.getByRole('button', { name: 'Siempre oscuro' }).click();
+  await control(page, 'Siempre oscuro').click();
   await expect(page).toHaveURL('/perfil');
-  await expect(page.getByRole('button', { name: 'Siempre oscuro' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Siempre oscuro')).toHaveAttribute('aria-pressed', 'true');
 
   expect(await temaDeHtml(page)).toBe('noche');
   expect(await leerTokens(page)).toMatchObject(NOCHE);
@@ -132,9 +140,9 @@ test('«siempre claro» gana aunque el sistema pida oscuro', async ({ page }) =>
   await page.emulateMedia({ colorScheme: 'dark' });
   await entrar(page);
   await page.goto('/perfil');
-  await page.getByRole('button', { name: 'Siempre claro' }).click();
+  await control(page, 'Siempre claro').click();
   await expect(page).toHaveURL('/perfil');
-  await expect(page.getByRole('button', { name: 'Siempre claro' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Siempre claro')).toHaveAttribute('aria-pressed', 'true');
 
   expect(await temaDeHtml(page)).toBe('dia');
   expect(await leerTokens(page)).toMatchObject(DIA);
@@ -145,13 +153,13 @@ test('«como el sistema» no emite el atributo y devuelve el mando al sistema', 
   await entrar(page);
   await page.goto('/perfil');
 
-  await page.getByRole('button', { name: 'Siempre claro' }).click();
+  await control(page, 'Siempre claro').click();
   await expect(page).toHaveURL('/perfil');
   expect(await temaDeHtml(page)).toBe('dia');
 
-  await page.getByRole('button', { name: 'Como el sistema' }).click();
+  await control(page, 'Como el sistema').click();
   await expect(page).toHaveURL('/perfil');
-  await expect(page.getByRole('button', { name: 'Como el sistema' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Como el sistema')).toHaveAttribute('aria-pressed', 'true');
 
   // NO se emite `data-tema="sistema"`: el CSS declara escapes para 'dia' y
   // 'noche', y `[data-tema]` a secas solo redeclara los alias — dejaría la página

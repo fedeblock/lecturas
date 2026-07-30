@@ -601,8 +601,12 @@ test('Admin no es una pestaña: está en la cabecera del inicio y en el riel', a
 });
 
 test('/obra/nueva sigue siendo alcanzable sin la lista de enlaces', async ({ page }) => {
+  // A ancho de escritorio se llega por el riel; el enlace del inicio existe solo
+  // por debajo de 60rem, donde el riel no está. Las dos puertas las comprueba
+  // alcanzable.spec.ts.
   await entrar(page);
-  await page.getByRole('link', { name: /Agregar un libro a mano/ }).click();
+  await page.getByRole('navigation', { name: 'Principal' })
+    .getByRole('link', { name: 'Agregar un libro' }).click();
   await expect(page).toHaveURL('/obra/nueva');
 });
 

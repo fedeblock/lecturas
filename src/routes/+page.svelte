@@ -159,30 +159,33 @@
   aparece acá. Con la estética del sistema —una lista de enlaces de continuación
   con su flecha— y no como un menú aparte.
 -->
-<Rotulo>Además</Rotulo>
-<ul class="lista-simple menu-inicio">
-  <li><a href="/obra/nueva">Agregar un libro a mano →</a></li>
-  <li><a href="/escanear">Escanear libros con la cámara →</a></li>
+<div class="solo-sin-riel">
+  <Rotulo>Además</Rotulo>
+  <ul class="lista-simple menu-inicio">
+  <!-- Escanear ya no está acá: es otra forma de agregar un libro, así que vive
+       dentro de «Agregar un libro» y no como una función paralela. -->
+  <li><a href="/obra/nueva">Agregar un libro, a mano o con la cámara →</a></li>
   <li><a href="/sitios">Sitios: los estantes y cajas de tu casa →</a></li>
   <li><a href="/perfil">Tu cuenta: avatar, nombre y contraseña →</a></li>
-  {#if data.usuario?.rol === 'admin'}
-    <li><a href="/admin">Administración →</a></li>
-  {/if}
-</ul>
+    {#if data.usuario?.rol === 'admin'}
+      <li><a href="/admin">Administración →</a></li>
+    {/if}
+  </ul>
 
 <!--
   El tema también acá y no solo en «Tu cuenta»: es lo que se quiere cambiar justo
   al abrir la app de noche, y hacer dos toques para llegar a una preferencia que
   se usa a diario es un toque de más.
 -->
-<Rotulo>Cómo se ve</Rotulo>
-<p class="subtitulo">
-  «Como el sistema» sigue el ajuste de tu teléfono y se pone oscuro cuando él lo
-  hace. Las otras dos lo fijan.
-</p>
-{#if data.usuario}
-  <SelectorTema actual={data.usuario.tema} volver="/" />
-{/if}
+  <Rotulo>Cómo se ve</Rotulo>
+  <p class="subtitulo">
+    «Como el sistema» sigue el ajuste de tu teléfono y se pone oscuro cuando él lo
+    hace. Las otras dos lo fijan.
+  </p>
+  {#if data.usuario}
+    <SelectorTema actual={data.usuario.tema} volver="/" />
+  {/if}
+</div>
 
 <style>
   /* El buscador va en línea: el campo se estira y el botón ocupa el ancho de

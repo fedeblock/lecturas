@@ -23,23 +23,108 @@ async function entrar(page: Page) {
  * y exige que cada destino del producto aparezca. Cuando se agregue una pantalla
  * nueva, esto falla hasta que tenga por dónde entrarse.
  */
-const DESTINOS = [
-  '/buscar', '/explorar/etiqueta', '/lecturas', '/listas', '/prestamos',
-  '/obra/nueva', '/escanear', '/sitios', '/perfil', '/admin'
-];
+/**
+ * Dónde tiene que haber una puerta a cada pantalla, en un teléfono.
+ *
+ * `/escanear` NO está en la lista del inicio a propósito: escanear es otra forma
+ * de agregar un libro, no una función paralela, así que su puerta está dentro de
+ * `/obra/nueva`. Eso es jerarquía, no un olvido — y por eso la prueba comprueba
+ * cada pantalla desde donde le corresponde y no todas desde el inicio.
+ */
+const PUERTAS: Record<string, string[]> = {
+  '/': ['/buscar', '/explorar/etiqueta', '/lecturas', '/listas', '/prestamos',
+        '/obra/nueva', '/sitios', '/perfil', '/admin'],
+  '/obra/nueva': ['/escanear']
+};
 
-test('todo destino del producto se alcanza desde el inicio en un teléfono', async ({ page }) => {
-  await entrar(page);
-  await page.setViewportSize({ width: 390, height: 800 });
-
-  const visibles = await page.locator('a').evaluateAll((ns) =>
+async function visiblesEn(page: Page, ruta: string) {
+  await page.goto(ruta);
+  return page.locator('a').evaluateAll((ns) =>
     ns
       .filter((n) => (n as HTMLElement).offsetParent !== null)
       .map((n) => n.getAttribute('href') ?? '')
   );
+}
 
-  const faltan = DESTINOS.filter((d) => !visibles.some((h) => h === d || h.startsWith(`${d}?`)));
-  expect(faltan, `sin forma de llegar desde el inicio a 390px: ${faltan.join(', ')}`).toEqual([]);
+test('toda pantalla del producto tiene puerta en un teléfono', async ({ page }) => {
+  await entrar(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+
+  for (const [desde, destinos] of Object.entries(PUERTAS)) {
+    const visibles = await visiblesEn(page, desde);
+    const faltan = destinos.filter((d) => !visibles.some((h) => h === d || h.startsWith(`${d}?`)));
+    expect(faltan, `sin puerta desde ${desde} a 390px: ${faltan.join(', ')}`).toEqual([]);
+  }
+});
+
+test('con riel, el propio riel lleva a todo: no hace falta pasar por el inicio', async ({ page }) => {
+  // La otra mitad de la regla: a partir de 60rem la navegación lateral tiene que
+  // ofrecer lo mismo que el bloque «Además» del inicio, para no obligar a volver
+  // a la pantalla de inicio para llegar a Sitios o a Tu cuenta.
+  await entrar(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/prestamos');   // una pantalla cualquiera, lejos del inicio
+
+  const barra = page.getByRole('navigation', { name: 'Principal' });
+  const enRiel = await barra.locator('a').evaluateAll((ns) =>
+    ns.filter((n) => (n as HTMLElement).offsetParent !== null)
+      .map((n) => n.getAttribute('href') ?? ''));
+
+  for (const d of ['/sitios', '/perfil', '/obra/nueva', '/admin']) {
+    expect(enRiel, `el riel no lleva a ${d}`).toContain(d);
+  }
+
+  // Y el interruptor de paleta también está, con sus tres opciones.
+  for (const nombre of ['Como el sistema', 'Siempre claro', 'Siempre oscuro']) {
+    await expect(barra.getByRole('button', { name: nombre })).toBeVisible();
+  }
+});
+
+test('el interruptor del riel cambia la paleta sin moverte de pantalla', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await entrar(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/prestamos');
+
+  const barra = page.getByRole('navigation', { name: 'Principal' });
+  await barra.getByRole('button', { name: 'Siempre oscuro' }).click();
+
+  // Sigue en /prestamos: `volver` es dónde se estaba.
+  await expect(page).toHaveURL('/prestamos');
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-tema')))
+    .toBe('noche');
+  await expect(barra.getByRole('button', { name: 'Siempre oscuro' }))
+    .toHaveAttribute('aria-pressed', 'true');
+
+  // Se deja como estaba para no arrastrar el tema a otras pruebas.
+  await barra.getByRole('button', { name: 'Como el sistema' }).click();
+  await expect(page).toHaveURL('/prestamos');
+});
+
+test('en la barra del teléfono NO entra Sitios, y no se recorta nada', async ({ page }) => {
+  // La contracara de subir Sitios al riel: en la barra no cabe. Son cinco
+  // palabras más la lupa y a 320px ya se recortaba «Préstamos» —de ahí el cuerpo
+  // fluido—. Un séptimo objetivo rompe eso, así que Sitios lleva `solo-riel`.
+  await entrar(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  const barra = page.getByRole('navigation', { name: 'Principal' });
+
+  const objetivos = barra.getByRole('link').filter({ visible: true });
+  await expect(objetivos).toHaveCount(6);
+  await expect(barra.getByRole('link', { name: 'Sitios' })).not.toBeVisible();
+
+  for (const o of await objetivos.filter({ hasText: /\S/ }).all()) {
+    const recortado = await o.evaluate((n) => n.scrollWidth > n.clientWidth + 1);
+    expect(recortado).toBe(false);
+  }
+});
+
+test('escanear se alcanza desde «Agregar un libro»', async ({ page }) => {
+  await entrar(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/obra/nueva');
+  await page.getByRole('link', { name: /Escanear libros con la cámara/ }).click();
+  await expect(page).toHaveURL('/escanear');
 });
 
 test('el enlace a Sitios del inicio abre la pantalla de verdad', async ({ page }) => {
@@ -55,6 +140,9 @@ test('el enlace a Sitios del inicio abre la pantalla de verdad', async ({ page }
 test('el selector de tema del inicio cambia la paleta y vuelve al inicio', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await entrar(page);
+  // A ancho de teléfono: con riel, el inicio NO repite «Cómo se ve» —el riel ya lo
+  // ofrece— así que este control solo existe por debajo de 60rem.
+  await page.setViewportSize({ width: 390, height: 800 });
 
   await page.getByRole('button', { name: 'Siempre oscuro' }).click();
   // Vuelve a donde se pidió, no a /perfil: el endpoint respeta `volver`.
