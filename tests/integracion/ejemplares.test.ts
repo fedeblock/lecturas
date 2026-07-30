@@ -5,7 +5,9 @@ import { localizacion, usuario, sitio, obra, edicion, ejemplar, prestamo } from 
 import {
   moverEjemplar, asignarSitioEnBloque, crearSitio, renombrarSitio, sitiosConConteo
 } from '../../src/lib/server/ejemplares/sitios';
-import { prestar, devolver, prestamosAbiertos } from '../../src/lib/server/ejemplares/prestamos';
+import {
+  prestar, devolver, traspasar, prestamosAbiertos, prestamosDevueltos, historialDeEjemplar
+} from '../../src/lib/server/ejemplares/prestamos';
 import { limpiarTablas } from '../ayudas/db';
 
 async function contexto() {
@@ -209,5 +211,127 @@ describe('préstamos', () => {
     const abiertos = await prestamosAbiertos();
     expect(abiertos).toHaveLength(1);
     expect(abiertos[0].titulo).toBe('Dune');
+  });
+});
+
+describe('traspasar: el libro cambia de manos sin volver a casa', () => {
+  beforeEach(limpiarTablas);
+
+  it('cierra el préstamo abierto y abre otro, y el ejemplar sigue prestado', async () => {
+    const { fede, ana, ej } = await contexto();
+    await prestar(fede, ej.id, { usuarioId: ana.id });
+
+    const nuevo = await traspasar(fede, ej.id, { texto: 'Cacho' });
+
+    // Sigue prestado: nunca volvió al estante, así que su estado no cambia.
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.estado).toBe('prestado');
+
+    // Un solo préstamo abierto, el nuevo, y apunta al anterior.
+    const abiertos = await prestamosAbiertos();
+    expect(abiertos).toHaveLength(1);
+    expect(abiertos[0].aTexto).toBe('Cacho');
+    expect(nuevo.desdePrestamoId).not.toBeNull();
+
+    // Y el de Ana quedó cerrado, en el registro.
+    const devueltos = await prestamosDevueltos();
+    expect(devueltos).toHaveLength(1);
+    expect(devueltos[0].aUsuario).toBe('Ana');
+  });
+
+  it('se puede traspasar dos veces seguidas', async () => {
+    // El índice único parcial admite UN préstamo abierto por ejemplar y Postgres
+    // lo comprueba por sentencia: si el INSERT fuera antes del UPDATE, esto
+    // reventaría. Se prueba dos veces porque el segundo traspaso parte de un
+    // préstamo que ya era un traspaso.
+    const { fede, ana, ej } = await contexto();
+    await prestar(fede, ej.id, { usuarioId: ana.id });
+    await traspasar(fede, ej.id, { texto: 'Cacho' });
+    await traspasar(fede, ej.id, { texto: 'Tita' });
+
+    const abiertos = await prestamosAbiertos();
+    expect(abiertos).toHaveLength(1);
+    expect(abiertos[0].aTexto).toBe('Tita');
+
+    // La cadena completa: tres etapas, dos de ellas traspasos.
+    const h = await historialDeEjemplar(ej.id);
+    expect(h).toHaveLength(3);
+    expect(h.filter((x) => x.traspaso)).toHaveLength(2);
+  });
+
+  it('se niega si el ejemplar NO está prestado', async () => {
+    // Sin esto sería un `prestar` disfrazado: dejaría el ejemplar marcado como
+    // prestado sin que nadie se lo haya prestado.
+    const { fede, ej } = await contexto();
+    await expect(traspasar(fede, ej.id, { texto: 'Cacho' })).rejects.toThrow();
+  });
+
+  it('se niega sin destinatario', async () => {
+    const { fede, ana, ej } = await contexto();
+    await prestar(fede, ej.id, { usuarioId: ana.id });
+    await expect(traspasar(fede, ej.id, {})).rejects.toThrow();
+  });
+
+  it('el dueño manda: otro miembro no puede traspasar', async () => {
+    // Misma guarda que `prestar` y `devolver`, en la misma primera línea.
+    const { fede, ana, ej } = await contexto();
+    await prestar(fede, ej.id, { texto: 'Cacho' });
+    await expect(traspasar(ana, ej.id, { texto: 'Tita' })).rejects.toThrow(/no es tuyo/);
+  });
+});
+
+describe('el registro de préstamos', () => {
+  beforeEach(limpiarTablas);
+
+  it('devolver no borra nada: el préstamo queda en el registro', async () => {
+    const { fede, ana, ej } = await contexto();
+    await prestar(fede, ej.id, { usuarioId: ana.id });
+    await devolver(fede, ej.id);
+
+    expect(await prestamosAbiertos()).toHaveLength(0);
+    const devueltos = await prestamosDevueltos();
+    expect(devueltos).toHaveLength(1);
+    expect(devueltos[0].aUsuario).toBe('Ana');
+    expect(devueltos[0].hasta).not.toBeNull();
+  });
+
+  it('el historial de un ejemplar va del más reciente al más viejo', async () => {
+    const { fede, ana, ej } = await contexto();
+    await prestar(fede, ej.id, { texto: 'Primero' });
+    await devolver(fede, ej.id);
+    await prestar(fede, ej.id, { usuarioId: ana.id });
+
+    const h = await historialDeEjemplar(ej.id);
+    expect(h).toHaveLength(2);
+    expect(h[0].aUsuario).toBe('Ana');      // el abierto, más reciente
+    expect(h[0].hasta).toBeNull();
+    expect(h[1].aTexto).toBe('Primero');
+  });
+
+  it('prestar de nuevo tras devolver NO cuenta como traspaso', async () => {
+    // La diferencia que la columna guarda: acá el libro SÍ volvió a casa.
+    const { fede, ana, ej } = await contexto();
+    await prestar(fede, ej.id, { texto: 'Primero' });
+    await devolver(fede, ej.id);
+    await prestar(fede, ej.id, { usuarioId: ana.id });
+
+    const h = await historialDeEjemplar(ej.id);
+    expect(h.every((x) => x.traspaso === false)).toBe(true);
+  });
+
+  it('los abiertos salen del más VIEJO al más nuevo', async () => {
+    // El que lleva ocho meses afuera es el que hay que mirar, no el de ayer.
+    const { fede, ana, ed, living, ej } = await contexto();
+    const [otro] = await db.insert(ejemplar).values({
+      edicionId: ed.id, propietarioId: fede.id, tipo: 'fisico', sitioId: living.id
+    }).returning();
+
+    await prestar(fede, ej.id, { usuarioId: ana.id });
+    await db.update(prestamo).set({ desde: new Date('2025-01-01') })
+      .where(eq(prestamo.ejemplarId, ej.id));
+    await prestar(fede, otro.id, { texto: 'Reciente' });
+
+    const abiertos = await prestamosAbiertos();
+    expect(abiertos[0].desde.getTime()).toBeLessThan(abiertos.at(-1)!.desde.getTime());
   });
 });

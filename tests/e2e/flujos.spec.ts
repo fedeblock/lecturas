@@ -54,13 +54,18 @@ test('alta manual, préstamo y devolución', async ({ page }) => {
   await expect(page.getByText('Prestado a Ana')).toBeVisible();
 
   await page.goto('/prestamos');
-  await expect(page.getByText('Rayuela')).toBeVisible();
-  await page.getByRole('button', { name: 'Devolver' }).click();
-  // Texto real de la app para la lista vacía de préstamos (src/routes/prestamos/+page.svelte).
-  // El enunciado original de la tarea decía "No hay préstamos abiertos"; es
-  // la misma idea con otra redacción, así que se ajusta el test al texto
-  // real en vez de tocar una pantalla que ya estaba bien.
-  await expect(page.getByText('No hay ejemplares prestados ahora mismo.')).toBeVisible();
+  // Acotado a la ficha de ESTE libro: la pantalla lista todos los préstamos
+  // abiertos de la casa, y otro fichero de pruebas puede tener uno abierto a la
+  // vez —Playwright paraleliza por fichero—. Sin acotar, «Devolver» es ambiguo.
+  const suyo = page.locator('li.tarjeta').filter({ hasText: 'Rayuela' });
+  await expect(suyo).toHaveCount(1);
+  // Devolver va detrás de un desplegable con su aviso: el producto pide decir qué
+  // pasa antes de que pase.
+  await suyo.getByText('Devolver', { exact: true }).click();
+  await suyo.getByRole('button', { name: 'Sí, ya lo devolvió' }).click();
+  // Rayuela ya no está fuera de casa. No se comprueba el vacío de la pantalla
+  // entera: otro fichero puede tener su propio préstamo abierto en paralelo.
+  await expect(page.locator('li.tarjeta').filter({ hasText: 'Rayuela' })).toHaveCount(0);
 });
 
 test('marcar como leído y escribir una nota privada', async ({ page }) => {

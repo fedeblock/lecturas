@@ -16,6 +16,8 @@ import {
 } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
 import { moverEjemplar, sitiosDeLocalizacion } from '$lib/server/ejemplares/sitios';
+import { miembrosDeLocalizacion } from '$lib/server/social/miembros';
+import { historialDeEjemplar, traspasar, borrarPrestamo } from '$lib/server/ejemplares/prestamos';
 import { prestar, devolver } from '$lib/server/ejemplares/prestamos';
 import { agregarALista, quitarDeLista, listasVisibles, listasDeObra } from '$lib/server/social/listas';
 import type { Actions, PageServerLoad } from './$types';
@@ -63,13 +65,20 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     notas[e.id] = await notasVisibles(e.id, u.id);
   }
 
-  // Listas para picklists de formularios: proyectadas explícitamente, nunca
-  // la fila completa de `usuario` (traería el hash de la contraseña).
-  const miembros = await db
-    .select({ id: usuario.id, nombre: usuario.nombre })
-    .from(usuario)
-    .where(eq(usuario.localizacionId, u.localizacionId))
-    .orderBy(asc(usuario.nombre));
+  const miembros = await miembrosDeLocalizacion(u.localizacionId);
+
+  // El historial de préstamos de cada ejemplar FÍSICO. Los ebooks no se prestan,
+  // así que no se pregunta por ellos: con una obra de tres ediciones digitales
+  // serían tres consultas para tres listas vacías.
+  const fisicos = ficha.ediciones.flatMap((e) =>
+    e.ejemplares.filter((x) => x.tipo === 'fisico').map((x) => x.id)
+  );
+  const historial: Record<number, Awaited<ReturnType<typeof historialDeEjemplar>>> =
+    Object.fromEntries(
+      await Promise.all(
+        fisicos.map(async (id) => [id, await historialDeEjemplar(id)] as const)
+      )
+    );
 
   const sitios = await sitiosDeLocalizacion(u.localizacionId);
 
@@ -105,6 +114,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     lecturas,
     notas,
     miembros,
+    historial,
     sitios,
     enListas,
     listas: listas.filter((l) => !yaEsta.has(l.id))
@@ -367,6 +377,44 @@ export const actions: Actions = {
       await devolver(locals.usuario, ejemplarId);
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo devolver el ejemplar.' });
+    }
+  },
+
+  // El libro pasó de quien lo tenía a otra persona sin volver a casa. Es lo mismo
+  // que hace la pantalla de préstamos: el servicio es el que sabe cómo, acá solo
+  // se leen los campos.
+  traspasar: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const ejemplarId = idPositivo(datos.get('ejemplarId'));
+    if (ejemplarId === null) return fail(400, { error: 'Ejemplar inválido.' });
+
+    try {
+      await traspasar(
+        locals.usuario,
+        ejemplarId,
+        {
+          usuarioId: idPositivo(datos.get('destinoUsuarioId')) ?? undefined,
+          texto: String(datos.get('destinoTexto') ?? '')
+        },
+        String(datos.get('nota') ?? '') || undefined
+      );
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo pasar el ejemplar.' });
+    }
+  },
+
+  // Borra un préstamo del historial. Para el error de carga, no para cerrar uno.
+  borrarPrestamo: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const prestamoId = idPositivo(datos.get('prestamoId'));
+    if (prestamoId === null) return fail(400, { error: 'Préstamo inválido.' });
+
+    try {
+      await borrarPrestamo(locals.usuario, prestamoId);
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo borrar el préstamo.' });
     }
   },
 

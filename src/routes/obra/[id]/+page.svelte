@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms';
   import Lomo from '$lib/componentes/Lomo.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
+  import Antiguedad from '$lib/componentes/Antiguedad.svelte';
   import Progreso from '$lib/componentes/Progreso.svelte';
   import { formatearTamano } from '$lib/tamano';
   import { nombreDeIdioma } from '$lib/idiomas';
@@ -385,20 +386,41 @@
                   </details>
                 {/if}
               {:else if ej.estado === 'prestado'}
-                <form method="POST" action="?/devolver" use:enhance>
-                  <input type="hidden" name="ejemplarId" value={ej.id} />
-                  <button type="submit" class="secundario">Devolver</button>
-                </form>
+                <!-- Con su aviso, igual que en «Préstamos» y que borrar una lista:
+                     el desplegable dice qué pasa antes de que pase. -->
+                <details>
+                  <summary>Devolver</summary>
+                  <p class="subtitulo">
+                    Cierra el préstamo con fecha de hoy. Queda en el registro. Si fue
+                    un error, volver a prestarlo va a decir que salió hoy y no el día
+                    de verdad; para eso está borrar el préstamo, más abajo.
+                  </p>
+                  <form method="POST" action="?/devolver" use:enhance>
+                    <input type="hidden" name="ejemplarId" value={ej.id} />
+                    <button type="submit" class="peligro">Sí, ya lo devolvió</button>
+                  </form>
+                </details>
               {/if}
             </div>
 
-            {#if ej.tipo === 'fisico' && ej.estado !== 'prestado'}
+            {#if ej.tipo === 'fisico'}
               <div class="acciones-ejemplar">
-                <details>
-                  <summary>Prestar</summary>
-                  <form method="POST" action="?/prestar" use:enhance>
-                    <input type="hidden" name="ejemplarId" value={ej.id} />
-                    <div class="campo">
+                {#if ej.estado !== 'prestado'}
+                  <details>
+                    <summary>Prestar</summary>
+                    <!--
+                      Todo en una fila que envuelve, no cuatro campos apilados: el
+                      formulario ocupaba media pantalla para pedir tres cosas, dos
+                      de ellas alternativas entre sí.
+
+                      El desplegable y el campo de texto SON alternativas, y eso se
+                      dice una vez —en el `—` del desplegable y en el placeholder—
+                      en vez de una etiqueta y una ayuda por cada uno. Siguen siendo
+                      un `select` y un `input` en el mismo `form`: sin JavaScript
+                      funciona igual, que es la condición que sostiene el producto.
+                    -->
+                    <form method="POST" action="?/prestar" class="en-linea" use:enhance>
+                      <input type="hidden" name="ejemplarId" value={ej.id} />
                       <label for="destino-{ej.id}">¿A quién?</label>
                       <select id="destino-{ej.id}" name="destinoUsuarioId">
                         <option value="">— Otra persona —</option>
@@ -406,45 +428,118 @@
                           <option value={m.id}>{m.nombre}</option>
                         {/each}
                       </select>
-                      <span class="subtitulo">De la familia, o escribí un nombre abajo</span>
-                    </div>
-                    <div class="campo">
-                      <label for="destino-texto-{ej.id}">O escribí un nombre</label>
-                      <input id="destino-texto-{ej.id}" name="destinoTexto" type="text" />
-                    </div>
-                    <div class="campo">
-                      <label for="nota-prestamo-{ej.id}">Nota (opcional)</label>
-                      <input id="nota-prestamo-{ej.id}" name="nota" type="text" />
-                    </div>
-                    <button type="submit">Confirmar préstamo</button>
-                  </form>
-                </details>
+                      <!-- `aria-label` y no solo `placeholder`: un placeholder no es un nombre
+                           accesible, y desaparece al escribir. -->
+                      <input
+                        name="destinoTexto"
+                        type="text"
+                        placeholder="o un nombre"
+                        aria-label="O escribí un nombre"
+                      />
+                      <input
+                        name="nota"
+                        type="text"
+                        placeholder="Nota (opcional)"
+                        aria-label="Nota (opcional)"
+                      />
+                      <button type="submit">Confirmar préstamo</button>
+                    </form>
+                  </details>
 
-                <details>
-                  <summary>Mover</summary>
-                  {#if data.sitios.length === 0}
-                    <!-- Sin sitios el desplegable quedaba vacío pero
-                         `required`: el formulario no se podía enviar y no
-                         había ninguna pista de por qué. -->
-                    <p class="vacio">
-                      Todavía no hay ningún sitio en tu casa.
-                      <a href="/sitios">Creá la primera en «Sitios»</a> y volvé acá.
-                    </p>
-                  {:else}
-                    <form method="POST" action="?/mover" use:enhance>
-                      <input type="hidden" name="ejemplarId" value={ej.id} />
-                      <div class="campo">
+                  <details>
+                    <summary>Mover</summary>
+                    {#if data.sitios.length === 0}
+                      <!-- Sin sitios el desplegable quedaba vacío pero `required`:
+                           el formulario no se podía enviar y no había ninguna pista
+                           de por qué. -->
+                      <p class="vacio">
+                        Todavía no hay ningún sitio en tu casa.
+                        <a href="/sitios">Creá el primero en «Sitios»</a> y volvé acá.
+                      </p>
+                    {:else}
+                      <form method="POST" action="?/mover" class="en-linea" use:enhance>
+                        <input type="hidden" name="ejemplarId" value={ej.id} />
                         <label for="sitio-{ej.id}">Nuevo sitio</label>
                         <select id="sitio-{ej.id}" name="sitioId" required>
                           {#each data.sitios as ub (ub.id)}
                             <option value={ub.id}>{ub.nombre}</option>
                           {/each}
                         </select>
-                      </div>
-                      <button type="submit" class="secundario">Mover</button>
+                        <button type="submit" class="secundario">Mover</button>
+                      </form>
+                    {/if}
+                  </details>
+                {:else}
+                  <details>
+                    <summary>Se lo pasó a otra persona</summary>
+                    <p class="subtitulo">
+                      El libro no vuelve a casa: cambia de manos. Se cierra el préstamo
+                      actual y se abre uno nuevo, y las dos etapas quedan en el registro.
+                    </p>
+                    <form method="POST" action="?/traspasar" class="en-linea" use:enhance>
+                      <input type="hidden" name="ejemplarId" value={ej.id} />
+                      <label for="pasa-{ej.id}">Ahora lo tiene</label>
+                      <select id="pasa-{ej.id}" name="destinoUsuarioId">
+                        <option value="">— Otra persona —</option>
+                        {#each data.miembros as m (m.id)}
+                          <option value={m.id}>{m.nombre}</option>
+                        {/each}
+                      </select>
+                      <!-- `aria-label` y no solo `placeholder`: un placeholder no es un nombre
+                           accesible, y desaparece al escribir. -->
+                      <input
+                        name="destinoTexto"
+                        type="text"
+                        placeholder="o un nombre"
+                        aria-label="O escribí un nombre"
+                      />
+                      <input
+                        name="nota"
+                        type="text"
+                        placeholder="Nota (opcional)"
+                        aria-label="Nota (opcional)"
+                      />
+                      <button type="submit" class="secundario">Anotar el cambio</button>
                     </form>
-                  {/if}
-                </details>
+                  </details>
+                {/if}
+
+                <!--
+                  El registro de este ejemplar. El dato ya estaba en la base
+                  —devolver escribe una fecha y no borra nada— y ninguna pantalla lo
+                  mostraba. Va colapsado: interesa cuando alguien pregunta «¿quién lo
+                  tuvo?», no cada vez que se abre la ficha.
+                -->
+                {#if (data.historial[ej.id] ?? []).length > 0}
+                  <details>
+                    <summary>Quién lo tuvo ({data.historial[ej.id].length})</summary>
+                    <ul class="lista-simple">
+                      {#each data.historial[ej.id] as h (h.prestamoId)}
+                        <li>
+                          <span class="subtitulo">
+                            {h.aUsuario ?? h.aTexto}{#if h.traspaso} · se lo pasaron{/if}
+                          </span>
+                          <Antiguedad desde={h.desde} hasta={h.hasta} />
+                          {#if h.nota}<span class="subtitulo">«{h.nota}»</span>{/if}
+
+                          <!-- Borrar un eslabón del historial: para el error de
+                               carga. Es lo único acá que destruye una fila. -->
+                          <details>
+                            <summary>Borrar esta etapa</summary>
+                            <p class="subtitulo">
+                              Se saca del historial y no queda rastro. Es para cuando se
+                              cargó por error, no para cerrar un préstamo real.
+                            </p>
+                            <form method="POST" action="?/borrarPrestamo" use:enhance>
+                              <input type="hidden" name="prestamoId" value={h.prestamoId} />
+                              <button type="submit" class="peligro">Borrar</button>
+                            </form>
+                          </details>
+                        </li>
+                      {/each}
+                    </ul>
+                  </details>
+                {/if}
               </div>
             {/if}
           </div>

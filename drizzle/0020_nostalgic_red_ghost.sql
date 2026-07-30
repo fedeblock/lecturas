@@ -1,0 +1,1 @@
+ALTER TABLE "prestamo" ADD COLUMN "desde_prestamo_id" integer;

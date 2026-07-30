@@ -58,7 +58,20 @@ export const prestamo = pgTable('prestamo', {
   aTexto: text('a_texto'),
   desde: timestamp('desde', { withTimezone: true }).notNull().defaultNow(),
   hasta: timestamp('hasta', { withTimezone: true }),
-  nota: text('nota')
+  nota: text('nota'),
+  /**
+   * De qué préstamo viene este, cuando el libro pasó de una persona a otra SIN
+   * volver a casa.
+   *
+   * Es una clave foránea y no un booleano `esTraspaso`: la cadena se podría
+   * deducir de los timestamps —dos préstamos consecutivos del mismo ejemplar
+   * donde `hasta` del uno es igual a `desde` del otro— pero esa deducción se
+   * rompe con cualquier arreglo de datos a mano que toque las fechas. El enlace
+   * sobrevive.
+   *
+   * `null` es lo normal: un préstamo que empezó con el libro en casa.
+   */
+  desdePrestamoId: integer('desde_prestamo_id')
 }, (t) => [
   // Índice único parcial: como máximo un préstamo abierto por ejemplar.
   uniqueIndex('prestamo_abierto_uq').on(t.ejemplarId).where(sql`${t.hasta} is null`),
