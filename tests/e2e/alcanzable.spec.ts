@@ -1,8 +1,21 @@
 import { test, expect, type Page } from '@playwright/test';
 
+/**
+ * Este fichero entra con su PROPIA cuenta, no con la de Fede.
+ *
+ * `usuario.tema` es una preferencia de la CUENTA, y acá se cambia. Playwright
+ * paraleliza por fichero sobre una sola base, así que dos ficheros que cambian el
+ * tema de la misma cuenta se pisan: se vio fallar «siempre claro» con
+ * `aria-pressed="false"` porque el otro fichero había dejado «noche» entre el POST y
+ * la aserción. No es un defecto del producto ni algo que se arregle esperando más —
+ * es estado compartido y mutable.
+ *
+ * La cuenta la siembra `sembrar.ts`, con el mismo rol y la misma localización que
+ * Fede: lo único distinto es de quién es la fila que se escribe.
+ */
 async function entrar(page: Page) {
   await page.goto('/entrar');
-  await page.getByLabel('Email').fill('fede@ejemplo.com');
+  await page.getByLabel('Email').fill('riel@ejemplo.com');
   await page.getByLabel('Contraseña').fill('secreto123');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL('/');

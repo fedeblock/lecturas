@@ -17,6 +17,23 @@ export async function sembrarE2E() {
   }).returning();
   await db.insert(sitio).values({ localizacionId: casa.id, nombre: 'Living, estante 3' });
 
+  // UNA CUENTA POR FICHERO que cambie el tema, y no es capricho.
+  //
+  // `usuario.tema` es una preferencia de la CUENTA, así que dos ficheros que la
+  // cambian sobre la misma cuenta se pisan: Playwright paraleliza por fichero, y se
+  // vio fallar «siempre claro» con `aria-pressed="false"` porque otro fichero había
+  // dejado el tema en «noche» entre el POST y la aserción. No es un defecto del
+  // producto ni algo que se arregle esperando más: es estado compartido y mutable.
+  //
+  // Las dos son admin y de la misma localización que Fede, así que las pantallas se
+  // comportan igual: lo único que cambia es de quién es la fila que se escribe.
+  for (const [nombre, email] of [['Paleta', 'paleta@ejemplo.com'], ['Riel', 'riel@ejemplo.com']]) {
+    await db.insert(usuario).values({
+      nombre, email,
+      hashPassword: await hashearPassword('secreto123'), rol: 'admin', localizacionId: casa.id
+    });
+  }
+
   // Sembrado directo con obra/edición (no vía /obra/nueva, que no tiene
   // campo de sinopsis) para que el spec "la búsqueda encuentra por
   // sinopsis" tenga algo real que probar. El título elegido no contiene
