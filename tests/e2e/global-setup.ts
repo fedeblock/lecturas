@@ -4,7 +4,7 @@ import postgres from 'postgres';
 /**
  * Deja lecturas_e2e lista para la suite E2E: la recrea desde cero, habilita
  * las extensiones que el resolvedor y la búsqueda necesitan, aplica las
- * migraciones y siembra los datos fijos (Fede, su hogar, una ubicación).
+ * migraciones y siembra los datos fijos (Fede, su localización, un sitio).
  *
  * No reutiliza lecturas_test: el globalSetup de vitest la borra y recrea en
  * cada corrida de `npm test`, así que correr las dos suites a la vez —o una

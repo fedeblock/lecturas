@@ -1,31 +1,31 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, ubicacion, obra, edicion, ejemplar, prestamo } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, sitio, obra, edicion, ejemplar, prestamo } from '../../src/lib/server/db/schema';
 import { limpiarTablas } from '../ayudas/db';
 
 async function contexto() {
-  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
   const [u] = await db.insert(usuario).values({
-    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', hogarId: casa.id
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', localizacionId: casa.id
   }).returning();
-  const [sitio] = await db.insert(ubicacion).values({
-    hogarId: casa.id, nombre: 'Living, estante 3'
+  const [estante] = await db.insert(sitio).values({
+    localizacionId: casa.id, nombre: 'Living, estante 3'
   }).returning();
   const [o] = await db.insert(obra).values({ tituloCanonico: 'Dune', tituloNorm: 'dune' }).returning();
   const [ed] = await db.insert(edicion).values({
     obraId: o.id, titulo: 'Dune', tituloNorm: 'dune', idioma: 'spa'
   }).returning();
-  return { casa, u, sitio, ed };
+  return { casa, u, estante, ed };
 }
 
 describe('esquema de ejemplares', () => {
   beforeEach(limpiarTablas);
 
   it('permite un ejemplar físico y uno digital de la misma edición', async () => {
-    const { u, sitio, ed } = await contexto();
+    const { u, estante, ed } = await contexto();
     const [fisico] = await db.insert(ejemplar).values({
-      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', ubicacionId: sitio.id
+      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', sitioId: estante.id
     }).returning();
     const [digital] = await db.insert(ejemplar).values({
       edicionId: ed.id, propietarioId: u.id, tipo: 'digital',
@@ -33,16 +33,16 @@ describe('esquema de ejemplares', () => {
       formatos: [{ formato: 'EPUB', bytes: 1024 }, { formato: 'MOBI', bytes: 2048 }]
     }).returning();
 
-    expect(fisico.ubicacionId).toBe(sitio.id);
+    expect(fisico.sitioId).toBe(estante.id);
     expect(digital.calibreBookId).toBe(1234);
     expect(fisico.estado).toBe('disponible');
   });
 
   it('rechaza un ejemplar físico con calibreBookId', async () => {
-    const { u, sitio, ed } = await contexto();
+    const { u, estante, ed } = await contexto();
     await expect(db.insert(ejemplar).values({
       edicionId: ed.id, propietarioId: u.id, tipo: 'fisico',
-      ubicacionId: sitio.id, calibreBookId: 99
+      sitioId: estante.id, calibreBookId: 99
     })).rejects.toThrow();
   });
 
@@ -53,11 +53,11 @@ describe('esquema de ejemplares', () => {
     })).rejects.toThrow();
   });
 
-  it('rechaza un ejemplar digital con ubicación', async () => {
-    const { u, sitio, ed } = await contexto();
+  it('rechaza un ejemplar digital con sitio', async () => {
+    const { u, estante, ed } = await contexto();
     await expect(db.insert(ejemplar).values({
       edicionId: ed.id, propietarioId: u.id, tipo: 'digital',
-      calibreBookId: 5, ubicacionId: sitio.id
+      calibreBookId: 5, sitioId: estante.id
     })).rejects.toThrow();
   });
 
@@ -69,9 +69,9 @@ describe('esquema de ejemplares', () => {
   });
 
   it('rechaza un segundo préstamo abierto sobre el mismo ejemplar', async () => {
-    const { u, sitio, ed } = await contexto();
+    const { u, estante, ed } = await contexto();
     const [ej] = await db.insert(ejemplar).values({
-      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', ubicacionId: sitio.id
+      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', sitioId: estante.id
     }).returning();
 
     await db.insert(prestamo).values({ ejemplarId: ej.id, aTexto: 'Ana', desde: new Date() });
@@ -81,9 +81,9 @@ describe('esquema de ejemplares', () => {
   });
 
   it('permite un préstamo nuevo tras cerrar el anterior', async () => {
-    const { u, sitio, ed } = await contexto();
+    const { u, estante, ed } = await contexto();
     const [ej] = await db.insert(ejemplar).values({
-      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', ubicacionId: sitio.id
+      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', sitioId: estante.id
     }).returning();
 
     const [primero] = await db.insert(prestamo)
@@ -99,9 +99,9 @@ describe('esquema de ejemplares', () => {
   });
 
   it('no deja borrar un ejemplar con préstamos en el historial', async () => {
-    const { u, sitio, ed } = await contexto();
+    const { u, estante, ed } = await contexto();
     const [ej] = await db.insert(ejemplar).values({
-      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', ubicacionId: sitio.id
+      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', sitioId: estante.id
     }).returning();
 
     // Crear un préstamo y cerrarlo
@@ -116,9 +116,9 @@ describe('esquema de ejemplares', () => {
   });
 
   it('rechaza un préstamo sin destinatario', async () => {
-    const { u, sitio, ed } = await contexto();
+    const { u, estante, ed } = await contexto();
     const [ej] = await db.insert(ejemplar).values({
-      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', ubicacionId: sitio.id
+      edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', sitioId: estante.id
     }).returning();
 
     const err = await db.insert(prestamo).values({ ejemplarId: ej.id, desde: new Date() }).catch((e: any) => e);

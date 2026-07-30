@@ -38,7 +38,7 @@
          y no con un `{#if}`: Svelte recorta el espacio al principio de un
          bloque condicional, así que « · » quedaba pegado a la palabra. -->
     <p class="subtitulo">
-      {[perfil.email, perfil.hogarNombre].join(' · ')}
+      {[perfil.email, perfil.localizacionNombre].join(' · ')}
       {#if perfil.rol === 'admin'}<span class="chip">Admin</span>{/if}
     </p>
     <p class="subtitulo">En BlockReads desde {fecha(perfil.creado)}</p>
@@ -124,11 +124,11 @@
 
 <hr class="separador" />
 
-<!-- El email y el hogar no se cambian desde acá: el email es la identidad con la
-     que se entra, y cambiar de hogar es mudarse —se lleva por delante qué
-     ejemplares se ven y qué ubicaciones existen. Las dos son de administración. -->
+<!-- El email y la localización no se cambian desde acá: el email es la identidad con la
+     que se entra, y cambiar de localizacion es mudarse —se lleva por delante qué
+     ejemplares se ven y qué sitios existen. Las dos son de administración. -->
 <p class="subtitulo">
-  Para cambiar tu email o mudarte de hogar, pedíselo a un administrador de la casa.
+  Para cambiar tu email o mudarte de localizacion, pedíselo a un administrador de la casa.
 </p>
 
 <form method="POST" action="/salir">

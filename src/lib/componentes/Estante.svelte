@@ -11,7 +11,7 @@
    *
    * Sirve para «terminado este año» y para el contenido de una lista: dice
    * cuántos hay sin gastar una pantalla de fichas. Cuando hace falta LEER
-   * autor, estado y ubicación, la respuesta es una lista de fichas, no esto:
+   * autor, estado y sitio, la respuesta es una lista de fichas, no esto:
    * el estante es para ver el conjunto, no para comparar datos.
    *
    * Es el único sitio del sistema con scroll horizontal, y es deliberado — un

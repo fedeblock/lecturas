@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import {
-  crearHogar, renombrarHogar, hogaresConUso, ErrorAltaUsuario
+  crearLocalizacion, renombrarLocalizacion, localizacionesConUso, ErrorAltaUsuario
 } from '$lib/server/admin/usuarios';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -10,22 +10,22 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
 }
 
 /**
- * Los hogares de la instalación.
+ * Las localizaciones de la instalación.
  *
- * Existe porque faltaba un eslabón: el alta de cuentas necesita un hogar y el
- * desplegable se llena de `hogaresDisponibles()`, así que en una instalación
- * nueva —sin ningún hogar— NO se podía crear la segunda cuenta desde la
+ * Existe porque faltaba un eslabón: el alta de cuentas necesita una localización y el
+ * desplegable se llena de `localizacionesDisponibles()`, así que en una instalación
+ * nueva —sin ninguna localización— NO se podía crear la segunda cuenta desde la
  * interfaz. La única salida era el CLI del servidor, que resuelve el caso con
- * `asegurarHogar` pero pide ssh.
+ * `asegurarLocalizacion` pero pide ssh.
  *
- * No hay borrado: un hogar sin cuentas ni ubicaciones no molesta, y uno con
- * cuentas dejaría a esas personas sin hogar —`usuario.hogar_id` es NOT NULL—.
+ * No hay borrado: una localización sin cuentas ni sitios no molesta, y uno con
+ * cuentas dejaría a esas personas sin localizacion —`usuario.localizacion_id` es NOT NULL—.
  * Por eso la pantalla muestra cuánto cuelga de cada uno en vez de ofrecer
  * borrarlos.
  */
 export const load: PageServerLoad = async ({ locals }) => {
   if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
-  return { hogares: await hogaresConUso() };
+  return { localizaciones: await localizacionesConUso() };
 };
 
 export const actions: Actions = {
@@ -36,7 +36,7 @@ export const actions: Actions = {
     const datos = await request.formData();
     const nombre = String(datos.get('nombre') ?? '');
     try {
-      const nuevo = await crearHogar(nombre);
+      const nuevo = await crearLocalizacion(nombre);
       return { creado: nuevo.nombre };
     } catch (e) {
       if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message, nombre });
@@ -49,10 +49,10 @@ export const actions: Actions = {
 
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
-    if (id === null) return fail(400, { error: 'Hogar inválido.' });
+    if (id === null) return fail(400, { error: 'Localizacion inválido.' });
 
     try {
-      await renombrarHogar(id, String(datos.get('nombre') ?? ''));
+      await renombrarLocalizacion(id, String(datos.get('nombre') ?? ''));
     } catch (e) {
       if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message });
       throw e;

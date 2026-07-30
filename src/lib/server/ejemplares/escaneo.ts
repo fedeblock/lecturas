@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db';
 import { ejemplar } from '../db/schema';
-import { esUbicacionDelHogar } from './ubicaciones';
+import { esSitioDeLocalizacion } from './sitios';
 import type { Usuario } from '../auth/session';
 
 async function ejemplarFisicoPropio(u: Usuario, ejemplarId: number) {
@@ -13,12 +13,12 @@ async function ejemplarFisicoPropio(u: Usuario, ejemplarId: number) {
 }
 
 export async function actualizarEjemplarEscaneado(
-  u: Usuario, ejemplarId: number, ubicacionId: number, notaEjemplar: string | null
+  u: Usuario, ejemplarId: number, sitioId: number, notaEjemplar: string | null
 ) {
   await ejemplarFisicoPropio(u, ejemplarId);
-  if (!(await esUbicacionDelHogar(u.hogarId, ubicacionId))) throw new Error('Esa ubicación no es de tu casa.');
+  if (!(await esSitioDeLocalizacion(u.localizacionId, sitioId))) throw new Error('Ese sitio no es de tu casa.');
   const nota = notaEjemplar?.trim() || null;
-  await db.update(ejemplar).set({ ubicacionId, notaEjemplar: nota }).where(eq(ejemplar.id, ejemplarId));
+  await db.update(ejemplar).set({ sitioId, notaEjemplar: nota }).where(eq(ejemplar.id, ejemplarId));
 }
 
 export async function borrarEjemplarEscaneado(u: Usuario, ejemplarId: number) {

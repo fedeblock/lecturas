@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
-  hogar, usuario, edicion, ejemplar, revisionDuplicado, obra, obraAutor, autor
+  localizacion, usuario, edicion, ejemplar, revisionDuplicado, obra, obraAutor, autor
 } from '../../src/lib/server/db/schema';
 import { leerLibrosCalibre } from '../../src/lib/server/calibre/leer-metadata';
 import { sincronizarCalibre } from '../../src/lib/server/calibre/sync';
@@ -10,9 +10,9 @@ import { crearLibreriaFixture } from '../ayudas/calibre-fixture';
 import { limpiarTablas } from '../ayudas/db';
 
 async function propietario() {
-  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
   const [u] = await db.insert(usuario).values({
-    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', rol: 'admin', hogarId: casa.id
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', rol: 'admin', localizacionId: casa.id
   }).returning();
   return u.id;
 }

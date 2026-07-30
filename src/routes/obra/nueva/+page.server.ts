@@ -1,8 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { ubicacion, ejemplar } from '$lib/server/db/schema';
-import { ubicacionesDelHogar } from '$lib/server/ejemplares/ubicaciones';
+import { sitio, ejemplar } from '$lib/server/db/schema';
+import { sitiosDeLocalizacion } from '$lib/server/ejemplares/sitios';
 import { resolver, altaLibro, type LibroEntrante } from '$lib/server/catalogo/resolver';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -14,7 +14,7 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
 }
 
 export const load: PageServerLoad = async ({ locals }) => ({
-  ubicaciones: await ubicacionesDelHogar(locals.usuario!.hogarId)
+  sitios: await sitiosDeLocalizacion(locals.usuario!.localizacionId)
 });
 
 export const actions: Actions = {
@@ -32,23 +32,23 @@ export const actions: Actions = {
     // reconocería su gemelo de Calibre y crearía una edición duplicada.
     const idioma = String(datos.get('idioma') ?? '').trim() || 'spa';
     const isbn = String(datos.get('isbn') ?? '').trim() || null;
-    const ubicacionId = idPositivo(datos.get('ubicacionId'));
+    const sitioId = idPositivo(datos.get('sitioId'));
 
     if (!titulo || !autorNombre) {
       return fail(400, { error: 'Completá el título y el autor.', titulo, autorNombre, idioma, isbn });
     }
 
-    // Un alta manual solo puede ubicar un ejemplar en una ubicación del
-    // propio hogar: sin este chequeo, un id de otra casa pasaría el
+    // Un alta manual solo puede ubicar un ejemplar en un sitio del
+    // propio localizacion: sin este chequeo, un id de otra casa pasaría el
     // idPositivo (que solo valida "entero positivo") y quedaría un ejemplar
     // apuntando a un estante ajeno.
-    if (ubicacionId !== null) {
+    if (sitioId !== null) {
       const [valida] = await db
-        .select({ id: ubicacion.id })
-        .from(ubicacion)
-        .where(and(eq(ubicacion.id, ubicacionId), eq(ubicacion.hogarId, locals.usuario.hogarId)))
+        .select({ id: sitio.id })
+        .from(sitio)
+        .where(and(eq(sitio.id, sitioId), eq(sitio.localizacionId, locals.usuario.localizacionId)))
         .limit(1);
-      if (!valida) return fail(400, { error: 'Ubicación inválida.', titulo, autorNombre, idioma, isbn });
+      if (!valida) return fail(400, { error: 'Sitio inválida.', titulo, autorNombre, idioma, isbn });
     }
 
     const libro: LibroEntrante = {
@@ -79,7 +79,7 @@ export const actions: Actions = {
         edicionId: alta.edicionId,
         propietarioId: locals.usuario.id,
         tipo: 'fisico',
-        ubicacionId: ubicacionId ?? undefined
+        sitioId: sitioId ?? undefined
       });
 
       obraId = alta.obraId;

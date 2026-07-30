@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../../src/lib/server/db';
 import {
-  hogar, usuario, ejemplar, tag, edicionTag, obra, edicion, autor, obraAutor
+  localizacion, usuario, ejemplar, tag, edicionTag, obra, edicion, autor, obraAutor
 } from '../../src/lib/server/db/schema';
 import { normalizarTitulo, normalizarAutor } from '../../src/lib/server/catalogo/normalizar';
 import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
@@ -30,9 +30,9 @@ async function etiquetar(edicionId: number, nombres: string[]) {
 }
 
 async function biblioteca() {
-  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
   const [u] = await db.insert(usuario).values({
-    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', hogarId: casa.id
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', localizacionId: casa.id
   }).returning();
 
   const cien = await sembrar({

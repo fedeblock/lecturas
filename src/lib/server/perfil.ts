@@ -16,8 +16,8 @@ import { MINIMO_PASSWORD } from './admin/usuarios';
  * Lo que NO se puede cambiar desde acá, y por qué:
  *
  *   - **El rol.** Sería la escalada de privilegios más directa posible.
- *   - **El hogar.** Cambiarse de hogar es mudarse: se lleva por delante qué
- *     ejemplares se ven y qué ubicaciones existen. Lo decide un admin.
+ *   - **La localización.** Cambiarse de localizacion es mudarse: se lleva por delante qué
+ *     ejemplares se ven y qué sitios existen. Lo decide un admin.
  *   - **`activo`.** Darse de baja a sí mismo deja la cuenta inaccesible sin que
  *     nadie más pueda notarlo.
  *   - **El email.** Es la identidad con la que se entra, tiene índice único y
@@ -35,7 +35,7 @@ export type Perfil = {
   nombre: string;
   email: string;
   rol: 'admin' | 'miembro';
-  hogarNombre: string;
+  localizacionNombre: string;
   avatar: string | null;
   bio: string | null;
   creado: Date;
@@ -56,7 +56,7 @@ export async function verPerfil(usuarioId: number): Promise<Perfil | null> {
   const filas = await db.execute(sql`
     select
       u.id, u.nombre, u.email, u.rol, u.avatar, u.bio, u.creado,
-      h.nombre as "hogarNombre",
+      h.nombre as "localizacionNombre",
       (select count(*) from lectura l
         where l.usuario_id = u.id and l.estado = 'terminado') as terminados,
       (select count(*) from lectura l
@@ -65,7 +65,7 @@ export async function verPerfil(usuarioId: number): Promise<Perfil | null> {
         where l.usuario_id = u.id)                            as notas,
       (select count(*) from lista li where li.propietario_id = u.id) as listas
     from usuario u
-    join hogar h on h.id = u.hogar_id
+    join localizacion h on h.id = u.localizacion_id
     where u.id = ${usuarioId}
     limit 1
   `);
@@ -77,7 +77,7 @@ export async function verPerfil(usuarioId: number): Promise<Perfil | null> {
     nombre: String(f.nombre),
     email: String(f.email),
     rol: f.rol as 'admin' | 'miembro',
-    hogarNombre: String(f.hogarNombre),
+    localizacionNombre: String(f.localizacionNombre),
     avatar: f.avatar === null ? null : String(f.avatar),
     bio: f.bio === null ? null : String(f.bio),
     creado: new Date(f.creado as string),

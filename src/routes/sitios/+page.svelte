@@ -4,26 +4,26 @@
 
   let { data, form }: PageProps = $props();
 
-  // Qué ubicación tiene el formulario de renombrar abierto. null = ninguna.
+  // Qué sitio tiene el formulario de renombrar abierto. null = ninguno.
   let renombrando = $state<number | null>(null);
 </script>
 
-<svelte:head><title>Ubicaciones · BlockReads</title></svelte:head>
+<svelte:head><title>Sitios · BlockReads</title></svelte:head>
 
-<h1>Ubicaciones</h1>
+<h1>Sitios</h1>
 <p class="subtitulo">
   Dónde está cada libro físico: «Living, estante 3», «Caja del altillo». Un ejemplar solo se puede
-  mover a una ubicación que exista, así que esta pantalla es el primer paso antes de ordenar la
+  mover a un sitio que exista, así que esta pantalla es el primer paso antes de ordenar la
   biblioteca.
 </p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
-{#if data.ubicaciones.length === 0}
-  <p class="vacio">Todavía no hay ninguna ubicación. Creá la primera acá abajo.</p>
+{#if data.sitios.length === 0}
+  <p class="vacio">Todavía no hay ningún sitio. Creá el primero acá abajo.</p>
 {:else}
   <ul class="lista-simple">
-    {#each data.ubicaciones as u (u.id)}
+    {#each data.sitios as u (u.id)}
       <li class="tarjeta">
         {#if renombrando === u.id}
           <form method="POST" action="?/renombrar" class="en-linea" use:enhance={() => async ({ update }) => {
@@ -56,12 +56,12 @@
 
 <hr class="separador" />
 
-<h2>Nueva ubicación</h2>
+<h2>Nuevo sitio</h2>
 <form method="POST" action="?/crear" use:enhance>
   <div class="campo">
-    <label for="nombre-nueva">Nombre</label>
+    <label for="nombre-nuevo">Nombre</label>
     <input
-      id="nombre-nueva"
+      id="nombre-nuevo"
       name="nombre"
       type="text"
       placeholder="Living, estante 3"

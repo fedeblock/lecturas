@@ -1,16 +1,16 @@
 import { eq } from 'drizzle-orm';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, sesion } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, sesion } from '../../src/lib/server/db/schema';
 import { hashearPassword, verificarPassword, hashSenuelo } from '../../src/lib/server/auth/password';
 import { crearSesion, validarSesion, invalidarSesion } from '../../src/lib/server/auth/session';
 import { limpiarTablas } from '../ayudas/db';
 
 async function usuarioDePrueba() {
-  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
   const [u] = await db.insert(usuario).values({
     nombre: 'Fede', email: 'fede@ejemplo.com',
-    hashPassword: await hashearPassword('secreto123'), rol: 'admin', hogarId: casa.id
+    hashPassword: await hashearPassword('secreto123'), rol: 'admin', localizacionId: casa.id
   }).returning();
   return u;
 }

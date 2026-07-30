@@ -24,30 +24,30 @@
  */
 import { cliente } from '../src/lib/server/db/index.ts';
 import {
-  ErrorAltaUsuario, asegurarHogar, cambiarActivo, crearUsuario,
-  estadisticasUsuarios, hogaresDisponibles, usuarioPorEmail
+  ErrorAltaUsuario, asegurarLocalizacion, cambiarActivo, crearUsuario,
+  estadisticasUsuarios, localizacionesDisponibles, usuarioPorEmail
 } from '../src/lib/server/admin/usuarios.ts';
 
 const AYUDA = `
 Administración de cuentas de BlockReads.
 
-  crear <nombre> <email> <password> [hogar] [--admin]
-      Da de alta una cuenta. [hogar] es un id o un nombre: si es un nombre que
-      no existe, se crea; si es un id que no existe, se aborta. Sin [hogar] se
+  crear <nombre> <email> <password> [localizacion] [--admin]
+      Da de alta una cuenta. [localizacion] es un id o un nombre: si es un nombre que
+      no existe, se crea; si es un id que no existe, se aborta. Sin [localizacion] se
       usa "Casa de <nombre>".
       La PRIMERA cuenta de la base se crea siempre como admin, porque si no
       nadie podría administrar nada.
 
   listar
-      Todas las cuentas con su hogar, su rol y su actividad de lectura.
+      Todas las cuentas con su localización, su rol y su actividad de lectura.
 
   activar <email>
   desactivar <email>
       Corta o devuelve el acceso. Nunca borra: borrar una cuenta se lleva por
       delante sus lecturas, sus notas y sus listas.
 
-  hogares
-      Los hogares existentes con su id.
+  localizaciones
+      Las localizaciones existentes con su id.
 `.trim();
 
 function salir(mensaje: string, codigo = 1): never {
@@ -58,7 +58,7 @@ function salir(mensaje: string, codigo = 1): never {
 async function crear(args: string[]) {
   const admin = args.includes('--admin');
   const posicionales = args.filter((a) => !a.startsWith('--'));
-  const [nombre, email, password, hogar] = posicionales;
+  const [nombre, email, password, localizacion] = posicionales;
 
   if (!nombre || !email || !password) {
     salir('Faltan argumentos.\n\n' + AYUDA);
@@ -70,12 +70,12 @@ async function crear(args: string[]) {
   const esLaPrimera = existentes.length === 0;
   const rol = esLaPrimera || admin ? 'admin' : 'miembro';
 
-  const casa = await asegurarHogar(hogar ?? `Casa de ${nombre.trim()}`);
-  const creado = await crearUsuario({ nombre, email, password, rol, hogarId: casa.id });
+  const casa = await asegurarLocalizacion(localizacion ?? `Casa de ${nombre.trim()}`);
+  const creado = await crearUsuario({ nombre, email, password, rol, localizacionId: casa.id });
 
   console.log(
     `${creado.rol === 'admin' ? 'Administrador' : 'Miembro'} ${creado.email} (id ${creado.id}) ` +
-    `creado en el hogar "${casa.nombre}" (id ${casa.id}), ` +
+    `creado en la localización "${casa.nombre}" (id ${casa.id}), ` +
     `${casa.recienCreado ? 'recién creado' : 'que ya existía'}.`
   );
   if (esLaPrimera && !admin) {
@@ -95,7 +95,7 @@ async function listar() {
     const media = u.valoracionMedia === null ? '—' : u.valoracionMedia.toFixed(2);
     console.log(
       `${String(u.id).padStart(3)}  ${u.email.padEnd(30)} ${u.rol.padEnd(8)} ` +
-      `${u.hogarNombre}${estado}`
+      `${u.localizacionNombre}${estado}`
     );
     console.log(
       `     leyendo ${u.leyendo} · terminados ${u.terminados} · pendientes ${u.pendientes} ` +
@@ -124,10 +124,10 @@ async function cambiar(email: string | undefined, activo: boolean) {
   }
 }
 
-async function hogares() {
-  const casas = await hogaresDisponibles();
+async function localizaciones() {
+  const casas = await localizacionesDisponibles();
   if (casas.length === 0) {
-    console.log('No hay ningún hogar todavía. El primero se crea con la primera cuenta.');
+    console.log('No hay ninguna localización todavía. La primera se crea con la primera cuenta.');
     return;
   }
   for (const h of casas) console.log(`${String(h.id).padStart(3)}  ${h.nombre}`);
@@ -142,7 +142,7 @@ async function main() {
       case 'listar': await listar(); break;
       case 'activar': await cambiar(args[0], true); break;
       case 'desactivar': await cambiar(args[0], false); break;
-      case 'hogares': await hogares(); break;
+      case 'localizaciones': await localizaciones(); break;
       case undefined:
       case '--ayuda':
       case '-h':

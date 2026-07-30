@@ -5,8 +5,8 @@ import {
   previsualizar, confirmarImportacion, ejemplaresDelLote
 } from '$lib/server/importacion/ejecutar';
 import {
-  ubicacionesDelHogar, esUbicacionDelHogar, asignarUbicacionEnBloque
-} from '$lib/server/ejemplares/ubicaciones';
+  sitiosDeLocalizacion, esSitioDeLocalizacion, asignarSitioEnBloque
+} from '$lib/server/ejemplares/sitios';
 import type { Actions, PageServerLoad } from './$types';
 
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -18,12 +18,12 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-// Las ubicaciones se cargan en el `load` y no en la acción de confirmar
-// porque el último paso —ponerle ubicación a todo el lote— las necesita
+// Los sitios se cargan en el `load` y no en la acción de confirmar
+// porque el último paso —ponerle sitio a todo el lote— las necesita
 // después de un POST, y el `load` sí vuelve a correr al renderizar el
 // resultado de una acción.
 export const load: PageServerLoad = async ({ locals }) => ({
-  ubicaciones: await ubicacionesDelHogar(locals.usuario!.hogarId)
+  sitios: await sitiosDeLocalizacion(locals.usuario!.localizacionId)
 });
 
 /**
@@ -152,7 +152,7 @@ export const actions: Actions = {
     return { paso: 'hecho' as const, loteId, resumen };
   },
 
-  // Paso 5: ponerle ubicación a todo el lote de una vez.
+  // Paso 5: ponerle sitio a todo el lote de una vez.
   //
   // Es el paso que la spec señala como la razón de que el importador termine
   // donde termina: después de importar 3000 libros, colocarlos de a uno es
@@ -163,22 +163,22 @@ export const actions: Actions = {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
     const datos = await request.formData();
     const loteId = idPositivo(datos.get('loteId'));
-    const ubicacionId = idPositivo(datos.get('ubicacionId'));
+    const sitioId = idPositivo(datos.get('sitioId'));
 
-    if (loteId === null || ubicacionId === null) {
-      return fail(400, { error: 'Lote o ubicación inválidos.' });
+    if (loteId === null || sitioId === null) {
+      return fail(400, { error: 'Lote o sitio inválidos.' });
     }
-    if (!(await esUbicacionDelHogar(locals.usuario.hogarId, ubicacionId))) {
-      return fail(400, { error: 'Esa ubicación no es de tu casa.' });
+    if (!(await esSitioDeLocalizacion(locals.usuario.localizacionId, sitioId))) {
+      return fail(400, { error: 'Ese sitio no es de tu casa.' });
     }
 
     try {
       const ejemplarIds = await ejemplaresDelLote(loteId);
-      // `asignarUbicacionEnBloque` ignora en silencio lo que no es del
+      // `asignarSitioEnBloque` ignora en silencio lo que no es del
       // usuario y devuelve cuántos movió DE VERDAD, que es lo que se muestra:
       // decir "3000 movidos" cuando movió 12 sería la clase de mentira
       // cómoda que este proyecto viene evitando.
-      const movidos = await asignarUbicacionEnBloque(locals.usuario, ejemplarIds, ubicacionId);
+      const movidos = await asignarSitioEnBloque(locals.usuario, ejemplarIds, sitioId);
       return { paso: 'ubicado' as const, loteId, movidos, deLote: ejemplarIds.length };
     } catch (e) {
       return fail(400, {

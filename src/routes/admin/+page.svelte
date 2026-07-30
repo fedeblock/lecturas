@@ -52,9 +52,9 @@
     </a>
   </li>
   <li>
-    <a class="tarjeta fila" href="/ubicaciones">
+    <a class="tarjeta fila" href="/sitios">
       <span>
-        <strong>Ubicaciones</strong>
+        <strong>Sitios</strong>
         <span class="subtitulo">Los estantes y cajas donde viven los libros físicos</span>
       </span>
     </a>
@@ -67,7 +67,7 @@
     <a class="tarjeta fila" href="/admin/usuarios">
       <span>
         <strong>Cuentas</strong>
-        <span class="subtitulo">Alta, rol, hogar, contraseña y actividad de cada una</span>
+        <span class="subtitulo">Alta, rol, localizacion, contraseña y actividad de cada una</span>
       </span>
       <span class="conteo">
         {plural(data.cuentas, 'cuenta', 'cuentas')}{#if data.cuentasInactivas > 0}, {data.cuentasInactivas} sin acceso{/if}
@@ -75,12 +75,12 @@
     </a>
   </li>
   <li>
-    <a class="tarjeta fila" href="/admin/hogares">
+    <a class="tarjeta fila" href="/admin/localizaciones">
       <span>
-        <strong>Hogares</strong>
-        <span class="subtitulo">Cada hogar tiene sus ubicaciones y sus ejemplares</span>
+        <strong>Localizaciones</strong>
+        <span class="subtitulo">Cada localización tiene sus sitios y sus ejemplares</span>
       </span>
-      <span class="conteo">{plural(data.hogares, 'hogar', 'hogares')}</span>
+      <span class="conteo">{plural(data.localizaciones, 'localización', 'localizaciones')}</span>
     </a>
   </li>
 </ul>

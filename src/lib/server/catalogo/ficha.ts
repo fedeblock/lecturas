@@ -1,7 +1,7 @@
 import { eq, asc, and, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
-  obra, obraAutor, autor, edicion, ejemplar, ubicacion, prestamo, usuario, tag, edicionTag
+  obra, obraAutor, autor, edicion, ejemplar, sitio, prestamo, usuario, tag, edicionTag
 } from '../db/schema';
 import type { FormatoEjemplar } from '../calibre/leer-metadata';
 
@@ -11,7 +11,7 @@ export type EjemplarFicha = {
   tipo: 'fisico' | 'digital';
   estado: 'disponible' | 'prestado';
   propietarioId: number;
-  ubicacionNombre: string | null;
+  sitioNombre: string | null;
   formatos: FormatoEjemplar[] | null;
   // A quién está prestado ahora mismo, o null si está disponible. La ficha es
   // la pantalla donde se confirma un préstamo recién hecho, así que necesita
@@ -98,7 +98,7 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
           tipo: ejemplar.tipo,
           estado: ejemplar.estado,
           propietarioId: ejemplar.propietarioId,
-          ubicacionNombre: ubicacion.nombre,
+          sitioNombre: sitio.nombre,
           formatos: ejemplar.formatos,
           // prestamo_destinatario_ck exige a_usuario_id IS NOT NULL OR
           // a_texto IS NOT NULL — un "o" inclusivo, no una exclusión: un
@@ -110,7 +110,7 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
           prestadoAUsuario: usuario.nombre
         })
         .from(ejemplar)
-        .leftJoin(ubicacion, eq(ubicacion.id, ejemplar.ubicacionId))
+        .leftJoin(sitio, eq(sitio.id, ejemplar.sitioId))
         .leftJoin(prestamo, and(eq(prestamo.ejemplarId, ejemplar.id), isNull(prestamo.hasta)))
         .leftJoin(usuario, eq(usuario.id, prestamo.aUsuarioId))
         .where(inArray(ejemplar.edicionId, edicionIds))

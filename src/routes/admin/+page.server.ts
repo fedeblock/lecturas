@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { edicionesSinEjemplares } from '$lib/server/admin/ediciones-huerfanas';
 import { revisionesPendientesPagina } from '$lib/server/admin/revision-lista';
 import { lotesReversibles } from '$lib/server/importacion/ejecutar';
-import { estadisticasUsuarios, hogaresConUso } from '$lib/server/admin/usuarios';
+import { estadisticasUsuarios, localizacionesConUso } from '$lib/server/admin/usuarios';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -21,12 +21,12 @@ export const load: PageServerLoad = async ({ locals }) => {
   // ruta: cualquiera que escriba la URL llega igual si no hay comprobación acá.
   if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
 
-  const [primeraPagina, huerfanas, lotes, usuarios, hogares] = await Promise.all([
+  const [primeraPagina, huerfanas, lotes, usuarios, localizaciones] = await Promise.all([
     revisionesPendientesPagina(1),
     edicionesSinEjemplares(),
     lotesReversibles(),
     estadisticasUsuarios(),
-    hogaresConUso()
+    localizacionesConUso()
   ]);
 
   return {
@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     cuentas: usuarios.length,
     cuentasInactivas: usuarios.filter((u) => !u.activo).length,
     admins: usuarios.filter((u) => u.rol === 'admin' && u.activo).length,
-    hogares: hogares.length,
+    localizaciones: localizaciones.length,
     calibreConfigurado: Boolean(process.env.CALIBRE_LIBRARY_PATH)
   };
 };

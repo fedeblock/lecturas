@@ -15,7 +15,7 @@ import {
   lecturaAbierta, ultimaLectura, marcarEstado, actualizarProgreso, valorar
 } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
-import { moverEjemplar, ubicacionesDelHogar } from '$lib/server/ejemplares/ubicaciones';
+import { moverEjemplar, sitiosDeLocalizacion } from '$lib/server/ejemplares/sitios';
 import { prestar, devolver } from '$lib/server/ejemplares/prestamos';
 import { agregarALista, quitarDeLista, listasVisibles, listasDeObra } from '$lib/server/social/listas';
 import type { Actions, PageServerLoad } from './$types';
@@ -68,10 +68,10 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   const miembros = await db
     .select({ id: usuario.id, nombre: usuario.nombre })
     .from(usuario)
-    .where(eq(usuario.hogarId, u.hogarId))
+    .where(eq(usuario.localizacionId, u.localizacionId))
     .orderBy(asc(usuario.nombre));
 
-  const ubicaciones = await ubicacionesDelHogar(u.hogarId);
+  const sitios = await sitiosDeLocalizacion(u.localizacionId);
 
   // listasVisibles trae toda lista familiar visible, pero agregarALista solo
   // deja escribir al dueño o, en una colaborativa familiar, a cualquiera. Si
@@ -105,7 +105,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     lecturas,
     notas,
     miembros,
-    ubicaciones,
+    sitios,
     enListas,
     listas: listas.filter((l) => !yaEsta.has(l.id))
   };
@@ -324,14 +324,14 @@ export const actions: Actions = {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
     const datos = await request.formData();
     const ejemplarId = idPositivo(datos.get('ejemplarId'));
-    const ubicacionId = idPositivo(datos.get('ubicacionId'));
+    const sitioId = idPositivo(datos.get('sitioId'));
 
-    if (ejemplarId === null || ubicacionId === null) {
-      return fail(400, { error: 'Ejemplar o ubicación inválidos.' });
+    if (ejemplarId === null || sitioId === null) {
+      return fail(400, { error: 'Ejemplar o sitio inválidos.' });
     }
 
     try {
-      await moverEjemplar(locals.usuario, ejemplarId, ubicacionId);
+      await moverEjemplar(locals.usuario, ejemplarId, sitioId);
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo mover el ejemplar.' });
     }

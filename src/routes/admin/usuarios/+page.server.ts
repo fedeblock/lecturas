@@ -1,7 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import {
-  crearUsuario, estadisticasUsuarios, cambiarActivo, cambiarRol, cambiarHogar,
-  restablecerPassword, editarCuenta, hogaresDisponibles, ErrorAltaUsuario
+  crearUsuario, estadisticasUsuarios, cambiarActivo, cambiarRol, cambiarLocalizacion,
+  restablecerPassword, editarCuenta, localizacionesDisponibles, ErrorAltaUsuario
 } from '$lib/server/admin/usuarios';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -15,8 +15,8 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
 export const load: PageServerLoad = async ({ locals }) => {
   if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
 
-  const [usuarios, hogares] = await Promise.all([estadisticasUsuarios(), hogaresDisponibles()]);
-  return { usuarios, hogares, yo: locals.usuario.id };
+  const [usuarios, localizaciones] = await Promise.all([estadisticasUsuarios(), localizacionesDisponibles()]);
+  return { usuarios, localizaciones, yo: locals.usuario.id };
 };
 
 /**
@@ -39,12 +39,12 @@ export const actions: Actions = {
     const email = String(datos.get('email') ?? '');
     const password = String(datos.get('password') ?? '');
     const rol = datos.get('rol') === 'admin' ? 'admin' : 'miembro';
-    const hogarId = idPositivo(datos.get('hogarId'));
+    const localizacionId = idPositivo(datos.get('localizacionId'));
 
-    if (hogarId === null) return fail(400, { error: 'Elegí un hogar.', nombre, email });
+    if (localizacionId === null) return fail(400, { error: 'Elegí una localización.', nombre, email });
 
     try {
-      const creado = await crearUsuario({ nombre, email, password, rol, hogarId });
+      const creado = await crearUsuario({ nombre, email, password, rol, localizacionId });
       return { creado: creado.nombre };
     } catch (e) {
       // Los mensajes de ErrorAltaUsuario están escritos para leerse; cualquier
@@ -96,16 +96,16 @@ export const actions: Actions = {
     return { ok: true };
   },
 
-  hogar: async ({ request, locals }) => {
+  localizacion: async ({ request, locals }) => {
     if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
 
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
-    const hogarId = idPositivo(datos.get('hogarId'));
-    if (id === null || hogarId === null) return fail(400, { error: 'Datos inválidos.' });
+    const localizacionId = idPositivo(datos.get('localizacionId'));
+    if (id === null || localizacionId === null) return fail(400, { error: 'Datos inválidos.' });
 
     try {
-      await cambiarHogar(id, hogarId);
+      await cambiarLocalizacion(id, localizacionId);
     } catch (e) {
       if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message });
       throw e;

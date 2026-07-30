@@ -132,23 +132,23 @@
 
   <h2>¿Dónde quedan estos libros?</h2>
   <p class="subtitulo">
-    Ningún CSV exporta en qué estante está cada libro, así que el lote entró sin ubicación. Acá se
+    Ningún CSV exporta en qué estante está cada libro, así que el lote entró sin sitio. Acá se
     le puede poner una a todo el lote de una vez; después se ajustan los casos sueltos desde la
     ficha de cada libro.
   </p>
 
-  {#if data.ubicaciones.length === 0}
+  {#if data.sitios.length === 0}
     <p class="vacio">
-      Todavía no hay ninguna ubicación en tu casa.
-      <a href="/ubicaciones">Creá la primera en «Ubicaciones»</a> y volvé a esta pantalla desde el
+      Todavía no hay ningún sitio en tu casa.
+      <a href="/sitios">Creá la primera en «Sitios»</a> y volvé a esta pantalla desde el
       lote #{form.loteId}.
     </p>
   {:else}
     <form method="POST" action="?/ubicar" class="en-linea" use:enhance>
       <input type="hidden" name="loteId" value={form.loteId} />
-      <label for="ubicacion-lote">Ubicación</label>
-      <select id="ubicacion-lote" name="ubicacionId" required>
-        {#each data.ubicaciones as u (u.id)}
+      <label for="sitio-lote">Sitio</label>
+      <select id="sitio-lote" name="sitioId" required>
+        {#each data.sitios as u (u.id)}
           <option value={u.id}>{u.nombre}</option>
         {/each}
       </select>

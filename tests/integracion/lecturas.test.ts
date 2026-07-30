@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, obra, edicion, lectura, nota } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, obra, edicion, lectura, nota } from '../../src/lib/server/db/schema';
 import {
   marcarEstado, actualizarProgreso, ultimaLectura, valorar, misLecturas, conteoPorEstado
 } from '../../src/lib/server/lecturas';
@@ -9,12 +9,12 @@ import { escribirNota, notasVisibles } from '../../src/lib/server/lecturas/notas
 import { limpiarTablas } from '../ayudas/db';
 
 async function contexto() {
-  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
   const [fede] = await db.insert(usuario).values({
-    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', hogarId: casa.id
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', localizacionId: casa.id
   }).returning();
   const [ana] = await db.insert(usuario).values({
-    nombre: 'Ana', email: 'a@e.com', hashPassword: 'x', hogarId: casa.id
+    nombre: 'Ana', email: 'a@e.com', hashPassword: 'x', localizacionId: casa.id
   }).returning();
   const [o] = await db.insert(obra).values({ tituloCanonico: 'Dune', tituloNorm: 'dune' }).returning();
   const [ed] = await db.insert(edicion).values({

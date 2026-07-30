@@ -45,7 +45,7 @@ test('alta manual, préstamo y devolución', async ({ page }) => {
   // una prueba aislada antes de escribir esto — getByRole devolvía 0
   // elementos). getByText es el selector correcto para un summary.
   await page.getByText('Prestar', { exact: true }).click();
-  // "¿A quién?" es el <select> de miembros del hogar (Fede es el único
+  // "¿A quién?" es el <select> de miembros de la localización (Fede es el único
   // sembrado); Ana no es miembro, así que va en el campo de texto libre
   // "O escribí un nombre", no en ese select — llenarlo con .fill() falla
   // igual que le pasaría a cualquier usuario real intentándolo.
@@ -287,7 +287,7 @@ test('un miembro no puede crear cuentas ni saltándose la interfaz', async ({ pa
     cuerpo.set('email', 'intruso@ejemplo.com');
     cuerpo.set('password', 'secreto123');
     cuerpo.set('rol', 'admin');
-    cuerpo.set('hogarId', '1');
+    cuerpo.set('localizacionId', '1');
     const r = await fetch('/admin/usuarios?/crear', { method: 'POST', body: cuerpo });
     return { status: r.status, texto: await r.text() };
   });
@@ -568,7 +568,7 @@ test('a partir de 60rem la barra se convierte en el riel de la izquierda', async
 
   // En el riel aparecen la marca y los secundarios, que en el teléfono no.
   await expect(barra.getByRole('link', { name: 'BlockReads' })).toBeVisible();
-  await expect(barra.getByRole('link', { name: 'Ubicaciones' })).toBeVisible();
+  await expect(barra.getByRole('link', { name: 'Sitios' })).toBeVisible();
 
   // Y está a la izquierda, no abajo: más angosto que el contenido y pegado al
   // borde superior.

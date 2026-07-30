@@ -58,9 +58,9 @@ function entero(valor: number | null | undefined): number | null {
 /**
  * Edita los datos bibliográficos de una edición con ejemplar físico.
  *
- * Cualquier miembro del hogar puede hacerlo: el catálogo es compartido y
+ * Cualquier miembro de la localización puede hacerlo: el catálogo es compartido y
  * corregir un título mal escaneado no es una decisión de propiedad. Lo que
- * sigue atado al dueño del ejemplar es el préstamo y la ubicación.
+ * sigue atado al dueño del ejemplar es el préstamo y el sitio.
  *
  * **`edicion.portadaRuta` no se toca acá ni en ninguna parte de este módulo.**
  * Esa columna es de la biblioteca de Calibre; una portada propia va a

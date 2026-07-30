@@ -25,7 +25,7 @@
 <h1>Cuentas</h1>
 <p class="subtitulo">
   Dar de alta una cuenta es una decisión de confianza: quien entra ve todos los
-  libros de la casa, sus ubicaciones y las notas marcadas como familiares.
+  libros de la casa, sus sitios y las notas marcadas como familiares.
 </p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
@@ -55,7 +55,7 @@
           <Avatar nombre={u.nombre} usuarioId={u.id} avatar={u.avatar} tamano="ficha" />
           <span>
             <strong>{u.nombre}</strong>
-            <span class="subtitulo">{u.email} · {u.hogarNombre}</span>
+            <span class="subtitulo">{u.email} · {u.localizacionNombre}</span>
           </span>
         </span>
         <span>
@@ -125,21 +125,21 @@
             <button type="submit" class="secundario">Cambiar el rol</button>
           </form>
 
-          <form method="POST" action="?/hogar" use:enhance>
+          <form method="POST" action="?/localizacion" use:enhance>
             <input type="hidden" name="id" value={u.id} />
             <div class="campo">
-              <label for="hogar-{u.id}">Hogar</label>
-              <select id="hogar-{u.id}" name="hogarId">
-                {#each data.hogares as h (h.id)}
-                  <option value={h.id} selected={h.id === u.hogarId}>{h.nombre}</option>
+              <label for="localizacion-{u.id}">Localizacion</label>
+              <select id="localizacion-{u.id}" name="localizacionId">
+                {#each data.localizaciones as h (h.id)}
+                  <option value={h.id} selected={h.id === u.localizacionId}>{h.nombre}</option>
                 {/each}
               </select>
               <small class="subtitulo">
-                Mudar a alguien le cambia qué ejemplares ve y en qué ubicaciones puede
+                Mudar a alguien le cambia qué ejemplares ve y en qué sitios puede
                 guardarlos. No es cosmético.
               </small>
             </div>
-            <button type="submit" class="secundario">Mudar de hogar</button>
+            <button type="submit" class="secundario">Mudar de localizacion</button>
           </form>
 
           <form method="POST" action="?/password" use:enhance>
@@ -179,10 +179,10 @@
 </ul>
 
 <Rotulo>Dar de alta</Rotulo>
-{#if data.hogares.length === 0}
+{#if data.localizaciones.length === 0}
   <p class="vacio">
-    Todavía no hay ningún hogar, y una cuenta necesita uno. Creá el primero en
-    «Hogares» y volvé acá.
+    Todavía no hay ninguna localización, y una cuenta necesita una. Creá la primera en
+    «Localizaciones» y volvé acá.
   </p>
 {:else}
   <!--
@@ -210,9 +210,9 @@
     </div>
 
     <div class="campo">
-      <label for="hogarId">Hogar</label>
-      <select id="hogarId" name="hogarId" required>
-        {#each data.hogares as h (h.id)}
+      <label for="localizacionId">Localizacion</label>
+      <select id="localizacionId" name="localizacionId" required>
+        {#each data.localizaciones as h (h.id)}
           <option value={h.id}>{h.nombre}</option>
         {/each}
       </select>

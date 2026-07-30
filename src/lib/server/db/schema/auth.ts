@@ -4,7 +4,18 @@ import {
 
 export const rolUsuario = pgEnum('rol_usuario', ['admin', 'miembro']);
 
-export const hogar = pgTable('hogar', {
+/**
+ * Una localización: el sitio del mundo donde hay libros de esta biblioteca.
+ *
+ * Se llamaba `hogar` y el nombre mentía por lo estrecho: los valores reales son
+ * «Casa», pero también «Oficina», «Consulta», «Estudio». Lo que agrupa no es una
+ * familia, es un lugar.
+ *
+ * Sigue haciendo dos cosas, y es a propósito: agrupa PERSONAS
+ * (`usuario.localizacionId` decide quién ve qué) y agrupa SITIOS. Una cuenta
+ * pertenece a una sola localizacion.
+ */
+export const localizacion = pgTable('localizacion', {
   id: serial('id').primaryKey(),
   nombre: text('nombre').notNull()
 });
@@ -15,7 +26,7 @@ export const usuario = pgTable('usuario', {
   email: text('email').notNull(),
   hashPassword: text('hash_password').notNull(),
   rol: rolUsuario('rol').notNull().default('miembro'),
-  hogarId: integer('hogar_id').notNull().references(() => hogar.id),
+  localizacionId: integer('localizacion_id').notNull().references(() => localizacion.id),
   activo: boolean('activo').notNull().default(true),
   /**
    * Nombre del fichero del avatar en el volumen de avatares, o null.
@@ -41,13 +52,13 @@ export const sesion = pgTable('sesion', {
   expira: timestamp('expira', { withTimezone: true }).notNull()
 }, (t) => [index('sesion_usuario_idx').on(t.usuarioId)]);
 
-// Una ubicación es un sitio concreto dentro de un hogar: "Living, estante 3".
-// Solo los ejemplares físicos apuntan aquí.
-export const ubicacion = pgTable('ubicacion', {
+// Un sitio es un lugar concreto dentro de una localización: "Living, estante 3",
+// "Armario del despacho". Solo los ejemplares físicos apuntan aquí.
+export const sitio = pgTable('sitio', {
   id: serial('id').primaryKey(),
-  hogarId: integer('hogar_id').notNull().references(() => hogar.id),
+  localizacionId: integer('localizacion_id').notNull().references(() => localizacion.id),
   nombre: text('nombre').notNull(),
   orden: integer('orden').notNull().default(0)
-}, (t) => [index('ubicacion_hogar_idx').on(t.hogarId)]);
+}, (t) => [index('sitio_localizacion_idx').on(t.localizacionId)]);
 
-export type Ubicacion = typeof ubicacion.$inferSelect;
+export type Sitio = typeof sitio.$inferSelect;

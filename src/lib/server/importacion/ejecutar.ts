@@ -91,8 +91,8 @@ export async function confirmarImportacion(opciones: {
     const alta = await altaLibro(libro, r);
     if (!alta) { resumen.enRevision++; continue; }
 
-    // Todo lo que llega por CSV es un ejemplar físico sin ubicación: ninguna
-    // app de tracking exporta dónde está el libro. La ubicación se asigna
+    // Todo lo que llega por CSV es un ejemplar físico sin sitio: ninguna
+    // app de tracking exporta dónde está el libro. El sitio se asigna
     // después, en bloque.
     await db.insert(ejemplar).values({
       edicionId: alta.edicionId,
@@ -130,7 +130,7 @@ export function lotesReversibles() {
 
 /**
  * Los ids de los ejemplares que creó un lote. Es lo que necesita el paso de
- * "ponerle ubicación a todo lo que acabo de importar": los ids se buscan acá,
+ * "ponerle sitio a todo lo que acabo de importar": los ids se buscan acá,
  * en el servidor, y no viajan por el formulario — un lote de 3000 libros son
  * 3000 ids en el DOM, muy por encima del límite de cuerpo de `adapter-node`.
  */

@@ -5,7 +5,7 @@ import type { Usuario } from './session';
 
 /**
  * La biblioteca es compartida: TODOS ven todos los ejemplares y sus
- * ubicaciones — ése es el objetivo del sistema. Lo que la propiedad
+ * sitios — ése es el objetivo del sistema. Lo que la propiedad
  * determina es quién puede MODIFICAR.
  */
 export async function puedeModificarEjemplar(u: Usuario, ejemplarId: number): Promise<boolean> {

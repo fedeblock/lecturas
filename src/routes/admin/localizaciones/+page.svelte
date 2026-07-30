@@ -9,34 +9,35 @@
     `${n} ${n === 1 ? uno : varios}`;
 </script>
 
-<svelte:head><title>Hogares · Administración · BlockReads</title></svelte:head>
+<svelte:head><title>Localizaciones · Administración · BlockReads</title></svelte:head>
 
 <p class="conteo"><a href="/admin">← Administración</a></p>
-<h1>Hogares</h1>
+<h1>Localizaciones</h1>
 <p class="subtitulo">
-  Un hogar es una casa: tiene sus propias ubicaciones y sus propios ejemplares.
+  Una localización es un lugar del mundo donde hay libros: la casa, la oficina, la
+  consulta. Cada una tiene sus propios sitios y sus propios ejemplares.
   Casi siempre hay uno solo. Tener dos sirve para dos casas que comparten el
   catálogo de ebooks pero no los estantes.
 </p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
-{#if form?.creado}<p class="exito">Hogar «{form.creado}» creado.</p>{/if}
+{#if form?.creado}<p class="exito">Localizacion «{form.creado}» creado.</p>{/if}
 {#if form?.renombrado}<p class="exito">Nombre cambiado.</p>{/if}
 
-<Rotulo contador={data.hogares.length}>Los que hay</Rotulo>
-{#if data.hogares.length === 0}
+<Rotulo contador={data.localizaciones.length}>Las que hay</Rotulo>
+{#if data.localizaciones.length === 0}
   <p class="vacio">
-    Todavía no hay ninguno. Creá el primero acá abajo: sin un hogar no se puede
+    Todavía no hay ninguna. Creá la primera acá abajo: sin una localización no se puede
     dar de alta ninguna cuenta.
   </p>
 {:else}
   <ul class="lista-simple">
-    {#each data.hogares as h (h.id)}
+    {#each data.localizaciones as h (h.id)}
       <li class="tarjeta">
         <div class="fila">
           <strong>{h.nombre}</strong>
           <span class="conteo">
-            {plural(h.cuentas, 'cuenta', 'cuentas')} · {plural(h.ubicaciones, 'ubicación', 'ubicaciones')}
+            {plural(h.cuentas, 'cuenta', 'cuentas')} · {plural(h.sitios, 'sitio', 'sitios')}
           </span>
         </div>
 
@@ -59,12 +60,12 @@
 <Rotulo>Crear uno</Rotulo>
 <p class="subtitulo">
   No se borran: uno vacío no molesta, y uno con cuentas dejaría a esas personas
-  sin hogar. Por eso acá se ve cuánto cuelga de cada uno.
+  sin localizacion. Por eso acá se ve cuánto cuelga de cada uno.
 </p>
 <form method="POST" action="?/crear" use:enhance>
   <div class="campo">
     <label for="nombre">Nombre</label>
     <input id="nombre" name="nombre" placeholder="Casa de Villa Crespo" required />
   </div>
-  <button type="submit">Crear hogar</button>
+  <button type="submit">Crear localizacion</button>
 </form>

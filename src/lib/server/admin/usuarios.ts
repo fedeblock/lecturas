@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { hogar, usuario } from '../db/schema';
+import { localizacion, usuario } from '../db/schema';
 import { hashearPassword } from '../auth/password';
 
 /**
@@ -14,7 +14,7 @@ import { hashearPassword } from '../auth/password';
  * ## Si entra LDAP
  *
  * La contraseña está aislada a propósito en un único punto —`crearUsuario`,
- * las tres líneas marcadas abajo—. Todo lo demás de este módulo (rol, hogar,
+ * las tres líneas marcadas abajo—. Todo lo demás de este módulo (rol, localizacion,
  * activo, estadísticas) es información local de la aplicación que LDAP no
  * provee y que sobrevive intacta a la migración.
  *
@@ -23,7 +23,7 @@ import { hashearPassword } from '../auth/password';
  *   1. `usuario.hash_password` es NOT NULL. Un usuario autenticado contra
  *      LDAP no tiene contraseña local: hay que hacerla anulable.
  *   2. `crearUsuario` deja de recibir `password` y pasa a autorizar una
- *      identidad de LDAP asignándole rol y hogar.
+ *      identidad de LDAP asignándole rol y localizacion.
  *   3. `/entrar/+page.server.ts` cambia `verificarPassword` por el bind
  *      contra el directorio.
  *
@@ -42,7 +42,7 @@ export type NuevoUsuario = {
   nombre: string;
   email: string;
   rol: 'admin' | 'miembro';
-  hogarId: number;
+  localizacionId: number;
   /** Contraseña local. Es lo único de este módulo que LDAP se lleva por delante. */
   password: string;
 };
@@ -60,9 +60,9 @@ export async function crearUsuario(datos: NuevoUsuario) {
     throw new ErrorAltaUsuario(`La contraseña necesita al menos ${MINIMO_PASSWORD} caracteres.`);
   }
 
-  const [casa] = await db.select({ id: hogar.id }).from(hogar)
-    .where(eq(hogar.id, datos.hogarId)).limit(1);
-  if (!casa) throw new ErrorAltaUsuario('Ese hogar no existe.');
+  const [casa] = await db.select({ id: localizacion.id }).from(localizacion)
+    .where(eq(localizacion.id, datos.localizacionId)).limit(1);
+  if (!casa) throw new ErrorAltaUsuario('Esa localización no existe.');
 
   const [ya] = await db.select({ id: usuario.id }).from(usuario)
     .where(eq(usuario.email, email)).limit(1);
@@ -73,7 +73,7 @@ export async function crearUsuario(datos: NuevoUsuario) {
     email,
     hashPassword: await hashearPassword(datos.password), // <- el punto LDAP
     rol: datos.rol,
-    hogarId: datos.hogarId
+    localizacionId: datos.localizacionId
   }).returning({
     id: usuario.id, nombre: usuario.nombre, email: usuario.email,
     rol: usuario.rol, activo: usuario.activo
@@ -95,7 +95,7 @@ export async function crearUsuario(datos: NuevoUsuario) {
  *      peligroso, y deja la casa con un solo admin que puede ser el que se
  *      desactive después.
  *
- * Sin esto, la única salida de un hogar sin admins es el CLI del servidor por
+ * Sin esto, la única salida de una localización sin admins es el CLI del servidor por
  * ssh, o un UPDATE a mano en Postgres. En una app familiar eso es un
  * ladrillo.
  *
@@ -153,7 +153,7 @@ export async function cambiarActivo(usuarioId: number, activo: boolean) {
   await db.update(usuario).set({ activo }).where(eq(usuario.id, usuarioId));
 }
 
-/** Cambia el rol, sin dejar el hogar sin administración. */
+/** Cambia el rol, sin dejar la localización sin administración. */
 export async function cambiarRol(usuarioId: number, rol: 'admin' | 'miembro') {
   const [u] = await db.select({ rol: usuario.rol, activo: usuario.activo })
     .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
@@ -169,17 +169,17 @@ export async function cambiarRol(usuarioId: number, rol: 'admin' | 'miembro') {
 }
 
 /**
- * Muda una cuenta a otro hogar.
+ * Muda una cuenta a otra localización.
  *
- * No es un cambio cosmético: el hogar decide qué ejemplares se ven y en qué
- * ubicaciones se pueden guardar, así que mudar a alguien le cambia el catálogo
+ * No es un cambio cosmético: la localización decide qué ejemplares se ven y en qué
+ * sitios se pueden guardar, así que mudar a alguien le cambia el catálogo
  * bajo los pies. Por eso no está en el perfil propio.
  */
-export async function cambiarHogar(usuarioId: number, hogarId: number) {
-  const [casa] = await db.select({ id: hogar.id }).from(hogar)
-    .where(eq(hogar.id, hogarId)).limit(1);
-  if (!casa) throw new ErrorAltaUsuario('Ese hogar no existe.');
-  await db.update(usuario).set({ hogarId }).where(eq(usuario.id, usuarioId));
+export async function cambiarLocalizacion(usuarioId: number, localizacionId: number) {
+  const [casa] = await db.select({ id: localizacion.id }).from(localizacion)
+    .where(eq(localizacion.id, localizacionId)).limit(1);
+  if (!casa) throw new ErrorAltaUsuario('Esa localización no existe.');
+  await db.update(usuario).set({ localizacionId }).where(eq(usuario.id, usuarioId));
 }
 
 /**
@@ -230,46 +230,46 @@ export async function editarCuenta(
   await db.update(usuario).set({ nombre, email }).where(eq(usuario.id, usuarioId));
 }
 
-/** Crea un hogar. Es lo que necesita el alta de la primera cuenta de una casa. */
-export async function crearHogar(nombre: string) {
+/** Crea una localización. Es lo que necesita el alta de la primera cuenta de una casa. */
+export async function crearLocalizacion(nombre: string) {
   const limpio = nombre.trim();
-  if (!limpio) throw new ErrorAltaUsuario('Poné un nombre para el hogar.');
+  if (!limpio) throw new ErrorAltaUsuario('Poné un nombre para la localización.');
 
-  const [ya] = await db.select({ id: hogar.id }).from(hogar)
-    .where(eq(hogar.nombre, limpio)).limit(1);
-  if (ya) throw new ErrorAltaUsuario('Ya hay un hogar con ese nombre.');
+  const [ya] = await db.select({ id: localizacion.id }).from(localizacion)
+    .where(eq(localizacion.nombre, limpio)).limit(1);
+  if (ya) throw new ErrorAltaUsuario('Ya hay una localización con ese nombre.');
 
-  const [nuevo] = await db.insert(hogar).values({ nombre: limpio })
-    .returning({ id: hogar.id, nombre: hogar.nombre });
+  const [nuevo] = await db.insert(localizacion).values({ nombre: limpio })
+    .returning({ id: localizacion.id, nombre: localizacion.nombre });
   return nuevo;
 }
 
-export async function renombrarHogar(hogarId: number, nombre: string) {
+export async function renombrarLocalizacion(localizacionId: number, nombre: string) {
   const limpio = nombre.trim();
-  if (!limpio) throw new ErrorAltaUsuario('Poné un nombre para el hogar.');
+  if (!limpio) throw new ErrorAltaUsuario('Poné un nombre para la localización.');
 
-  const [otro] = await db.select({ id: hogar.id }).from(hogar)
-    .where(eq(hogar.nombre, limpio)).limit(1);
-  if (otro && otro.id !== hogarId) {
-    throw new ErrorAltaUsuario('Ya hay un hogar con ese nombre.');
+  const [otro] = await db.select({ id: localizacion.id }).from(localizacion)
+    .where(eq(localizacion.nombre, limpio)).limit(1);
+  if (otro && otro.id !== localizacionId) {
+    throw new ErrorAltaUsuario('Ya hay una localización con ese nombre.');
   }
 
-  await db.update(hogar).set({ nombre: limpio }).where(eq(hogar.id, hogarId));
+  await db.update(localizacion).set({ nombre: limpio }).where(eq(localizacion.id, localizacionId));
 }
 
-/** Los hogares con cuántas cuentas y cuántas ubicaciones tiene cada uno. */
-export async function hogaresConUso() {
+/** Las localizaciones con cuántas cuentas y cuántas sitios tiene cada uno. */
+export async function localizacionesConUso() {
   const filas = await db.execute(sql`
     select h.id, h.nombre,
-      (select count(*) from usuario u where u.hogar_id = h.id)   as cuentas,
-      (select count(*) from ubicacion b where b.hogar_id = h.id) as ubicaciones
-    from hogar h order by h.nombre
+      (select count(*) from usuario u where u.localizacion_id = h.id)   as cuentas,
+      (select count(*) from sitio b where b.localizacion_id = h.id) as sitios
+    from localizacion h order by h.nombre
   `);
   return filas.map((f) => ({
     id: Number(f.id),
     nombre: String(f.nombre),
     cuentas: Number(f.cuentas),
-    ubicaciones: Number(f.ubicaciones)
+    sitios: Number(f.sitios)
   }));
 }
 
@@ -279,8 +279,8 @@ export type EstadisticasUsuario = {
   email: string;
   rol: 'admin' | 'miembro';
   activo: boolean;
-  hogarId: number;
-  hogarNombre: string;
+  localizacionId: number;
+  localizacionNombre: string;
   avatar: string | null;
   bio: string | null;
   creado: Date;
@@ -316,8 +316,8 @@ export async function estadisticasUsuarios(): Promise<EstadisticasUsuario[]> {
   const filas = await db.execute(sql`
     select
       u.id, u.nombre, u.email, u.rol, u.activo, u.creado, u.avatar, u.bio,
-      u.hogar_id as "hogarId",
-      h.nombre as "hogarNombre",
+      u.localizacion_id as "localizacionId",
+      h.nombre as "localizacionNombre",
       (select count(*) from lectura l
         where l.usuario_id = u.id and l.estado = 'terminado')   as terminados,
       (select count(*) from lectura l
@@ -341,7 +341,7 @@ export async function estadisticasUsuarios(): Promise<EstadisticasUsuario[]> {
           where l.usuario_id = u.id)
       )                                                         as "ultimaActividad"
     from usuario u
-    join hogar h on h.id = u.hogar_id
+    join localizacion h on h.id = u.localizacion_id
     order by u.activo desc, u.nombre asc
   `);
 
@@ -351,8 +351,8 @@ export async function estadisticasUsuarios(): Promise<EstadisticasUsuario[]> {
     email: String(f.email),
     rol: f.rol as 'admin' | 'miembro',
     activo: f.activo === true,
-    hogarId: Number(f.hogarId),
-    hogarNombre: String(f.hogarNombre),
+    localizacionId: Number(f.localizacionId),
+    localizacionNombre: String(f.localizacionNombre),
     avatar: f.avatar === null ? null : String(f.avatar),
     bio: f.bio === null ? null : String(f.bio),
     creado: new Date(f.creado as string),
@@ -366,9 +366,9 @@ export async function estadisticasUsuarios(): Promise<EstadisticasUsuario[]> {
   }));
 }
 
-/** Los hogares, para el desplegable del formulario de alta. */
-export async function hogaresDisponibles() {
-  return db.select({ id: hogar.id, nombre: hogar.nombre }).from(hogar).orderBy(hogar.nombre);
+/** Las localizaciones, para el desplegable del formulario de alta. */
+export async function localizacionesDisponibles() {
+  return db.select({ id: localizacion.id, nombre: localizacion.nombre }).from(localizacion).orderBy(localizacion.nombre);
 }
 
 /** Una cuenta por su email, ya normalizado como lo guarda `crearUsuario`. */
@@ -376,7 +376,7 @@ export async function usuarioPorEmail(email: string) {
   const [u] = await db
     .select({
       id: usuario.id, nombre: usuario.nombre, email: usuario.email,
-      rol: usuario.rol, activo: usuario.activo, hogarId: usuario.hogarId
+      rol: usuario.rol, activo: usuario.activo, localizacionId: usuario.localizacionId
     })
     .from(usuario)
     .where(eq(usuario.email, email.trim().toLowerCase()))
@@ -385,11 +385,11 @@ export async function usuarioPorEmail(email: string) {
 }
 
 /**
- * Resuelve el hogar de una cuenta nueva a partir de un id o de un nombre.
+ * Resuelve la localización de una cuenta nueva a partir de un id o de un nombre.
  *
  * Tres casos, y la diferencia entre ellos importa:
  *
- *   - **Un número**: tiene que existir. Si no, se aborta — inventar un hogar
+ *   - **Un número**: tiene que existir. Si no, se aborta — inventar una localización
  *     porque alguien tipeó mal un id deja la casa partida en dos y no se nota
  *     hasta que media familia no ve los libros de la otra.
  *   - **Un nombre que existe**: se une a ese.
@@ -399,31 +399,31 @@ export async function usuarioPorEmail(email: string) {
  * la línea de comandos: el día que el alta de usuarios se haga desde `/admin`
  * va a necesitar exactamente esta misma decisión.
  */
-export async function asegurarHogar(
+export async function asegurarLocalizacion(
   referencia: string
 ): Promise<{ id: number; nombre: string; recienCreado: boolean }> {
   const texto = referencia.trim();
-  if (!texto) throw new ErrorAltaUsuario('Indicá un hogar por id o por nombre.');
+  if (!texto) throw new ErrorAltaUsuario('Indicá una localización por id o por nombre.');
 
   if (/^\d+$/.test(texto)) {
     const id = Number(texto);
-    const [casa] = await db.select({ id: hogar.id, nombre: hogar.nombre })
-      .from(hogar).where(eq(hogar.id, id)).limit(1);
+    const [casa] = await db.select({ id: localizacion.id, nombre: localizacion.nombre })
+      .from(localizacion).where(eq(localizacion.id, id)).limit(1);
     if (!casa) {
-      const hay = await hogaresDisponibles();
+      const hay = await localizacionesDisponibles();
       const lista = hay.length
         ? hay.map((h) => `${h.id} (${h.nombre})`).join(', ')
         : 'ninguno todavía';
-      throw new ErrorAltaUsuario(`No existe el hogar ${id}. Hogares: ${lista}.`);
+      throw new ErrorAltaUsuario(`No existe la localización ${id}. Localizaciones: ${lista}.`);
     }
     return { ...casa, recienCreado: false };
   }
 
-  const [ya] = await db.select({ id: hogar.id, nombre: hogar.nombre })
-    .from(hogar).where(eq(hogar.nombre, texto)).limit(1);
+  const [ya] = await db.select({ id: localizacion.id, nombre: localizacion.nombre })
+    .from(localizacion).where(eq(localizacion.nombre, texto)).limit(1);
   if (ya) return { ...ya, recienCreado: false };
 
-  const [nueva] = await db.insert(hogar).values({ nombre: texto })
-    .returning({ id: hogar.id, nombre: hogar.nombre });
+  const [nueva] = await db.insert(localizacion).values({ nombre: texto })
+    .returning({ id: localizacion.id, nombre: localizacion.nombre });
   return { ...nueva, recienCreado: true };
 }

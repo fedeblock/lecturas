@@ -1457,7 +1457,7 @@ nav[aria-label='Principal'] .lupa {
     text-decoration: none;
   }
 
-  /* Ubicaciones y Admin no son pestañas —una es ocasional, la otra es para una
+  /* Sitios y Admin no son pestañas —una es ocasional, la otra es para una
      persona— pero en un riel hay sitio y esconderlas sería desperdicio. */
   nav[aria-label='Principal'] .secundarios {
     display: flex;

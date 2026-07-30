@@ -3,13 +3,13 @@
 // decisión de confianza, no un trámite).
 //
 // Se ejecuta con `docker compose exec web node --experimental-strip-types
-// scripts/crear-admin.ts <nombre> <email> <password> [hogar]`.
+// scripts/crear-admin.ts <nombre> <email> <password> [localizacion]`.
 //
-// `[hogar]` es un id numérico o un nombre. Antes SIEMPRE creaba un hogar
+// `[localizacion]` es un id numérico o un nombre. Antes SIEMPRE creaba una localización
 // nuevo, así que dar de alta a la segunda persona de la familia producía en
 // silencio dos casas en vez de sumarla a la que ya existía. Ahora:
-//   - número  -> se une a ese hogar; si no existe, el script falla.
-//   - nombre  -> se une al hogar que se llame así; si no hay ninguno, lo crea.
+//   - número  -> se une a esa localización; si no existe, el script falla.
+//   - nombre  -> se une a la localización que se llame así; si no hay ninguno, lo crea.
 //   - ausente -> crea "Casa de <nombre>", como antes.
 //
 // Este script es autocontenido a propósito y no importa nada de src/lib:
@@ -30,9 +30,9 @@ import { hash } from '@node-rs/argon2';
 
 const OPCIONES_ARGON2 = { memoryCost: 19456, timeCost: 2, parallelism: 1 };
 
-const [nombre, email, password, nombreHogar] = process.argv.slice(2);
+const [nombre, email, password, nombreLocalizacion] = process.argv.slice(2);
 if (!nombre || !email || !password) {
-  console.error('Uso: node --experimental-strip-types scripts/crear-admin.ts <nombre> <email> <password> [hogar]');
+  console.error('Uso: node --experimental-strip-types scripts/crear-admin.ts <nombre> <email> <password> [localizacion]');
   process.exit(1);
 }
 
@@ -50,16 +50,16 @@ const sql = postgres(url, { max: 1 });
 
 const hashPassword = await hash(password, OPCIONES_ARGON2);
 
-async function resolverHogar(): Promise<{ id: number; nombre: string; creado: boolean }> {
-  // Un id: se une al hogar existente, y si no existe se aborta en vez de
+async function resolverLocalizacion(): Promise<{ id: number; nombre: string; creado: boolean }> {
+  // Un id: se une a la localización existente, y si no existe se aborta en vez de
   // crear uno con "12" de nombre.
-  if (nombreHogar !== undefined && /^\d+$/.test(nombreHogar)) {
+  if (nombreLocalizacion !== undefined && /^\d+$/.test(nombreLocalizacion)) {
     const [casa] = await sql<{ id: number; nombre: string }[]>`
-      select id, nombre from hogar where id = ${Number(nombreHogar)}
+      select id, nombre from localizacion where id = ${Number(nombreLocalizacion)}
     `;
     if (!casa) {
-      console.error(`No existe el hogar con id ${nombreHogar}. Hogares disponibles:`);
-      const todos = await sql<{ id: number; nombre: string }[]>`select id, nombre from hogar order by id`;
+      console.error(`No existe la localización con id ${nombreLocalizacion}. Localizaciones disponibles:`);
+      const todos = await sql<{ id: number; nombre: string }[]>`select id, nombre from localizacion order by id`;
       for (const h of todos) console.error(`  ${h.id}  ${h.nombre}`);
       await sql.end();
       process.exit(1);
@@ -67,27 +67,27 @@ async function resolverHogar(): Promise<{ id: number; nombre: string; creado: bo
     return { ...casa, creado: false };
   }
 
-  // Un nombre: se une al hogar que ya se llame así, o lo crea.
-  const buscado = nombreHogar ?? `Casa de ${nombre}`;
+  // Un nombre: se une a la localización que ya se llame así, o lo crea.
+  const buscado = nombreLocalizacion ?? `Casa de ${nombre}`;
   const [existente] = await sql<{ id: number; nombre: string }[]>`
-    select id, nombre from hogar where nombre = ${buscado}
+    select id, nombre from localizacion where nombre = ${buscado}
   `;
   if (existente) return { ...existente, creado: false };
 
   const [nueva] = await sql<{ id: number; nombre: string }[]>`
-    insert into hogar (nombre) values (${buscado}) returning id, nombre
+    insert into localizacion (nombre) values (${buscado}) returning id, nombre
   `;
   return { ...nueva, creado: true };
 }
 
-const casa = await resolverHogar();
+const casa = await resolverLocalizacion();
 await sql`
-  insert into usuario (nombre, email, hash_password, rol, hogar_id)
+  insert into usuario (nombre, email, hash_password, rol, localizacion_id)
   values (${nombre}, ${email.toLowerCase()}, ${hashPassword}, 'admin', ${casa.id})
 `;
 
 console.log(
-  `Administrador ${email.toLowerCase()} creado en el hogar "${casa.nombre}" (id ${casa.id})` +
+  `Administrador ${email.toLowerCase()} creado en la localización "${casa.nombre}" (id ${casa.id})` +
   `${casa.creado ? ', recién creado' : ', que ya existía'}.`
 );
 await sql.end();

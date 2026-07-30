@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, obra, type Visibilidad } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, obra, type Visibilidad } from '../../src/lib/server/db/schema';
 import {
   crearLista, agregarALista, listasVisibles,
   borrarLista, editarLista, etiquetasDeLista, resumenBorrado
@@ -38,12 +38,12 @@ describe('borrar y editar listas', () => {
   beforeEach(limpiarTablas);
 
   async function unaLista(opciones: { colaborativa?: boolean; visibilidad?: Visibilidad } = {}) {
-    const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+    const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
     const [fede] = await db.insert(usuario).values({
-      nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', hogarId: casa.id
+      nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', localizacionId: casa.id
     }).returning();
     const [ana] = await db.insert(usuario).values({
-      nombre: 'Ana', email: 'a@e.com', hashPassword: 'x', hogarId: casa.id
+      nombre: 'Ana', email: 'a@e.com', hashPassword: 'x', localizacionId: casa.id
     }).returning();
 
     const [obra1] = await db.insert(obra)

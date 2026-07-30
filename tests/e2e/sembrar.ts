@@ -1,6 +1,6 @@
 import { db } from '../../src/lib/server/db';
 import {
-  hogar, usuario, ubicacion, obra, edicion, autor, obraAutor, ejemplar, tag, edicionTag,
+  localizacion, usuario, sitio, obra, edicion, autor, obraAutor, ejemplar, tag, edicionTag,
   goodreadsObra
 } from '../../src/lib/server/db/schema';
 import { hashearPassword } from '../../src/lib/server/auth/password';
@@ -10,12 +10,12 @@ import { normalizarTitulo, normalizarAutor } from '../../src/lib/server/catalogo
 // a lecturas_e2e (ver global-setup.ts). Usa el mismo `db` que usaría la app:
 // así el seed y el servidor bajo prueba comparten exactamente la misma base.
 export async function sembrarE2E() {
-  const [casa] = await db.insert(hogar).values({ nombre: 'Casa de Fede' }).returning();
+  const [casa] = await db.insert(localizacion).values({ nombre: 'Casa de Fede' }).returning();
   const [fede] = await db.insert(usuario).values({
     nombre: 'Fede', email: 'fede@ejemplo.com',
-    hashPassword: await hashearPassword('secreto123'), rol: 'admin', hogarId: casa.id
+    hashPassword: await hashearPassword('secreto123'), rol: 'admin', localizacionId: casa.id
   }).returning();
-  await db.insert(ubicacion).values({ hogarId: casa.id, nombre: 'Living, estante 3' });
+  await db.insert(sitio).values({ localizacionId: casa.id, nombre: 'Living, estante 3' });
 
   // Sembrado directo con obra/edición (no vía /obra/nueva, que no tiene
   // campo de sinopsis) para que el spec "la búsqueda encuentra por

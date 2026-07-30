@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, lectura, obra, edicion } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, lectura, obra, edicion } from '../../src/lib/server/db/schema';
 import { crearUsuario } from '../../src/lib/server/admin/usuarios';
 import {
   verPerfil, actualizarPerfil, cambiarPasswordPropia, ponerAvatar, avatarDe,
@@ -11,22 +11,22 @@ import { verificarPassword } from '../../src/lib/server/auth/password';
 import { limpiarTablas } from '../ayudas/db';
 
 async function cuenta(email = 'yo@e.com') {
-  const [h] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [h] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
   return crearUsuario({
-    nombre: 'Fede Block', email, password: 'secretoo123', rol: 'miembro', hogarId: h.id
+    nombre: 'Fede Block', email, password: 'secretoo123', rol: 'miembro', localizacionId: h.id
   });
 }
 
 describe('ver el perfil propio', () => {
   beforeEach(limpiarTablas);
 
-  it('trae los datos, el hogar y las cifras, y nunca el hash', async () => {
+  it('trae los datos, la localización y las cifras, y nunca el hash', async () => {
     const u = await cuenta();
     const p = (await verPerfil(u.id))!;
 
     expect(p).toMatchObject({
       id: u.id, nombre: 'Fede Block', email: 'yo@e.com',
-      rol: 'miembro', hogarNombre: 'Casa', avatar: null, bio: null,
+      rol: 'miembro', localizacionNombre: 'Casa', avatar: null, bio: null,
       terminados: 0, leyendo: 0, notas: 0, listas: 0
     });
     // Mismo criterio que `estadisticasUsuarios`: las columnas van enumeradas
@@ -84,7 +84,7 @@ describe('cambiar los datos propios', () => {
       .rejects.toThrow(ErrorPerfil);
   });
 
-  it('no toca el rol, el hogar, el email ni activo', async () => {
+  it('no toca el rol, la localización, el email ni activo', async () => {
     // La razón de que este módulo exista aparte: ninguna de sus funciones puede
     // convertirse en una escalada de privilegios.
     const u = await cuenta();
@@ -93,7 +93,7 @@ describe('cambiar los datos propios', () => {
     const [tras] = await db.select().from(usuario).where(eq(usuario.id, u.id));
 
     expect(tras.rol).toBe(antes[0].rol);
-    expect(tras.hogarId).toBe(antes[0].hogarId);
+    expect(tras.localizacionId).toBe(antes[0].localizacionId);
     expect(tras.email).toBe(antes[0].email);
     expect(tras.activo).toBe(antes[0].activo);
   });

@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
-  hogar, usuario, ubicacion, obra, edicion, ejemplar, loteImport, revisionDuplicado
+  localizacion, usuario, sitio, obra, edicion, ejemplar, loteImport, revisionDuplicado
 } from '../../src/lib/server/db/schema';
 import { parsearCsv } from '../../src/lib/server/importacion/csv';
 import { proponerMapeo } from '../../src/lib/server/importacion/mapeo';
 import {
   previsualizar, confirmarImportacion, revertirLote, lotesReversibles, ejemplaresDelLote
 } from '../../src/lib/server/importacion/ejecutar';
-import { asignarUbicacionEnBloque } from '../../src/lib/server/ejemplares/ubicaciones';
+import { asignarSitioEnBloque } from '../../src/lib/server/ejemplares/sitios';
 import { marcarEstado } from '../../src/lib/server/lecturas';
 import { prestar } from '../../src/lib/server/ejemplares/prestamos';
 import { limpiarTablas } from '../ayudas/db';
@@ -18,9 +18,9 @@ import { limpiarTablas } from '../ayudas/db';
 const goodreads = readFileSync('tests/fixtures/goodreads.csv', 'utf8');
 
 async function propietario() {
-  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
   const [u] = await db.insert(usuario).values({
-    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', rol: 'admin', hogarId: casa.id
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', rol: 'admin', localizacionId: casa.id
   }).returning();
   return u.id;
 }
@@ -75,8 +75,8 @@ describe('confirmarImportacion', () => {
     const ejemplares = await db.select().from(ejemplar).where(eq(ejemplar.loteId, loteId));
     expect(ejemplares).toHaveLength(3);
     expect(ejemplares.every((e) => e.tipo === 'fisico')).toBe(true);
-    // Ninguna app de tracking exporta ubicación: llegan sin asignar.
-    expect(ejemplares.every((e) => e.ubicacionId === null)).toBe(true);
+    // Ninguna app de tracking exporta sitio: llegan sin asignar.
+    expect(ejemplares.every((e) => e.sitioId === null)).toBe(true);
   });
 
   it('registra el lote con el número de filas', async () => {
@@ -190,9 +190,9 @@ describe('lo que necesitan las pantallas de importación', () => {
   it('ubicar en bloque un lote entero mueve todos sus ejemplares', async () => {
     const p = await propietario();
     const [u] = await db.select().from(usuario).where(eq(usuario.id, p));
-    const [casa] = await db.select().from(hogar).limit(1);
-    const [estante] = await db.insert(ubicacion)
-      .values({ hogarId: casa.id, nombre: 'Living' }).returning();
+    const [casa] = await db.select().from(localizacion).limit(1);
+    const [estante] = await db.insert(sitio)
+      .values({ localizacionId: casa.id, nombre: 'Living' }).returning();
 
     const { filas, mapeo } = preparar();
     const { loteId } = await confirmarImportacion({
@@ -201,10 +201,10 @@ describe('lo que necesitan las pantallas de importación', () => {
 
     // Es el camino exacto que recorre la acción `?/ubicar` de /importar: los
     // ids salen del lote en el servidor, no del formulario.
-    const movidos = await asignarUbicacionEnBloque(u, await ejemplaresDelLote(loteId), estante.id);
+    const movidos = await asignarSitioEnBloque(u, await ejemplaresDelLote(loteId), estante.id);
     expect(movidos).toBe(3);
 
     const tras = await db.select().from(ejemplar).where(eq(ejemplar.loteId, loteId));
-    expect(tras.every((e) => e.ubicacionId === estante.id)).toBe(true);
+    expect(tras.every((e) => e.sitioId === estante.id)).toBe(true);
   });
 });

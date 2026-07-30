@@ -2,7 +2,7 @@ import {
   pgTable, serial, text, integer, timestamp, pgEnum, uniqueIndex, index, check, jsonb
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { usuario, ubicacion } from './auth';
+import { usuario, sitio } from './auth';
 import { edicion } from './catalogo';
 import { loteImport } from './importacion';
 import type { FormatoEjemplar } from '../../calibre/leer-metadata';
@@ -18,7 +18,7 @@ export const ejemplar = pgTable('ejemplar', {
   id: serial('id').primaryKey(),
   // `restrict`, no `cascade`, por el mismo motivo que `lectura.edicion_id` y
   // `prestamo.ejemplar_id`: un ejemplar guarda trabajo humano que la edición
-  // no tiene cómo reponer — su ubicación física ("Living, estante 3") y su
+  // no tiene cómo reponer — su sitio físico ("Living, estante 3") y su
   // `nota_ejemplar` ("este es el que tiene la dedicatoria"). En cascada,
   // borrar una obra llegaba hasta acá y lo destruía en silencio.
   //
@@ -29,7 +29,7 @@ export const ejemplar = pgTable('ejemplar', {
   edicionId: integer('edicion_id').notNull().references(() => edicion.id, { onDelete: 'restrict' }),
   propietarioId: integer('propietario_id').notNull().references(() => usuario.id),
   tipo: tipoEjemplar('tipo').notNull(),
-  ubicacionId: integer('ubicacion_id').references(() => ubicacion.id),
+  sitioId: integer('sitio_id').references(() => sitio.id),
   calibreBookId: integer('calibre_book_id'),
   // Formato y tamaño juntos en una sola columna, no en dos paralelas: dos
   // columnas pueden desincronizarse entre sí, una no. El orden de la lista es
@@ -42,10 +42,10 @@ export const ejemplar = pgTable('ejemplar', {
   creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow()
 }, (t) => [
   check('ejemplar_fisico_ck', sql`${t.tipo} <> 'fisico' or (${t.calibreBookId} is null)`),
-  check('ejemplar_digital_ck', sql`${t.tipo} <> 'digital' or (${t.ubicacionId} is null and ${t.calibreBookId} is not null)`),
+  check('ejemplar_digital_ck', sql`${t.tipo} <> 'digital' or (${t.sitioId} is null and ${t.calibreBookId} is not null)`),
   uniqueIndex('ejemplar_calibre_uq').on(t.calibreBookId),
   index('ejemplar_edicion_idx').on(t.edicionId),
-  index('ejemplar_ubicacion_idx').on(t.ubicacionId),
+  index('ejemplar_sitio_idx').on(t.sitioId),
   index('ejemplar_lote_idx').on(t.loteId)
 ]);
 

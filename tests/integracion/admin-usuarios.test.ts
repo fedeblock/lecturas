@@ -1,17 +1,17 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, edicion, obra, lectura, nota } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, edicion, obra, lectura, nota } from '../../src/lib/server/db/schema';
 import {
   crearUsuario, estadisticasUsuarios, cambiarActivo, ErrorAltaUsuario,
-  asegurarHogar, usuarioPorEmail
+  asegurarLocalizacion, usuarioPorEmail
 } from '../../src/lib/server/admin/usuarios';
 import { verificarPassword } from '../../src/lib/server/auth/password';
 import { crearSesion, validarSesion } from '../../src/lib/server/auth/session';
 import { limpiarTablas } from '../ayudas/db';
 
 async function casa() {
-  const [h] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [h] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
   return h.id;
 }
 
@@ -30,7 +30,7 @@ describe('crearUsuario', () => {
   it('crea un usuario cuya contraseña verifica después', async () => {
     const u = await crearUsuario({
       nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123',
-      rol: 'miembro', hogarId: await casa()
+      rol: 'miembro', localizacionId: await casa()
     });
 
     const [guardado] = await db.select().from(usuario).where(eq(usuario.id, u.id));
@@ -47,14 +47,14 @@ describe('crearUsuario', () => {
   it('normaliza el email a minúsculas y sin espacios', async () => {
     const u = await crearUsuario({
       nombre: 'Ana', email: '  Ana@Ejemplo.COM  ', password: 'secreto123',
-      rol: 'miembro', hogarId: await casa()
+      rol: 'miembro', localizacionId: await casa()
     });
     expect(u.email).toBe('ana@ejemplo.com');
   });
 
   it('rechaza un email que ya existe, aunque cambie de mayúsculas', async () => {
-    const hogarId = await casa();
-    const base = { nombre: 'Ana', password: 'secreto123', rol: 'miembro' as const, hogarId };
+    const localizacionId = await casa();
+    const base = { nombre: 'Ana', password: 'secreto123', rol: 'miembro' as const, localizacionId };
     await crearUsuario({ ...base, email: 'ana@ejemplo.com' });
 
     await expect(crearUsuario({ ...base, email: 'ANA@ejemplo.com' }))
@@ -64,14 +64,14 @@ describe('crearUsuario', () => {
   it('rechaza una contraseña demasiado corta', async () => {
     await expect(crearUsuario({
       nombre: 'Ana', email: 'ana@ejemplo.com', password: 'corta',
-      rol: 'miembro', hogarId: await casa()
+      rol: 'miembro', localizacionId: await casa()
     })).rejects.toThrow(ErrorAltaUsuario);
   });
 
-  it('rechaza un hogar que no existe', async () => {
+  it('rechaza una localización que no existe', async () => {
     await expect(crearUsuario({
       nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123',
-      rol: 'miembro', hogarId: 9999
+      rol: 'miembro', localizacionId: 9999
     })).rejects.toThrow(ErrorAltaUsuario);
   });
 });
@@ -85,7 +85,7 @@ describe('cambiarActivo', () => {
   it('desactivar deja fuera a quien ya tenía sesión abierta', async () => {
     const u = await crearUsuario({
       nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123',
-      rol: 'miembro', hogarId: await casa()
+      rol: 'miembro', localizacionId: await casa()
     });
     const s = await crearSesion(u.id);
     expect(await validarSesion(s.id)).not.toBeNull();
@@ -102,9 +102,9 @@ describe('estadisticasUsuarios', () => {
   beforeEach(limpiarTablas);
 
   it('cuenta las lecturas por estado', async () => {
-    const hogarId = await casa();
+    const localizacionId = await casa();
     const u = await crearUsuario({
-      nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123', rol: 'miembro', hogarId
+      nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123', rol: 'miembro', localizacionId
     });
 
     for (const estado of ['terminado', 'terminado', 'leyendo', 'pendiente', 'abandonado'] as const) {
@@ -120,9 +120,9 @@ describe('estadisticasUsuarios', () => {
   });
 
   it('promedia solo las lecturas valoradas', async () => {
-    const hogarId = await casa();
+    const localizacionId = await casa();
     const u = await crearUsuario({
-      nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123', rol: 'miembro', hogarId
+      nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123', rol: 'miembro', localizacionId
     });
 
     await db.insert(lectura).values({
@@ -144,9 +144,9 @@ describe('estadisticasUsuarios', () => {
   // qué escribió nadie, y la columna `visibilidad` sigue siendo el único
   // mecanismo de privacidad del sistema.
   it('cuenta las notas privadas junto con las familiares, sin exponer el texto', async () => {
-    const hogarId = await casa();
+    const localizacionId = await casa();
     const u = await crearUsuario({
-      nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123', rol: 'miembro', hogarId
+      nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123', rol: 'miembro', localizacionId
     });
     const [l] = await db.insert(lectura).values({
       usuarioId: u.id, edicionId: await edicionDePrueba('A'), estado: 'leyendo'
@@ -163,7 +163,7 @@ describe('estadisticasUsuarios', () => {
   it('devuelve ceros y sin valoración para un usuario sin actividad', async () => {
     await crearUsuario({
       nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123',
-      rol: 'miembro', hogarId: await casa()
+      rol: 'miembro', localizacionId: await casa()
     });
 
     const [e] = await estadisticasUsuarios();
@@ -174,9 +174,9 @@ describe('estadisticasUsuarios', () => {
   });
 
   it('incluye a los usuarios desactivados, que son los que hay que poder revisar', async () => {
-    const hogarId = await casa();
+    const localizacionId = await casa();
     const u = await crearUsuario({
-      nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123', rol: 'miembro', hogarId
+      nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123', rol: 'miembro', localizacionId
     });
     await cambiarActivo(u.id, false);
 
@@ -188,60 +188,60 @@ describe('estadisticasUsuarios', () => {
   it('nunca devuelve el hash de la contraseña', async () => {
     await crearUsuario({
       nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123',
-      rol: 'miembro', hogarId: await casa()
+      rol: 'miembro', localizacionId: await casa()
     });
     const [e] = await estadisticasUsuarios();
     expect(e).not.toHaveProperty('hashPassword');
   });
 });
 
-describe('asegurarHogar', () => {
+describe('asegurarLocalizacion', () => {
   beforeEach(limpiarTablas);
 
-  it('por id existente devuelve ese hogar y no crea nada', async () => {
+  it('por id existente devuelve esa localización y no crea nada', async () => {
     const id = await casa();
 
-    const r = await asegurarHogar(String(id));
+    const r = await asegurarLocalizacion(String(id));
 
     expect(r).toEqual({ id, nombre: 'Casa', recienCreado: false });
-    expect(await db.select().from(hogar)).toHaveLength(1);
+    expect(await db.select().from(localizacion)).toHaveLength(1);
   });
 
   /**
-   * Inventar un hogar porque alguien tipeó mal un id deja la casa partida en
+   * Inventar una localización porque alguien tipeó mal un id deja la casa partida en
    * dos, y no se nota hasta que media familia no ve los libros de la otra. El
    * mensaje lista los que hay para que el error se resuelva en el momento.
    */
-  it('por id inexistente aborta y enumera los hogares que hay', async () => {
+  it('por id inexistente aborta y enumera las localizaciones que hay', async () => {
     const id = await casa();
 
-    await expect(asegurarHogar(String(id + 99))).rejects.toThrow(ErrorAltaUsuario);
-    await expect(asegurarHogar(String(id + 99))).rejects.toThrow(/No existe el hogar/);
-    await expect(asegurarHogar(String(id + 99))).rejects.toThrow(new RegExp(`${id} \\(Casa\\)`));
-    expect(await db.select().from(hogar)).toHaveLength(1);
+    await expect(asegurarLocalizacion(String(id + 99))).rejects.toThrow(ErrorAltaUsuario);
+    await expect(asegurarLocalizacion(String(id + 99))).rejects.toThrow(/No existe la localización/);
+    await expect(asegurarLocalizacion(String(id + 99))).rejects.toThrow(new RegExp(`${id} \\(Casa\\)`));
+    expect(await db.select().from(localizacion)).toHaveLength(1);
   });
 
   it('por nombre existente se une a ese, sin duplicarlo', async () => {
     const id = await casa();
 
-    const r = await asegurarHogar('Casa');
+    const r = await asegurarLocalizacion('Casa');
 
     expect(r).toEqual({ id, nombre: 'Casa', recienCreado: false });
-    expect(await db.select().from(hogar)).toHaveLength(1);
+    expect(await db.select().from(localizacion)).toHaveLength(1);
   });
 
   it('por nombre nuevo lo crea y lo dice', async () => {
-    const r = await asegurarHogar('Casa de la abuela');
+    const r = await asegurarLocalizacion('Casa de la abuela');
 
     expect(r.nombre).toBe('Casa de la abuela');
     expect(r.recienCreado).toBe(true);
-    expect(await db.select().from(hogar)).toHaveLength(1);
+    expect(await db.select().from(localizacion)).toHaveLength(1);
   });
 
   it('recorta los espacios y rechaza una referencia vacía', async () => {
     const id = await casa();
-    expect((await asegurarHogar('  Casa  ')).id).toBe(id);
-    await expect(asegurarHogar('   ')).rejects.toThrow(ErrorAltaUsuario);
+    expect((await asegurarLocalizacion('  Casa  ')).id).toBe(id);
+    await expect(asegurarLocalizacion('   ')).rejects.toThrow(ErrorAltaUsuario);
   });
 });
 
@@ -249,9 +249,9 @@ describe('usuarioPorEmail', () => {
   beforeEach(limpiarTablas);
 
   it('encuentra la cuenta ignorando mayúsculas y espacios', async () => {
-    const hogarId = await casa();
+    const localizacionId = await casa();
     const creado = await crearUsuario({
-      nombre: 'Fede', email: 'fede@ejemplo.com', rol: 'admin', hogarId, password: 'contrasena-larga'
+      nombre: 'Fede', email: 'fede@ejemplo.com', rol: 'admin', localizacionId, password: 'contrasena-larga'
     });
 
     for (const busqueda of ['fede@ejemplo.com', 'FEDE@Ejemplo.com', '  fede@ejemplo.com  ']) {
@@ -264,9 +264,9 @@ describe('usuarioPorEmail', () => {
   });
 
   it('nunca devuelve el hash de la contraseña', async () => {
-    const hogarId = await casa();
+    const localizacionId = await casa();
     await crearUsuario({
-      nombre: 'Fede', email: 'fede@ejemplo.com', rol: 'admin', hogarId, password: 'contrasena-larga'
+      nombre: 'Fede', email: 'fede@ejemplo.com', rol: 'admin', localizacionId, password: 'contrasena-larga'
     });
 
     const u = await usuarioPorEmail('fede@ejemplo.com');

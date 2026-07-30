@@ -24,7 +24,7 @@
 
   // Un formulario de 76rem de ancho es tan ilegible como un párrafo: el ojo
   // recorre media pantalla entre la etiqueta y el campo.
-  const ANGOSTAS = ['/obra/nueva', '/importar', '/ubicaciones', '/entrar'];
+  const ANGOSTAS = ['/obra/nueva', '/importar', '/sitios', '/entrar'];
 </script>
 
 <div class="app">
@@ -93,7 +93,7 @@
       </a>
       <span class="secundarios">
         <a href="/perfil" class:activo={page.url.pathname.startsWith('/perfil')}>Tu cuenta</a>
-        <a href="/ubicaciones" class:activo={page.url.pathname.startsWith('/ubicaciones')}>Ubicaciones</a>
+        <a href="/sitios" class:activo={page.url.pathname.startsWith('/sitios')}>Sitios</a>
         {#if data.usuario.rol === 'admin'}
           <a href="/admin" class:activo={page.url.pathname.startsWith('/admin')}>Admin</a>
         {/if}

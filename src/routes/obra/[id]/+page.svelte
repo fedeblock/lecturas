@@ -338,7 +338,7 @@
                   <span class="subtitulo">
                     {[
                       ej.estado === 'prestado' && ej.prestadoA ? `A ${ej.prestadoA}` : null,
-                      ej.ubicacionNombre
+                      ej.sitioNombre
                     ].filter(Boolean).join(' · ')}
                   </span>
                 </span>
@@ -404,21 +404,21 @@
 
                   <details>
                     <summary>Mover</summary>
-                    {#if data.ubicaciones.length === 0}
-                      <!-- Sin ubicaciones el desplegable quedaba vacío pero
+                    {#if data.sitios.length === 0}
+                      <!-- Sin sitios el desplegable quedaba vacío pero
                            `required`: el formulario no se podía enviar y no
                            había ninguna pista de por qué. -->
                       <p class="vacio">
-                        Todavía no hay ninguna ubicación en tu casa.
-                        <a href="/ubicaciones">Creá la primera en «Ubicaciones»</a> y volvé acá.
+                        Todavía no hay ningún sitio en tu casa.
+                        <a href="/sitios">Creá la primera en «Sitios»</a> y volvé acá.
                       </p>
                     {:else}
                       <form method="POST" action="?/mover" use:enhance>
                         <input type="hidden" name="ejemplarId" value={ej.id} />
                         <div class="campo">
-                          <label for="ubicacion-{ej.id}">Nueva ubicación</label>
-                          <select id="ubicacion-{ej.id}" name="ubicacionId" required>
-                            {#each data.ubicaciones as ub (ub.id)}
+                          <label for="sitio-{ej.id}">Nuevo sitio</label>
+                          <select id="sitio-{ej.id}" name="sitioId" required>
+                            {#each data.sitios as ub (ub.id)}
                               <option value={ub.id}>{ub.nombre}</option>
                             {/each}
                           </select>

@@ -3,7 +3,7 @@ import { edicion, ejemplar, trabajoEnriquecimiento, usuario } from '../db/schema
 import { eq } from 'drizzle-orm';
 import { altaLibro, resolver, type LibroEntrante } from '../catalogo/resolver';
 import { normalizarIsbn } from '../catalogo/normalizar';
-import { esUbicacionDelHogar } from '../ejemplares/ubicaciones';
+import { esSitioDeLocalizacion } from '../ejemplares/sitios';
 import { buscarMetadatosPorIsbn } from './buscar';
 import { guardarPortadaExterna } from './portadas';
 import type { ResultadoEnriquecimiento } from './tipos';
@@ -39,7 +39,7 @@ async function encolarEnriquecimiento(isbn13: string, ultimoError?: string) {
 export async function registrarEscaneo(opciones: {
   isbn: string;
   propietarioId: number;
-  ubicacionId?: number | null;
+  sitioId?: number | null;
   notaEjemplar?: string | null;
   buscar?: BuscarMetadatosPorIsbn;
   guardarPortada?: GuardarPortada;
@@ -64,11 +64,11 @@ export async function registrarEscaneo(opciones: {
   const alta = await altaLibro(libro, resolucion);
   if (!alta) return { estado: 'revision', enriquecido: metadatos !== null };
 
-  if (opciones.ubicacionId !== undefined && opciones.ubicacionId !== null) {
-    const [propietario] = await db.select({ hogarId: usuario.hogarId }).from(usuario)
+  if (opciones.sitioId !== undefined && opciones.sitioId !== null) {
+    const [propietario] = await db.select({ localizacionId: usuario.localizacionId }).from(usuario)
       .where(eq(usuario.id, opciones.propietarioId)).limit(1);
-    if (!propietario || !(await esUbicacionDelHogar(propietario.hogarId, opciones.ubicacionId))) {
-      throw new Error('Esa ubicación no es de tu casa.');
+    if (!propietario || !(await esSitioDeLocalizacion(propietario.localizacionId, opciones.sitioId))) {
+      throw new Error('Ese sitio no es de tu casa.');
     }
   }
 
@@ -76,7 +76,7 @@ export async function registrarEscaneo(opciones: {
     edicionId: alta.edicionId,
     propietarioId: opciones.propietarioId,
     tipo: 'fisico',
-    ubicacionId: opciones.ubicacionId ?? null,
+    sitioId: opciones.sitioId ?? null,
     notaEjemplar: opciones.notaEjemplar?.trim() || null
   }).returning();
 

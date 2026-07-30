@@ -10,7 +10,7 @@ export const load: LayoutServerLoad = async ({ locals }) => ({
         id: locals.usuario.id,
         nombre: locals.usuario.nombre,
         rol: locals.usuario.rol,
-        hogarId: locals.usuario.hogarId,
+        localizacionId: locals.usuario.localizacionId,
         // Solo el NOMBRE del fichero, que es lo que necesita el `<img>` para
         // decidir entre la foto y las iniciales. No revela nada: el fichero se
         // pide por `/avatar/[id]`, que exige sesión y no acepta este nombre como

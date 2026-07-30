@@ -1,45 +1,45 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, ubicacion, obra, edicion, ejemplar, prestamo } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, sitio, obra, edicion, ejemplar, prestamo } from '../../src/lib/server/db/schema';
 import {
-  moverEjemplar, asignarUbicacionEnBloque, crearUbicacion, renombrarUbicacion, ubicacionesConConteo
-} from '../../src/lib/server/ejemplares/ubicaciones';
+  moverEjemplar, asignarSitioEnBloque, crearSitio, renombrarSitio, sitiosConConteo
+} from '../../src/lib/server/ejemplares/sitios';
 import { prestar, devolver, prestamosAbiertos } from '../../src/lib/server/ejemplares/prestamos';
 import { limpiarTablas } from '../ayudas/db';
 
 async function contexto() {
-  const [casaF] = await db.insert(hogar).values({ nombre: 'Casa de Fede' }).returning();
-  const [casaA] = await db.insert(hogar).values({ nombre: 'Casa de Ana' }).returning();
+  const [casaF] = await db.insert(localizacion).values({ nombre: 'Casa de Fede' }).returning();
+  const [casaA] = await db.insert(localizacion).values({ nombre: 'Casa de Ana' }).returning();
   const [fede] = await db.insert(usuario).values({
-    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', hogarId: casaF.id
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', localizacionId: casaF.id
   }).returning();
   const [ana] = await db.insert(usuario).values({
-    nombre: 'Ana', email: 'a@e.com', hashPassword: 'x', hogarId: casaA.id
+    nombre: 'Ana', email: 'a@e.com', hashPassword: 'x', localizacionId: casaA.id
   }).returning();
   const [admin] = await db.insert(usuario).values({
-    nombre: 'Admin', email: 'ad@e.com', hashPassword: 'x', rol: 'admin', hogarId: casaF.id
+    nombre: 'Admin', email: 'ad@e.com', hashPassword: 'x', rol: 'admin', localizacionId: casaF.id
   }).returning();
-  const [living] = await db.insert(ubicacion).values({ hogarId: casaF.id, nombre: 'Living' }).returning();
-  const [altillo] = await db.insert(ubicacion).values({ hogarId: casaF.id, nombre: 'Altillo' }).returning();
+  const [living] = await db.insert(sitio).values({ localizacionId: casaF.id, nombre: 'Living' }).returning();
+  const [altillo] = await db.insert(sitio).values({ localizacionId: casaF.id, nombre: 'Altillo' }).returning();
   const [o] = await db.insert(obra).values({ tituloCanonico: 'Dune', tituloNorm: 'dune' }).returning();
   const [ed] = await db.insert(edicion).values({
     obraId: o.id, titulo: 'Dune', tituloNorm: 'dune', idioma: 'spa'
   }).returning();
   const [ej] = await db.insert(ejemplar).values({
-    edicionId: ed.id, propietarioId: fede.id, tipo: 'fisico', ubicacionId: living.id
+    edicionId: ed.id, propietarioId: fede.id, tipo: 'fisico', sitioId: living.id
   }).returning();
   return { fede, ana, admin, living, altillo, ed, ej };
 }
 
-describe('ubicaciones', () => {
+describe('sitios', () => {
   beforeEach(limpiarTablas);
 
   it('el propietario mueve su ejemplar', async () => {
     const { fede, altillo, ej } = await contexto();
     await moverEjemplar(fede, ej.id, altillo.id);
     const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
-    expect(tras.ubicacionId).toBe(altillo.id);
+    expect(tras.sitioId).toBe(altillo.id);
   });
 
   it('otro usuario NO puede mover un ejemplar ajeno', async () => {
@@ -52,7 +52,7 @@ describe('ubicaciones', () => {
     await expect(moverEjemplar(admin, ej.id, altillo.id)).resolves.toBeUndefined();
   });
 
-  it('asigna ubicación en bloque solo a los ejemplares propios', async () => {
+  it('asigna sitio en bloque solo a los ejemplares propios', async () => {
     const { fede, ana, altillo, ed } = await contexto();
     const [propio] = await db.insert(ejemplar).values({
       edicionId: ed.id, propietarioId: fede.id, tipo: 'fisico'
@@ -61,11 +61,11 @@ describe('ubicaciones', () => {
       edicionId: ed.id, propietarioId: ana.id, tipo: 'fisico'
     }).returning();
 
-    const movidos = await asignarUbicacionEnBloque(fede, [propio.id, ajeno.id], altillo.id);
+    const movidos = await asignarSitioEnBloque(fede, [propio.id, ajeno.id], altillo.id);
     expect(movidos).toBe(1);
 
     const [sinTocar] = await db.select().from(ejemplar).where(eq(ejemplar.id, ajeno.id));
-    expect(sinTocar.ubicacionId).toBeNull();
+    expect(sinTocar.sitioId).toBeNull();
   });
 
   it('rechaza mover un ejemplar digital', async () => {
@@ -77,65 +77,65 @@ describe('ubicaciones', () => {
   });
 });
 
-describe('alta y renombrado de ubicaciones', () => {
+describe('alta y renombrado de sitios', () => {
   beforeEach(limpiarTablas);
 
-  it('crea una ubicación en el hogar de quien la crea', async () => {
+  it('crea un sitio en la localización de quien la crea', async () => {
     const { fede } = await contexto();
-    const creada = await crearUbicacion(fede, '  Cocina,   estante 1 ');
+    const creada = await crearSitio(fede, '  Cocina,   estante 1 ');
     // El nombre se normaliza: sin espacios al borde ni repetidos adentro.
     expect(creada.nombre).toBe('Cocina, estante 1');
-    expect(creada.hogarId).toBe(fede.hogarId);
+    expect(creada.localizacionId).toBe(fede.localizacionId);
   });
 
   it('las nuevas van al final, no todas en orden 0', async () => {
     const { fede } = await contexto();
     // `contexto()` ya sembró Living y Altillo directamente en la base, ambas
-    // con el orden 0 por defecto: lo que se comprueba es que crearUbicacion
+    // con el orden 0 por defecto: lo que se comprueba es que crearSitio
     // asigne uno mayor, para que la lista siga el orden de creación.
-    const primera = await crearUbicacion(fede, 'Baño');
-    const segunda = await crearUbicacion(fede, 'Garaje');
+    const primera = await crearSitio(fede, 'Baño');
+    const segunda = await crearSitio(fede, 'Garaje');
     expect(segunda.orden).toBeGreaterThan(primera.orden);
   });
 
   it('rechaza un nombre vacío o solo espacios', async () => {
     const { fede } = await contexto();
-    await expect(crearUbicacion(fede, '   ')).rejects.toThrow('La ubicación necesita un nombre.');
+    await expect(crearSitio(fede, '   ')).rejects.toThrow('El sitio necesita un nombre.');
   });
 
-  it('rechaza dos ubicaciones con el mismo nombre en la misma casa', async () => {
+  it('rechaza dos sitios con el mismo nombre en la misma casa', async () => {
     const { fede } = await contexto();
-    await expect(crearUbicacion(fede, 'living')).rejects.toThrow(/Ya hay una ubicación/);
+    await expect(crearSitio(fede, 'living')).rejects.toThrow(/Ya hay un sitio/);
   });
 
-  it('otro hogar sí puede repetir el nombre', async () => {
+  it('otra localización sí puede repetir el nombre', async () => {
     const { ana } = await contexto();
-    await expect(crearUbicacion(ana, 'Living')).resolves.toBeDefined();
+    await expect(crearSitio(ana, 'Living')).resolves.toBeDefined();
   });
 
   it('renombrar conserva el id, y con él dónde está cada libro', async () => {
     const { fede, living, ej } = await contexto();
-    const renombrada = await renombrarUbicacion(fede, living.id, 'Living, estante 3');
+    const renombrada = await renombrarSitio(fede, living.id, 'Living, estante 3');
     expect(renombrada.id).toBe(living.id);
 
     const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
-    expect(tras.ubicacionId).toBe(living.id);
+    expect(tras.sitioId).toBe(living.id);
   });
 
-  it('no deja renombrar la ubicación de otro hogar', async () => {
+  it('no deja renombrar el sitio de otra localización', async () => {
     const { ana, living } = await contexto();
-    await expect(renombrarUbicacion(ana, living.id, 'Mía ahora'))
-      .rejects.toThrow('No existe esa ubicación.');
+    await expect(renombrarSitio(ana, living.id, 'Mía ahora'))
+      .rejects.toThrow('No existe ese sitio.');
   });
 
   it('renombrar a su propio nombre no choca consigo misma', async () => {
     const { fede, living } = await contexto();
-    await expect(renombrarUbicacion(fede, living.id, 'Living')).resolves.toBeDefined();
+    await expect(renombrarSitio(fede, living.id, 'Living')).resolves.toBeDefined();
   });
 
   it('lista con el conteo de ejemplares de cada una', async () => {
     const { fede, living, altillo } = await contexto();
-    const filas = await ubicacionesConConteo(fede.hogarId);
+    const filas = await sitiosConConteo(fede.localizacionId);
     expect(filas.find((f) => f.id === living.id)?.ejemplares).toBe(1);
     // Sin ejemplares el LEFT JOIN da una fila igual, con el conteo en 0 —
     // no debe desaparecer de la lista.

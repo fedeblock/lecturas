@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, edicion, ejemplar, revisionDuplicado } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, edicion, ejemplar, revisionDuplicado } from '../../src/lib/server/db/schema';
 import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
 import { resolverRevision, revisionesPendientes } from '../../src/lib/server/admin/revision';
 import { limpiarTablas } from '../ayudas/db';
@@ -13,9 +13,9 @@ const tomo1: LibroEntrante = {
 const tomo4: LibroEntrante = { ...tomo1, titulo: 'La comédie humaine Livre 4' };
 
 async function propietario() {
-  const [casa] = await db.insert(hogar).values({ nombre: 'Casa' }).returning();
+  const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
   const [u] = await db.insert(usuario).values({
-    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', rol: 'admin', hogarId: casa.id
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', rol: 'admin', localizacionId: casa.id
   }).returning();
   return u.id;
 }

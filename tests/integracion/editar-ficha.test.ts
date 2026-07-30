@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { sql, eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario, edicion, ejemplar } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, edicion, ejemplar } from '../../src/lib/server/db/schema';
 import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
 import { estadoEdicion, editarEdicion, ponerPortadaExterna } from '../../src/lib/server/catalogo/editar';
 import { buscarTexto } from '../../src/lib/server/busqueda/texto';
@@ -9,11 +9,11 @@ import { analizarConsulta } from '../../src/lib/server/busqueda/consulta';
 import { limpiarTablas } from '../ayudas/db';
 
 async function libro(entrante: LibroEntrante, tipo: 'fisico' | 'digital', calibre?: number) {
-  const [casa] = await db.select().from(hogar).limit(1);
-  const casaId = casa?.id ?? (await db.insert(hogar).values({ nombre: 'Casa' }).returning())[0].id;
+  const [casa] = await db.select().from(localizacion).limit(1);
+  const casaId = casa?.id ?? (await db.insert(localizacion).values({ nombre: 'Casa' }).returning())[0].id;
   const [u] = await db.select().from(usuario).limit(1).then(async (f) =>
     f.length ? f : db.insert(usuario).values({
-      nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', hogarId: casaId
+      nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', localizacionId: casaId
     }).returning()
   );
   const alta = await altaLibro(entrante, await resolver(entrante));

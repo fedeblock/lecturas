@@ -1,23 +1,23 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { hogar, usuario } from '../../src/lib/server/db/schema';
+import { localizacion, usuario } from '../../src/lib/server/db/schema';
 import {
-  crearUsuario, cambiarActivo, cambiarRol, cambiarHogar, restablecerPassword,
-  editarCuenta, crearHogar, renombrarHogar, hogaresConUso, estadisticasUsuarios,
+  crearUsuario, cambiarActivo, cambiarRol, cambiarLocalizacion, restablecerPassword,
+  editarCuenta, crearLocalizacion, renombrarLocalizacion, localizacionesConUso, estadisticasUsuarios,
   ErrorAltaUsuario
 } from '../../src/lib/server/admin/usuarios';
 import { verificarPassword } from '../../src/lib/server/auth/password';
 import { limpiarTablas } from '../ayudas/db';
 
 async function casa(nombre = 'Casa') {
-  const [h] = await db.insert(hogar).values({ nombre }).returning();
+  const [h] = await db.insert(localizacion).values({ nombre }).returning();
   return h;
 }
 
-const alta = (over: Partial<Parameters<typeof crearUsuario>[0]> & { hogarId: number }) =>
+const alta = (over: Partial<Parameters<typeof crearUsuario>[0]> & { localizacionId: number }) =>
   crearUsuario({
-    nombre: 'Alguien', email: `a${Math.abs(over.hogarId)}@e.com`,
+    nombre: 'Alguien', email: `a${Math.abs(over.localizacionId)}@e.com`,
     password: 'secretoo123', rol: 'miembro', ...over
   });
 
@@ -32,7 +32,7 @@ describe('siempre queda un admin activo', () => {
 
   it('no deja bajar de rol al único admin', async () => {
     const h = await casa();
-    const jefa = await alta({ hogarId: h.id, email: 'jefa@e.com', rol: 'admin' });
+    const jefa = await alta({ localizacionId: h.id, email: 'jefa@e.com', rol: 'admin' });
 
     await expect(cambiarRol(jefa.id, 'miembro')).rejects.toThrow(ErrorAltaUsuario);
 
@@ -44,7 +44,7 @@ describe('siempre queda un admin activo', () => {
 
   it('no deja desactivar al único admin', async () => {
     const h = await casa();
-    const jefa = await alta({ hogarId: h.id, email: 'jefa@e.com', rol: 'admin' });
+    const jefa = await alta({ localizacionId: h.id, email: 'jefa@e.com', rol: 'admin' });
 
     await expect(cambiarActivo(jefa.id, false)).rejects.toThrow(ErrorAltaUsuario);
 
@@ -58,8 +58,8 @@ describe('siempre queda un admin activo', () => {
     // admins parece inofensivo, y deja la casa con uno solo que después se puede
     // desactivar. Sin la invariante en el servicio, esta era la que se escapaba.
     const h = await casa();
-    const una = await alta({ hogarId: h.id, email: 'una@e.com', rol: 'admin' });
-    const otra = await alta({ hogarId: h.id, email: 'otra@e.com', rol: 'admin' });
+    const una = await alta({ localizacionId: h.id, email: 'una@e.com', rol: 'admin' });
+    const otra = await alta({ localizacionId: h.id, email: 'otra@e.com', rol: 'admin' });
 
     await cambiarRol(otra.id, 'miembro');   // queda `una`
 
@@ -71,8 +71,8 @@ describe('siempre queda un admin activo', () => {
     // Si `adminsActivosSin` no filtrara por `activo`, un admin desactivado
     // contaría y dejaría bajar al único que sí puede entrar.
     const h = await casa();
-    const activa = await alta({ hogarId: h.id, email: 'activa@e.com', rol: 'admin' });
-    const dormida = await alta({ hogarId: h.id, email: 'dormida@e.com', rol: 'admin' });
+    const activa = await alta({ localizacionId: h.id, email: 'activa@e.com', rol: 'admin' });
+    const dormida = await alta({ localizacionId: h.id, email: 'dormida@e.com', rol: 'admin' });
 
     await cambiarActivo(dormida.id, false);
 
@@ -83,8 +83,8 @@ describe('siempre queda un admin activo', () => {
     // La invariante no puede volverse un candado general: desactivar a alguien
     // que no es admin no tiene nada que ver con ella.
     const h = await casa();
-    await alta({ hogarId: h.id, email: 'jefa@e.com', rol: 'admin' });
-    const pibe = await alta({ hogarId: h.id, email: 'pibe@e.com' });
+    await alta({ localizacionId: h.id, email: 'jefa@e.com', rol: 'admin' });
+    const pibe = await alta({ localizacionId: h.id, email: 'pibe@e.com' });
 
     await cambiarActivo(pibe.id, false);
     const [tras] = await db.select({ activo: usuario.activo }).from(usuario)
@@ -99,7 +99,7 @@ describe('siempre queda un admin activo', () => {
     // cuenta de administración», que además de bloquear algo legítimo era falso.
     // Lo atraparon dos pruebas que ya existían en admin-usuarios.test.ts.
     const h = await casa();
-    const pibe = await alta({ hogarId: h.id, email: 'pibe@e.com' });
+    const pibe = await alta({ localizacionId: h.id, email: 'pibe@e.com' });
 
     await cambiarActivo(pibe.id, false);
     const [tras] = await db.select({ activo: usuario.activo }).from(usuario)
@@ -111,8 +111,8 @@ describe('siempre queda un admin activo', () => {
     // Otro caso del mismo error: un admin desactivado no cuenta como admin
     // activo, así que bajarlo de rol no le quita nada a nadie.
     const h = await casa();
-    const jefa = await alta({ hogarId: h.id, email: 'jefa@e.com', rol: 'admin' });
-    const dormida = await alta({ hogarId: h.id, email: 'dormida@e.com', rol: 'admin' });
+    const jefa = await alta({ localizacionId: h.id, email: 'jefa@e.com', rol: 'admin' });
+    const dormida = await alta({ localizacionId: h.id, email: 'dormida@e.com', rol: 'admin' });
     await cambiarActivo(dormida.id, false);
 
     // Con `jefa` activa esto ya funcionaría; lo que se prueba es que sigue
@@ -127,8 +127,8 @@ describe('siempre queda un admin activo', () => {
 
   it('nombrar a otro admin destraba al primero', async () => {
     const h = await casa();
-    const jefa = await alta({ hogarId: h.id, email: 'jefa@e.com', rol: 'admin' });
-    const pibe = await alta({ hogarId: h.id, email: 'pibe@e.com' });
+    const jefa = await alta({ localizacionId: h.id, email: 'jefa@e.com', rol: 'admin' });
+    const pibe = await alta({ localizacionId: h.id, email: 'pibe@e.com' });
 
     await expect(cambiarRol(jefa.id, 'miembro')).rejects.toThrow(ErrorAltaUsuario);
     await cambiarRol(pibe.id, 'admin');
@@ -145,7 +145,7 @@ describe('editar una cuenta desde administración', () => {
 
   it('cambia nombre y email, normalizando el email', async () => {
     const h = await casa();
-    const u = await alta({ hogarId: h.id, email: 'vieja@e.com' });
+    const u = await alta({ localizacionId: h.id, email: 'vieja@e.com' });
 
     await editarCuenta(u.id, { nombre: '  Ana Ríos ', email: '  ANA@Ejemplo.COM ' });
 
@@ -158,8 +158,8 @@ describe('editar una cuenta desde administración', () => {
 
   it('rechaza un email que ya tiene otra cuenta, con mensaje y no con un 500', async () => {
     const h = await casa();
-    const una = await alta({ hogarId: h.id, email: 'una@e.com' });
-    await alta({ hogarId: h.id, email: 'otra@e.com' });
+    const una = await alta({ localizacionId: h.id, email: 'una@e.com' });
+    await alta({ localizacionId: h.id, email: 'otra@e.com' });
 
     // Sin la comprobación, el índice único `usuario_email_uq` aborta la petición
     // con un error de Postgres y la pantalla muestra un 500 sin explicar nada.
@@ -169,7 +169,7 @@ describe('editar una cuenta desde administración', () => {
 
   it('deja guardar el mismo email de la propia cuenta', async () => {
     const h = await casa();
-    const u = await alta({ hogarId: h.id, email: 'igual@e.com' });
+    const u = await alta({ localizacionId: h.id, email: 'igual@e.com' });
     // El chequeo de unicidad tiene que excluirse a sí mismo, o cambiar solo el
     // nombre sería imposible.
     await editarCuenta(u.id, { nombre: 'Otro Nombre', email: 'igual@e.com' });
@@ -180,7 +180,7 @@ describe('editar una cuenta desde administración', () => {
 
   it('restablece la contraseña y la nueva sirve para entrar', async () => {
     const h = await casa();
-    const u = await alta({ hogarId: h.id, email: 'olvido@e.com' });
+    const u = await alta({ localizacionId: h.id, email: 'olvido@e.com' });
 
     await restablecerPassword(u.id, 'otraclave99');
 
@@ -192,63 +192,63 @@ describe('editar una cuenta desde administración', () => {
 
   it('rechaza una contraseña corta', async () => {
     const h = await casa();
-    const u = await alta({ hogarId: h.id, email: 'corta@e.com' });
+    const u = await alta({ localizacionId: h.id, email: 'corta@e.com' });
     await expect(restablecerPassword(u.id, 'abc')).rejects.toThrow(ErrorAltaUsuario);
   });
 
-  it('muda de hogar solo a uno que existe', async () => {
+  it('muda de localizacion solo a uno que existe', async () => {
     const a = await casa('Casa A');
     const b = await casa('Casa B');
-    const u = await alta({ hogarId: a.id, email: 'muda@e.com' });
+    const u = await alta({ localizacionId: a.id, email: 'muda@e.com' });
 
-    await cambiarHogar(u.id, b.id);
-    const [tras] = await db.select({ hogarId: usuario.hogarId }).from(usuario)
+    await cambiarLocalizacion(u.id, b.id);
+    const [tras] = await db.select({ localizacionId: usuario.localizacionId }).from(usuario)
       .where(eq(usuario.id, u.id));
-    expect(tras.hogarId).toBe(b.id);
+    expect(tras.localizacionId).toBe(b.id);
 
-    await expect(cambiarHogar(u.id, 999999)).rejects.toThrow(ErrorAltaUsuario);
+    await expect(cambiarLocalizacion(u.id, 999999)).rejects.toThrow(ErrorAltaUsuario);
   });
 });
 
-describe('hogares', () => {
+describe('localizaciones', () => {
   beforeEach(limpiarTablas);
 
   it('crea uno y no admite dos con el mismo nombre', async () => {
     // Es lo que faltaba para poder empezar de cero desde la interfaz: el alta de
-    // cuentas necesita un hogar, y sin ninguno el desplegable venía vacío.
-    const creado = await crearHogar('  Casa de Villa Crespo  ');
+    // cuentas necesita una localización, y sin ninguno el desplegable venía vacío.
+    const creado = await crearLocalizacion('  Casa de Villa Crespo  ');
     expect(creado.nombre).toBe('Casa de Villa Crespo');
-    await expect(crearHogar('Casa de Villa Crespo')).rejects.toThrow(ErrorAltaUsuario);
+    await expect(crearLocalizacion('Casa de Villa Crespo')).rejects.toThrow(ErrorAltaUsuario);
   });
 
   it('rechaza un nombre vacío', async () => {
-    await expect(crearHogar('   ')).rejects.toThrow(ErrorAltaUsuario);
+    await expect(crearLocalizacion('   ')).rejects.toThrow(ErrorAltaUsuario);
   });
 
   it('renombra, y no encima de otro que ya se llama así', async () => {
-    const a = await crearHogar('Casa A');
-    await crearHogar('Casa B');
+    const a = await crearLocalizacion('Casa A');
+    await crearLocalizacion('Casa B');
 
-    await renombrarHogar(a.id, 'Casa Nueva');
-    await expect(renombrarHogar(a.id, 'Casa B')).rejects.toThrow(ErrorAltaUsuario);
+    await renombrarLocalizacion(a.id, 'Casa Nueva');
+    await expect(renombrarLocalizacion(a.id, 'Casa B')).rejects.toThrow(ErrorAltaUsuario);
 
     // Renombrarse al nombre que ya tiene no es un choque consigo mismo.
-    await renombrarHogar(a.id, 'Casa Nueva');
+    await renombrarLocalizacion(a.id, 'Casa Nueva');
   });
 
-  it('cuenta cuántas cuentas y ubicaciones cuelgan de cada uno', async () => {
-    // Es lo que sustituye al borrado: en vez de ofrecer borrar un hogar y
-    // dejar cuentas sin `hogar_id` —que es NOT NULL—, la pantalla muestra qué
+  it('cuenta cuántas cuentas y sitios cuelgan de cada uno', async () => {
+    // Es lo que sustituye al borrado: en vez de ofrecer borrar una localización y
+    // dejar cuentas sin `localizacion_id` —que es NOT NULL—, la pantalla muestra qué
     // cuelga de él.
     const h = await casa('Con gente');
-    await crearHogar('Vacío');
-    await alta({ hogarId: h.id, email: 'x@e.com' });
+    await crearLocalizacion('Vacío');
+    await alta({ localizacionId: h.id, email: 'x@e.com' });
 
-    const lista = await hogaresConUso();
+    const lista = await localizacionesConUso();
     const porNombre = Object.fromEntries(lista.map((x) => [x.nombre, x]));
     expect(porNombre['Con gente'].cuentas).toBe(1);
     expect(porNombre['Vacío'].cuentas).toBe(0);
-    expect(porNombre['Vacío'].ubicaciones).toBe(0);
+    expect(porNombre['Vacío'].sitios).toBe(0);
   });
 });
 
@@ -257,14 +257,14 @@ describe('estadisticasUsuarios', () => {
 
   it('trae el avatar y la bio, y nunca el hash de la contraseña', async () => {
     const h = await casa();
-    const u = await alta({ hogarId: h.id, email: 'con@e.com' });
+    const u = await alta({ localizacionId: h.id, email: 'con@e.com' });
     await db.update(usuario).set({ avatar: 'a'.repeat(32) + '.webp', bio: 'Leo de noche.' })
       .where(eq(usuario.id, u.id));
 
     const [fila] = await estadisticasUsuarios();
     expect(fila.avatar).toBe('a'.repeat(32) + '.webp');
     expect(fila.bio).toBe('Leo de noche.');
-    expect(fila.hogarId).toBe(h.id);
+    expect(fila.localizacionId).toBe(h.id);
     // La razón de enumerar las columnas a mano en la consulta.
     expect(fila).not.toHaveProperty('hashPassword');
     expect(fila).not.toHaveProperty('hash_password');
