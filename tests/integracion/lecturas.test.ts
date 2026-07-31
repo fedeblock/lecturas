@@ -3,7 +3,8 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, obra, edicion, lectura, nota } from '../../src/lib/server/db/schema';
 import {
-  marcarEstado, actualizarProgreso, ultimaLectura, valorar, misLecturas, conteoPorEstado
+  marcarEstado, actualizarProgreso, ultimaLectura, valorar, misLecturas, conteoPorEstado,
+  quitarEstado, fijarFin, actualizarProgresoPorPagina
 } from '../../src/lib/server/lecturas';
 import { escribirNota, notasVisibles } from '../../src/lib/server/lecturas/notas';
 import { limpiarTablas } from '../ayudas/db';
@@ -309,5 +310,151 @@ describe('misLecturas', () => {
     await marcarEstado(fede.id, ed2.id, 'pendiente');
     expect((await misLecturas(fede.id, 'pendiente')).map((l) => l.titulo))
       .toEqual(['Rayuela', 'Dune']);
+  });
+});
+
+describe('quitar el estado de lectura', () => {
+  beforeEach(limpiarTablas);
+
+  /**
+   * El defecto que esto arregla ocurrió en producción y con dos cuentas: sin apagado,
+   * corregirse un «Terminado» equivocado obligaba a apretar otro estado, y eso
+   * bifurcaba una relectura. Quedaron dos filas «terminado» del mismo libro para la
+   * misma persona, «Terminado este año» lo contaba dos veces y la valoración se fue a
+   * una de las dos.
+   */
+  it('el libro vuelve a no tener estado', async () => {
+    const { fede: u, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'terminado');
+    expect(await ultimaLectura(u.id, ed.id)).not.toBeNull();
+
+    const perdido = await quitarEstado(u.id, ed.id);
+
+    expect(perdido).toEqual({ valoracion: null, notas: 0 });
+    expect(await ultimaLectura(u.id, ed.id)).toBeNull();
+  });
+
+  it('DICE qué se lleva: la valoración y las notas', async () => {
+    // Se devuelve para que la pantalla lo avise ANTES. `nota.lectura_id` es `cascade`,
+    // así que las notas se van con la lectura y eso no se puede deshacer.
+    const { fede: u, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'terminado');
+    await valorar(u.id, ed.id, 4);
+    const mia = (await ultimaLectura(u.id, ed.id))!;
+    await db.insert(nota).values({ lecturaId: mia.id, texto: 'Una nota', visibilidad: 'privada' });
+    await db.insert(nota).values({ lecturaId: mia.id, texto: 'Otra', visibilidad: 'familia' });
+
+    expect(await quitarEstado(u.id, ed.id)).toEqual({ valoracion: 4, notas: 2 });
+    // Y se fueron de verdad, por la cascada.
+    expect(await db.select().from(nota)).toHaveLength(0);
+  });
+
+  it('deshacer la última relectura deja la anterior como vigente', async () => {
+    // Borra la ÚLTIMA, no todas: si hubo relecturas de verdad, deshacer la última es
+    // exactamente lo que significa deshacer.
+    const { fede: u, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'terminado');
+    const primera = (await ultimaLectura(u.id, ed.id))!;
+    await marcarEstado(u.id, ed.id, 'leyendo');   // relectura: fila nueva
+    const segunda = (await ultimaLectura(u.id, ed.id))!;
+    expect(segunda.id).not.toBe(primera.id);
+
+    await quitarEstado(u.id, ed.id);
+
+    const queda = await ultimaLectura(u.id, ed.id);
+    expect(queda?.id).toBe(primera.id);
+    expect(queda?.estado).toBe('terminado');
+  });
+
+  it('sin estado, no hay nada que quitar', async () => {
+    const { fede: u, ed } = await contexto();
+    await expect(quitarEstado(u.id, ed.id)).rejects.toThrow(/ningún estado/);
+  });
+
+  it('no se puede quitar el estado de otra persona', async () => {
+    const { fede: u, ana: otro, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'terminado');
+    await expect(quitarEstado(otro.id, ed.id)).rejects.toThrow(/ningún estado/);
+    expect(await ultimaLectura(u.id, ed.id)).not.toBeNull();
+  });
+});
+
+describe('la fecha en que se terminó', () => {
+  beforeEach(limpiarTablas);
+
+  it('se puede corregir: se cargan libros leídos hace años', async () => {
+    const { fede: u, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'terminado');
+    const hace3anios = new Date();
+    hace3anios.setFullYear(hace3anios.getFullYear() - 3);
+
+    const tras = await fijarFin(u.id, ed.id, hace3anios);
+    expect(tras.fin!.getFullYear()).toBe(hace3anios.getFullYear());
+  });
+
+  it('el inicio se corrige con ella si quedaría después del fin', async () => {
+    // Pasa siempre que se pone una fecha vieja en un libro marcado hoy: `marcarEstado`
+    // escribió inicio = hoy. Una lectura que empieza después de terminar es incoherente.
+    const { fede: u, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'leyendo');
+    await marcarEstado(u.id, ed.id, 'terminado');
+    const viejo = new Date('2020-05-10T12:00:00');
+
+    const tras = await fijarFin(u.id, ed.id, viejo);
+    expect(tras.inicio!.getTime()).toBeLessThanOrEqual(tras.fin!.getTime());
+  });
+
+  it('el futuro se rechaza', async () => {
+    const { fede: u, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'terminado');
+    const manana = new Date(Date.now() + 2 * 86400000);
+    await expect(fijarFin(u.id, ed.id, manana)).rejects.toThrow(/futuro/);
+  });
+
+  it('un libro que se está leyendo no tiene fin que corregir', async () => {
+    const { fede: u, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'leyendo');
+    await expect(fijarFin(u.id, ed.id, new Date())).rejects.toThrow(/no está terminado/);
+  });
+});
+
+describe('el progreso por página', () => {
+  beforeEach(limpiarTablas);
+
+  it('convierte la página a porcentaje, que es lo que se guarda', async () => {
+    const { fede: u, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'leyendo');
+    const abierta = (await ultimaLectura(u.id, ed.id))!;
+
+    expect(await actualizarProgresoPorPagina(abierta.id, u.id, 100, 400)).toBe(25);
+    expect((await ultimaLectura(u.id, ed.id))!.progresoPct).toBe(25);
+  });
+
+  it('la página 1 no es 0 %, y la última es 100 exacto', async () => {
+    const { fede: u, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'leyendo');
+    const abierta = (await ultimaLectura(u.id, ed.id))!;
+
+    // Quien empezó no está en cero, y quien llegó al final está al 100 sin depender
+    // del redondeo.
+    expect(await actualizarProgresoPorPagina(abierta.id, u.id, 1, 400)).toBe(1);
+    expect(await actualizarProgresoPorPagina(abierta.id, u.id, 400, 400)).toBe(100);
+    expect(await actualizarProgresoPorPagina(abierta.id, u.id, 0, 400)).toBe(0);
+  });
+
+  it('sin total de páginas no se puede convertir, y lo dice', async () => {
+    const { fede: u, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'leyendo');
+    const abierta = (await ultimaLectura(u.id, ed.id))!;
+    await expect(actualizarProgresoPorPagina(abierta.id, u.id, 100, 0))
+      .rejects.toThrow(/total de páginas/);
+  });
+
+  it('una página mayor que el total se rechaza con el número', async () => {
+    const { fede: u, ed } = await contexto();
+    await marcarEstado(u.id, ed.id, 'leyendo');
+    const abierta = (await ultimaLectura(u.id, ed.id))!;
+    await expect(actualizarProgresoPorPagina(abierta.id, u.id, 500, 400))
+      .rejects.toThrow(/400 páginas/);
   });
 });

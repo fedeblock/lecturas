@@ -12,7 +12,8 @@ import { resultadoDeConfirmacion } from '$lib/server/enriquecimiento/confirmacio
 import { guardarImagenSubida } from '$lib/server/imagenes';
 import { normalizarIsbn } from '$lib/server/catalogo/normalizar';
 import {
-  lecturaAbierta, ultimaLectura, marcarEstado, actualizarProgreso, valorar
+  lecturaAbierta, ultimaLectura, marcarEstado, actualizarProgreso,
+  actualizarProgresoPorPagina, valorar, quitarEstado, fijarFin
 } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
 import { moverEjemplar, sitiosAgrupados } from '$lib/server/ejemplares/sitios';
@@ -289,16 +290,75 @@ export const actions: Actions = {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
     const datos = await request.formData();
     const edicionId = idPositivo(datos.get('edicionId'));
-    const pct = pctValido(datos.get('pct'));
-    if (pct === null) return fail(400, { error: 'El progreso debe ser un entero entre 0 y 100.' });
 
     const abierta = edicionId !== null ? await lecturaAbierta(locals.usuario.id, edicionId) : null;
     if (!abierta) return fail(400, { error: 'No hay una lectura en curso para actualizar.' });
 
+    // Dos formas de decir lo mismo, y la pantalla ofrece la que se pueda: la PÁGINA
+    // cuando la edición sabe cuántas tiene —es como lo cuenta quien tiene el libro en
+    // la mano— y el porcentaje cuando no. Lo que se guarda es siempre el porcentaje.
+    const pagina = datos.get('pagina');
+    if (pagina !== null && String(pagina) !== '') {
+      const total = idPositivo(datos.get('totalPaginas'));
+      try {
+        await actualizarProgresoPorPagina(
+          abierta.id, locals.usuario.id, Number(pagina), total ?? 0
+        );
+        return { progresoPuesto: true };
+      } catch (e) {
+        return fail(400, { error: e instanceof Error ? e.message : 'No se pudo actualizar.' });
+      }
+    }
+
+    const pct = pctValido(datos.get('pct'));
+    if (pct === null) return fail(400, { error: 'El progreso debe ser un entero entre 0 y 100.' });
+
     try {
       await actualizarProgreso(abierta.id, locals.usuario.id, pct);
+      return { progresoPuesto: true };
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo actualizar.' });
+    }
+  },
+
+  /**
+   * Quitar el estado de lectura: el libro vuelve a no tener ninguno.
+   *
+   * Es el botón que faltaba y cuya ausencia produjo un duplicado real: sin apagado,
+   * corregirse un clic equivocado obligaba a apretar otro estado, y eso bifurcaba una
+   * relectura. Ver el aviso de `marcarEstado`.
+   */
+  quitarLectura: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const edicionId = idPositivo((await request.formData()).get('edicionId'));
+    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+
+    try {
+      const perdido = await quitarEstado(locals.usuario.id, edicionId);
+      return { estadoQuitado: perdido };
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo quitar.' });
+    }
+  },
+
+  /**
+   * La fecha en que se terminó. `marcarEstado` pone la de hoy, que es lo correcto por
+   * defecto y falso muy a menudo: se cargan libros leídos hace años.
+   */
+  fechaFin: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const edicionId = idPositivo(datos.get('edicionId'));
+    const fecha = String(datos.get('fin') ?? '');
+    if (edicionId === null || !fecha) return fail(400, { error: 'Edición o fecha inválidas.' });
+
+    try {
+      // `T12:00` y no la medianoche: un `new Date('2026-07-31')` se interpreta en UTC,
+      // y en un huso al oeste eso cae el día anterior. El mediodía aguanta cualquiera.
+      await fijarFin(locals.usuario.id, edicionId, new Date(`${fecha}T12:00:00`));
+      return { fechaPuesta: true };
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo cambiar la fecha.' });
     }
   },
 

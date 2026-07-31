@@ -1325,3 +1325,99 @@ test('Explorar se puede ordenar por lo último que entró, y el orden viaja', as
   await expect(page.getByRole('navigation', { name: 'Ordenar los libros' })
     .getByRole('link', { name: 'Recién añadidos' })).toHaveAttribute('aria-current', 'true');
 });
+
+/**
+ * Un libro recién creado, para las pruebas que MUTAN su estado de lectura.
+ *
+ * Los libros sembrados los comparten quince pruebas de este fichero, y varias les
+ * marcan estados, los valoran y les escriben notas. Cualquiera de esas cosas cambia el
+ * camino que se prueba acá, así que el libro tiene que ser propio.
+ */
+async function crearLibroPropio(page: Page, titulo: string) {
+  await page.goto('/obra/nueva');
+  await page.getByLabel('Título').fill(titulo);
+  await page.getByLabel('Autor').fill('Nadie');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByRole('heading', { name: titulo, level: 1 })).toBeVisible();
+}
+
+test('apretar el estado activo lo quita, y no deja una lectura duplicada', async ({ page }) => {
+  // El defecto tal como ocurrió en producción, con dos cuentas: sin apagado, corregirse
+  // un «Terminado» equivocado obligaba a apretar OTRO estado — y eso bifurca una
+  // relectura, porque `marcarEstado` reutiliza la lectura ABIERTA y la terminada ya no
+  // lo está. Quedaban dos filas del mismo libro y «Terminado este año» lo contaba dos
+  // veces.
+  // El libro se crea PARA esta prueba. Otras del mismo fichero marcan estados y
+  // escriben notas sobre los libros sembrados, y una nota cambia el camino que se
+  // prueba acá: con algo que perder, el apagado deja de ser de un clic. Playwright
+  // corre las pruebas de un fichero en orden sobre la misma base.
+  await entrar(page);
+  await crearLibroPropio(page, 'Un libro para apagar el estado');
+
+  const terminado = page.getByRole('button', { name: 'Terminado' });
+  await terminado.click();
+  await expect(terminado).toHaveClass(/\bactivo\b/);
+  await expect(terminado).toHaveAttribute('aria-pressed', 'true');
+
+  // Apretarlo otra vez lo APAGA en vez de no hacer nada.
+  await terminado.click();
+  await expect(page.getByText('Estado quitado.')).toBeVisible();
+  await expect(terminado).not.toHaveClass(/\bactivo\b/);
+
+  // Y ninguno de los cuatro quedó activo: el libro no tiene estado.
+  for (const nombre of ['Pendiente', 'Leyendo', 'Terminado', 'Abandonado']) {
+    await expect(page.getByRole('button', { name: nombre })).not.toHaveClass(/\bactivo\b/);
+  }
+});
+
+test('con valoración de por medio, quitar el estado avisa de lo que se pierde', async ({ page }) => {
+  // Un clic no puede destruir una valoración ni las notas: `nota.lectura_id` es
+  // `cascade`, así que se van con la lectura. Ahí el apagado va detrás de un aviso, que
+  // es el patrón del producto para todo lo destructivo.
+  await entrar(page);
+  await crearLibroPropio(page, 'Un libro con valoración que se pierde');
+
+  await page.getByRole('button', { name: 'Terminado' }).click();
+
+  // El formulario de la valoración, acotado: hay tres botones «Guardar» en esta
+  // columna —progreso, valoración y fecha de fin— y `.first()` no siempre es el que
+  // se busca. Sin acotarlo, la valoración no se guardaba, el estado seguía siendo
+  // apagable de un clic, y el clic siguiente lo apagaba en vez de dejarlo puesto.
+  const formValorar = page.locator('form[action="?/valorar"]').first();
+  await formValorar.getByLabel('Valoración').selectOption('4');
+  await formValorar.getByRole('button', { name: 'Guardar' }).click();
+  // Que se GUARDÓ, no que el select tenga el valor: `selectOption` cambia el DOM sin
+  // enviar nada. La prueba de que persistió es que aparezca el camino con aviso.
+  await expect(page.locator('.error')).toHaveCount(0);
+  await expect(page.locator('summary').filter({ hasText: 'Quitar mi estado' }))
+    .toBeVisible();
+
+  // Ya no se apaga de un clic: el botón sigue marcando el estado.
+  const terminado = page.getByRole('button', { name: 'Terminado' });
+  await terminado.click();
+  await expect(terminado).toHaveClass(/\bactivo\b/);
+
+  // El camino explícito, con lo que se pierde dicho antes.
+  // El `summary` y el botón de dentro se llaman igual, así que hay que acotar al
+  // elemento: `getByText` encuentra los dos.
+  await page.locator('summary').filter({ hasText: 'Quitar mi estado' }).click();
+  await expect(page.getByText(/se pierde tu valoración de 4/)).toBeVisible();
+  await page.getByRole('button', { name: 'Quitar mi estado' }).click();
+  await expect(page.getByText('Estado quitado.')).toBeVisible();
+});
+
+test('cualquier cuenta puede crear una localización desde Sitios', async ({ page }) => {
+  // Lo reportó el uso real: una cuenta nueva no podía crear una localización, así que
+  // tampoco un estante donde poner sus libros. Hacía falta un admin para decir «tengo
+  // libros en otra casa».
+  await entrar(page);
+  await page.goto('/sitios');
+
+  const nombre = `Oficina de prueba ${Date.now() % 100000}`;
+  await page.getByLabel('Nombre', { exact: true }).last().fill(nombre);
+  await page.getByRole('button', { name: 'Crear localización' }).click();
+
+  await expect(page.getByText(`Localización «${nombre}» creada`)).toBeVisible();
+  // Y aparece como grupo, con su propio alta de sitios.
+  await expect(page.getByRole('heading', { name: new RegExp(nombre) })).toBeVisible();
+});

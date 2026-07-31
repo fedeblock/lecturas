@@ -119,45 +119,48 @@ async function exigirNombreLibre(localizacionId: number, nombre: string, excepto
 }
 
 /**
- * En qué localización puede trabajar esta cuenta.
+ * Que la localización EXISTA. Y nada más.
  *
- * Un miembro solo en la suya; un admin en cualquiera, que es el mismo criterio que
- * `puedeModificarEjemplar` — «lo que la propiedad determina es quién puede
- * MODIFICAR», y el admin puede todo. Se pasa el id explícito y no se asume
- * `u.localizacionId`, porque la pantalla de sitios agrupa por localización y un
- * admin edita las de toda la instalación desde ahí.
+ * Antes exigía que fuera la propia salvo para un admin, y estaba mal por el mismo
+ * motivo que ya está escrito tres veces en este módulo: **la localización no es un
+ * límite de seguridad.** Todas las cuentas ven todos los libros y todos los sitios, y
+ * desde que un ejemplar se mueve a cualquier lugar, un estante de la oficina es tan
+ * usable por cualquiera como uno del living.
+ *
+ * Lo comprobó el uso real: una cuenta nueva no podía crear una localización ni, por
+ * tanto, un estante donde poner sus propios libros. Estaba pidiendo un admin para
+ * decir «tengo libros en otra casa».
+ *
+ * Lo que sigue atado a la propiedad es lo que siempre estuvo: quién puede MODIFICAR un
+ * ejemplar. `borrarSitio` no deja sacar de su estante los libros de otra persona, y
+ * eso no cambia.
  */
-function exigirLocalizacion(u: Usuario, localizacionId: number) {
-  if (u.rol !== 'admin' && localizacionId !== u.localizacionId) {
-    throw new Error('Esa localización no es tuya.');
-  }
+async function exigirLocalizacion(_u: Usuario, localizacionId: number) {
+  const [existe] = await db.select({ id: localizacion.id }).from(localizacion)
+    .where(eq(localizacion.id, localizacionId)).limit(1);
+  if (!existe) throw new Error('No existe esa localización.');
 }
 
 /**
- * Un sitio existente que esta cuenta puede tocar, o revienta.
+ * Un sitio que existe, o revienta.
  *
- * EL MISMO MENSAJE para «no existe» y «es de otra casa», y no es pereza: tocar el
- * estante de otra localización es un error de la aplicación, no una opción que
- * haya que explicarle a nadie. Distinguirlos además diría a quien prueba ids si
- * ese sitio existe o no.
+ * Ya no comprueba de quién es la localización, por lo que explica
+ * `exigirLocalizacion`: no es un límite de seguridad y exigirlo dejaba a una cuenta
+ * nueva sin poder ordenar sus propios libros.
  *
- * Por eso no reusa `exigirLocalizacion`, que sí distingue: ahí el id de
- * localización lo manda el formulario a propósito —un admin eligiendo en qué casa
- * crear un estante— y «esa localización no es tuya» es la respuesta correcta.
+ * Lo que protege los libros de otra persona está en `borrarSitio`, que es la única
+ * operación de este módulo capaz de moverlos.
  */
-async function sitioModificable(u: Usuario, sitioId: number): Promise<Sitio> {
+async function sitioModificable(_u: Usuario, sitioId: number): Promise<Sitio> {
   const [actual] = await db.select().from(sitio).where(eq(sitio.id, sitioId)).limit(1);
   if (!actual) throw new Error('No existe ese sitio.');
-  if (u.rol !== 'admin' && actual.localizacionId !== u.localizacionId) {
-    throw new Error('No existe ese sitio.');
-  }
   return actual;
 }
 
 export async function crearSitio(
   u: Usuario, nombre: string, localizacionId = u.localizacionId
 ): Promise<Sitio> {
-  exigirLocalizacion(u, localizacionId);
+  await exigirLocalizacion(u, localizacionId);
   const limpio = nombreValido(nombre);
   await exigirNombreLibre(localizacionId, limpio);
 

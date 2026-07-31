@@ -24,6 +24,9 @@
 </p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
+{#if form?.localizacionCreada}
+  <p class="exito">Localización «{form.localizacionCreada}» creada. Ya podés crear sitios en ella.</p>
+{/if}
 {#if form?.creado}<p class="exito">Sitio «{form.creado}» creado.</p>{/if}
 {#if form?.renombrado}<p class="exito">Nombre cambiado.</p>{/if}
 {#if form?.borrado}
@@ -159,3 +162,29 @@
     <a href="/admin/localizaciones">Administración → Localizaciones</a>.
   </p>
 {/if}
+
+<hr class="separador" />
+
+<!--
+  Crear una localización desde acá, sin ser admin.
+  ---------------------------------------------------------------------------
+  Es donde hace falta: quien ordena sus libros descubre que necesita «Oficina» justo
+  cuando va a crear el primer estante que va ahí. Antes esto solo existía en
+  `/admin/localizaciones`, que un miembro no puede abrir — o sea que hacía falta un
+  admin para decir «tengo libros en otra casa». Lo reportó el uso real.
+
+  Borrar sigue siendo cosa de la administración: es destructivo y afecta a las cuentas
+  que la tienen asignada.
+-->
+<Rotulo>Crear una localización</Rotulo>
+<p class="subtitulo">
+  Una localización es un lugar del mundo donde hay libros: la casa, la oficina, la
+  consulta. Los estantes van dentro de una.
+</p>
+<form method="POST" action="?/crearLocalizacion" use:enhance>
+  <div class="campo">
+    <label for="nombre-localizacion">Nombre</label>
+    <input id="nombre-localizacion" name="nombre" placeholder="Oficina" required />
+  </div>
+  <button type="submit" class="secundario">Crear localización</button>
+</form>

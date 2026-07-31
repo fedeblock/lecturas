@@ -215,6 +215,13 @@
   <aside class="tu-lectura">
     <Rotulo>Tu lectura</Rotulo>
     {#each data.ficha.ediciones as e (e.id)}
+      <!-- Mi lectura de esta edición y qué se perdería al quitarla. Van acá arriba
+           porque `{@const}` tiene que ser hijo directo de un bloque, no de un `<div>`.
+           Las notas propias se cuentan por `lecturaId`: `notasVisibles` trae las de
+           toda la familia, y las que se van con la lectura son solo las de esta. -->
+      {@const mia = data.lecturas[e.id]}
+      {@const misNotas = mia ? (data.notas[e.id] ?? []).filter((n) => n.lecturaId === mia.id).length : 0}
+      {@const puedeApagarDeUnClic = Boolean(mia) && mia?.valoracion === null && misNotas === 0}
       <div class="bloque-lectura">
         {#if varias}<p class="subtitulo dato">{rotuloEdicion(e.idioma)}</p>{/if}
 
@@ -223,41 +230,105 @@
              otra cosa; lo que cambió es solo cómo se reparten en el espacio.
              `.estado-lectura` es una rejilla de 2×2 y no el segmentado que se
              desliza: en esta columna, deslizarse dejaba «Abandonado» fuera. -->
+        <!--
+          El botón ACTIVO apaga. Con `formaction`, que es HTML de siempre: el mismo
+          formulario, otro destino, sin una línea de JavaScript.
+
+          Hacía falta y su ausencia causó un duplicado real en producción. Sin apagado,
+          quien se equivocaba marcando «Terminado» solo podía corregirse apretando otro
+          estado — y eso bifurca una relectura, porque `marcarEstado` reutiliza la
+          lectura ABIERTA y la terminada ya no lo está. Quedaron dos filas del mismo
+          libro, «Terminado este año» lo contaba dos veces y la valoración se fue a una
+          de las dos.
+
+          Cuando hay algo que perder —una valoración o notas— el apagado no va acá: va
+          en el bloque de más abajo, con su aviso. No se destruye trabajo humano de un
+          clic sin decirlo.
+        -->
         <form method="POST" action="?/marcarLectura" class="estado-lectura" use:enhance>
           <input type="hidden" name="edicionId" value={e.id} />
           {#each ESTADOS as opcion (opcion.valor)}
+            {@const activa = mia?.estado === opcion.valor}
             <button
               type="submit"
-              name="estado"
-              value={opcion.valor}
-              class:activo={data.lecturas[e.id]?.estado === opcion.valor}
+              name={activa && puedeApagarDeUnClic ? undefined : 'estado'}
+              value={activa && puedeApagarDeUnClic ? '' : opcion.valor}
+              formaction={activa && puedeApagarDeUnClic ? '?/quitarLectura' : undefined}
+              class:activo={activa}
+              aria-pressed={activa}
+              title={activa && puedeApagarDeUnClic
+                ? `Quitar «${opcion.etiqueta}»`
+                : opcion.etiqueta}
             >{opcion.etiqueta}</button>
           {/each}
         </form>
+
+        {#if mia && !puedeApagarDeUnClic}
+          <!-- Quitar el estado cuando hay algo que perder: detrás de un desplegable con
+               el aviso, que es el patrón del producto para todo lo destructivo. Las
+               notas se van con la lectura porque `nota.lectura_id` es `cascade`. -->
+          <details>
+            <summary>Quitar mi estado</summary>
+            <p class="subtitulo">
+              El libro vuelve a no tener estado tuyo, y se pierde
+              {#if mia.valoracion !== null}tu valoración de {mia.valoracion}{/if}{#if mia.valoracion !== null && misNotas > 0}{' y '}{/if}{#if misNotas > 0}{misNotas === 1 ? 'tu nota' : `tus ${misNotas} notas`}{/if}.
+              No se puede deshacer.
+            </p>
+            <form method="POST" action="?/quitarLectura" use:enhance>
+              <input type="hidden" name="edicionId" value={e.id} />
+              <button type="submit" class="peligro">Quitar mi estado</button>
+            </form>
+          </details>
+        {/if}
+
+        {#if form && 'estadoQuitado' in form && form.estadoQuitado}
+          <p class="exito">Estado quitado.</p>
+        {/if}
 
         {#if data.lecturas[e.id]?.estado === 'leyendo'}
           <Progreso pct={data.lecturas[e.id]?.progresoPct ?? 0} paginas={e.paginas} />
           <form method="POST" action="?/progreso" class="en-linea" use:enhance>
             <input type="hidden" name="edicionId" value={e.id} />
             <!--
-              El campo pide el PORCENTAJE, no la página, y por eso se etiqueta
-              así. El kit lo rotula «Voy en la página» pero su control sigue
-              siendo 0-100: mientras `edicion.paginas` esté vacío en las 1825
-              ediciones, pedir una página sería pedir un dato que no se puede
-              convertir.
+              Se pide la PÁGINA cuando la edición sabe cuántas tiene, que es como lo
+              cuenta cualquiera con el libro en la mano, y el porcentaje cuando no.
+              Antes era siempre el porcentaje, y el rótulo lo decía —honesto, porque
+              `edicion.paginas` está vacío en casi todas las ediciones: Calibre no lo
+              trae—. Lo que se guarda sigue siendo el porcentaje en las dos ramas.
             -->
-            <label for="pct-{e.id}">Progreso (%)</label>
-            <input
-              id="pct-{e.id}"
-              name="pct"
-              class="dato"
-              type="number"
-              min="0"
-              max="100"
-              value={data.lecturas[e.id]?.progresoPct ?? 0}
-            />
+            {#if e.paginas}
+              <input type="hidden" name="totalPaginas" value={e.paginas} />
+              <label for="pagina-{e.id}">Voy en la página</label>
+              <input
+                id="pagina-{e.id}"
+                name="pagina"
+                class="dato"
+                type="number"
+                min="0"
+                max={e.paginas}
+                value={Math.round(((data.lecturas[e.id]?.progresoPct ?? 0) / 100) * e.paginas)}
+              />
+              <span class="subtitulo dato">de {e.paginas}</span>
+            {:else}
+              <label for="pct-{e.id}">Progreso (%)</label>
+              <input
+                id="pct-{e.id}"
+                name="pct"
+                class="dato"
+                type="number"
+                min="0"
+                max="100"
+                value={data.lecturas[e.id]?.progresoPct ?? 0}
+              />
+            {/if}
             <button type="submit" class="secundario">Guardar</button>
           </form>
+          {#if !e.paginas}
+            <p class="subtitulo">
+              Para anotar la página en vez del porcentaje, poné el total de páginas de
+              esta edición en «Editar la ficha», más abajo.
+            </p>
+          {/if}
         {/if}
 
         {#if data.lecturas[e.id] && ['terminado', 'abandonado'].includes(data.lecturas[e.id]!.estado)}
@@ -274,6 +345,33 @@
             </select>
             <button type="submit" class="secundario">Guardar</button>
           </form>
+
+          <!--
+            La fecha en que se terminó, editable. `marcarEstado` escribe la de hoy, que
+            es el defecto correcto y falso muy a menudo: se cargan libros leídos hace
+            años, y con la fecha de hoy todos caen en «Terminado este año».
+
+            `type="date"` y no un calendario propio: el del sistema operativo ya sabe de
+            husos, de idiomas y de teclado, y en un teléfono abre la rueda nativa. `max`
+            es hoy — una fecha futura no es un dato, es un error de tecleo.
+          -->
+          {#if mia?.fin}
+            <form method="POST" action="?/fechaFin" class="en-linea" use:enhance>
+              <input type="hidden" name="edicionId" value={e.id} />
+              <label for="fin-{e.id}">
+                {mia.estado === 'terminado' ? 'Lo terminé el' : 'Lo dejé el'}
+              </label>
+              <input
+                id="fin-{e.id}"
+                name="fin"
+                class="dato"
+                type="date"
+                value={new Date(mia.fin).toISOString().slice(0, 10)}
+                max={new Date().toISOString().slice(0, 10)}
+              />
+              <button type="submit" class="secundario">Guardar</button>
+            </form>
+          {/if}
         {/if}
       </div>
     {/each}

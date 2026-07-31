@@ -10,6 +10,7 @@ import {
   prestar, devolver, traspasar, borrarPrestamo,
   prestamosAbiertos, prestamosDevueltos, historialDeEjemplar
 } from '../../src/lib/server/ejemplares/prestamos';
+import type { Usuario } from '../../src/lib/server/auth/session';
 import { limpiarTablas } from '../ayudas/db';
 
 async function contexto() {
@@ -183,10 +184,13 @@ describe('alta y renombrado de sitios', () => {
     expect(tras.sitioId).toBe(living.id);
   });
 
-  it('no deja renombrar el sitio de otra localización', async () => {
+  it('SÍ deja renombrar el sitio de otra localización', async () => {
+    // Esta prueba decía lo contrario. Se invirtió a pedido, y por lo que este módulo
+    // ya declaraba: la localización no es un límite de seguridad. Exigirla dejaba a una
+    // cuenta nueva sin poder ordenar sus propios libros — pasó en producción.
     const { ana, living } = await contexto();
-    await expect(renombrarSitio(ana, living.id, 'Mía ahora'))
-      .rejects.toThrow('No existe ese sitio.');
+    await expect(renombrarSitio(ana, living.id, 'Living compartido'))
+      .resolves.toMatchObject({ nombre: 'Living compartido' });
   });
 
   it('renombrar a su propio nombre no choca consigo misma', async () => {
@@ -520,10 +524,12 @@ describe('borrar un sitio', () => {
       .rejects.toThrow(/que estás borrando/);
   });
 
-  it('un miembro no toca los sitios de otra localización, un admin sí', async () => {
-    const { ana, admin, altillo } = await contexto();
-    await expect(borrarSitio(ana, altillo.id)).rejects.toThrow();
-    await borrarSitio(admin, altillo.id);   // el admin administra la instalación
+  it('cualquiera borra un sitio VACÍO, sea de la localización que sea', async () => {
+    // Antes solo el admin podía tocar los sitios de otra localización. Se invirtió a
+    // pedido: lo que protege algo es la propiedad de los EJEMPLARES, no de la
+    // localización — y un estante vacío no tiene ejemplares que proteger.
+    const { ana, altillo } = await contexto();
+    await borrarSitio(ana, altillo.id);
     expect(await sitiosDeLocalizacion(altillo.localizacionId))
       .not.toContainEqual(expect.objectContaining({ id: altillo.id }));
   });
@@ -610,5 +616,48 @@ describe('borrar un sitio no toca los libros de otra persona', () => {
     const { casaF, altillo } = await contexto();
     const quique = await otroMiembroDeLaCasa(casaF.id);
     await expect(borrarSitio(quique, altillo.id)).resolves.toEqual({ movidos: 0, aSitio: null });
+  });
+});
+
+describe('cualquier cuenta puede crear una localización y sus estantes', () => {
+  beforeEach(limpiarTablas);
+
+  /**
+   * Lo reportó el uso real: una cuenta nueva no podía crear una localización, así que
+   * tampoco un estante donde poner sus propios libros. Hacía falta un admin para decir
+   * «tengo libros en otra casa».
+   *
+   * `exigirLocalizacion` exigía que fuera la propia salvo para un admin, y eso
+   * contradecía lo que este módulo ya declaraba tres veces: la localización NO es un
+   * límite de seguridad. Lo que sigue atado a la propiedad es quién puede modificar un
+   * ejemplar, y eso no se toca.
+   */
+  it('un miembro crea un sitio en una localización que no es la suya', async () => {
+    const { ana, casaF } = await contexto();
+    // Ana es de casaA; casaF no es su localización.
+    expect(ana.localizacionId).not.toBe(casaF.id);
+
+    const creado = await crearSitio(ana as Usuario, 'Estante de invitados', casaF.id);
+    expect(creado.localizacionId).toBe(casaF.id);
+  });
+
+  it('y renombra un sitio de otra localización', async () => {
+    const { ana, living } = await contexto();
+    const tras = await renombrarSitio(ana as Usuario, living.id, 'Living de Fede');
+    expect(tras.nombre).toBe('Living de Fede');
+  });
+
+  it('pero una localización inventada sigue sin valer', async () => {
+    const { ana } = await contexto();
+    await expect(crearSitio(ana as Usuario, 'En el aire', 999_999))
+      .rejects.toThrow(/No existe esa localización/);
+  });
+
+  it('lo que NO cambia: no puede sacar de su estante los libros de otra persona', async () => {
+    // La comprobación que sí protege algo sigue en pie, en la única operación capaz de
+    // mover libros ajenos.
+    const { ana, living } = await contexto();
+    await expect(borrarSitio(ana as Usuario, living.id, { dejarSinSitio: true }))
+      .rejects.toThrow(/de otra persona/);
   });
 });

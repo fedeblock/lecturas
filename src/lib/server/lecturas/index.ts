@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { lectura, type EstadoLectura, type Lectura } from '../db/schema';
+import { lectura, nota, type EstadoLectura, type Lectura } from '../db/schema';
 import type { ResultadoBusqueda } from '../busqueda/texto';
 
 const CERRADOS: EstadoLectura[] = ['terminado', 'abandonado'];
@@ -34,6 +34,13 @@ export async function ultimaLectura(usuarioId: number, edicionId: number): Promi
 /**
  * Marca el estado de lectura. Reutiliza la lectura abierta si la hay; si la
  * última está cerrada y el nuevo estado la reabre, empieza una relectura.
+ *
+ * **Ojo con esa relectura**, que produjo un duplicado real en producción: hasta que
+ * existió `quitarEstado`, apretar el estado ya activo no hacía nada, así que quien se
+ * equivocaba marcando «Terminado» solo podía corregirse apretando OTRO estado — y eso
+ * bifurcaba una segunda lectura. Quedaron dos filas «terminado» del mismo libro para
+ * la misma persona, «Terminado este año» lo contaba dos veces, y la valoración se fue
+ * a una de las dos. El camino de deshacer ahora es explícito y no pasa por acá.
  */
 export async function marcarEstado(
   usuarioId: number, edicionId: number, estado: EstadoLectura
@@ -226,4 +233,102 @@ export async function conteoPorEstado(usuarioId: number): Promise<Record<EstadoL
   };
   for (const f of filas) conteo[f.estado as EstadoLectura] = Number(f.n);
   return conteo;
+}
+
+/**
+ * Quita el estado de lectura: el libro vuelve a no tener ninguno.
+ *
+ * Hacía falta y no existía. Los cuatro estados son cuatro botones sin apagado, así
+ * que un clic equivocado no tenía vuelta atrás — y el atajo que quedaba (apretar
+ * otro estado) creaba una relectura sin querer. Ver el aviso de `marcarEstado`.
+ *
+ * Borra la ÚLTIMA lectura, no todas: si hubo relecturas de verdad, deshacer la última
+ * deja la anterior como la vigente, que es lo que significa deshacer.
+ *
+ * `nota.lectura_id` es `onDelete: 'cascade'`, así que las notas de esa lectura se van
+ * con ella. Por eso la función DEVUELVE qué se llevó —la valoración y cuántas notas—
+ * y la pantalla lo avisa antes de llamarla: no se destruye trabajo humano en silencio.
+ */
+export async function quitarEstado(
+  usuarioId: number, edicionId: number
+): Promise<{ valoracion: number | null; notas: number }> {
+  const ultima = await ultimaLectura(usuarioId, edicionId);
+  if (!ultima) throw new Error('No tenés ningún estado en este libro.');
+
+  const [{ notas } = { notas: 0 }] = await db
+    .select({ notas: sql<number>`count(*)::int` })
+    .from(nota).where(eq(nota.lecturaId, ultima.id));
+
+  // El `usuarioId` en el WHERE y no solo en la lectura leída: la escritura no se
+  // apoya en una comprobación anterior, igual que en `actualizarProgreso`.
+  const borradas = await db.delete(lectura)
+    .where(and(eq(lectura.id, ultima.id), eq(lectura.usuarioId, usuarioId)))
+    .returning({ id: lectura.id });
+  if (borradas.length === 0) throw new Error('Esa lectura no es tuya.');
+
+  return { valoracion: ultima.valoracion, notas };
+}
+
+/**
+ * Cambia la fecha en que se terminó (o abandonó) un libro.
+ *
+ * `marcarEstado` escribe la de hoy, que es lo correcto por defecto y falso muy a
+ * menudo: se cargan libros leídos hace años. Solo se puede sobre una lectura CERRADA
+ * —una abierta no tiene fin que corregir— y no se acepta el futuro, que sería un dato
+ * imposible y ensuciaría «Terminado este año».
+ */
+export async function fijarFin(
+  usuarioId: number, edicionId: number, fin: Date
+): Promise<Lectura> {
+  if (Number.isNaN(fin.getTime())) throw new Error('Esa fecha no se entiende.');
+  // Se compara contra el final del día de hoy: quien marca «hoy» a las 23:50 en otra
+  // zona no tiene por qué recibir un «está en el futuro».
+  const finDeHoy = new Date();
+  finDeHoy.setHours(23, 59, 59, 999);
+  if (fin > finDeHoy) throw new Error('Esa fecha está en el futuro.');
+
+  const ultima = await ultimaLectura(usuarioId, edicionId);
+  if (!ultima) throw new Error('Marcá primero tu estado de lectura.');
+  if (ultima.fin === null) throw new Error('Este libro no está terminado ni abandonado.');
+
+  // `inicio` se corrige con él si quedaría después del fin: una lectura que empieza
+  // después de terminar es un dato incoherente, y pasa al poner una fecha vieja en un
+  // libro marcado hoy.
+  const inicio = ultima.inicio && ultima.inicio > fin ? fin : ultima.inicio;
+
+  const [actualizada] = await db.update(lectura)
+    .set({ fin, inicio })
+    .where(and(eq(lectura.id, ultima.id), eq(lectura.usuarioId, usuarioId)))
+    .returning();
+  if (!actualizada) throw new Error('Esa lectura no es tuya.');
+  return actualizada;
+}
+
+/**
+ * El progreso a partir de la PÁGINA en la que va, no del porcentaje.
+ *
+ * Es como lo cuenta cualquiera que tiene el libro en la mano —«voy en la 240»— y como
+ * lo rotula el kit. Lo que se guarda sigue siendo el porcentaje: `progreso_pct` es la
+ * columna, y con ella se dibuja la raya.
+ *
+ * Necesita saber el total, así que solo se ofrece cuando `edicion.paginas` está. Hoy
+ * está vacío en casi todas las ediciones porque Calibre no lo trae; se completa
+ * editando la ficha del libro.
+ */
+export async function actualizarProgresoPorPagina(
+  lecturaId: number, usuarioId: number, pagina: number, total: number
+) {
+  if (!Number.isInteger(total) || total <= 0) {
+    throw new Error('Esta edición no tiene el total de páginas: ponelo en la ficha.');
+  }
+  if (!Number.isInteger(pagina) || pagina < 0) {
+    throw new Error('La página tiene que ser un número.');
+  }
+  if (pagina > total) throw new Error(`Esta edición tiene ${total} páginas.`);
+
+  // Redondeo hacia arriba a partir de la primera página leída: quien va en la 1 de 400
+  // no va al 0 %. Y la última página es 100 exacto, sin depender del redondeo.
+  const pct = pagina === 0 ? 0 : pagina >= total ? 100 : Math.max(1, Math.round((pagina / total) * 100));
+  await actualizarProgreso(lecturaId, usuarioId, pct);
+  return pct;
 }
