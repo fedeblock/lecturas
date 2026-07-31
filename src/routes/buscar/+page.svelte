@@ -19,14 +19,24 @@
 <h1>Buscar</h1>
 
 <form class="medida" method="GET" role="search">
-  <input
-    name="q"
-    type="search"
-    value={data.q}
-    placeholder="Título, autor o palabra de la sinopsis"
-    autocomplete="off"
-    aria-label="Buscar libros"
-  />
+  <!--
+    La consulta y su botón en el MISMO renglón, como en el inicio y como en el kit.
+    `form` es una columna en app.css, así que acá se pisa igual que allá: era el
+    mismo control con dos formas en la misma aplicación — apilado acá, en línea en
+    el inicio— y el botón quedaba además al otro lado de la búsqueda avanzada, a
+    dos pantallas de scroll del campo que envía.
+  -->
+  <div class="consulta">
+    <input
+      name="q"
+      type="search"
+      value={data.q}
+      placeholder="Título, autor o palabra de la sinopsis"
+      autocomplete="off"
+      aria-label="Buscar libros"
+    />
+    <button type="submit">Buscar</button>
+  </div>
 
   <!--
     La avanzada es un `<details>`, el único patrón de revelación del sistema, y
@@ -78,8 +88,6 @@
       Funcionan en español y en inglés.
     </p>
   </details>
-
-  <button type="submit">Buscar</button>
 </form>
 
 {#if data.q || data.resultados.length > 0}
@@ -100,6 +108,18 @@
 </ul>
 
 <style>
+  .consulta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .consulta input {
+    flex: 1;
+    min-width: 10rem;
+  }
+
   .rango {
     display: flex;
     flex-wrap: wrap;

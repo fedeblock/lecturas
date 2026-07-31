@@ -200,12 +200,21 @@ export async function prestamosDevueltos(limite = 50) {
     .limit(limite);
 }
 
-/** Todos los préstamos abiertos de la familia, para la pantalla de préstamos. */
+/**
+ * Todos los préstamos abiertos de la familia, para la pantalla de préstamos.
+ *
+ * Trae `edicionId` y `tienePortada` porque la ficha lleva TAPA, como la dibuja el
+ * kit: un libro se reconoce por su portada antes que por su título, y esta pantalla
+ * se abre para saber cuál falta. Sin portada cae al lomo, igual que en el inicio.
+ */
 export async function prestamosAbiertos() {
   return db.select({
     prestamoId: prestamo.id,
     ejemplarId: ejemplar.id,
+    edicionId: edicion.id,
     titulo: edicion.titulo,
+    paginas: edicion.paginas,
+    tienePortada: sql<boolean>`(${edicion.portadaRuta} is not null or ${edicion.portadaExternaRuta} is not null)`,
     desde: prestamo.desde,
     aTexto: prestamo.aTexto,
     aUsuario: usuario.nombre,

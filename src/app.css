@@ -1718,6 +1718,15 @@ nav[aria-label='Principal'] .lupa {
     text-decoration: none;
   }
 
+  /* «Block» en tinta apagada y peso normal, «Reads» en plena: es como el kit
+     compone el nombre, y el mismo tratamiento que la pantalla de acceso. No es un
+     logotipo —el sistema no tiene ninguno—, es el nombre en la tipografía del
+     producto con una jerarquía dentro. */
+  nav[aria-label='Principal'] .marca .block {
+    font-weight: var(--peso-normal);
+    color: var(--texto-apagado);
+  }
+
   /* Sitios y Admin no son pestañas —una es ocasional, la otra es para una
      persona— pero en un riel hay sitio y esconderlas sería desperdicio. */
   nav[aria-label='Principal'] .secundarios {

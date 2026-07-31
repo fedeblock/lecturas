@@ -3,9 +3,14 @@
   import { enhance } from '$app/forms';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import Antiguedad from '$lib/componentes/Antiguedad.svelte';
+  import Lomo from '$lib/componentes/Lomo.svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
+
+  // Si la portada desapareció de Calibre desde el último sync, la ruta da 404 y el
+  // navegador dibujaría su icono de imagen rota. Caemos al lomo, como en el inicio.
+  let sinPortada = $state<number[]>([]);
 
   const fecha = (d: Date | string) =>
     new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -31,10 +36,33 @@
   <ul class="lista-simple">
     {#each data.prestamos as p (p.prestamoId)}
       <li class="tarjeta">
-        <a class="titulo-obra" href="/obra/{p.obraId}">{p.titulo}</a>
-        <p class="subtitulo">
-          A {p.aUsuario ?? p.aTexto}{#if p.traspaso} · se lo pasaron, no volvió a casa{/if}
-        </p>
+        <!-- Con TAPA, como la dibuja el kit: un libro se reconoce por su portada
+             antes que por su título, y esta pantalla se abre justamente para saber
+             cuál falta. Sin portada cae al lomo, igual que en el inicio. -->
+        <div class="cabecera-prestamo">
+          <a class="tapa-prestamo" href="/obra/{p.obraId}" tabindex="-1" aria-hidden="true">
+            {#if p.tienePortada && !sinPortada.includes(p.edicionId)}
+              <img
+                class="portada"
+                src="/portada/{p.edicionId}/288"
+                alt=""
+                width="44"
+                height="66"
+                loading="lazy"
+                decoding="async"
+                onerror={() => (sinPortada = [...sinPortada, p.edicionId])}
+              />
+            {:else}
+              <Lomo titulo={p.titulo} autor={p.aUsuario ?? p.aTexto ?? ''} paginas={p.paginas} alto={66} />
+            {/if}
+          </a>
+          <span class="datos-prestamo">
+            <a class="titulo-obra" href="/obra/{p.obraId}">{p.titulo}</a>
+            <span class="subtitulo">
+              A {p.aUsuario ?? p.aTexto}{#if p.traspaso} · se lo pasaron, no volvió a casa{/if}
+            </span>
+          </span>
+        </div>
 
         <!-- El tiempo, con su fecha y su raya. Pasados tres meses se pone en
              alarma, y el número de meses está al lado: el color nunca va solo. -->
@@ -182,6 +210,32 @@
     align-items: baseline;
     gap: var(--espacio-6) var(--espacio-9);
     margin-top: var(--espacio-6);
+  }
+
+  /* La tapa a la izquierda y el título con el destinatario al lado. La tapa lleva
+     `aria-hidden` y `tabindex="-1"`: es el MISMO destino que el título de al lado, y
+     un lector de pantalla anunciando dos enlaces seguidos al mismo sitio es ruido.
+     Se ve, no se lee. */
+  .cabecera-prestamo {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    margin-bottom: 0.5rem;
+  }
+
+  .tapa-prestamo {
+    flex: 0 0 auto;
+    line-height: 0;
+  }
+
+  .datos-prestamo {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+
+  .datos-prestamo .titulo-obra,
+  .datos-prestamo .subtitulo {
+    display: block;
   }
 
   /* El nombre de quien lo tuvo y, al lado, el sello de que se lo pasaron.
