@@ -77,11 +77,17 @@
     return () => { vigente = false; };
   });
 
+  /* Tres estados, no cuatro: «Abandonado» salió del control.
+     Era la cuarta opción de una rejilla de 2×2 en una columna angosta, y decir
+     que se dejó un libro a medias no es una decisión que haya que ofrecer cada
+     vez que se abre una ficha — quien deja un libro simplemente no lo marca.
+     El valor sigue en el enum de la base y las lecturas abandonadas de antes se
+     siguen viendo, valorando y fechando: lo que se saca es la forma de poner
+     una nueva, no las que ya existen. */
   const ESTADOS: { valor: string; etiqueta: string }[] = [
     { valor: 'pendiente', etiqueta: 'Pendiente' },
     { valor: 'leyendo', etiqueta: 'Leyendo' },
-    { valor: 'terminado', etiqueta: 'Terminado' },
-    { valor: 'abandonado', etiqueta: 'Abandonado' }
+    { valor: 'terminado', etiqueta: 'Terminado' }
   ];
 
   // La contratapa habla de la OBRA, no de una edición: los sellos de arriba
@@ -734,8 +740,9 @@
         <!-- POR DENTRO siguen siendo cuatro botones de envío en un mismo form:
              eso es lo que lo hace funcionar sin JavaScript. No convertirlo en
              otra cosa; lo que cambió es solo cómo se reparten en el espacio.
-             `.estado-lectura` es una rejilla de 2×2 y no el segmentado que se
-             desliza: en esta columna, deslizarse dejaba «Abandonado» fuera. -->
+             `.estado-lectura` es una rejilla de UNA fila y no el segmentado que
+             se desliza: en esta columna, deslizarse dejaba opciones fuera, y una
+             opción que no se ve es una opción que no existe. -->
         <!--
           El botón ACTIVO apaga. Con `formaction`, que es HTML de siempre: el mismo
           formulario, otro destino, sin una línea de JavaScript.
@@ -940,13 +947,12 @@
       que cualquier cuenta con sesión abre; no hace falta ninguna función para eso.
       Recomendar deja escrito el motivo y aparece en el inicio de la otra persona.
     -->
-    <Rotulo>Recomendar</Rotulo>
-    {#if data.destinatarios.length === 0}
-      <p class="vacio">
-        No hay otra cuenta a la que recomendárselo.
-        {#if data.usuario?.rol === 'admin'}<a href="/admin/usuarios">Dar de alta una</a>.{/if}
-      </p>
-    {:else}
+    <!-- Con una sola cuenta en la casa no hay nada que recomendar, así que el
+         bloque no se emite: un rótulo que solo dice «no hay a quién» es ruido, y
+         el CTA de dar de alta una cuenta pertenece a Admin, no a la ficha de un
+         libro. Quien administra ya sabe dónde se crean. -->
+    {#if data.destinatarios.length > 0}
+      <Rotulo>Recomendar</Rotulo>
       <!-- La confirmación dice A QUIÉN, y no solo «listo»: el desplegable puede
            tener veinte nombres y equivocarse de persona es el error probable. -->
       {#if form && 'recomendado' in form && form.recomendado}
@@ -1061,6 +1067,38 @@
     margin: 0.125rem 0 0;
   }
 
+  /* Los tres controles de «Tu lectura» —progreso, valoración y fecha— son la
+     misma forma: un rótulo, UNA caja y un botón. Antes cada uno medía distinto
+     —el número angosto, el desplegable al ancho de «Sin valorar», la fecha al
+     ancho que le da el navegador— y los botones eran de 44px en una columna de
+     16rem. Acá se igualan: el rótulo arriba, la caja ocupando el hueco y el
+     botón a su lado, del tamaño de un renglón de operación. */
+  .tu-lectura form.en-linea {
+    align-items: center;
+    gap: var(--espacio-4);
+  }
+
+  .tu-lectura form.en-linea label {
+    flex: 1 1 100%;
+  }
+
+  .tu-lectura form.en-linea input,
+  .tu-lectura form.en-linea select {
+    flex: 1 1 6rem;
+    min-width: 0;
+    width: auto;
+  }
+
+  /* El botón mide lo MISMO que la caja de al lado: 44px los dos. Con `chico`
+     quedaba ocho píxeles más bajo que su propio campo, que es la clase de
+     desprolijidad que se ve sin poder nombrarla. Acá no aplica la excepción de
+     36px del renglón de operación: esto no es un renglón, es un par
+     campo-botón, y el objetivo de toque es el botón mismo. */
+  .tu-lectura form.en-linea button {
+    flex: none;
+    min-height: var(--toque-min);
+  }
+
   .bloque-lectura {
     margin-bottom: 1.25rem;
   }
@@ -1088,16 +1126,13 @@
     color: var(--texto-enlace);
     font-size: var(--texto-menor);
     font-weight: var(--peso-normal);
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.18em;
+    text-decoration: none;
     cursor: pointer;
   }
 
   .enlace-accion:hover {
     background: none;
     color: var(--acento-activo);
-    text-decoration-thickness: 2px;
   }
 
   .edicion + .edicion {

@@ -989,8 +989,9 @@ test('el costado baja EN EL MISMO punto en que el riel se vuelve barra', async (
 });
 
 test('el estado de lectura no desborda su columna en ningún ancho', async ({ page }) => {
-  // «Abandonado» quedaba fuera de la vista en la columna de 16rem: el control se
-  // deslizaba y una opción que no se ve es una opción que no existe.
+  // Una opción que no se ve es una opción que no existe: el control no se desliza
+  // ni recorta. Con «Abandonado» fuera son tres estados, y entran en UNA fila —
+  // antes eran cuatro en una rejilla de 2×2 porque no cabían de otra forma.
   await entrar(page);
   await page.goto('/buscar?q=Macondo');
   await page.locator('.tarjeta').first().click();
@@ -1007,10 +1008,10 @@ test('el estado de lectura no desborda su columna en ningún ancho', async ({ pa
     );
     expect(desborda, `el control desborda a ${ancho}px`).toBe(false);
 
-    // Y las CUATRO opciones se ven de verdad, dentro de la caja del control.
+    // Y las TRES opciones se ven de verdad, dentro de la caja del control.
     const caja = (await control.boundingBox())!;
     const botones = await control.getByRole('button').all();
-    expect(botones).toHaveLength(4);
+    expect(botones).toHaveLength(3);
     for (const b of botones) {
       const c = (await b.boundingBox())!;
       expect(c.width, `una opción quedó sin ancho a ${ancho}px`).toBeGreaterThan(20);
@@ -1018,11 +1019,11 @@ test('el estado de lectura no desborda su columna en ningún ancho', async ({ pa
         .toBeLessThanOrEqual(caja.x + caja.width + 1);
     }
 
-    // Se reparte en dos filas: la tercera opción arranca más abajo que la primera.
-    const primera = (await botones[0].boundingBox())!;
-    const tercera = (await botones[2].boundingBox())!;
-    expect(tercera.y, `no se repartió en dos filas a ${ancho}px`)
-      .toBeGreaterThan(primera.y);
+    // En UNA sola fila: las tres arrancan a la misma altura. Es lo que permitió
+    // sacar la rejilla de 2×2, que dejaba un hueco con tres opciones.
+    const alturas = [];
+    for (const b of botones) alturas.push(Math.round((await b.boundingBox())!.y));
+    expect(new Set(alturas).size, `no quedaron en una fila a ${ancho}px: ${alturas}`).toBe(1);
   }
 });
 
@@ -1397,8 +1398,8 @@ test('apretar el estado activo lo quita, y no deja una lectura duplicada', async
   await expect(page.getByText('Estado quitado.')).toBeVisible();
   await expect(terminado).not.toHaveClass(/\bactivo\b/);
 
-  // Y ninguno de los cuatro quedó activo: el libro no tiene estado.
-  for (const nombre of ['Pendiente', 'Leyendo', 'Terminado', 'Abandonado']) {
+  // Y ninguno de los tres quedó activo: el libro no tiene estado.
+  for (const nombre of ['Pendiente', 'Leyendo', 'Terminado']) {
     await expect(page.getByRole('button', { name: nombre })).not.toHaveClass(/\bactivo\b/);
   }
 });

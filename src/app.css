@@ -360,17 +360,19 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* El subrayado engorda a 2px al pasar por encima: el cambio de color del
-   acento a su tono activo es casi invisible en un texto de 15px, y el sistema
-   no tiene otro recurso (ni sombras ni fondos de enlace). */
+/* SIN SUBRAYADO: el enlace se distingue por el color y, al pasar por encima,
+   pasa al tono activo.
+   El sistema decía lo contrario —subrayado de 1px que engorda a 2— porque el
+   cambio de color solo se consideraba poca señal. En esta aplicación no da:
+   la ficha de obra enlaza CADA metadato (idioma, año, editorial, cada autor,
+   cada etiqueta) y el subrayado la convertía en un tejido de rayas.
+   El foco no depende de esto: sigue siendo el anillo de acento. */
 a {
   color: var(--texto-enlace);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
+  text-decoration: none;
 }
 a:hover {
   color: var(--acento-activo);
-  text-decoration-thickness: 2px;
 }
 
 /* Los títulos son contenido: van en Literata. La interfaz, en Plex Sans. */
@@ -1287,7 +1289,7 @@ a.sello:hover {
   text-underline-offset: 0.3rem;
 }
 
-/* El estado de lectura: cuatro opciones en una rejilla de 2×2.
+/* El estado de lectura: sus opciones en una sola fila.
    -------------------------------------------------------------------------
    NO usa `.segmentado`, que se desliza. Deslizarse funcionaba cuando el control
    era lo único de su renglón; dentro de la columna de «Tu lectura» —16rem con
@@ -1304,7 +1306,11 @@ a.sello:hover {
    ancho del texto fija el de la celda y la rejilla crece más que su caja. */
 .estado-lectura {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* UNA fila con tantas columnas iguales como estados haya. Era `repeat(2, …)`
+     —una rejilla de 2×2 para cuatro estados—; con tres, dos filas dejaban un
+     hueco. `auto-flow: column` no hay que tocarlo si el número vuelve a cambiar. */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 0;
   border: var(--borde-marcado);
   border-radius: var(--radio);
