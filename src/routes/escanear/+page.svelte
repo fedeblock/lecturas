@@ -1,8 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { browser } from '$app/environment';
   import { goto } from '$app/navigation';
-  import { onDestroy, onMount, tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { iniciarCamara, type DetenerCamara } from '$lib/client/escaneo/camara';
   import type { PageProps } from './$types';
 
@@ -13,12 +12,36 @@
   let detener = $state<DetenerCamara | null>(null);
   let errorCamara = $state<string | null>(null);
   let camaraSolicitada = $state(false);
-  let sitioId = $state('');
+  /**
+   * El sitio elegido ARRANCA con lo que dice el servidor, que lo leyó de la cookie.
+   *
+   * Antes arrancaba en `''` y se restauraba desde `sessionStorage` en `onMount`, con
+   * dos consecuencias que se vieron usándolo en un teléfono: la elección se perdía al
+   * cerrar la pestaña, y hasta que hidrataba el selector mostraba «Elegí un sitio»
+   * aunque hubiera una elección guardada.
+   */
+  // `untrack`: es un valor SEMILLA, no un espejo de `data`. Quien elige otro sitio
+  // manda, y una recarga de `data` no debe pisarle la elección — el mismo motivo por
+  // el que la bio del perfil se inicializa así.
+  let sitioId = $state(untrack(() => data.sitioElegido));
   let sitioDeFormularioProcesado = $state<string | null>(null);
   let isbnDeFormularioProcesado = $state<string | null>(null);
-  let sitios = $state<typeof data.sitios>([]);
   let sesion = $state<Array<{ id: number; isbn: string; sitioId: number; notaEjemplar: string | null; creado: string }>>([]);
-  const CLAVE_SITIO = 'lecturas.escanear.sitio';
+
+  /**
+   * La lista de sitios es la del SERVIDOR, sin copia local.
+   *
+   * Estaba como `$state([])` rellenado por un `$effect`, y eso significaba que el
+   * HTML que manda el servidor no tenía ni un `<option>` de sitio: aparecían recién
+   * al hidratar. Medido contra el servidor de producción, el select venía con
+   * «Elegí un sitio» y «Crear nuevo sitio…» y nada más — que es exactamente lo que se
+   * vio en el teléfono: un selector que no ofrece ningún sitio.
+   *
+   * El `sitioCreado` que devuelve la acción no hace falta empalmarlo a mano:
+   * `use:enhance` invalida los datos al terminar, así que `load` corre otra vez y la
+   * lista ya viene con el nuevo.
+   */
+  const sitios = $derived(data.sitios);
 
   async function abrirCamara() {
     if (!video || detener) return;
@@ -52,14 +75,15 @@
   }
 
   onDestroy(cerrarCamara);
-  onMount(() => {
-    const guardada = sessionStorage.getItem(CLAVE_SITIO);
-    if (guardada) sitioId = guardada;
-  });
 
+  /**
+   * Elegir un sitio ya no escribe en `sessionStorage`: lo recuerda el SERVIDOR, en
+   * una cookie, en cuanto el id llega por cualquiera de los formularios de esta
+   * pantalla. Así la elección sobrevive a cerrar la pestaña y llega marcada en el
+   * primer HTML, sin depender de que el JavaScript haya corrido.
+   */
   function seleccionarSitio(elegida: string) {
     sitioId = elegida;
-    if (browser && elegida && elegida !== 'nueva') sessionStorage.setItem(CLAVE_SITIO, elegida);
   }
 
   function cambiarSitio(evento: Event) {
@@ -67,7 +91,6 @@
   }
 
   $effect(() => {
-    if (sitios.length === 0 && data.sitios.length > 0) sitios = data.sitios;
     const isbnDeResultado = form && 'isbn' in form ? form.isbn : undefined;
     if (isbnDeResultado && isbnDeResultado !== isbnDeFormularioProcesado) {
       isbnDeFormularioProcesado = isbnDeResultado;
@@ -84,11 +107,10 @@
       sesion = sesion.map((item) => item.id === form.ejemplarActualizado.id ? { ...item, ...form.ejemplarActualizado } : item);
     }
     if (form?.ejemplarBorradoId) sesion = sesion.filter((item) => item.id !== form.ejemplarBorradoId);
+    // El sitio recién creado queda elegido. La LISTA no se toca: ya vino en `data`
+    // porque `use:enhance` invalidó y `load` corrió otra vez.
     const creada = form?.sitioCreado;
-    if (creada && !sitios.some((item) => item.id === creada.id)) {
-      sitios = [...sitios, creada];
-      seleccionarSitio(String(creada.id));
-    }
+    if (creada && String(creada.id) !== sitioId) seleccionarSitio(String(creada.id));
   });
 
   $effect(() => {

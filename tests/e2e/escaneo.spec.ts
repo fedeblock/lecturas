@@ -59,3 +59,53 @@ test('permite buscar sin sitio y conserva la búsqueda al pedirla para guardar',
   await expect(page.getByRole('heading', { name: 'Confirmar libro' })).toBeVisible();
   await expect(page.getByLabel('ISBN')).toHaveValue('9788499180304');
 });
+
+test('el servidor manda los sitios en el HTML, sin esperar al JavaScript', async ({ page }) => {
+  // El defecto que se vio escaneando desde un teléfono: el selector no ofrecía
+  // ningún sitio. La lista era un `$state([])` que rellenaba un `$effect`, así que
+  // el HTML del servidor traía «Elegí un sitio» y «Crear nuevo sitio…» y nada más —
+  // medido contra el servidor de producción. Los sitios aparecían recién al hidratar.
+  //
+  // Con el JavaScript DESACTIVADO no hay hidratación posible, así que esto comprueba
+  // exactamente lo que manda el servidor.
+  await entrar(page);
+  const estado = await page.context().storageState();
+
+  const sinJs = await page.context().browser()!.newContext({
+    javaScriptEnabled: false,
+    storageState: estado
+  });
+  const suya = await sinJs.newPage();
+  await suya.goto('/escanear');
+
+  const opciones = suya.locator('select[name="sitioId"] option');
+  await expect(opciones.filter({ hasText: 'Living, estante 3' })).toHaveCount(1);
+
+  await sinJs.close();
+});
+
+test('el sitio elegido se recuerda entre escaneos y al volver', async ({ page }) => {
+  // Dar de alta una biblioteca es escanear cien libros al mismo estante. La elección
+  // se guardaba en `sessionStorage`, que muere al cerrar la pestaña y que en un
+  // teléfono el navegador descarta al pasar a segundo plano. Ahora la recuerda el
+  // servidor en una cookie, y por eso vuelve marcada incluso en una pestaña nueva.
+  await entrar(page);
+  await page.goto('/escanear');
+  await page.getByLabel('Sitio de esta sesión').selectOption({ label: 'Living, estante 3' });
+
+  // Un escaneo cualquiera: es el formulario el que lleva el sitio al servidor.
+  await page.getByLabel('ISBN').fill('9788499180304');
+  await page.getByRole('button', { name: 'Buscar ISBN' }).click();
+  await expect(page.getByRole('heading', { name: 'Confirmar libro' })).toBeVisible();
+
+  // Recarga limpia: si la elección dependiera del JavaScript o de la pestaña, acá
+  // volvería a «Elegí un sitio».
+  await page.goto('/escanear');
+  await expect(page.getByLabel('Sitio de esta sesión')).toHaveValue('1');
+
+  // Y en otra pestaña del mismo dispositivo, que es lo que sessionStorage no daba.
+  const otra = await page.context().newPage();
+  await otra.goto('/escanear');
+  await expect(otra.getByLabel('Sitio de esta sesión')).toHaveValue('1');
+  await otra.close();
+});
