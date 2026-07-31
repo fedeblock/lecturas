@@ -4,22 +4,52 @@
       "title": "El libro del día del juicio final",
       "description": "A mediados del siglo XXI, Kivrin decide viajar en el tiempo.<br /><br />Una historia doble.",
       "bookGenres": [
-        { "genre": { "name": "Science Fiction" } },
-        { "genre": { "name": "Time Travel" } },
-        { "genre": { "name": "Historical Fiction" } }
+        {
+          "genre": {
+            "name": "Science Fiction"
+          }
+        },
+        {
+          "genre": {
+            "name": "Time Travel"
+          }
+        },
+        {
+          "genre": {
+            "name": "Historical Fiction"
+          }
+        }
       ],
       "bookSeries": [
-        { "userPosition": "1", "series": { "title": "Oxford Time Travel" } }
+        {
+          "userPosition": "1",
+          "series": {
+            "title": "Oxford Time Travel"
+          }
+        }
       ],
       "details": {
         "publisher": "Ediciones B",
         "numPages": 784,
         "isbn13": "9788466623414",
-        "language": { "name": "Spanish; Castilian" }
+        "language": {
+          "name": "Spanish; Castilian"
+        }
       },
       "work": {
         "legacyId": 2439628,
-        "stats": { "averageRating": 4.03, "ratingsCount": 66531, "textReviewsCount": 7565 }
+        "stats": {
+          "averageRating": 4.03,
+          "ratingsCount": 66531,
+          "textReviewsCount": 7565,
+          "ratingsCountDist": [
+            1331,
+            3327,
+            13306,
+            22950,
+            25617
+          ]
+        }
       }
     }
   }

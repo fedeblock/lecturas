@@ -157,6 +157,10 @@ export async function sembrarE2E() {
       valoracion: 4.02, valoraciones: 61428, resenas: 1520,
       descripcion: 'Una novela del Sprawl.',
       generos: ['Realismo mágico', 'Ficción'],
+      // Suma 61.428 —el mismo `valoraciones` de arriba— y su media ponderada da
+      // 4,02, que es el `valoracion` de al lado: una siembra incoherente haría
+      // pasar una prueba del desglose que en producción fallaría.
+      distribucion: [1229, 3686, 11671, 21190, 23652],
       serieTitulo: 'Pueblos lejanos', seriePosicion: '2', paginas: 256
     },
     { obraId: obraUnica.id, estado: 'sin-coincidencia' },

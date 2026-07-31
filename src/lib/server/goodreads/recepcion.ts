@@ -17,6 +17,8 @@ export type RecepcionObra = {
   valoracion: number | null;
   valoraciones: number;
   resenas: number;
+  /** Cinco enteros de 1 a 5 estrellas, o null si Goodreads no lo dio entero. */
+  distribucion: number[] | null;
   generos: string[];
   serieTitulo: string | null;
   seriePosicion: string | null;
@@ -52,6 +54,7 @@ type FilaRecepcion = {
   valoracion: number | null;
   valoraciones: number;
   resenas: number;
+  distribucion: number[] | null;
   generos: string[] | null;
   serieTitulo: string | null;
   seriePosicion: string | null;
@@ -77,6 +80,7 @@ export function aRecepcion(fila: FilaRecepcion): RecepcionObra | null {
     valoracion: fila.valoracion,
     valoraciones: fila.valoraciones,
     resenas: fila.resenas,
+    distribucion: fila.distribucion,
     generos: fila.generos ?? [],
     serieTitulo: fila.serieTitulo,
     seriePosicion: fila.seriePosicion,
@@ -228,6 +232,7 @@ export async function refrescarRecepcion(
       // Idempotente: sobre texto ya limpio devuelve lo mismo.
       descripcion: datos.descripcion ? aTextoPlano(datos.descripcion) || null : null,
       generos: datos.generos,
+      distribucion: datos.distribucion,
       serieTitulo: datos.serieTitulo,
       seriePosicion: datos.seriePosicion,
       paginas: datos.paginas,

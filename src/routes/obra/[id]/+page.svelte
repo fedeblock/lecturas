@@ -4,6 +4,7 @@
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import Antiguedad from '$lib/componentes/Antiguedad.svelte';
   import Progreso from '$lib/componentes/Progreso.svelte';
+  import DesglosePuntuaciones from '$lib/componentes/DesglosePuntuaciones.svelte';
   import { formatearTamano } from '$lib/tamano';
   import { nombreDeIdioma } from '$lib/idiomas';
   import { porLocalizacion } from '$lib/localizaciones';
@@ -236,6 +237,12 @@
       </p>
     {:else}
       <p class="dato">Sin valoraciones.</p>
+    {/if}
+
+    <!-- Cómo se reparten esas valoraciones. Debajo del promedio porque es su
+         desglose: el 4,02 de arriba es la misma cifra vista de otra manera. -->
+    {#if recepcion.distribucion}
+      <DesglosePuntuaciones distribucion={recepcion.distribucion} />
     {/if}
 
     <!-- Serie y páginas en un renglón: son los dos datos de catálogo que

@@ -20,7 +20,8 @@ const DATOS: DatosGoodreads = {
   descripcion: 'Una novela del Sprawl.',
   generos: ['Science Fiction', 'Cyberpunk'],
   serieTitulo: 'Sprawl', seriePosicion: '2', paginas: 256,
-  valoracion: 4.02, valoraciones: 61428, resenas: 1520
+  valoracion: 4.02, valoraciones: 61428, resenas: 1520,
+  distribucion: [1200, 3400, 9800, 21000, 26028]
 };
 
 /**
@@ -30,6 +31,7 @@ const DATOS: DatosGoodreads = {
  */
 const ESPERADA = {
   valoracion: 4.02, valoraciones: 61428, resenas: 1520,
+  distribucion: [1200, 3400, 9800, 21000, 26028],
   generos: ['Science Fiction', 'Cyberpunk'],
   serieTitulo: 'Sprawl', seriePosicion: '2',
   paginas: 256,

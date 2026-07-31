@@ -30,7 +30,7 @@ const CONSULTA_GRAPHQL = `query libro($id: Int!) {
     bookGenres { genre { name } }
     bookSeries { userPosition series { title } }
     details { publisher numPages isbn13 language { name } }
-    work { legacyId stats { averageRating ratingsCount textReviewsCount } }
+    work { legacyId stats { averageRating ratingsCount textReviewsCount ratingsCountDist } }
   }
 }`;
 
@@ -70,6 +70,16 @@ export type DatosGoodreads = {
   valoracion: number | null;
   valoraciones: number;
   resenas: number;
+  /**
+   * Cuántas valoraciones tiene de cada estrella, de 1 a 5.
+   *
+   * El orden está COMPROBADO contra la API, no supuesto: para «2001», la media
+   * ponderada de [4408,10915,53608,124199,149392] tomando el índice 0 como una
+   * estrella da 4,18, que es exactamente su `averageRating`; al revés daría
+   * 2,82. Y la suma coincide al entero con `ratingsCount` en los tres libros
+   * que se probaron.
+   */
+  distribucion: number[] | null;
 };
 
 export type ClienteGoodreads = {
@@ -126,6 +136,22 @@ function generosDe(valor: unknown): string[] {
  * único sitio que puede prometer que la COLUMNA está limpia es el que la
  * escribe.
  */
+/**
+ * El desglose por estrella, o null si no vino entero.
+ *
+ * Se exige EXACTAMENTE cinco enteros no negativos, y con al menos una
+ * valoración: un array corto, con huecos o todo a cero no es un desglose, es
+ * ruido, y dibujarlo daría cinco barras vacías con aire de dato. Ante la duda,
+ * no hay bloque — que es la misma regla que ya sigue `valoracionDe`.
+ */
+function distribucionDe(valor: unknown): number[] | null {
+  if (!Array.isArray(valor) || valor.length !== 5) return null;
+  const nums = valor.map((n) => entero(n));
+  if (nums.some((n) => n === null || n < 0)) return null;
+  const d = nums as number[];
+  return d.some((n) => n > 0) ? d : null;
+}
+
 function descripcionDe(valor: unknown): string | null {
   const t = texto(valor);
   return t ? t.slice(0, MAX_DESCRIPCION) : null;
@@ -177,7 +203,8 @@ function mapearLibro(
       paginas: entero(detalles?.numPages),
       valoracion: valoracionDe(stats.averageRating, valoraciones),
       valoraciones,
-      resenas: entero(stats.textReviewsCount) ?? 0
+      resenas: entero(stats.textReviewsCount) ?? 0,
+      distribucion: distribucionDe(stats.ratingsCountDist)
     }
   };
 }

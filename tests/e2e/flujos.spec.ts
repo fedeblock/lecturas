@@ -1485,4 +1485,15 @@ test('el bloque de Goodreads muestra lo que hay y enlaza a la página del libro'
   // Y ninguna etiqueta a la vista.
   const conEtiquetas = await bloque.evaluate((n) => /<[a-zA-Z]/.test(n.textContent ?? ''));
   expect(conEtiquetas, 'se ven etiquetas HTML en la descripción').toBe(false);
+
+  // El desglose por estrella, de 5 a 1, y sumando 100 exacto: cinco cifras a la
+  // vista que no sumen cien se notan sin saber por qué.
+  const filas = await bloque.locator('.desglose li').evaluateAll((ns) =>
+    ns.map((n) => (n.textContent ?? '').replace(/\s+/g, ' ').trim())
+  );
+  expect(filas).toHaveLength(5);
+  expect(filas[0]).toMatch(/^5 ★/);
+  expect(filas[4]).toMatch(/^1 ★/);
+  const suma = filas.reduce((a, f) => a + Number(f.match(/(\d+)%/)![1]), 0);
+  expect(suma, `los porcentajes suman ${suma}`).toBe(100);
 });

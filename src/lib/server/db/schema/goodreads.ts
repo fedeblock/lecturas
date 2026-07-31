@@ -44,6 +44,16 @@ export const goodreadsObra = pgTable('goodreads_obra', {
   descripcion: text('descripcion'),
   /** Crudos, sin curar. Mismo patrón que `ejemplar.formatos`. */
   generos: jsonb('generos').$type<string[]>(),
+  /**
+   * Cuántas valoraciones de cada estrella, de 1 a 5. Cinco enteros o nada.
+   *
+   * `jsonb` y no cinco columnas: es un vector, siempre se lee entero y nunca se
+   * consulta por una estrella suelta. Mismo criterio que `generos`.
+   *
+   * Es dato de Goodreads sobre SU población de lectores, no sobre esta casa:
+   * las valoraciones de la familia viven en `lectura.valoracion` y no se mezclan.
+   */
+  distribucion: jsonb('distribucion').$type<number[]>(),
   serieTitulo: text('serie_titulo'),
   seriePosicion: text('serie_posicion'),
   /** Solo para mostrar. Nunca completa `edicion.paginas`. */

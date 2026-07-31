@@ -127,7 +127,8 @@ describe('porLegacyId por GraphQL', () => {
         paginas: 784,
         valoracion: 4.03,
         valoraciones: 66531,
-        resenas: 7565
+        resenas: 7565,
+        distribucion: [1331,  3327,  13306,  22950,  25617]
       } satisfies DatosGoodreads
     });
   });

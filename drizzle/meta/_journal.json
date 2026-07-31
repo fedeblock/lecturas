@@ -162,6 +162,13 @@
       "when": 1785483543564,
       "tag": "0022_flimsy_hercules",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1785534327114,
+      "tag": "0023_daffy_bucky",
+      "breakpoints": true
     }
   ]
 }

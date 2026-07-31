@@ -1,0 +1,1 @@
+ALTER TABLE "goodreads_obra" ADD COLUMN "distribucion" jsonb;
