@@ -124,7 +124,13 @@ async function entrar(page: import('@playwright/test').Page) {
   await page.getByLabel('Email').fill('paleta@ejemplo.com');
   await page.getByLabel('Contraseña').fill('secreto123');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL('/');
+  // 15 s y no los 5 por defecto: la suite corre ocho contextos de navegador contra
+  // UN proceso de Node —que además está redimensionando avatares con sharp y
+  // hablando con Postgres—, así que un login puede tardar más que en aislamiento.
+  // Cinco segundos hacían fallar el login con «se quedó en /entrar» y eso apunta a
+  // credenciales, que es donde se pierde el tiempo buscando: el login se midió y
+  // tarda 0,05 s en frío contra un servidor recién arrancado.
+  await expect(page).toHaveURL('/', { timeout: 15_000 });
 }
 
 const temaDeHtml = (page: import('@playwright/test').Page) =>

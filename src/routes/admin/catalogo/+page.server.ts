@@ -2,6 +2,9 @@ import { error, fail } from '@sveltejs/kit';
 import { edicionesSinEjemplares } from '$lib/server/admin/ediciones-huerfanas';
 import { sincronizarCalibre } from '$lib/server/calibre/sync';
 import { lotesReversibles, revertirLote } from '$lib/server/importacion/ejecutar';
+import {
+  pendientesDeEnriquecer, procesarTrabajosEnriquecimiento
+} from '$lib/server/enriquecimiento/trabajos';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -24,11 +27,16 @@ export const load: PageServerLoad = async ({ locals }) => {
   // acción lleva su propia guarda.
   if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
 
-  const [huerfanas, lotes] = await Promise.all([edicionesSinEjemplares(), lotesReversibles()]);
+  const [huerfanas, lotes, sinDatos] = await Promise.all([
+    edicionesSinEjemplares(), lotesReversibles(), pendientesDeEnriquecer()
+  ]);
 
   return {
     huerfanas,
     lotes,
+    // Cuántos ISBN esperan datos de un proveedor. Es lo que decide si esta pantalla
+    // ofrece el botón: sin cola, no hay nada que buscar y el botón sería un adorno.
+    sinDatos,
     // Se manda si está configurada o no, nunca la ruta en sí: no hay motivo para
     // publicar una ruta del sistema de ficheros del servidor en el HTML.
     calibreConfigurado: Boolean(process.env.CALIBRE_LIBRARY_PATH)
@@ -40,6 +48,28 @@ export const actions: Actions = {
   // ~2000 libros de esta biblioteca, y de 4m20s en el servidor— y a propósito no
   // informa progreso: montar un canal de progreso para algo que se corre un
   // puñado de veces al año es desproporcionado. La pantalla avisa de la espera.
+  /**
+   * Buscar los datos que faltan, en una tanda.
+   *
+   * UNA TANDA y no la cola entera: cada trabajo es una consulta a Open Library o
+   * Inventaire, así que trescientos serían trescientas consultas encadenadas dentro
+   * de una petición HTTP. Diez tardan unos segundos, la pantalla dice cuántos
+   * quedan, y el botón se puede volver a apretar. La cola completa la vacía el cron
+   * de la noche, que sí puede tomarse su tiempo y hace pausas entre tandas.
+   */
+  enriquecer: async ({ locals }) => {
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+
+    try {
+      const tanda = await procesarTrabajosEnriquecimiento({ limite: 10 });
+      return { enriquecimiento: { ...tanda, quedan: await pendientesDeEnriquecer() } };
+    } catch (e) {
+      return fail(500, {
+        error: e instanceof Error ? e.message : 'No se pudo buscar los datos que faltan.'
+      });
+    }
+  },
+
   sincronizar: async ({ locals }) => {
     // `sincronizarCalibre` no comprueba por su cuenta quién la llama (ver el
     // docblock de $lib/server/calibre/sync.ts). Como el load no corre en un POST,

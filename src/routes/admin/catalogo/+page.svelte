@@ -25,10 +25,19 @@
   Lee <code>metadata.db</code> en solo lectura y da de alta como ejemplar digital cada libro que
   todavía no esté en el catálogo. Es idempotente: volver a lanzarla no duplica nada.
 </p>
+<!--
+  Los números vienen de medir, y distinguen el PRIMER sync de los siguientes. Antes
+  esta pantalla decía «alrededor de 45 segundos» a secas: era el primer sync en un
+  portátil, y no describía ni el primero en el servidor ni el uso normal en ninguna parte.
+-->
 <p class="subtitulo">
-  <strong>Tarda alrededor de 45 segundos</strong> con los ~2000 libros de esta biblioteca en un
-  equipo de escritorio, y unos cuatro minutos y medio en el servidor. No muestra progreso mientras
-  tanto: la página se queda esperando, no está colgada, no la recargues.
+  <strong>El primer sync tarda unos cuatro minutos y medio</strong> en el servidor con los ~2000
+  libros de esta biblioteca: da de alta todo el catálogo de una vez. No muestra progreso
+  mientras tanto — la página espera, no está colgada, no la recargues.
+</p>
+<p class="subtitulo">
+  Los siguientes tardan <strong>segundos</strong>: los libros que no cambiaron en Calibre se
+  saltan por huella, sin consultarlos. Medido, 6 s para 2064 libros con 1854 saltados.
 </p>
 
 {#if !data.calibreConfigurado}
@@ -65,6 +74,51 @@
       Sin cambios desde la última corrida, no consultados: {form.resumen.omitidos}
     </li>
   </ul>
+{/if}
+
+<!--
+  Los datos que faltan. Existe porque la cola tenía quien la llenara —escanear un
+  ISBN que ningún proveedor conoce— y nadie que la vaciara: el worker estaba escrito
+  y no lo corría nada en producción. Ahora hay tres puertas y las tres llaman al
+  mismo código: el cron de la noche, este botón, y «Buscar los datos» en la ficha del
+  libro concreto.
+
+  El rótulo lleva el contador, así que con la cola vacía —lo normal— dice 0 y no hay
+  botón: no se ofrece una acción que no tiene nada que hacer.
+-->
+<Rotulo contador={data.sinDatos}>Datos que faltan</Rotulo>
+{#if data.sinDatos === 0}
+  <p class="vacio">
+    Ningún libro está esperando datos. Los que se escanean sin ficha aparecen acá
+    hasta que un proveedor los conozca.
+  </p>
+{:else}
+  <p class="subtitulo">
+    {data.sinDatos === 1
+      ? 'Un libro se cargó escaneando su ISBN y todavía no tiene datos'
+      : `${data.sinDatos} libros se cargaron escaneando su ISBN y todavía no tienen datos`}:
+    su título es el ISBN. Se les vuelve a buscar ficha en Open Library y en Inventaire.
+  </p>
+  <p class="subtitulo">
+    Este botón busca <strong>de diez en diez</strong> — cada uno es una consulta a un
+    servicio de afuera, y trescientas encadenadas dentro de una petición no terminarían
+    nunca. El cron de la noche vacía el resto solo.
+  </p>
+  <form method="POST" action="?/enriquecer" use:enhance>
+    <button type="submit">Buscar los datos que faltan</button>
+  </form>
+{/if}
+
+{#if form && 'enriquecimiento' in form && form.enriquecimiento}
+  {@const r = form.enriquecimiento}
+  <p class="exito">
+    {r.completados} {r.completados === 1 ? 'ficha completada' : 'fichas completadas'}.
+    {#if r.reintentados > 0}
+      {r.reintentados} sin datos por ahora, se reintentan más adelante.
+    {/if}
+    {#if r.errores > 0}{r.errores} descartados: ya tenían datos.{/if}
+    {#if r.quedan > 0}Quedan {r.quedan} en la cola.{/if}
+  </p>
 {/if}
 
 <Rotulo>Revertir una importación</Rotulo>

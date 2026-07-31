@@ -411,6 +411,36 @@
         {#if i > 0 && e.sinopsis}<p class="sinopsis">{e.sinopsis}</p>{/if}
       {/if}
 
+      <!--
+        La ficha MÍNIMA se ofrece a sí misma. Una edición con
+        `fuente_metadatos = 'scan-sin-metadata'` es un libro que se escaneó y del que
+        ningún proveedor tenía datos: el título ES el ISBN, no hay autor ni sinopsis.
+        Quedaba esperando al cron de la noche sin ninguna señal en pantalla.
+
+        Va acá, en el bloque de la edición concreta, y no arriba en la contratapa:
+        los datos son de la edición, y una obra puede tener una mínima y otra
+        completa.
+      -->
+      {#if e.fuenteMetadatos === 'scan-sin-metadata'}
+        <div class="ficha-minima">
+          <p class="subtitulo">
+            Esta edición se cargó escaneando el código de barras y ningún proveedor
+            tenía sus datos: el título que ves es el ISBN.
+            {#if e.isbn13}Se puede volver a buscar ahora.{:else}Sin ISBN no hay dónde buscar.{/if}
+          </p>
+          {#if e.isbn13}
+            <form method="POST" action="?/enriquecer" use:enhance>
+              <input type="hidden" name="edicionId" value={e.id} />
+              <button type="submit" class="secundario">Buscar los datos</button>
+            </form>
+          {/if}
+        </div>
+      {/if}
+
+      {#if form && 'enriquecida' in form && form.enriquecida}
+        <p class="exito">Datos encontrados: la ficha ya está completa.</p>
+      {/if}
+
       <Rotulo contador={e.ejemplares.length}>Ejemplares</Rotulo>
       {#if e.ejemplares.length === 0}
         <p class="vacio">No hay ejemplares de esta edición.</p>
@@ -792,6 +822,23 @@
   {/each}
 
 <style>
+  /* El aviso de una ficha mínima: un bloque con filete, no una alarma. No es un
+     error del producto —el proveedor no tenía el libro— y el tono lo dice. */
+  .ficha-minima {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--espacio-6);
+    padding: var(--espacio-6) 0;
+    border-bottom: var(--borde);
+  }
+
+  .ficha-minima .subtitulo {
+    flex: 1 1 18rem;
+    min-width: 0;
+    margin: 0;
+  }
+
   .recepcion {
     margin-top: 1.25rem;
   }

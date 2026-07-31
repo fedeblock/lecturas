@@ -38,6 +38,12 @@ export type EdicionFicha = {
   paginas: number | null;
   /** Lo necesita el formulario de edición y el «buscar datos por el ISBN». */
   isbn13: string | null;
+  /**
+   * De dónde salieron los metadatos. `scan-sin-metadata` marca una ficha MÍNIMA:
+   * se escaneó el ISBN, ningún proveedor contestó, y quedó con el ISBN por título.
+   * La ficha lo usa para ofrecer «Buscar los datos» en vez de dejar el hueco.
+   */
+  fuenteMetadatos: string | null;
   sinopsis: string | null;
   /**
    * Si hay portada. Deliberadamente un booleano y no `portadaRuta`: la ruta
@@ -82,6 +88,7 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
       editorial: edicion.editorial,
       paginas: edicion.paginas,
       isbn13: edicion.isbn13,
+      fuenteMetadatos: edicion.fuenteMetadatos,
       sinopsis: edicion.sinopsis,
       tienePortada: sql<boolean>`${edicion.portadaRuta} is not null or ${edicion.portadaExternaRuta} is not null`
     })

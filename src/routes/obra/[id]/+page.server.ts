@@ -17,6 +17,7 @@ import {
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
 import { moverEjemplar, sitiosAgrupados } from '$lib/server/ejemplares/sitios';
 import { destinatariosPosibles, recomendar } from '$lib/server/social/recomendaciones';
+import { enriquecerEdicion } from '$lib/server/enriquecimiento/trabajos';
 import { miembrosDeLocalizacion } from '$lib/server/social/miembros';
 import { historialDeEjemplar, traspasar, borrarPrestamo } from '$lib/server/ejemplares/prestamos';
 import { prestar, devolver } from '$lib/server/ejemplares/prestamos';
@@ -379,6 +380,41 @@ export const actions: Actions = {
       return { recomendado: aQuien };
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo recomendar.' });
+    }
+  },
+
+  /**
+   * «Buscar los datos» de una ficha mínima, ahora.
+   *
+   * Una edición que quedó como `scan-sin-metadata` —se escaneó el ISBN y ningún
+   * proveedor contestó— se ve como un hueco: el título ES el ISBN. Quien lo está
+   * mirando no tiene por qué esperar al cron de la noche.
+   *
+   * Es el MISMO camino que el cron: `enriquecerEdicion` reabre el trabajo encolado
+   * y llama al mismo procesamiento, así que el resultado es idéntico. No hay una
+   * segunda implementación que pueda quedarse vieja.
+   *
+   * Tarda lo que tarde una consulta a Open Library —del orden de un segundo— así que
+   * va síncrona a propósito: montar un trabajo en segundo plano para un libro sería
+   * más maquinaria que la que hace falta.
+   */
+  enriquecer: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const edicionId = idPositivo(datos.get('edicionId'));
+    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+
+    try {
+      const r = await enriquecerEdicion(edicionId);
+      if (r.estado === 'enriquecida') return { enriquecida: true };
+      if (r.estado === 'sin-datos') {
+        return fail(404, {
+          error: 'Ningún proveedor conoce ese ISBN. Se vuelve a intentar solo más adelante.'
+        });
+      }
+      return fail(400, { error: r.motivo ?? 'No se pudo enriquecer.' });
+    } catch (e) {
+      return fail(500, { error: e instanceof Error ? e.message : 'No se pudo enriquecer.' });
     }
   },
 
