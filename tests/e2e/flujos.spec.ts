@@ -1455,3 +1455,34 @@ test('cualquier cuenta puede crear una localización desde Sitios', async ({ pag
   // Y aparece como grupo, con su propio alta de sitios.
   await expect(page.getByRole('heading', { name: new RegExp(nombre) })).toBeVisible();
 });
+
+test('el bloque de Goodreads muestra lo que hay y enlaza a la página del libro', async ({ page }) => {
+  // Se guardaban valoración, reseñas, descripción, páginas y legacyId; la ficha
+  // solo pintaba valoración, serie y géneros. Y la descripción llega con HTML
+  // cuando Goodreads no ofrece la variante sin etiquetas —5 de las 11 filas de
+  // la base de desarrollo—, así que sin limpiarla al guardar el lector vería
+  // `<br/>` y `<i>` literales, porque la plantilla escapa.
+  await entrar(page);
+  await page.goto('/obra/1');
+
+  const bloque = page.locator('.recepcion');
+  await expect(bloque).toBeVisible();
+
+  // Las cifras, con el punto medio separado: `{#if}` recortaba el espacio y
+  // quedaba «valoraciones· 1.520 reseñas».
+  await expect(bloque).toContainText(/valoraciones · [\d.]+ reseñas/);
+
+  // El enlace sale del legacyId, así que apunta al libro emparejado y no a una
+  // búsqueda. Es la salida a todo lo que Goodreads tiene y acá no se muestra.
+  const enlace = bloque.getByRole('link', { name: /Ver en Goodreads/ });
+  await expect(enlace).toHaveAttribute('href', /^https:\/\/www\.goodreads\.com\/book\/show\/\d+$/);
+
+  // Sale del sitio: otra pestaña, y sin dejarle a Goodreads acceso a
+  // `window.opener` de la ficha.
+  await expect(enlace).toHaveAttribute('target', '_blank');
+  await expect(enlace).toHaveAttribute('rel', /noopener/);
+
+  // Y ninguna etiqueta a la vista.
+  const conEtiquetas = await bloque.evaluate((n) => /<[a-zA-Z]/.test(n.textContent ?? ''));
+  expect(conEtiquetas, 'se ven etiquetas HTML en la descripción').toBe(false);
+});

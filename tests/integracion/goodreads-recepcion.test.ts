@@ -23,10 +23,18 @@ const DATOS: DatosGoodreads = {
   valoracion: 4.02, valoraciones: 61428, resenas: 1520
 };
 
+/**
+ * Todo lo que la ficha ve de una obra. `enlace` no está en la fila: se deriva
+ * del `legacyId`, que es lo que hace que no exista una columna más donde quedar
+ * desincronizado.
+ */
 const ESPERADA = {
-  valoracion: 4.02, valoraciones: 61428,
+  valoracion: 4.02, valoraciones: 61428, resenas: 1520,
   generos: ['Science Fiction', 'Cyberpunk'],
-  serieTitulo: 'Sprawl', seriePosicion: '2'
+  serieTitulo: 'Sprawl', seriePosicion: '2',
+  paginas: 256,
+  descripcion: 'Una novela del Sprawl.',
+  enlace: 'https://www.goodreads.com/book/show/634003'
 };
 
 const VACIO = { estado: 'vacio' } as const;
@@ -164,6 +172,35 @@ describe('refrescarRecepcion', () => {
     expect(fila.estado).toBe('ok');
     expect(fila.intentos).toBe(0);
     expect(fila.ultimoError).toBeNull();
+  });
+
+  /**
+   * La descripción se guarda SIN etiquetas.
+   *
+   * Goodreads solo ofrece la variante `stripped:true` en `__NEXT_DATA__`;
+   * donde no está, el cliente cae en la que trae HTML —5 de las 11 filas de la
+   * base de desarrollo entraron así—. La plantilla escapa, así que sin esto la
+   * ficha muestra `<br/>` y `<i>` literales. Se limpia al guardar y no al
+   * pintar para que la columna sirva igual en una exportación o en una pantalla
+   * futura, que es la misma decisión que ya se tomó con Calibre.
+   */
+  it('guarda la descripción en texto plano aunque Goodreads la mande con HTML', async () => {
+    const obraId = await sembrarObra();
+
+    await refrescarRecepcion(obraId, {
+      cliente: cliente({
+        porLegacyId: async () => ({
+          estado: 'ok',
+          datos: {
+            ...DATOS,
+            descripcion: '<p>Una novela del <i>Sprawl</i>.</p><p>Y su secuela.</p>'
+          }
+        })
+      })
+    });
+
+    expect((await filaDe(obraId)).descripcion)
+      .toBe('Una novela del Sprawl.\nY su secuela.');
   });
 
   /**

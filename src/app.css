@@ -1014,7 +1014,10 @@ a.sello:hover {
 
 /* La sinopsis llega en texto plano con saltos de línea (el HTML de Calibre se
    limpia al leer). pre-line los hace visibles y colapsa espacios. */
-.sinopsis {
+/* La descripción de Goodreads comparte el tratamiento —es prosa que cuenta de
+   qué va el libro— pero no la clase: `.sinopsis` es la de esta edición. */
+.sinopsis,
+.descripcion-goodreads {
   /* Prosa: se lee renglón a renglón, así que se topa en la medida de lectura
      aunque el contenido llegue a 76rem. Un párrafo de 76rem es un defecto. */
   max-width: var(--ancho-lectura);

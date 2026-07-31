@@ -14,6 +14,7 @@
     contador = null,
     accionHref = null,
     accionTexto = null,
+    accionExterna = false,
     accion = undefined,
     children
   }: {
@@ -21,6 +22,13 @@
     contador?: number | null;
     accionHref?: string | null;
     accionTexto?: string | null;
+    /**
+     * La acción sale del sitio: abre en otra pestaña y corta el acceso a
+     * `window.opener` desde la página de destino. Es un solo interruptor y no
+     * un `target` suelto a propósito — `rel` no es opcional cuando se abre algo
+     * de un tercero, y separarlos deja escribir el uno sin el otro.
+     */
+    accionExterna?: boolean;
     /**
      * Una acción a la derecha que no es un enlace: el botón que abre la ficha
      * bibliográfica, por ejemplo. `accionHref`/`accionTexto` siguen siendo el
@@ -36,7 +44,11 @@
   <span>{@render children()}</span>
   {#if contador !== null}<span class="cifra">{contador}</span>{/if}
   {#if accion}<span class="accion">{@render accion()}</span>
-  {:else if accionHref && accionTexto}<span class="accion"><a href={accionHref}>{accionTexto}</a></span>{/if}
+  {:else if accionHref && accionTexto}<span class="accion"><a
+      href={accionHref}
+      target={accionExterna ? '_blank' : undefined}
+      rel={accionExterna ? 'noopener noreferrer' : undefined}
+    >{accionTexto}</a></span>{/if}
 </h3>
 
 <style>

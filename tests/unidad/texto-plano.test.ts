@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { aTextoPlano } from '../../src/lib/server/calibre/leer-metadata';
+import { aTextoPlano } from '../../src/lib/server/texto';
 
 describe('aTextoPlano', () => {
   it('deja intacto un texto que ya es plano', () => {

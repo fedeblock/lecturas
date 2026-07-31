@@ -1,52 +1,53 @@
 {
-	"name": "lecturas",
-	"private": true,
-	"version": "0.0.1",
-	"type": "module",
-	"scripts": {
-		"dev": "vite dev",
-		"build": "vite build",
-		"preview": "vite preview",
-		"prepare": "svelte-kit sync || echo ''",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"test": "vitest run",
-		"test:e2e": "playwright test",
-		"enriquecer": "tsx scripts/procesar-enriquecimiento.ts",
-		"usuarios": "node --env-file=.env --experimental-strip-types --import ./scripts/lib/registrar-hooks.mjs scripts/usuarios.ts",
-		"deploy": "bash scripts/desplegar.sh",
-		"db:up": "docker compose -f docker-compose.dev.yml up -d",
-		"db:generate": "drizzle-kit generate",
-		"db:migrate": "drizzle-kit migrate"
-	},
-	"engines": {
-		"node": ">=24.0.0"
-	},
-	"devDependencies": {
-		"@playwright/test": "^1.62.0",
-		"@sveltejs/adapter-node": "^5.5.7",
-		"@sveltejs/kit": "^2.63.0",
-		"@sveltejs/vite-plugin-svelte": "^7.1.2",
-		"@types/better-sqlite3": "^7.6.13",
-		"@types/node": "^26.1.1",
-		"dotenv": "^17.4.2",
-		"drizzle-kit": "^0.31.10",
-		"svelte": "^5.56.1",
-		"svelte-check": "^4.6.0",
-		"typescript": "^6.0.3",
-		"vite": "^8.0.16",
-		"vitest": "^4.1.10"
-	},
-	"dependencies": {
-		"@fontsource-variable/literata": "^5.3.0",
-		"@fontsource/ibm-plex-mono": "^5.3.0",
-		"@fontsource/ibm-plex-sans": "^5.3.0",
-		"@node-rs/argon2": "^2.0.2",
-		"@zxing/browser": "^0.2.1",
-		"better-sqlite3": "^12.11.1",
-		"csv-parse": "^7.0.1",
-		"drizzle-orm": "^0.45.2",
-		"postgres": "^3.4.9",
-		"sharp": "^0.35.3"
-	}
+  "name": "lecturas",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "prepare": "svelte-kit sync || echo ''",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "enriquecer": "tsx scripts/procesar-enriquecimiento.ts",
+    "usuarios": "node --env-file=.env --experimental-strip-types --import ./scripts/lib/registrar-hooks.mjs scripts/usuarios.ts",
+    "deploy": "bash scripts/desplegar.sh",
+    "db:up": "docker compose -f docker-compose.dev.yml up -d",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "limpiar:goodreads": "tsx --env-file=.env scripts/limpiar-descripciones-goodreads.ts"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.0",
+    "@sveltejs/adapter-node": "^5.5.7",
+    "@sveltejs/kit": "^2.63.0",
+    "@sveltejs/vite-plugin-svelte": "^7.1.2",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^26.1.1",
+    "dotenv": "^17.4.2",
+    "drizzle-kit": "^0.31.10",
+    "svelte": "^5.56.1",
+    "svelte-check": "^4.6.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.16",
+    "vitest": "^4.1.10"
+  },
+  "dependencies": {
+    "@fontsource-variable/literata": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@node-rs/argon2": "^2.0.2",
+    "@zxing/browser": "^0.2.1",
+    "better-sqlite3": "^12.11.1",
+    "csv-parse": "^7.0.1",
+    "drizzle-orm": "^0.45.2",
+    "postgres": "^3.4.9",
+    "sharp": "^0.35.3"
+  }
 }

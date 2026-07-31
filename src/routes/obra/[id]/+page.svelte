@@ -214,21 +214,51 @@
 -->
 {#if recepcion}
   <section class="recepcion">
-    <Rotulo>En Goodreads</Rotulo>
+    <!-- El rótulo lleva el enlace a la página pública del libro: es la salida
+         para todo lo que Goodreads tiene y acá no se muestra —las reseñas
+         escritas, las ediciones, las listas—. Sale del `legacyId`, así que
+         apunta al libro que se emparejó y no a una búsqueda. -->
+    <Rotulo accionHref={recepcion.enlace} accionTexto="Ver en Goodreads →" accionExterna>En Goodreads</Rotulo>
 
     {#if recepcion.valoracion !== null}
       <p class="valoracion">
         <strong>{recepcion.valoracion.toFixed(2).replace('.', ',')}</strong>
-        <span class="dato">de {recepcion.valoraciones.toLocaleString('es-AR')} valoraciones</span>
+        <!-- Con `join` y no con un `{#if}` suelto: Svelte recorta el espacio del
+             principio de un bloque condicional y el punto medio quedaba pegado
+             a la palabra («valoraciones· 1.520 reseñas»). Es la misma trampa
+             que ya se documentó en la línea de metadatos del perfil. -->
+        <span class="dato">
+          {[
+            `de ${recepcion.valoraciones.toLocaleString('es-AR')} valoraciones`,
+            recepcion.resenas > 0 ? `${recepcion.resenas.toLocaleString('es-AR')} reseñas` : null
+          ].filter(Boolean).join(' · ')}
+        </span>
       </p>
     {:else}
       <p class="dato">Sin valoraciones.</p>
     {/if}
 
-    {#if recepcion.serieTitulo}
+    <!-- Serie y páginas en un renglón: son los dos datos de catálogo que
+         Goodreads sabe y nosotros no siempre. Las páginas son las de SU
+         edición, que puede no ser la nuestra, y por eso viven acá dentro y
+         nunca completan `edicion.paginas`. -->
+    {#if recepcion.serieTitulo || recepcion.paginas}
       <p class="dato">
-        Serie: {recepcion.serieTitulo}{#if recepcion.seriePosicion}, #{recepcion.seriePosicion}{/if}
+        {[
+          recepcion.serieTitulo
+            ? `Serie: ${recepcion.serieTitulo}${recepcion.seriePosicion ? `, #${recepcion.seriePosicion}` : ''}`
+            : null,
+          recepcion.paginas ? `${recepcion.paginas} pág.` : null
+        ].filter(Boolean).join(' · ')}
       </p>
+    {/if}
+
+    <!-- La descripción va sin etiqueta de atribución: el rótulo de arriba ya
+         dice de quién es. Llega en texto plano —se limpia al guardar— y se
+         pinta con la misma clase que la sinopsis, porque es lo mismo: prosa
+         que cuenta de qué va el libro, en su medida de lectura. -->
+    {#if recepcion.descripcion}
+      <p class="descripcion-goodreads">{recepcion.descripcion}</p>
     {/if}
 
     {#if recepcion.generos.length}
@@ -1026,6 +1056,15 @@
 
   .recepcion {
     margin-top: 1.25rem;
+  }
+
+  /* Prosa como la sinopsis —el tratamiento tipográfico lo comparten en app.css—
+     pero con clase propia: `.sinopsis` significa la sinopsis de ESTA edición, y
+     una descripción de un tercero no lo es aunque se lea igual. Compartir la
+     clase hacía que `.sinopsis` casara dos elementos. Este aire la separa de
+     las cifras de arriba. */
+  .descripcion-goodreads {
+    margin: var(--espacio-6) 0 0;
   }
 
   .valoracion strong {

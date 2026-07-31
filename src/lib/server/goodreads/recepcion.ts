@@ -3,6 +3,8 @@ import { db } from '../db';
 import { autor, edicion, goodreadsObra, obraAutor } from '../db/schema';
 import { crearClienteGoodreads, type ClienteGoodreads, type DatosGoodreads, type RespuestaGoodreads } from './cliente';
 import { emparejarObra, type EdicionParaEmparejar, type Emparejamiento } from './emparejar';
+import { URL_LIBRO } from './cliente';
+import { aTextoPlano } from '../texto';
 
 export const DIAS_FRESCA_OK = 30;
 export const DIAS_FRESCA_SIN_COINCIDENCIA = 7;
@@ -14,9 +16,16 @@ const UN_DIA_MS = 24 * UNA_HORA_MS;
 export type RecepcionObra = {
   valoracion: number | null;
   valoraciones: number;
+  resenas: number;
   generos: string[];
   serieTitulo: string | null;
   seriePosicion: string | null;
+  /** Las de la edición que Goodreads emparejó, no las de la nuestra. */
+  paginas: number | null;
+  /** Ya en texto plano: se limpia al guardar, en `cliente.ts`. */
+  descripcion: string | null;
+  /** La página pública del libro. Derivada del `legacyId`, no guardada. */
+  enlace: string;
 };
 
 type FilaFrescura = { estado: string; consultado: Date; proximoIntento: Date };
@@ -42,9 +51,12 @@ type FilaRecepcion = {
   legacyId: string | null;
   valoracion: number | null;
   valoraciones: number;
+  resenas: number;
   generos: string[] | null;
   serieTitulo: string | null;
   seriePosicion: string | null;
+  paginas: number | null;
+  descripcion: string | null;
 };
 
 /**
@@ -64,9 +76,15 @@ export function aRecepcion(fila: FilaRecepcion): RecepcionObra | null {
   return {
     valoracion: fila.valoracion,
     valoraciones: fila.valoraciones,
+    resenas: fila.resenas,
     generos: fila.generos ?? [],
     serieTitulo: fila.serieTitulo,
-    seriePosicion: fila.seriePosicion
+    seriePosicion: fila.seriePosicion,
+    paginas: fila.paginas,
+    descripcion: fila.descripcion,
+    // No se guarda porque sería redundante: el legacyId ya la determina, y una
+    // columna más sería un sitio más donde quedar desincronizado.
+    enlace: `${URL_LIBRO}/${fila.legacyId}`
   };
 }
 
@@ -202,7 +220,13 @@ export async function refrescarRecepcion(
       valoracion: datos.valoracion,
       valoraciones: datos.valoraciones,
       resenas: datos.resenas,
-      descripcion: datos.descripcion,
+      // A texto plano al ESCRIBIR, que es donde se puede prometer algo sobre la
+      // columna: da igual quién haya construido el `DatosGoodreads`. Goodreads
+      // solo ofrece la variante sin etiquetas en `__NEXT_DATA__`, y donde no
+      // está manda HTML —5 de las 11 filas de la base de desarrollo entraron
+      // así— que la plantilla escaparía y el lector vería como `<br/>`.
+      // Idempotente: sobre texto ya limpio devuelve lo mismo.
+      descripcion: datos.descripcion ? aTextoPlano(datos.descripcion) || null : null,
       generos: datos.generos,
       serieTitulo: datos.serieTitulo,
       seriePosicion: datos.seriePosicion,

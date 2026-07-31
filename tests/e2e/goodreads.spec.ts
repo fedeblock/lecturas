@@ -30,7 +30,7 @@ test.describe('recepción de Goodreads en la ficha', () => {
     await expect(page.getByRole('heading', { name: 'Crónicas de un pueblo lejano', level: 1 }))
       .toBeVisible();
 
-    await expect(page.getByText('En Goodreads')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'En Goodreads' })).toBeVisible();
     // Con coma decimal y el separador de miles en es-AR.
     await expect(page.getByText('4,02')).toBeVisible();
     await expect(page.getByText('de 61.428 valoraciones')).toBeVisible();

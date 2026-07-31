@@ -19,7 +19,9 @@ const NAVEGADOR = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ' +
   'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 const URL_AUTOCOMPLETAR = 'https://www.goodreads.com/book/auto_complete';
-const URL_LIBRO = 'https://www.goodreads.com/book/show';
+/** La página pública de un libro. Se usa como respaldo del cliente y, con el
+ *  `legacyId` guardado, para enlazar la ficha. */
+export const URL_LIBRO = 'https://www.goodreads.com/book/show';
 
 const CONSULTA_GRAPHQL = `query libro($id: Int!) {
   getBookByLegacyId(legacyId: $id) {
@@ -114,6 +116,16 @@ function generosDe(valor: unknown): string[] {
   return [...new Set(nombres)].slice(0, MAX_GENEROS);
 }
 
+/**
+ * La descripción tal como llega, acotada en TAMAÑO.
+ *
+ * Acá solo se pone el techo, que es lo que le toca al límite con la red. Quitar
+ * las etiquetas se hace al escribir la fila, en `recepcion.ts`: la variante
+ * `stripped:true` no siempre existe, así que la descripción con HTML puede
+ * entrar por acá o por cualquier otro constructor de `DatosGoodreads`, y el
+ * único sitio que puede prometer que la COLUMNA está limpia es el que la
+ * escribe.
+ */
 function descripcionDe(valor: unknown): string | null {
   const t = texto(valor);
   return t ? t.slice(0, MAX_DESCRIPCION) : null;
