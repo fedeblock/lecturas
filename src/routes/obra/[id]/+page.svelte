@@ -232,293 +232,12 @@
     {/if}
   </section>
 {/if}
-  </div>
-
-  <aside class="tu-lectura">
-    <Rotulo>Tu lectura</Rotulo>
-    {#each data.ficha.ediciones as e (e.id)}
-      <!-- Mi lectura de esta edición y qué se perdería al quitarla. Van acá arriba
-           porque `{@const}` tiene que ser hijo directo de un bloque, no de un `<div>`.
-           Las notas propias se cuentan por `lecturaId`: `notasVisibles` trae las de
-           toda la familia, y las que se van con la lectura son solo las de esta. -->
-      {@const mia = data.lecturas[e.id]}
-      {@const misNotas = mia ? (data.notas[e.id] ?? []).filter((n) => n.lecturaId === mia.id).length : 0}
-      {@const puedeApagarDeUnClic = Boolean(mia) && mia?.valoracion === null && misNotas === 0}
-      <div class="bloque-lectura">
-        {#if varias}<p class="subtitulo dato">{rotuloEdicion(e.idioma)}</p>{/if}
-
-        <!-- POR DENTRO siguen siendo cuatro botones de envío en un mismo form:
-             eso es lo que lo hace funcionar sin JavaScript. No convertirlo en
-             otra cosa; lo que cambió es solo cómo se reparten en el espacio.
-             `.estado-lectura` es una rejilla de 2×2 y no el segmentado que se
-             desliza: en esta columna, deslizarse dejaba «Abandonado» fuera. -->
-        <!--
-          El botón ACTIVO apaga. Con `formaction`, que es HTML de siempre: el mismo
-          formulario, otro destino, sin una línea de JavaScript.
-
-          Hacía falta y su ausencia causó un duplicado real en producción. Sin apagado,
-          quien se equivocaba marcando «Terminado» solo podía corregirse apretando otro
-          estado — y eso bifurca una relectura, porque `marcarEstado` reutiliza la
-          lectura ABIERTA y la terminada ya no lo está. Quedaron dos filas del mismo
-          libro, «Terminado este año» lo contaba dos veces y la valoración se fue a una
-          de las dos.
-
-          Cuando hay algo que perder —una valoración o notas— el apagado no va acá: va
-          en el bloque de más abajo, con su aviso. No se destruye trabajo humano de un
-          clic sin decirlo.
-        -->
-        <form method="POST" action="?/marcarLectura" class="estado-lectura" use:enhance>
-          <input type="hidden" name="edicionId" value={e.id} />
-          {#each ESTADOS as opcion (opcion.valor)}
-            {@const activa = mia?.estado === opcion.valor}
-            <button
-              type="submit"
-              name={activa && puedeApagarDeUnClic ? undefined : 'estado'}
-              value={activa && puedeApagarDeUnClic ? '' : opcion.valor}
-              formaction={activa && puedeApagarDeUnClic ? '?/quitarLectura' : undefined}
-              class:activo={activa}
-              aria-pressed={activa}
-              title={activa && puedeApagarDeUnClic
-                ? `Quitar «${opcion.etiqueta}»`
-                : opcion.etiqueta}
-            >{opcion.etiqueta}</button>
-          {/each}
-        </form>
-
-        {#if mia && !puedeApagarDeUnClic}
-          <!-- Quitar el estado cuando hay algo que perder: detrás de un desplegable con
-               el aviso, que es el patrón del producto para todo lo destructivo. Las
-               notas se van con la lectura porque `nota.lectura_id` es `cascade`. -->
-          <details>
-            <summary>Quitar mi estado</summary>
-            <p class="subtitulo">
-              El libro vuelve a no tener estado tuyo, y se pierde
-              {#if mia.valoracion !== null}tu valoración de {mia.valoracion}{/if}{#if mia.valoracion !== null && misNotas > 0}{' y '}{/if}{#if misNotas > 0}{misNotas === 1 ? 'tu nota' : `tus ${misNotas} notas`}{/if}.
-              No se puede deshacer.
-            </p>
-            <form method="POST" action="?/quitarLectura" use:enhance>
-              <input type="hidden" name="edicionId" value={e.id} />
-              <button type="submit" class="peligro">Quitar mi estado</button>
-            </form>
-          </details>
-        {/if}
-
-        {#if form && 'estadoQuitado' in form && form.estadoQuitado}
-          <p class="exito">Estado quitado.</p>
-        {/if}
-
-        {#if data.lecturas[e.id]?.estado === 'leyendo'}
-          <Progreso pct={data.lecturas[e.id]?.progresoPct ?? 0} paginas={e.paginas} />
-          <form method="POST" action="?/progreso" class="en-linea" use:enhance>
-            <input type="hidden" name="edicionId" value={e.id} />
-            <!--
-              Se pide la PÁGINA cuando la edición sabe cuántas tiene, que es como lo
-              cuenta cualquiera con el libro en la mano, y el porcentaje cuando no.
-              Antes era siempre el porcentaje, y el rótulo lo decía —honesto, porque
-              `edicion.paginas` está vacío en casi todas las ediciones: Calibre no lo
-              trae—. Lo que se guarda sigue siendo el porcentaje en las dos ramas.
-            -->
-            {#if e.paginas}
-              <input type="hidden" name="totalPaginas" value={e.paginas} />
-              <label for="pagina-{e.id}">Voy en la página</label>
-              <input
-                id="pagina-{e.id}"
-                name="pagina"
-                class="dato"
-                type="number"
-                min="0"
-                max={e.paginas}
-                value={Math.round(((data.lecturas[e.id]?.progresoPct ?? 0) / 100) * e.paginas)}
-              />
-              <span class="subtitulo dato">de {e.paginas}</span>
-            {:else}
-              <label for="pct-{e.id}">Progreso (%)</label>
-              <input
-                id="pct-{e.id}"
-                name="pct"
-                class="dato"
-                type="number"
-                min="0"
-                max="100"
-                value={data.lecturas[e.id]?.progresoPct ?? 0}
-              />
-            {/if}
-            <button type="submit" class="secundario">Guardar</button>
-          </form>
-          {#if !e.paginas}
-            <p class="subtitulo">
-              Para anotar la página en vez del porcentaje, poné el total de páginas de
-              esta edición en «Editar la ficha», más abajo.
-            </p>
-          {/if}
-        {/if}
-
-        {#if data.lecturas[e.id] && ['terminado', 'abandonado'].includes(data.lecturas[e.id]!.estado)}
-          <form method="POST" action="?/valorar" class="en-linea" use:enhance>
-            <input type="hidden" name="edicionId" value={e.id} />
-            <label for="valoracion-{e.id}">Valoración</label>
-            <select id="valoracion-{e.id}" name="valoracion">
-              <option value="0" selected={!data.lecturas[e.id]?.valoracion}>Sin valorar</option>
-              {#each [1, 2, 3, 4, 5] as n (n)}
-                <option value={n} selected={data.lecturas[e.id]?.valoracion === n}>
-                  {'★'.repeat(n)}
-                </option>
-              {/each}
-            </select>
-            <button type="submit" class="secundario">Guardar</button>
-          </form>
-
-          <!--
-            La fecha en que se terminó, editable. `marcarEstado` escribe la de hoy, que
-            es el defecto correcto y falso muy a menudo: se cargan libros leídos hace
-            años, y con la fecha de hoy todos caen en «Terminado este año».
-
-            `type="date"` y no un calendario propio: el del sistema operativo ya sabe de
-            husos, de idiomas y de teclado, y en un teléfono abre la rueda nativa. `max`
-            es hoy — una fecha futura no es un dato, es un error de tecleo.
-          -->
-          {#if mia?.fin}
-            <form method="POST" action="?/fechaFin" class="en-linea" use:enhance>
-              <input type="hidden" name="edicionId" value={e.id} />
-              <label for="fin-{e.id}">
-                {mia.estado === 'terminado' ? 'Lo terminé el' : 'Lo dejé el'}
-              </label>
-              <input
-                id="fin-{e.id}"
-                name="fin"
-                class="dato"
-                type="date"
-                value={new Date(mia.fin).toISOString().slice(0, 10)}
-                max={new Date().toISOString().slice(0, 10)}
-              />
-              <button type="submit" class="secundario">Guardar</button>
-            </form>
-          {/if}
-        {/if}
-      </div>
-    {/each}
-
-    <!-- Se podía agregar un libro a una lista y después, desde el libro, no
-         había forma de saberlo. -->
-    <Rotulo contador={data.enListas.length}>En listas</Rotulo>
-    {#if data.enListas.length === 0}
-      <p class="vacio">No está en ninguna lista.</p>
-    {:else}
-      <div class="etiquetas">
-        {#each data.enListas as l (l.id)}
-          <!-- El sello es el nombre y, pegada, la cruz de quitar. Van en un
-               contenedor y no anidados porque un <button> dentro de un <a> es
-               HTML inválido: el nombre navega a la lista, la cruz la saca. -->
-          <span class="sello sello-lista">
-            <a href="/listas/{l.id}">{l.nombre}</a>
-            <form method="POST" action="?/quitarLista" use:enhance>
-              <input type="hidden" name="listaId" value={l.id} />
-              <button type="submit" class="quitar" aria-label="Quitar de «{l.nombre}»">×</button>
-            </form>
-          </span>
-        {/each}
-      </div>
-    {/if}
-
-    {#if data.listas.length === 0}
-      <!-- Estar en una lista no impide estar en otras: cuando ya están todas,
-           hay que DECIRLO y ofrecer la salida. Antes acá no se renderizaba
-           nada y la opción de agregar simplemente desaparecía. -->
-      {#if data.enListas.length === 0}
-        <p class="vacio">No tenés listas todavía. <a href="/listas">Creá la primera</a>.</p>
-      {:else}
-        <p class="vacio">
-          Ya está en todas tus listas. <a href="/listas">Creá otra</a> si querés sumarlo a más.
-        </p>
-      {/if}
-    {:else}
-      <!-- El desplegable ofrece solo las que faltan: agregar dos veces la
-           misma obra no hace nada, y ofrecerlo confunde. -->
-      <form method="POST" action="?/agregarLista" class="en-linea" use:enhance>
-        <select name="listaId" aria-label="Elegir lista">
-          {#each data.listas as l (l.id)}
-            <option value={l.id}>{l.nombre}</option>
-          {/each}
-        </select>
-        <button type="submit" class="secundario">Agregar</button>
-      </form>
-    {/if}
-
-    <!--
-      Recomendárselo a alguien. Va en «Tu lectura» y no en la columna de la obra
-      porque es una decisión que se toma sobre el libro, como marcar el estado o
-      sumarlo a una lista — no es un dato del libro.
-
-      Colapsado, como prestar y como el alta de notas: la ficha no puede volver a
-      ser el muro de formularios que era (deuda 6 de §12).
-
-      RECOMENDAR NO ES COMPARTIR. Compartir es mandarle el enlace de esta pantalla,
-      que cualquier cuenta con sesión abre; no hace falta ninguna función para eso.
-      Recomendar deja escrito el motivo y aparece en el inicio de la otra persona.
-    -->
-    <Rotulo>Recomendar</Rotulo>
-    {#if data.destinatarios.length === 0}
-      <p class="vacio">
-        No hay otra cuenta a la que recomendárselo.
-        {#if data.usuario?.rol === 'admin'}<a href="/admin/usuarios">Dar de alta una</a>.{/if}
-      </p>
-    {:else}
-      <!-- La confirmación dice A QUIÉN, y no solo «listo»: el desplegable puede
-           tener veinte nombres y equivocarse de persona es el error probable. -->
-      {#if form && 'recomendado' in form && form.recomendado}
-        <p class="exito">Se lo recomendaste a {form.recomendado}.</p>
-      {/if}
-
-      <details>
-        <summary>Recomendárselo a alguien</summary>
-        <p class="subtitulo">
-          Aparece en su inicio, con tu comentario, hasta que lo marque como visto.
-        </p>
-        <form method="POST" action="?/recomendar" use:enhance>
-          <div class="campo">
-            <!-- «¿A quién se lo recomendás?» y no «¿A quién?»: el formulario de
-                 prestar, en esta misma pantalla, ya tiene un «¿A quién?». Dos
-                 controles distintos con el mismo nombre accesible se anuncian
-                 igual, y quien navega con teclado o lector de pantalla no puede
-                 saber cuál es cuál. -->
-            <label for="recomendar-a">¿A quién se lo recomendás?</label>
-            <!-- Agrupado por localización: «Ana» de una casa y «Ana» de otra son
-                 dos personas. A diferencia de prestar, acá se ofrecen TODAS las
-                 cuentas — un libro físico se da en la mano, una recomendación
-                 viaja. -->
-            <select id="recomendar-a" name="aUsuarioId" required>
-              {#each porLocalizacion(data.destinatarios) as grupo (grupo.id)}
-                <optgroup label={grupo.nombre}>
-                  {#each grupo.dentro as persona (persona.id)}
-                    <option value={persona.id}>{persona.nombre}</option>
-                  {/each}
-                </optgroup>
-              {/each}
-            </select>
-          </div>
-          <div class="campo">
-            <label for="recomendar-mensaje">Por qué</label>
-            <!-- Obligatorio: sin motivo, esto no da nada que el enlace no diera
-                 gratis. Es lo que la ficha del inicio dibuja entre comillas. -->
-            <input
-              id="recomendar-mensaje"
-              name="mensaje"
-              type="text"
-              maxlength="500"
-              placeholder="Te va a gustar el desierto"
-              required
-            />
-          </div>
-          <button type="submit" class="secundario">Recomendar</button>
-        </form>
-      </details>
-    {/if}
-  </aside>
-</div>
-
 <!--
-  Los ejemplares, las notas y la edición de la ficha van a ancho completo: son
-  tablas, formularios y listas, no prosa, así que el ancho les sirve.
+  Los ejemplares, las notas y la ficha son lo que se LEE del libro, así que van en
+  la columna principal y no a ancho completo. A 76rem, un renglón de ejemplar
+  ponía los botones de Prestar y Mover a un palmo de los sellos que describen la
+  copia, y el costado —donde se decide sobre el libro— quedaba vacío de la mitad
+  para abajo. Es lo que pide §8.2 del handout.
 -->
   {#each data.ficha.ediciones as e, i (e.id)}
     <section class="edicion">
@@ -997,6 +716,289 @@
       </details>
     </section>
   {/each}
+  </div>
+
+  <aside class="tu-lectura">
+    <Rotulo>Tu lectura</Rotulo>
+    {#each data.ficha.ediciones as e (e.id)}
+      <!-- Mi lectura de esta edición y qué se perdería al quitarla. Van acá arriba
+           porque `{@const}` tiene que ser hijo directo de un bloque, no de un `<div>`.
+           Las notas propias se cuentan por `lecturaId`: `notasVisibles` trae las de
+           toda la familia, y las que se van con la lectura son solo las de esta. -->
+      {@const mia = data.lecturas[e.id]}
+      {@const misNotas = mia ? (data.notas[e.id] ?? []).filter((n) => n.lecturaId === mia.id).length : 0}
+      {@const puedeApagarDeUnClic = Boolean(mia) && mia?.valoracion === null && misNotas === 0}
+      <div class="bloque-lectura">
+        {#if varias}<p class="subtitulo dato">{rotuloEdicion(e.idioma)}</p>{/if}
+
+        <!-- POR DENTRO siguen siendo cuatro botones de envío en un mismo form:
+             eso es lo que lo hace funcionar sin JavaScript. No convertirlo en
+             otra cosa; lo que cambió es solo cómo se reparten en el espacio.
+             `.estado-lectura` es una rejilla de 2×2 y no el segmentado que se
+             desliza: en esta columna, deslizarse dejaba «Abandonado» fuera. -->
+        <!--
+          El botón ACTIVO apaga. Con `formaction`, que es HTML de siempre: el mismo
+          formulario, otro destino, sin una línea de JavaScript.
+
+          Hacía falta y su ausencia causó un duplicado real en producción. Sin apagado,
+          quien se equivocaba marcando «Terminado» solo podía corregirse apretando otro
+          estado — y eso bifurca una relectura, porque `marcarEstado` reutiliza la
+          lectura ABIERTA y la terminada ya no lo está. Quedaron dos filas del mismo
+          libro, «Terminado este año» lo contaba dos veces y la valoración se fue a una
+          de las dos.
+
+          Cuando hay algo que perder —una valoración o notas— el apagado no va acá: va
+          en el bloque de más abajo, con su aviso. No se destruye trabajo humano de un
+          clic sin decirlo.
+        -->
+        <form method="POST" action="?/marcarLectura" class="estado-lectura" use:enhance>
+          <input type="hidden" name="edicionId" value={e.id} />
+          {#each ESTADOS as opcion (opcion.valor)}
+            {@const activa = mia?.estado === opcion.valor}
+            <button
+              type="submit"
+              name={activa && puedeApagarDeUnClic ? undefined : 'estado'}
+              value={activa && puedeApagarDeUnClic ? '' : opcion.valor}
+              formaction={activa && puedeApagarDeUnClic ? '?/quitarLectura' : undefined}
+              class:activo={activa}
+              aria-pressed={activa}
+              title={activa && puedeApagarDeUnClic
+                ? `Quitar «${opcion.etiqueta}»`
+                : opcion.etiqueta}
+            >{opcion.etiqueta}</button>
+          {/each}
+        </form>
+
+        {#if mia && !puedeApagarDeUnClic}
+          <!-- Quitar el estado cuando hay algo que perder: detrás de un desplegable con
+               el aviso, que es el patrón del producto para todo lo destructivo. Las
+               notas se van con la lectura porque `nota.lectura_id` es `cascade`. -->
+          <details>
+            <summary>Quitar mi estado</summary>
+            <p class="subtitulo">
+              El libro vuelve a no tener estado tuyo, y se pierde
+              {#if mia.valoracion !== null}tu valoración de {mia.valoracion}{/if}{#if mia.valoracion !== null && misNotas > 0}{' y '}{/if}{#if misNotas > 0}{misNotas === 1 ? 'tu nota' : `tus ${misNotas} notas`}{/if}.
+              No se puede deshacer.
+            </p>
+            <form method="POST" action="?/quitarLectura" use:enhance>
+              <input type="hidden" name="edicionId" value={e.id} />
+              <button type="submit" class="peligro">Quitar mi estado</button>
+            </form>
+          </details>
+        {/if}
+
+        {#if form && 'estadoQuitado' in form && form.estadoQuitado}
+          <p class="exito">Estado quitado.</p>
+        {/if}
+
+        {#if data.lecturas[e.id]?.estado === 'leyendo'}
+          <Progreso pct={data.lecturas[e.id]?.progresoPct ?? 0} paginas={e.paginas} />
+          <form method="POST" action="?/progreso" class="en-linea" use:enhance>
+            <input type="hidden" name="edicionId" value={e.id} />
+            <!--
+              Se pide la PÁGINA cuando la edición sabe cuántas tiene, que es como lo
+              cuenta cualquiera con el libro en la mano, y el porcentaje cuando no.
+              Antes era siempre el porcentaje, y el rótulo lo decía —honesto, porque
+              `edicion.paginas` está vacío en casi todas las ediciones: Calibre no lo
+              trae—. Lo que se guarda sigue siendo el porcentaje en las dos ramas.
+            -->
+            {#if e.paginas}
+              <input type="hidden" name="totalPaginas" value={e.paginas} />
+              <label for="pagina-{e.id}">Voy en la página</label>
+              <input
+                id="pagina-{e.id}"
+                name="pagina"
+                class="dato"
+                type="number"
+                min="0"
+                max={e.paginas}
+                value={Math.round(((data.lecturas[e.id]?.progresoPct ?? 0) / 100) * e.paginas)}
+              />
+              <span class="subtitulo dato">de {e.paginas}</span>
+            {:else}
+              <label for="pct-{e.id}">Progreso (%)</label>
+              <input
+                id="pct-{e.id}"
+                name="pct"
+                class="dato"
+                type="number"
+                min="0"
+                max="100"
+                value={data.lecturas[e.id]?.progresoPct ?? 0}
+              />
+            {/if}
+            <button type="submit" class="secundario">Guardar</button>
+          </form>
+          {#if !e.paginas}
+            <p class="subtitulo">
+              Para anotar la página en vez del porcentaje, poné el total de páginas de
+              esta edición en «Editar la ficha», más abajo.
+            </p>
+          {/if}
+        {/if}
+
+        {#if data.lecturas[e.id] && ['terminado', 'abandonado'].includes(data.lecturas[e.id]!.estado)}
+          <form method="POST" action="?/valorar" class="en-linea" use:enhance>
+            <input type="hidden" name="edicionId" value={e.id} />
+            <label for="valoracion-{e.id}">Valoración</label>
+            <select id="valoracion-{e.id}" name="valoracion">
+              <option value="0" selected={!data.lecturas[e.id]?.valoracion}>Sin valorar</option>
+              {#each [1, 2, 3, 4, 5] as n (n)}
+                <option value={n} selected={data.lecturas[e.id]?.valoracion === n}>
+                  {'★'.repeat(n)}
+                </option>
+              {/each}
+            </select>
+            <button type="submit" class="secundario">Guardar</button>
+          </form>
+
+          <!--
+            La fecha en que se terminó, editable. `marcarEstado` escribe la de hoy, que
+            es el defecto correcto y falso muy a menudo: se cargan libros leídos hace
+            años, y con la fecha de hoy todos caen en «Terminado este año».
+
+            `type="date"` y no un calendario propio: el del sistema operativo ya sabe de
+            husos, de idiomas y de teclado, y en un teléfono abre la rueda nativa. `max`
+            es hoy — una fecha futura no es un dato, es un error de tecleo.
+          -->
+          {#if mia?.fin}
+            <form method="POST" action="?/fechaFin" class="en-linea" use:enhance>
+              <input type="hidden" name="edicionId" value={e.id} />
+              <label for="fin-{e.id}">
+                {mia.estado === 'terminado' ? 'Lo terminé el' : 'Lo dejé el'}
+              </label>
+              <input
+                id="fin-{e.id}"
+                name="fin"
+                class="dato"
+                type="date"
+                value={new Date(mia.fin).toISOString().slice(0, 10)}
+                max={new Date().toISOString().slice(0, 10)}
+              />
+              <button type="submit" class="secundario">Guardar</button>
+            </form>
+          {/if}
+        {/if}
+      </div>
+    {/each}
+
+    <!-- Se podía agregar un libro a una lista y después, desde el libro, no
+         había forma de saberlo. -->
+    <Rotulo contador={data.enListas.length}>En listas</Rotulo>
+    {#if data.enListas.length === 0}
+      <p class="vacio">No está en ninguna lista.</p>
+    {:else}
+      <div class="etiquetas">
+        {#each data.enListas as l (l.id)}
+          <!-- El sello es el nombre y, pegada, la cruz de quitar. Van en un
+               contenedor y no anidados porque un <button> dentro de un <a> es
+               HTML inválido: el nombre navega a la lista, la cruz la saca. -->
+          <span class="sello sello-lista">
+            <a href="/listas/{l.id}">{l.nombre}</a>
+            <form method="POST" action="?/quitarLista" use:enhance>
+              <input type="hidden" name="listaId" value={l.id} />
+              <button type="submit" class="quitar" aria-label="Quitar de «{l.nombre}»">×</button>
+            </form>
+          </span>
+        {/each}
+      </div>
+    {/if}
+
+    {#if data.listas.length === 0}
+      <!-- Estar en una lista no impide estar en otras: cuando ya están todas,
+           hay que DECIRLO y ofrecer la salida. Antes acá no se renderizaba
+           nada y la opción de agregar simplemente desaparecía. -->
+      {#if data.enListas.length === 0}
+        <p class="vacio">No tenés listas todavía. <a href="/listas">Creá la primera</a>.</p>
+      {:else}
+        <p class="vacio">
+          Ya está en todas tus listas. <a href="/listas">Creá otra</a> si querés sumarlo a más.
+        </p>
+      {/if}
+    {:else}
+      <!-- El desplegable ofrece solo las que faltan: agregar dos veces la
+           misma obra no hace nada, y ofrecerlo confunde. -->
+      <form method="POST" action="?/agregarLista" class="en-linea" use:enhance>
+        <select name="listaId" aria-label="Elegir lista">
+          {#each data.listas as l (l.id)}
+            <option value={l.id}>{l.nombre}</option>
+          {/each}
+        </select>
+        <button type="submit" class="secundario">Agregar</button>
+      </form>
+    {/if}
+
+    <!--
+      Recomendárselo a alguien. Va en «Tu lectura» y no en la columna de la obra
+      porque es una decisión que se toma sobre el libro, como marcar el estado o
+      sumarlo a una lista — no es un dato del libro.
+
+      Colapsado, como prestar y como el alta de notas: la ficha no puede volver a
+      ser el muro de formularios que era (deuda 6 de §12).
+
+      RECOMENDAR NO ES COMPARTIR. Compartir es mandarle el enlace de esta pantalla,
+      que cualquier cuenta con sesión abre; no hace falta ninguna función para eso.
+      Recomendar deja escrito el motivo y aparece en el inicio de la otra persona.
+    -->
+    <Rotulo>Recomendar</Rotulo>
+    {#if data.destinatarios.length === 0}
+      <p class="vacio">
+        No hay otra cuenta a la que recomendárselo.
+        {#if data.usuario?.rol === 'admin'}<a href="/admin/usuarios">Dar de alta una</a>.{/if}
+      </p>
+    {:else}
+      <!-- La confirmación dice A QUIÉN, y no solo «listo»: el desplegable puede
+           tener veinte nombres y equivocarse de persona es el error probable. -->
+      {#if form && 'recomendado' in form && form.recomendado}
+        <p class="exito">Se lo recomendaste a {form.recomendado}.</p>
+      {/if}
+
+      <details>
+        <summary>Recomendárselo a alguien</summary>
+        <p class="subtitulo">
+          Aparece en su inicio, con tu comentario, hasta que lo marque como visto.
+        </p>
+        <form method="POST" action="?/recomendar" use:enhance>
+          <div class="campo">
+            <!-- «¿A quién se lo recomendás?» y no «¿A quién?»: el formulario de
+                 prestar, en esta misma pantalla, ya tiene un «¿A quién?». Dos
+                 controles distintos con el mismo nombre accesible se anuncian
+                 igual, y quien navega con teclado o lector de pantalla no puede
+                 saber cuál es cuál. -->
+            <label for="recomendar-a">¿A quién se lo recomendás?</label>
+            <!-- Agrupado por localización: «Ana» de una casa y «Ana» de otra son
+                 dos personas. A diferencia de prestar, acá se ofrecen TODAS las
+                 cuentas — un libro físico se da en la mano, una recomendación
+                 viaja. -->
+            <select id="recomendar-a" name="aUsuarioId" required>
+              {#each porLocalizacion(data.destinatarios) as grupo (grupo.id)}
+                <optgroup label={grupo.nombre}>
+                  {#each grupo.dentro as persona (persona.id)}
+                    <option value={persona.id}>{persona.nombre}</option>
+                  {/each}
+                </optgroup>
+              {/each}
+            </select>
+          </div>
+          <div class="campo">
+            <label for="recomendar-mensaje">Por qué</label>
+            <!-- Obligatorio: sin motivo, esto no da nada que el enlace no diera
+                 gratis. Es lo que la ficha del inicio dibuja entre comillas. -->
+            <input
+              id="recomendar-mensaje"
+              name="mensaje"
+              type="text"
+              maxlength="500"
+              placeholder="Te va a gustar el desierto"
+              required
+            />
+          </div>
+          <button type="submit" class="secundario">Recomendar</button>
+        </form>
+      </details>
+    {/if}
+  </aside>
+</div>
 
 <style>
   /* El aviso de una ficha mínima: un bloque con filete, no una alarma. No es un
