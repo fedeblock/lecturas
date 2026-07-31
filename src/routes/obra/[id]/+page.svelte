@@ -21,6 +21,28 @@
   // lomo, como si nunca hubiera habido portada.
   let sinPortada = $state<number[]>([]);
 
+  /* UNA operación abierta a la vez, y en el renglón del ejemplar al que le toca.
+     Antes cada ejemplar físico llevaba hasta cuatro <details> —Prestar, Mover,
+     Se lo pasó, Quién lo tuvo— que podían estar abiertos todos a la vez, cada
+     uno con su título, su párrafo y su formulario de tres campos: dos ejemplares
+     y la ficha era un formulario. Ninguna operación se saca; se saca el alto. */
+  type OpEj = 'prestar' | 'mover' | 'devolver' | 'pasar' | 'historial' | 'descargar';
+  let opEj = $state<{ id: number; tipo: OpEj } | null>(null);
+  const abrirEj = (id: number, tipo: OpEj) => {
+    opEj = opEj && opEj.id === id && opEj.tipo === tipo ? null : { id, tipo };
+  };
+  const abiertaEj = (id: number, tipo: OpEj) =>
+    Boolean(opEj && opEj.id === id && opEj.tipo === tipo);
+
+  // La ficha bibliográfica: nueve campos que se editan una vez en la vida del
+  // libro —o ninguna, si vino de Calibre—. Cerrada por defecto.
+  let editandoFicha = $state<number | null>(null);
+
+  // Cuando el servidor contesta, la operación ya pasó: el renglón se cierra.
+  $effect(() => {
+    if (form) opEj = null;
+  });
+
   // Lo que el servidor tenía cacheado se pinta de entrada, en el HTML. Si
   // `load` avisa que la fila venció —o que no hay—, el refresco se pide UNA
   // vez, ya montada la página.
@@ -85,7 +107,7 @@
   El título va UNA vez —antes estaba como h1 y otra vez como h2 dentro de la
   ficha de edición— y los metadatos en mono, que es la voz del catálogo.
 -->
-<div class="contratapa">
+<div class="contratapa panel">
   {#if principal?.tienePortada && !sinPortada.includes(principal.id)}
     <img
       class="portada portada-destacada"
@@ -543,16 +565,22 @@
       {#if e.ejemplares.length === 0}
         <p class="vacio">No hay ejemplares de esta edición.</p>
       {:else}
-        {#each e.ejemplares as ej (ej.id)}
-          <!-- Filas con filete, no fichas: un ejemplar es un renglón de
-               inventario, no algo que se abra. -->
-          <div class="ejemplar">
-            <div class="fila">
-              <span>
-                <span class="sello">{ej.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
-                <span class="sello" class:prestado={ej.estado === 'prestado'}
-                  class:disponible={ej.estado !== 'prestado'}
-                >{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
+        <!-- Un renglón por ejemplar: qué es, dónde está, y sus operaciones al
+             costado. Lo que se abre aparece como UN renglón debajo, y el del
+             ejemplar no se reemplaza: hace falta seguir viendo de cuál se
+             habla cuando hay tres copias del mismo libro. -->
+        <ul class="ops">
+          {#each e.ejemplares as ej (ej.id)}
+            {@const formatos = ej.formatos ?? []}
+            {@const historial = data.historial[ej.id] ?? []}
+            <li class="op">
+              <span class="cuerpo">
+                <span class="sellos-ejemplar">
+                  <span class="sello">{ej.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
+                  <span class="sello" class:prestado={ej.estado === 'prestado'}
+                    class:disponible={ej.estado !== 'prestado'}
+                  >{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
+                </span>
                 <span class="subtitulo">
                   {[
                     ej.estado === 'prestado' && ej.prestadoA ? `A ${ej.prestadoA}` : null,
@@ -561,201 +589,236 @@
                 </span>
               </span>
 
-              {#if ej.tipo === 'digital'}
-                {@const formatos = ej.formatos ?? []}
-                <!-- Los 2004 libros de un solo formato son el caso común, y
-                     ahí un desplegable estorba: enlace directo. El <details>
-                     solo aparece cuando hay algo que elegir. -->
-                {#if formatos.length === 1}
-                  <a href="/ebook/{ej.id}/{formatos[0].formato}">
-                    Descargar {formatos[0].formato} ({etiquetaTamano(formatos[0].bytes)})
-                  </a>
-                {:else if formatos.length > 1}
-                  <details>
-                    <summary>Descargar</summary>
-                    <ul class="lista-simple">
-                      {#each formatos as f (f.formato)}
-                        <li>
-                          <a href="/ebook/{ej.id}/{f.formato}">
-                            {f.formato} ({etiquetaTamano(f.bytes)})
-                          </a>
-                        </li>
-                      {/each}
-                    </ul>
-                  </details>
-                {/if}
-              {:else if ej.estado === 'prestado'}
-                <!-- Con su aviso, igual que en «Préstamos» y que borrar una lista:
-                     el desplegable dice qué pasa antes de que pase. -->
-                <details>
-                  <summary>Devolver</summary>
-                  <p class="subtitulo">
-                    Cierra el préstamo con fecha de hoy. Queda en el registro. Si fue
-                    un error, volver a prestarlo va a decir que salió hoy y no el día
-                    de verdad; para eso está borrar el préstamo, más abajo.
-                  </p>
-                  <form method="POST" action="?/devolver" use:enhance>
-                    <input type="hidden" name="ejemplarId" value={ej.id} />
-                    <button type="submit" class="peligro">Sí, ya lo devolvió</button>
-                  </form>
-                </details>
-              {/if}
-            </div>
-
-            {#if ej.tipo === 'fisico'}
-              <div class="acciones-ejemplar">
-                {#if ej.estado !== 'prestado'}
-                  <details>
-                    <summary>Prestar</summary>
-                    <!--
-                      Todo en una fila que envuelve, no cuatro campos apilados: el
-                      formulario ocupaba media pantalla para pedir tres cosas, dos
-                      de ellas alternativas entre sí.
-
-                      El desplegable y el campo de texto SON alternativas, y eso se
-                      dice una vez —en el `—` del desplegable y en el placeholder—
-                      en vez de una etiqueta y una ayuda por cada uno. Siguen siendo
-                      un `select` y un `input` en el mismo `form`: sin JavaScript
-                      funciona igual, que es la condición que sostiene el producto.
-                    -->
-                    <form method="POST" action="?/prestar" class="en-linea" use:enhance>
-                      <input type="hidden" name="ejemplarId" value={ej.id} />
-                      <label for="destino-{ej.id}">¿A quién?</label>
-                      <select id="destino-{ej.id}" name="destinoUsuarioId">
-                        <option value="">— Otra persona —</option>
-                        {#each data.miembros as m (m.id)}
-                          <option value={m.id}>{m.nombre}</option>
-                        {/each}
-                      </select>
-                      <!-- `aria-label` y no solo `placeholder`: un placeholder no es un nombre
-                           accesible, y desaparece al escribir. -->
-                      <input
-                        name="destinoTexto"
-                        type="text"
-                        placeholder="o un nombre"
-                        aria-label="O escribí un nombre"
-                      />
-                      <input
-                        name="nota"
-                        type="text"
-                        placeholder="Nota (opcional)"
-                        aria-label="Nota (opcional)"
-                      />
-                      <button type="submit">Confirmar préstamo</button>
-                    </form>
-                  </details>
-
-                  <details>
-                    <summary>Mover</summary>
-                    {#if data.sitios.length === 0}
-                      <!-- Sin sitios el desplegable quedaba vacío pero `required`:
-                           el formulario no se podía enviar y no había ninguna pista
-                           de por qué. -->
-                      <p class="vacio">
-                        Todavía no hay ningún sitio en ninguna parte.
-                        <a href="/sitios">Creá el primero en «Sitios»</a> y volvé acá.
-                      </p>
-                    {:else}
-                      <form method="POST" action="?/mover" class="en-linea" use:enhance>
-                        <input type="hidden" name="ejemplarId" value={ej.id} />
-                        <label for="sitio-{ej.id}">Nuevo sitio</label>
-                        <!--
-                          Se ofrecen los sitios de TODAS las localizaciones: un libro
-                          se lleva a la oficina y ahí se queda, y antes eso no se
-                          podía decir. Agrupados con `<optgroup>` porque «estante 3»
-                          se repite entre casas y sin el grupo no se sabe cuál es
-                          cuál. Un solo grupo por localización: la consulta ya viene
-                          ordenada por localización, así que basta con abrir uno
-                          nuevo cuando cambia.
-                        -->
-                        <select id="sitio-{ej.id}" name="sitioId" required>
-                          {#each porLocalizacion(data.sitios) as grupo (grupo.id)}
-                            <optgroup label={grupo.nombre}>
-                              {#each grupo.dentro as s (s.id)}
-                                <option value={s.id}>{s.nombre}</option>
-                              {/each}
-                            </optgroup>
-                          {/each}
-                        </select>
-                        <button type="submit" class="secundario">Mover</button>
-                      </form>
-                    {/if}
-                  </details>
+              <span class="acciones">
+                {#if ej.tipo === 'digital'}
+                  <!-- Los 2004 libros de un solo formato son el caso común, y ahí
+                       elegir estorba: enlace directo. El renglón de formatos solo
+                       aparece cuando hay algo que elegir. -->
+                  {#if formatos.length === 1}
+                    <a href="/ebook/{ej.id}/{formatos[0].formato}">
+                      Descargar {formatos[0].formato} ({etiquetaTamano(formatos[0].bytes)})
+                    </a>
+                  {:else if formatos.length > 1}
+                    <button type="button" class="secundario chico"
+                      class:activo={abiertaEj(ej.id, 'descargar')}
+                      onclick={() => abrirEj(ej.id, 'descargar')}>Descargar</button>
+                  {/if}
+                {:else if ej.estado === 'prestado'}
+                  <button type="button" class="chico"
+                    class:activo={abiertaEj(ej.id, 'devolver')}
+                    onclick={() => abrirEj(ej.id, 'devolver')}>Devolver</button>
+                  <button type="button" class="secundario chico"
+                    class:activo={abiertaEj(ej.id, 'pasar')}
+                    onclick={() => abrirEj(ej.id, 'pasar')}>Se lo pasó a…</button>
                 {:else}
-                  <details>
-                    <summary>Se lo pasó a otra persona</summary>
-                    <p class="subtitulo">
-                      El libro no vuelve a casa: cambia de manos. Se cierra el préstamo
-                      actual y se abre uno nuevo, y las dos etapas quedan en el registro.
-                    </p>
-                    <form method="POST" action="?/traspasar" class="en-linea" use:enhance>
-                      <input type="hidden" name="ejemplarId" value={ej.id} />
-                      <label for="pasa-{ej.id}">Ahora lo tiene</label>
-                      <select id="pasa-{ej.id}" name="destinoUsuarioId">
-                        <option value="">— Otra persona —</option>
-                        {#each data.miembros as m (m.id)}
-                          <option value={m.id}>{m.nombre}</option>
-                        {/each}
-                      </select>
-                      <!-- `aria-label` y no solo `placeholder`: un placeholder no es un nombre
-                           accesible, y desaparece al escribir. -->
-                      <input
-                        name="destinoTexto"
-                        type="text"
-                        placeholder="o un nombre"
-                        aria-label="O escribí un nombre"
-                      />
-                      <input
-                        name="nota"
-                        type="text"
-                        placeholder="Nota (opcional)"
-                        aria-label="Nota (opcional)"
-                      />
-                      <button type="submit" class="secundario">Anotar el cambio</button>
-                    </form>
-                  </details>
+                  <button type="button" class="secundario chico"
+                    class:activo={abiertaEj(ej.id, 'prestar')}
+                    onclick={() => abrirEj(ej.id, 'prestar')}>Prestar</button>
+                  <button type="button" class="secundario chico"
+                    class:activo={abiertaEj(ej.id, 'mover')}
+                    onclick={() => abrirEj(ej.id, 'mover')}>Mover</button>
                 {/if}
 
                 <!--
                   El registro de este ejemplar. El dato ya estaba en la base
-                  —devolver escribe una fecha y no borra nada— y ninguna pantalla lo
-                  mostraba. Va colapsado: interesa cuando alguien pregunta «¿quién lo
-                  tuvo?», no cada vez que se abre la ficha.
+                  —devolver escribe una fecha y no borra nada— y ninguna pantalla
+                  lo mostraba. Cerrado: interesa cuando alguien pregunta «¿quién
+                  lo tuvo?», no cada vez que se abre la ficha.
                 -->
-                {#if (data.historial[ej.id] ?? []).length > 0}
-                  <details>
-                    <summary>Quién lo tuvo ({data.historial[ej.id].length})</summary>
-                    <ul class="lista-simple">
-                      {#each data.historial[ej.id] as h (h.prestamoId)}
-                        <li>
-                          <span class="subtitulo">
-                            {h.aUsuario ?? h.aTexto}{#if h.traspaso} · se lo pasaron{/if}
-                          </span>
-                          <Antiguedad desde={h.desde} hasta={h.hasta} />
-                          {#if h.nota}<span class="subtitulo">«{h.nota}»</span>{/if}
-
-                          <!-- Borrar un eslabón del historial: para el error de
-                               carga. Es lo único acá que destruye una fila. -->
-                          <details>
-                            <summary>Borrar esta etapa</summary>
-                            <p class="subtitulo">
-                              Se saca del historial y no queda rastro. Es para cuando se
-                              cargó por error, no para cerrar un préstamo real.
-                            </p>
-                            <form method="POST" action="?/borrarPrestamo" use:enhance>
-                              <input type="hidden" name="prestamoId" value={h.prestamoId} />
-                              <button type="submit" class="peligro">Borrar</button>
-                            </form>
-                          </details>
-                        </li>
-                      {/each}
-                    </ul>
-                  </details>
+                {#if historial.length > 0}
+                  <button type="button" class="secundario chico"
+                    class:activo={abiertaEj(ej.id, 'historial')}
+                    onclick={() => abrirEj(ej.id, 'historial')}
+                  >Quién lo tuvo ({historial.length})</button>
                 {/if}
-              </div>
+              </span>
+            </li>
+
+            {#if abiertaEj(ej.id, 'descargar')}
+              <li class="op">
+                <span class="rotulo-op">Formato</span>
+                <span class="cuerpo">
+                  <ul class="lista-simple">
+                    {#each formatos as f (f.formato)}
+                      <li>
+                        <a href="/ebook/{ej.id}/{f.formato}">
+                          {f.formato} ({etiquetaTamano(f.bytes)})
+                        </a>
+                      </li>
+                    {/each}
+                  </ul>
+                </span>
+              </li>
             {/if}
-          </div>
-        {/each}
+
+            {#if abiertaEj(ej.id, 'devolver')}
+              <li class="op">
+                <span class="rotulo-op">Devolver</span>
+                <span class="cuerpo">
+                  <span class="subtitulo">
+                    Cierra el préstamo con fecha de hoy. Queda en el registro. Si fue
+                    un error, volver a prestarlo va a decir que salió hoy y no el día
+                    de verdad; para eso está borrar la etapa del historial.
+                  </span>
+                </span>
+                <span class="acciones">
+                  <form method="POST" action="?/devolver" use:enhance>
+                    <input type="hidden" name="ejemplarId" value={ej.id} />
+                    <button type="submit" class="chico">Sí, ya lo devolvió</button>
+                  </form>
+                  <button type="button" class="secundario chico" onclick={() => (opEj = null)}>Cancelar</button>
+                </span>
+              </li>
+            {/if}
+
+            {#if abiertaEj(ej.id, 'prestar')}
+              <li class="op">
+                <!--
+                  Todo en una fila que envuelve, no cuatro campos apilados: el
+                  formulario ocupaba media pantalla para pedir tres cosas, dos
+                  de ellas alternativas entre sí.
+
+                  El desplegable y el campo de texto SON alternativas, y eso se
+                  dice una vez —en el `—` del desplegable y en el placeholder—
+                  en vez de una etiqueta y una ayuda por cada uno.
+                -->
+                <label class="rotulo-op" for="destino-{ej.id}">¿A quién?</label>
+                <form method="POST" action="?/prestar" class="en-linea" use:enhance>
+                  <input type="hidden" name="ejemplarId" value={ej.id} />
+                  <select id="destino-{ej.id}" name="destinoUsuarioId">
+                    <option value="">— Otra persona —</option>
+                    {#each data.miembros as m (m.id)}
+                      <option value={m.id}>{m.nombre}</option>
+                    {/each}
+                  </select>
+                  <!-- `aria-label` y no solo `placeholder`: un placeholder no es un nombre
+                       accesible, y desaparece al escribir. -->
+                  <input
+                    name="destinoTexto"
+                    type="text"
+                    placeholder="o un nombre"
+                    aria-label="O escribí un nombre"
+                  />
+                  <input
+                    name="nota"
+                    type="text"
+                    placeholder="Nota (opcional)"
+                    aria-label="Nota (opcional)"
+                  />
+                  <button type="submit" class="chico">Confirmar préstamo</button>
+                </form>
+              </li>
+            {/if}
+
+            {#if abiertaEj(ej.id, 'mover')}
+              <li class="op">
+                <label class="rotulo-op" for="sitio-{ej.id}">Nuevo sitio</label>
+                {#if data.sitios.length === 0}
+                  <!-- Sin sitios el desplegable quedaba vacío pero `required`:
+                       el formulario no se podía enviar y no había ninguna pista
+                       de por qué. -->
+                  <span class="cuerpo">
+                    <span class="vacio">
+                      Todavía no hay ningún sitio en ninguna parte.
+                      <a href="/sitios">Creá el primero en «Sitios»</a> y volvé acá.
+                    </span>
+                  </span>
+                {:else}
+                  <form method="POST" action="?/mover" class="en-linea" use:enhance>
+                    <input type="hidden" name="ejemplarId" value={ej.id} />
+                    <!--
+                      Se ofrecen los sitios de TODAS las localizaciones: un libro
+                      se lleva a la oficina y ahí se queda, y antes eso no se
+                      podía decir. Agrupados con `<optgroup>` porque «estante 3»
+                      se repite entre casas y sin el grupo no se sabe cuál es
+                      cuál. Un solo grupo por localización: la consulta ya viene
+                      ordenada por localización, así que basta con abrir uno
+                      nuevo cuando cambia.
+                    -->
+                    <select id="sitio-{ej.id}" name="sitioId" required>
+                      {#each porLocalizacion(data.sitios) as grupo (grupo.id)}
+                        <optgroup label={grupo.nombre}>
+                          {#each grupo.dentro as s (s.id)}
+                            <option value={s.id}>{s.nombre}</option>
+                          {/each}
+                        </optgroup>
+                      {/each}
+                    </select>
+                    <button type="submit" class="chico">Mover</button>
+                  </form>
+                {/if}
+              </li>
+            {/if}
+
+            {#if abiertaEj(ej.id, 'pasar')}
+              <li class="op">
+                <label class="rotulo-op" for="pasa-{ej.id}">Ahora lo tiene</label>
+                <form method="POST" action="?/traspasar" class="en-linea" use:enhance>
+                  <input type="hidden" name="ejemplarId" value={ej.id} />
+                  <select id="pasa-{ej.id}" name="destinoUsuarioId">
+                    <option value="">— Otra persona —</option>
+                    {#each data.miembros as m (m.id)}
+                      <option value={m.id}>{m.nombre}</option>
+                    {/each}
+                  </select>
+                  <!-- `aria-label` y no solo `placeholder`: un placeholder no es un nombre
+                       accesible, y desaparece al escribir. -->
+                  <input
+                    name="destinoTexto"
+                    type="text"
+                    placeholder="o un nombre"
+                    aria-label="O escribí un nombre"
+                  />
+                  <input
+                    name="nota"
+                    type="text"
+                    placeholder="Nota (opcional)"
+                    aria-label="Nota (opcional)"
+                  />
+                  <button type="submit" class="chico">Anotar el cambio</button>
+                </form>
+                <p class="ayuda">
+                  El libro no vuelve a casa: cambia de manos. Se cierra el préstamo
+                  actual y se abre uno nuevo, y las dos etapas quedan en el registro.
+                </p>
+              </li>
+            {/if}
+
+            {#if abiertaEj(ej.id, 'historial')}
+              <li class="op">
+                <span class="rotulo-op">Quién lo tuvo</span>
+                <span class="cuerpo">
+                  <ul class="lista-simple">
+                    {#each historial as h (h.prestamoId)}
+                      <li>
+                        <span class="subtitulo">
+                          {h.aUsuario ?? h.aTexto}{#if h.traspaso} · se lo pasaron{/if}
+                        </span>
+                        <Antiguedad desde={h.desde} hasta={h.hasta} />
+                        {#if h.nota}<span class="subtitulo">«{h.nota}»</span>{/if}
+
+                        <!-- Borrar un eslabón del historial: para el error de
+                             carga. Es lo único acá que destruye una fila, y por
+                             eso se queda plegado detrás de su propio aviso. -->
+                        <details>
+                          <summary>Borrar esta etapa</summary>
+                          <p class="subtitulo">
+                            Se saca del historial y no queda rastro. Es para cuando se
+                            cargó por error, no para cerrar un préstamo real.
+                          </p>
+                          <form method="POST" action="?/borrarPrestamo" use:enhance>
+                            <input type="hidden" name="prestamoId" value={h.prestamoId} />
+                            <button type="submit" class="peligro chico">Borrar</button>
+                          </form>
+                        </details>
+                      </li>
+                    {/each}
+                  </ul>
+                </span>
+              </li>
+            {/if}
+          {/each}
+        </ul>
       {/if}
 
       <Rotulo contador={data.notas[e.id]?.length ?? 0}>Notas</Rotulo>
@@ -777,7 +840,25 @@
            escribir una es lo ocasional, y abierto el textarea se comía media
            pantalla de teléfono. -->
       {#if data.edicion[e.id]?.editable}
-        <Rotulo>Ficha</Rotulo>
+        <Rotulo>
+          Ficha
+          {#snippet accion()}
+            <button type="button" class="enlace-accion"
+              onclick={() => (editandoFicha = editandoFicha === e.id ? null : e.id)}
+            >{editandoFicha === e.id ? 'Cerrar' : 'Editar ficha'}</button>
+          {/snippet}
+        </Rotulo>
+
+        <!-- Cerrada, la ficha bibliográfica es UNA línea en la voz del catálogo.
+             Los nueve campos se editan una vez en la vida del libro —o ninguna,
+             si vino de Calibre— y abiertos ocupaban más alto que todo el resto
+             de la pantalla junto. -->
+        {#if editandoFicha !== e.id}
+          <p class="subtitulo dato">
+            {[e.editorial, e.anio, e.paginas ? `${e.paginas} pág.` : null, e.idioma,
+              e.isbn13 ? `ISBN ${e.isbn13}` : null].filter(Boolean).join(' · ')}
+          </p>
+        {/if}
 
         {#if data.edicion[e.id].respaldadaPorCalibre}
           <!-- No es una advertencia decorativa: `aporta()` en sync.ts pisa un
@@ -792,9 +873,7 @@
         {/if}
 
 
-        <details>
-          <summary>Editar ficha</summary>
-
+        {#if editandoFicha === e.id}
           <!-- La búsqueda va PRIMERO y el resultado justo debajo: antes se
                buscaba al final del desplegable y la propuesta aparecía
                encima de él, a setecientos píxeles, fuera de la vista. Pulsar
@@ -895,7 +974,7 @@
             </div>
             <button type="submit" class="secundario">Subir portada</button>
           </form>
-        </details>
+        {/if}
       {/if}
 
       <details>
@@ -952,13 +1031,15 @@
     cursor: default;
   }
 
-  /* La tapa y los datos de la obra, uno al lado del otro. Envuelve: a 320px
-     los 120px de portada dejarían unos 170px de texto. */
+  /* La tapa y los datos de la obra, uno al lado del otro, dentro del panel de
+     radio 12px: la pantalla abre con el LIBRO y no con una lista de campos.
+     Envuelve: a 320px los 120px de portada dejarían unos 170px de texto. */
   .contratapa {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: var(--espacio-8);
     align-items: flex-start;
+    margin-bottom: var(--espacio-6);
   }
 
   .datos-obra {
@@ -966,8 +1047,11 @@
     min-width: 0;
   }
 
+  /* El título de una OBRA es contenido, no el nombre de la pantalla: se queda en
+     los 26px del h1 del sistema y no sube a los 34 de `.cabecera-pantalla`. Por
+     eso esta ficha no lleva esa clase. */
   .datos-obra h1 {
-    font-size: 1.375rem;
+    font-size: var(--texto-h1);
     margin-bottom: 0.25rem;
   }
 
@@ -979,17 +1063,39 @@
     margin-bottom: 1.25rem;
   }
 
-  /* Un ejemplar es un renglón de inventario: filete abajo y nada más. */
-  .ejemplar {
-    padding: 0.625rem 0;
-    border-bottom: var(--borde);
+  /* Un ejemplar es un renglón de inventario, y ahora lo es de verdad: `.ops` le
+     pone el filete y el relleno, así que acá solo queda lo del contenido.
+     Los dos sellos van juntos y con su hueco: `.sello` trae un margen pensado
+     para una fila DE sellos y acá conviven con una línea de texto debajo. */
+  .sellos-ejemplar {
+    display: block;
   }
 
-  .acciones-ejemplar {
-    display: flex;
-    gap: 1.25rem;
-    flex-wrap: wrap;
-    margin-top: 0.125rem;
+  .op > .cuerpo .subtitulo {
+    display: block;
+  }
+
+  /* La acción de un rótulo que NO es navegación: abre la ficha bibliográfica en
+     el sitio. Se ve como el «Ver todos →» de al lado —es el mismo lugar y el
+     mismo peso— pero es un botón, porque no lleva a ninguna parte. */
+  .enlace-accion {
+    min-height: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--texto-enlace);
+    font-size: var(--texto-menor);
+    font-weight: var(--peso-normal);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    cursor: pointer;
+  }
+
+  .enlace-accion:hover {
+    background: none;
+    color: var(--acento-activo);
+    text-decoration-thickness: 2px;
   }
 
   .edicion + .edicion {

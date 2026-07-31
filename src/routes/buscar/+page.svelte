@@ -16,7 +16,15 @@
 
 <svelte:head><title>Buscar · BlockReads</title></svelte:head>
 
-<h1>Buscar</h1>
+<div class="cabecera-pantalla">
+  <div class="titulo">
+    <h1>Buscar</h1>
+    <p class="bajada">
+      Para cuando ya sabés qué querés: título, autor, editorial o una palabra de
+      la sinopsis. Si no sabés, el camino es <a href="/explorar/etiqueta">Explorar</a>.
+    </p>
+  </div>
+</div>
 
 <form class="medida" method="GET" role="search">
   <!--

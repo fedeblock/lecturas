@@ -9,7 +9,15 @@
 
 <svelte:head><title>Listas · BlockReads</title></svelte:head>
 
-<h1>Listas</h1>
+<div class="cabecera-pantalla">
+  <div class="titulo">
+    <h1>Listas</h1>
+    <p class="bajada">
+      Recortes del catálogo con un nombre: «Para el verano», «Los del abuelo».
+      Pueden ser tuyas o de la casa.
+    </p>
+  </div>
+</div>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 

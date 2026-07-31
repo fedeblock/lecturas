@@ -30,7 +30,15 @@
 
 <svelte:head><title>Importar · BlockReads</title></svelte:head>
 
-<h1>Importar catálogo</h1>
+<div class="cabecera-pantalla">
+  <div class="titulo">
+    <h1>Importar catálogo</h1>
+    <p class="bajada">
+      Un CSV de Goodreads, StoryGraph o similar, en cuatro pasos. El lote queda
+      registrado y se puede revertir entero.
+    </p>
+  </div>
+</div>
 
 {#if !form || !('paso' in form)}
   {#if form && 'error' in form && form.error}<p class="error">{form.error}</p>{/if}

@@ -14,12 +14,20 @@
     contador = null,
     accionHref = null,
     accionTexto = null,
+    accion = undefined,
     children
   }: {
     /** Una cifra a la derecha. El 0 se muestra: decir «ninguno» es informar. */
     contador?: number | null;
     accionHref?: string | null;
     accionTexto?: string | null;
+    /**
+     * Una acción a la derecha que no es un enlace: el botón que abre la ficha
+     * bibliográfica, por ejemplo. `accionHref`/`accionTexto` siguen siendo el
+     * atajo para el caso común —«Ver todos →»— y este es el escape para lo que
+     * no es navegación.
+     */
+    accion?: Snippet;
     children: Snippet;
   } = $props();
 </script>
@@ -27,7 +35,8 @@
 <h3 class="rotulo">
   <span>{@render children()}</span>
   {#if contador !== null}<span class="cifra">{contador}</span>{/if}
-  {#if accionHref && accionTexto}<span class="accion"><a href={accionHref}>{accionTexto}</a></span>{/if}
+  {#if accion}<span class="accion">{@render accion()}</span>
+  {:else if accionHref && accionTexto}<span class="accion"><a href={accionHref}>{accionTexto}</a></span>{/if}
 </h3>
 
 <style>

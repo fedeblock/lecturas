@@ -19,7 +19,17 @@
 
 <svelte:head><title>BlockReads</title></svelte:head>
 
-<h1>Buenas, {data.usuario?.nombre}</h1>
+<!-- Toda pantalla abre igual: nombre, una línea de qué es y la raya. Acá el
+     nombre es el saludo y la bajada, el resumen del catálogo — que es lo que
+     contesta «¿de qué tamaño es esto?» antes de tocar nada. -->
+<div class="cabecera-pantalla">
+  <div class="titulo">
+    <h1>Buenas, {data.usuario?.nombre}</h1>
+    <p class="bajada dato">
+      {data.resumen.obras} obras · {data.resumen.fisicos} físicos · {data.resumen.ebooks} ebooks
+    </p>
+  </div>
+</div>
 
 <!-- El buscador vive acá y no en una pestaña: es lo primero que se necesita
      estando de pie frente al estante. Manda a /buscar por GET, que sigue
@@ -34,9 +44,6 @@
   />
   <button type="submit">Buscar</button>
 </form>
-<p class="subtitulo dato">
-  {data.resumen.obras} obras · {data.resumen.fisicos} físicos · {data.resumen.ebooks} ebooks
-</p>
 
 <!-- 1. ¿En qué iba? -->
 <Rotulo contador={data.leyendo.length}>Leyendo ahora</Rotulo>

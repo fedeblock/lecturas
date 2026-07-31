@@ -35,7 +35,7 @@ test('rechaza credenciales incorrectas sin revelar si el email existe', async ({
 // un --shard o un fullyParallel:true futuro lo rompería en silencio.
 test('alta manual, préstamo y devolución', async ({ page }) => {
   await entrar(page);
-  await page.goto('/obra/nueva');
+  await page.goto('/obra/nueva?modo=mano');
   await page.getByLabel('Título').fill('Rayuela');
   await page.getByLabel('Autor').fill('Julio Cortázar');
   await page.getByRole('button', { name: 'Guardar' }).click();
@@ -65,8 +65,8 @@ test('alta manual, préstamo y devolución', async ({ page }) => {
   // vez —Playwright paraleliza por fichero—. Sin acotar, «Devolver» es ambiguo.
   const suyo = page.locator('li.tarjeta').filter({ hasText: 'Rayuela' });
   await expect(suyo).toHaveCount(1);
-  // Devolver va detrás de un desplegable con su aviso: el producto pide decir qué
-  // pasa antes de que pase.
+  // Devolver abre UN renglón con su aviso, en la ficha del préstamo: el producto
+  // pide decir qué pasa antes de que pase.
   await suyo.getByText('Devolver', { exact: true }).click();
   await suyo.getByRole('button', { name: 'Sí, ya lo devolvió' }).click();
   // Rayuela ya no está fuera de casa. No se comprueba el vacío de la pantalla
@@ -116,9 +116,10 @@ test('crear una lista colaborativa y añadirle un libro', async ({ page }) => {
   await page.getByRole('button', { name: 'Crear' }).click();
 
   await expect(page.getByRole('heading', { name: 'Para el verano' })).toBeVisible();
-  // Al subtítulo, no al documento entero: «Colaborativa» ahora también es la
-  // etiqueta de una casilla dentro del formulario de edición.
-  await expect(page.locator('p.subtitulo').filter({ hasText: 'Colaborativa' })).toBeVisible();
+  // A la BAJADA de la cabecera, no al documento entero: «Colaborativa» también es
+  // la etiqueta de una casilla dentro del formulario de edición. El subtítulo
+  // suelto pasó a ser la línea de qué es esta lista, dentro de la cabecera.
+  await expect(page.locator('p.bajada').filter({ hasText: 'Colaborativa' })).toBeVisible();
 });
 
 // Antes esta prueba buscaba "Rayuela" — el TÍTULO del libro creado en la
@@ -146,7 +147,7 @@ test('la ficha de un libro multiformato deja elegir formato y muestra el tamaño
   await page.goto('/buscar?q=Carpatos');
   await page.getByRole('link', { name: /castillo de los Cárpatos/ }).click();
 
-  await page.getByRole('group').filter({ hasText: 'Descargar' }).getByText('Descargar').click();
+  await page.getByRole('button', { name: 'Descargar' }).click();
 
   await expect(page.getByRole('link', { name: 'PDF (487 KB)' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'DOC (381 KB)' })).toBeVisible();
@@ -166,7 +167,7 @@ test('la ficha de un libro de un solo formato ofrece el enlace directo', async (
 
   await expect(page.getByRole('link', { name: 'Descargar EPUB (234 KB)' }))
     .toHaveAttribute('href', /\/ebook\/\d+\/EPUB$/);
-  await expect(page.getByRole('group').filter({ hasText: 'Descargar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Descargar' })).toHaveCount(0);
 });
 
 // La miniatura se sirve interceptada y no desde el servidor: atar la suite E2E a
@@ -808,7 +809,7 @@ test('el dueño edita el nombre, la descripción y las etiquetas de su lista', a
   await page.getByRole('button', { name: 'Crear' }).click();
   await expect(page).toHaveURL(/\/listas\/\d+/);
 
-  await page.locator('summary', { hasText: 'Editar lista' }).click();
+  await page.getByRole('button', { name: 'Editar', exact: true }).click();
   await page.getByLabel('Nombre').fill('Para el invierno');
   await page.getByLabel('Descripción (opcional)').fill('Novela negra');
   await page.getByLabel('Etiquetas').fill('playa, regalos');
@@ -829,12 +830,13 @@ test('borrar avisa qué se destruye, y el botón no está a la vista hasta despl
   await page.getByRole('button', { name: 'Crear' }).click();
   await expect(page).toHaveURL(/\/listas\/\d+/);
 
-  // Esto es lo que sustituye al modal, que este sistema no tiene: el botón
-  // existe pero está plegado, así que borrar exige un gesto deliberado.
+  // Esto es lo que sustituye al modal, que este sistema no tiene: el botón con el
+  // nombre adentro no se emite hasta abrir la operación, así que borrar exige un
+  // gesto deliberado. El renglón de «Borrar» de la cabecera solo la abre.
   const borrar = page.getByRole('button', { name: /^Borrar «/ });
   await expect(borrar).toBeHidden();
 
-  await page.locator('summary', { hasText: 'Borrar esta lista' }).click();
+  await page.getByRole('button', { name: 'Borrar', exact: true }).click();
   await expect(page.getByText(/no se puede deshacer/i)).toBeVisible();
   await borrar.click();
 
@@ -873,8 +875,8 @@ test('quien no es dueño no ve editar ni borrar', async ({ browser }) => {
 
   await bruno.goto('/listas');
   await bruno.getByRole('link', { name: 'De Fede' }).click();
-  await expect(bruno.getByText('Editar lista')).toHaveCount(0);
-  await expect(bruno.getByText('Borrar esta lista')).toHaveCount(0);
+  await expect(bruno.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
+  await expect(bruno.getByRole('button', { name: 'Borrar', exact: true })).toHaveCount(0);
 
   await deFede.close();
   await deBruno.close();
@@ -890,12 +892,18 @@ test('no hay scroll horizontal a 320px en el detalle de una lista', async ({ pag
   await page.getByRole('button', { name: 'Crear' }).click();
   await expect(page).toHaveURL(/\/listas\/\d+/);
 
-  await page.locator('summary', { hasText: 'Editar lista' }).click();
-  await page.locator('summary', { hasText: 'Borrar esta lista' }).click();
-  const desborda = await page.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-  );
-  expect(desborda).toBe(false);
+  // Una operación abierta a la vez, así que se miran por separado: abrir «Borrar»
+  // cierra «Editar», y la prueba tiene que ver los dos formularios, no el último.
+  const desborda = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+
+  await page.getByRole('button', { name: 'Editar', exact: true }).click();
+  expect(await desborda(), 'con la edición abierta').toBe(false);
+
+  await page.getByRole('button', { name: 'Borrar', exact: true }).click();
+  expect(await desborda(), 'con el borrado abierto').toBe(false);
 });
 
 test('la ficha pone tu lectura al costado de la sinopsis, y debajo al angostar', async ({ page }) => {
@@ -1165,11 +1173,11 @@ test('la ficha de un libro físico es editable y la de Calibre no', async ({ pag
   // «Rayuela digital» con uno digital.
   await page.goto('/buscar?q=Macondo');
   await page.locator('.tarjeta').first().click();
-  await expect(page.locator('summary', { hasText: 'Editar ficha' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Editar ficha' })).toBeVisible();
 
   await page.goto('/buscar?q=' + encodeURIComponent('Rayuela digital'));
   await page.locator('.tarjeta').first().click();
-  await expect(page.locator('summary', { hasText: 'Editar ficha' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Editar ficha' })).toHaveCount(0);
 });
 
 test('editar la ficha cambia el libro y lo deja buscable por lo nuevo', async ({ page }) => {
@@ -1177,7 +1185,7 @@ test('editar la ficha cambia el libro y lo deja buscable por lo nuevo', async ({
   await page.goto('/buscar?q=Macondo');
   await page.locator('.tarjeta').first().click();
 
-  await page.locator('summary', { hasText: 'Editar ficha' }).click();
+  await page.getByRole('button', { name: 'Editar ficha' }).click();
   await page.getByLabel('Título').fill('Crónicas revisadas');
   await page.getByLabel('Autores').fill('Elena Ríos, Correctora Nueva');
   await page.getByLabel('Editorial').fill('Editorial del Norte');
@@ -1203,7 +1211,7 @@ test('el resultado de buscar por ISBN sale junto al buscador, no en otra parte',
   await entrar(page);
   await page.goto('/buscar?q=Macondo');
   await page.locator('.tarjeta').first().click();
-  await page.locator('summary', { hasText: 'Editar ficha' }).click();
+  await page.getByRole('button', { name: 'Editar ficha' }).click();
 
   const buscador = page.getByRole('button', { name: 'Buscar datos' });
   const cajaBuscar = await buscador.boundingBox();
@@ -1240,20 +1248,45 @@ test('achicar el cuerpo del botón no achicó el objetivo de toque', async ({ pa
     // «los controles de sello miden lo mismo». La exclusión va por selector y no
     // por un `try` general, para que un botón nuevo que se cuele por debajo de
     // 44px siga haciendo fallar esto.
-    const chicos = ':not(.selector-tema button):not(.estado-lectura button)';
+    //
+    // Y `.chico`: son los 36px del botón de una FILA DE OPERACIÓN, la excepción
+    // medida del handout §3. No se excluye y ya: más abajo se comprueba que su
+    // renglón —que es el objetivo de toque de verdad— siga midiendo 44.
+    const chicos = ':not(.selector-tema button):not(.estado-lectura button):not(.chico)';
     for (const b of await page.locator(`main button${chicos}`).filter({ visible: true }).all()) {
       const caja = (await b.boundingBox())!;
       const texto = ((await b.textContent()) ?? '').trim().slice(0, 20);
       expect(caja.height, `«${texto}» en ${ruta} mide ${caja.height}px de alto`)
         .toBeGreaterThanOrEqual(44);
     }
+
+    // El botón chico no baja de 36, y el renglón que lo contiene no baja de 44:
+    // achicar el botón no puede achicar el objetivo, solo mudarlo al renglón.
+    for (const b of await page.locator('main .op button.chico').filter({ visible: true }).all()) {
+      const caja = (await b.boundingBox())!;
+      const texto = ((await b.textContent()) ?? '').trim().slice(0, 20);
+      expect(caja.height, `«${texto}» chico en ${ruta} mide ${caja.height}px`)
+        .toBeGreaterThanOrEqual(36);
+      const renglon = (await b.locator('xpath=ancestor::li[contains(@class,"op")][1]').boundingBox())!;
+      expect(renglon.height, `el renglón de «${texto}» en ${ruta} mide ${renglon.height}px`)
+        .toBeGreaterThanOrEqual(44);
+    }
   }
 
-  // Y el cuerpo es el de una etiqueta.
-  await page.goto('/obra/nueva');
-  const cuerpo = await page.locator('main button').first()
+  // Y el cuerpo es el de una etiqueta. Se mide en /listas y no en /obra/nueva
+  // porque el alta pasó a renglones de operación y ahí todos los botones son
+  // `.chico`, que tiene su propio cuerpo —el de un metadato— a propósito.
+  await page.goto('/listas');
+  const cuerpo = await page.locator('main button:not(.chico)').first()
     .evaluate((n) => getComputedStyle(n).fontSize);
   expect(cuerpo).toBe('14px');
+
+  // El chico baja un paso más, al cuerpo de un metadato: es el botón de un
+  // renglón, no el de una pantalla.
+  await page.goto('/sitios');
+  const cuerpoChico = await page.locator('main button.chico').first()
+    .evaluate((n) => getComputedStyle(n).fontSize);
+  expect(cuerpoChico).toBe('13px');
 });
 
 test('los controles compactos miden 24px, el mínimo de WCAG AA', async ({ page }) => {
@@ -1334,7 +1367,7 @@ test('Explorar se puede ordenar por lo último que entró, y el orden viaja', as
  * camino que se prueba acá, así que el libro tiene que ser propio.
  */
 async function crearLibroPropio(page: Page, titulo: string) {
-  await page.goto('/obra/nueva');
+  await page.goto('/obra/nueva?modo=mano');
   await page.getByLabel('Título').fill(titulo);
   await page.getByLabel('Autor').fill('Nadie');
   await page.getByRole('button', { name: 'Guardar' }).click();

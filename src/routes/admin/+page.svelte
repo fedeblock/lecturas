@@ -11,7 +11,15 @@
 
 <svelte:head><title>Administración · BlockReads</title></svelte:head>
 
-<h1>Administración</h1>
+<div class="cabecera-pantalla">
+  <div class="titulo">
+    <h1>Administración</h1>
+    <p class="bajada">
+      Los libros, las personas y el estado de la máquina. Es para una persona y
+      de vez en cuando, y por eso no está en la barra.
+    </p>
+  </div>
+</div>
 
 <!--
   Tres grupos y no una pila de tarjetas con `margin-top` a mano: lo que se

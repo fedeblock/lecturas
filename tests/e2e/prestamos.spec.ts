@@ -72,7 +72,7 @@ test('se pasa el libro a otra persona sin que vuelva a casa', async ({ page }) =
   const suyo = page.locator('li.tarjeta').filter({ hasText: 'A Cacho' });
   await expect(suyo).toHaveCount(1);
 
-  await suyo.getByText('Se lo pasó a otra persona').click();
+  await suyo.getByText('Se lo pasó a…').click();
   await suyo.locator('input[name="destinoTexto"]').fill('Tita');
   await suyo.getByRole('button', { name: 'Anotar el cambio' }).click();
 
@@ -112,9 +112,9 @@ test('devolver avisa qué pasa ANTES de hacerlo', async ({ page }) => {
   await expect(confirmar).not.toBeVisible();
 
   await suyo.getByText('Devolver', { exact: true }).click();
-  await expect(suyo.getByText(/Cierra el préstamo de Nora/)).toBeVisible();
+  await expect(suyo.getByText(/vuelve a estar disponible/)).toBeVisible();
   await expect(confirmar).toBeVisible();
-  await expect(confirmar).toHaveClass(/peligro/);
+  await expect(confirmar).not.toHaveClass(/peligro/);
 });
 
 test('un préstamo cargado por error se borra, y no queda registro', async ({ page }) => {
@@ -123,9 +123,12 @@ test('un préstamo cargado por error se borra, y no queda registro', async ({ pa
   await page.goto('/prestamos');
 
   const ficha = page.locator('.tarjeta').filter({ hasText: 'A Equivocado' });
-  await ficha.getByText('Borrar este préstamo').click();
+  await ficha.getByRole('button', { name: 'Borrar', exact: true }).click();
   await expect(page.getByText(/No queda registro/)).toBeVisible();
-  await ficha.getByRole('button', { name: 'Borrar del registro' }).click();
+  const destructivo = ficha.getByRole('button', { name: 'Borrar del registro' });
+  // ESTE sí es rojo: es lo único de la pantalla que no deja rastro.
+  await expect(destructivo).toHaveClass(/peligro/);
+  await destructivo.click();
 
   await expect(page.getByText('Préstamo borrado del registro')).toBeVisible();
 
@@ -142,7 +145,7 @@ test('borrar un préstamo abierto devuelve el ejemplar a disponible', async ({ p
 
   await page.goto('/prestamos');
   const fila = page.locator('.tarjeta').filter({ hasText: 'A Fantasma' });
-  await fila.getByText('Borrar este préstamo').click();
+  await fila.getByRole('button', { name: 'Borrar', exact: true }).click();
   await fila.getByRole('button', { name: 'Borrar del registro' }).click();
   await expect(page.getByText('Préstamo borrado')).toBeVisible();
 
@@ -176,7 +179,7 @@ test('la ficha muestra quién tuvo el ejemplar', async ({ page }) => {
   await expect(page.getByText('Queda en el registro')).toBeVisible();
 
   await page.goto(ficha);
-  await page.getByText(/^Quién lo tuvo/).click();
+  await page.getByRole('button', { name: /^Quién lo tuvo/ }).click();
   await expect(page.getByText('Elsa')).toBeVisible();
 });
 
@@ -190,7 +193,7 @@ test('en el registro, el sello de «se lo pasaron» va al lado del nombre y no r
 
   await page.goto('/prestamos');
   const suyo = page.locator('li.tarjeta').filter({ hasText: 'A Cachito' });
-  await suyo.getByText('Se lo pasó a otra persona').click();
+  await suyo.getByText('Se lo pasó a…').click();
   await suyo.locator('input[name="destinoTexto"]').fill('Mirta la del 3');
   await suyo.getByRole('button', { name: 'Anotar el cambio' }).click();
 
@@ -213,13 +216,23 @@ test('en el registro, el sello de «se lo pasaron» va al lado del nombre y no r
     return {
       hueco: sello.left - t.right,
       centros: Math.abs((sello.top + sello.bottom) / 2 - (t.top + t.bottom) / 2),
-      altoCelda: n.closest('td')!.getBoundingClientRect().height
+      altoCelda: n.closest('td')!.getBoundingClientRect().height,
+      // El relleno de la celda sale del CSS: así esta prueba mide lo que quiere
+      // medir —que la fila siga teniendo UNA línea de alto— y no se rompe cuando
+      // la densidad de las tablas cambia, como pasó al importar el ritmo nuevo.
+      relleno: (() => {
+        const td = getComputedStyle(n.closest('td')!);
+        return parseFloat(td.paddingTop) + parseFloat(td.paddingBottom);
+      })()
     };
   });
 
   expect(medidas.hueco, 'el sello quedó pegado al nombre').toBeGreaterThan(3);
   expect(medidas.centros, 'el sello no está centrado con el nombre').toBeLessThan(1.5);
-  expect(medidas.altoCelda, 'el sello estira la fila de la tabla').toBeLessThan(44);
+  expect(
+    medidas.altoCelda - medidas.relleno,
+    `la fila mide ${medidas.altoCelda}px con ${medidas.relleno}px de relleno: el sello la estiró`
+  ).toBeLessThan(28);
 });
 
 test('la tabla y la ficha cuentan los mismos días para el mismo préstamo', async ({ page }) => {
@@ -243,7 +256,9 @@ test('la tabla y la ficha cuentan los mismos días para el mismo préstamo', asy
 
   // Y la ficha, para el mismo préstamo, el mismo número.
   await page.goto(ficha);
-  await page.getByText(/^Quién lo tuvo/).click();
-  const etapa = page.locator('li').filter({ hasText: 'Delia' }).first();
+  await page.getByRole('button', { name: /^Quién lo tuvo/ }).click();
+  // Al renglón de la etapa dentro del historial, no al `li.op` que lo contiene:
+  // ese envuelve las nueve etapas y tiene nueve `.antiguedad` adentro.
+  const etapa = page.locator('.lista-simple li').filter({ hasText: 'Delia' }).first();
   await expect(etapa.locator('.antiguedad')).toContainText('0 días');
 });

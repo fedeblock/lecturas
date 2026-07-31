@@ -33,23 +33,33 @@
 
 <svelte:head><title>{encabezado} · Explorar · BlockReads</title></svelte:head>
 
-<h1>{encabezado}</h1>
-
-<!--
-  La faceta es un CONTROL, no una pantalla. Antes el primer nivel de Explorar era
-  un menú de seis facetas que no mostraba ni un título: un menú de menús.
-  Etiqueta va primera porque es la respuesta a «no sé qué leer». Título va
-  tercero: un recorrido alfabético sirve cuando ya se sabe qué se busca, y para
-  eso está el buscador.
-  Cambiar de faceta CONSERVA los filtros — el href de cada una los lleva puestos.
--->
-<nav class="facetas" aria-label="Explorar por">
-  {#each datos.facetas as f (f.clave)}
-    <a href={f.href} class:activo={f.activa} aria-current={f.activa ? 'page' : undefined}>
-      {f.rotuloCorto}
-    </a>
-  {/each}
-</nav>
+<div class="cabecera-pantalla">
+  <div class="titulo">
+    <h1>{encabezado}</h1>
+    <p class="bajada">
+      Hojear el catálogo sin buscar nada en particular. El índice angosta los
+      libros del costado, y lo que se elige se suma.
+    </p>
+  </div>
+  <!--
+    La faceta es un CONTROL, no una pantalla, y por eso vive en las acciones de
+    la cabecera y no como un bloque de contenido. Antes el primer nivel de
+    Explorar era un menú de seis facetas que no mostraba ni un título: un menú de
+    menús. Etiqueta va primera porque es la respuesta a «no sé qué leer». Título
+    va tercero: un recorrido alfabético sirve cuando ya se sabe qué se busca, y
+    para eso está el buscador.
+    Cambiar de faceta CONSERVA los filtros — el href de cada una los lleva puestos.
+  -->
+  <div class="acciones">
+    <nav class="facetas" aria-label="Explorar por">
+      {#each datos.facetas as f (f.clave)}
+        <a href={f.href} class:activo={f.activa} aria-current={f.activa ? 'page' : undefined}>
+          {f.rotuloCorto}
+        </a>
+      {/each}
+    </nav>
+  </div>
+</div>
 
 <!--
   Los filtros puestos, cada uno un sello que se saca. Explorar es angostar, no

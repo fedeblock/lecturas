@@ -142,7 +142,7 @@ test('escanear se alcanza desde «Agregar un libro»', async ({ page }) => {
   await entrar(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/obra/nueva');
-  await page.getByRole('link', { name: /Escanear libros con la cámara/ }).click();
+  await page.getByRole('link', { name: /Escanear con la cámara/ }).click();
   await expect(page).toHaveURL('/escanear');
 });
 

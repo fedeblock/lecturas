@@ -29,7 +29,12 @@
 
 <svelte:head><title>Tu cuenta · BlockReads</title></svelte:head>
 
-<h1>Tu cuenta</h1>
+<div class="cabecera-pantalla">
+  <div class="titulo">
+    <h1>Tu cuenta</h1>
+    <p class="bajada">Cómo te ve la familia y con qué entrás.</p>
+  </div>
+</div>
 
 <div class="cabecera-perfil">
   <Avatar nombre={perfil.nombre} usuarioId={perfil.id} avatar={perfil.avatar} tamano="cabecera" />

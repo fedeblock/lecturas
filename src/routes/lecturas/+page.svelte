@@ -23,23 +23,31 @@
 
 <svelte:head><title>Mis lecturas · BlockReads</title></svelte:head>
 
-<h1>Mis lecturas</h1>
-
-<!--
-  Enlaces y no botones: cambiar de estado es navegar, no enviar nada. El
-  estado viaja en la URL, así que la pantalla se comparte y anda sin JS.
--->
-<nav class="segmentado" aria-label="Estado de lectura">
-  {#each ESTADOS as e (e.valor)}
-    <a
-      href="?estado={e.valor}"
-      class:activo={data.estado === e.valor}
-      aria-current={data.estado === e.valor ? 'page' : undefined}
-    >
-      {e.etiqueta} <span class="conteo">{data.conteo[e.valor]}</span>
-    </a>
-  {/each}
-</nav>
+<div class="cabecera-pantalla">
+  <div class="titulo">
+    <h1>Mis lecturas</h1>
+    <p class="bajada">
+      Lo tuyo, no lo de la casa: en qué ibas, qué dejaste a medias y qué terminaste.
+    </p>
+  </div>
+  <div class="acciones">
+  <!--
+    Enlaces y no botones: cambiar de estado es navegar, no enviar nada. El
+    estado viaja en la URL, así que la pantalla se comparte y anda sin JS.
+  -->
+  <nav class="segmentado" aria-label="Estado de lectura">
+    {#each ESTADOS as e (e.valor)}
+      <a
+        href="?estado={e.valor}"
+        class:activo={data.estado === e.valor}
+        aria-current={data.estado === e.valor ? 'page' : undefined}
+      >
+        {e.etiqueta} <span class="conteo">{data.conteo[e.valor]}</span>
+      </a>
+    {/each}
+  </nav>
+  </div>
+</div>
 
 {#if data.libros.length === 0}
   <p class="vacio">Nada en «{etiquetaDe(data.estado)}» por ahora.</p>

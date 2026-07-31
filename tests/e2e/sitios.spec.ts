@@ -3,30 +3,26 @@ import { test, expect, type Page } from '@playwright/test';
 /**
  * Crea un sitio en el primer grupo.
  *
- * Abre el `<details>` solo si está cerrado: `use:enhance` actualiza la página sin
- * recargarla, así que tras el primer alta el desplegable sigue ABIERTO y un clic en
- * el resumen lo cerraría. Comprobarlo en vez de suponerlo es lo que hace que dos
- * altas seguidas funcionen.
+ * El alta ya no vive en un `<details>`: es el último RENGLÓN de la lista de sitios
+ * de cada localización, siempre abierto —es donde se agrega una fila en una tabla—.
+ * Así que no hay nada que desplegar y dos altas seguidas funcionan sin comprobar
+ * ningún estado.
  */
 async function crearSitio(page: Page, nombre: string) {
-  const bloque = page.locator('details').filter({ hasText: 'Nuevo sitio en' }).first();
-  if (!(await bloque.evaluate((n: HTMLDetailsElement) => n.open))) {
-    await bloque.locator('summary').click();
-  }
-  const alta = bloque.locator('form[action="?/crear"]');
+  const alta = page.locator('form[action="?/crear"]').first();
   await alta.locator('input[name="nombre"]').fill(nombre);
   await alta.getByRole('button', { name: 'Crear sitio' }).click();
   await expect(page.getByText(`Sitio «${nombre}» creado`)).toBeVisible();
 }
 
 /**
- * La ficha de un sitio, acotada por su NOMBRE y no por «algún texto que aparezca
+ * El renglón de un sitio, acotado por su NOMBRE y no por «algún texto que aparezca
  * dentro».
  *
  * `filter({ hasText: 'Con libros' })` parecía bastar y no bastaba: el panel de
  * borrado de cualquier sitio CON libros lista los demás como destino —«Al sitio
- * «Con libros»»—, así que esa otra ficha también contiene el texto y el localizador
- * resolvía a dos.
+ * «Con libros»»—, así que ese otro renglón también contiene el texto y el
+ * localizador resolvía a dos.
  *
  * Y solo se veía en la suite completa: hace falta que otro fichero haya dejado un
  * libro en el estante sembrado para que aparezca su desplegable de destinos. En
@@ -35,12 +31,26 @@ async function crearSitio(page: Page, nombre: string) {
  * acotar por un texto que otro fichero puede hacer aparecer es una prueba que falla
  * según el orden.
  *
- * El nombre vive en el `<strong>` de la fila, y se compara ENTERO: «Destino» no
- * puede confundirse con otra ficha que lo mencione.
+ * El nombre vive en el `<strong>` del cuerpo del renglón, y se compara ENTERO:
+ * «Destino» no puede confundirse con otro renglón que lo mencione.
  */
 function fichaDeSitio(page: Page, nombre: string) {
-  return page.locator('li.tarjeta').filter({
-    has: page.locator('.fila strong', { hasText: new RegExp(`^${nombre}$`) })
+  return page.locator('li.op').filter({
+    has: page.locator('.cuerpo strong', { hasText: new RegExp(`^${nombre}$`) })
+  });
+}
+
+/**
+ * El renglón de confirmación del borrado, que es HERMANO del renglón del sitio y no
+ * hijo suyo: una confirmación destructiva tiene que decir qué se borra, así que el
+ * renglón con el nombre y la cifra se queda a la vista en vez de ser reemplazado.
+ *
+ * Se acota por el botón, que lleva el nombre del sitio adentro —«Borrar «Destino»»—
+ * y es lo único único de ese renglón.
+ */
+function panelDeBorrado(page: Page, nombre: string) {
+  return page.locator('li.op').filter({
+    has: page.getByRole('button', { name: `Borrar «${nombre}»` })
   });
 }
 
@@ -89,10 +99,10 @@ test('crear, renombrar y borrar un sitio vacío', async ({ page }) => {
   await expect(page.getByText('Nombre cambiado')).toBeVisible();
 
   // Vacío: se borra sin preguntar a dónde van los libros.
-  const renombrada = fichaDeSitio(page, 'Caja del garaje');
-  await renombrada.getByText(/^Borrar «/).click();
-  await expect(renombrada.getByText('Está vacío')).toBeVisible();
-  await renombrada.getByRole('button', { name: 'Borrar el sitio' }).click();
+  await fichaDeSitio(page, 'Caja del garaje').getByRole('button', { name: 'Borrar' }).click();
+  const panel = panelDeBorrado(page, 'Caja del garaje');
+  await expect(panel.getByText('Está vacío')).toBeVisible();
+  await panel.getByRole('button', { name: 'Borrar «Caja del garaje»' }).click();
 
   await expect(page.getByText('Sitio borrado')).toBeVisible();
   await expect(fichaDeSitio(page, 'Caja del garaje')).toHaveCount(0);
@@ -108,7 +118,7 @@ test('borrar un sitio CON libros obliga a decir a dónde van', async ({ page }) 
   // usaba el libro sembrado y lo movía, y era frágil: otros ficheros lo prestan y
   // lo mueven —Playwright paraleliza por fichero—, así que «el estante que tiene
   // libros» no era un hecho estable. Un libro propio no lo toca nadie.
-  await page.goto('/obra/nueva');
+  await page.goto('/obra/nueva?modo=mano');
   await page.getByLabel('Título').fill('Libro para probar sitios');
   await page.getByLabel('Autor').fill('Nadie');
   await page.getByLabel('Sitio (opcional)').selectOption({ label: 'Con libros' });
@@ -117,8 +127,8 @@ test('borrar un sitio CON libros obliga a decir a dónde van', async ({ page }) 
     .toBeVisible();
 
   await page.goto('/sitios');
-  const conLibros = fichaDeSitio(page, 'Con libros');
-  await conLibros.getByText(/^Borrar «/).click();
+  await fichaDeSitio(page, 'Con libros').getByRole('button', { name: 'Borrar' }).click();
+  const conLibros = panelDeBorrado(page, 'Con libros');
 
   // Dice cuántos hay y ofrece el destino: no se borra a ciegas.
   await expect(conLibros.getByText(/Tiene 1 ejemplar/)).toBeVisible();
@@ -136,7 +146,7 @@ test('borrar un sitio CON libros obliga a decir a dónde van', async ({ page }) 
   await expect(grupos.first()).toHaveAttribute('label', /.+/);
 
   await conLibros.locator('select[name="aDonde"]').selectOption({ label: 'Al sitio «Destino»' });
-  await conLibros.getByRole('button', { name: 'Borrar el sitio' }).click();
+  await conLibros.getByRole('button', { name: 'Borrar «Con libros»' }).click();
 
   await expect(page.getByText(/se movieron al sitio elegido/)).toBeVisible();
   // El libro no se perdió: está en el destino.
