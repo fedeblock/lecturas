@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
   localizacion, usuario, ejemplar, tag, edicionTag, obra, edicion, autor, obraAutor
@@ -614,5 +615,113 @@ describe('los nombres de varios valores se resuelven en lote', () => {
     const enLote = await f.nombresDe!(valores);
     const unoAUno = await Promise.all(valores.map((v) => f.nombreDe(v)));
     expect(enLote).toEqual(unoAUno);
+  });
+});
+
+describe('ordenar los resultados por lo último que entró', () => {
+  beforeEach(limpiarTablas);
+
+  /**
+   * «Recientes» no es un valor de faceta como un autor o una etiqueta: es un ORDEN.
+   * Por eso no entra en `FACETAS` sino que acompaña a cualquiera de ellas — se puede
+   * ver «Filosofía» ordenada por lo último que llegó.
+   *
+   * La fecha es la del EJEMPLAR y no la de la edición: lo que llega a una biblioteca
+   * es una copia. Escanear el segundo tomo de algo que ya estaba lo sube.
+   */
+  async function conFechas() {
+    const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
+    const [u] = await db.insert(usuario).values({
+      nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', localizacionId: casa.id
+    }).returning();
+
+    const [o] = await db.insert(obra).values({
+      tituloCanonico: 'Coleccion', tituloNorm: 'coleccion'
+    }).returning();
+
+    // A, B y C alfabéticamente; C, A, B por antigüedad de su copia.
+    const titulos = [
+      { titulo: 'Alfa', dias: 10 },
+      { titulo: 'Beta', dias: 30 },
+      { titulo: 'Ceta', dias: 1 }
+    ];
+    for (const { titulo, dias } of titulos) {
+      const [ed] = await db.insert(edicion).values({
+        obraId: o.id, titulo, tituloNorm: normalizarTitulo(titulo), idioma: 'spa'
+      }).returning();
+      await db.insert(ejemplar).values({
+        edicionId: ed.id, propietarioId: u.id, tipo: 'fisico',
+        creado: new Date(Date.now() - dias * 86400000)
+      });
+    }
+  }
+
+  it('por defecto es alfabético, como antes', async () => {
+    await conFechas();
+    const libros = await edicionesFiltradas([]);
+    expect(libros.map((l) => l.titulo)).toEqual(['Alfa', 'Beta', 'Ceta']);
+  });
+
+  it('«recientes» pone primero la copia que entró última', async () => {
+    await conFechas();
+    const libros = await edicionesFiltradas([], {}, 'recientes');
+    expect(libros.map((l) => l.titulo)).toEqual(['Ceta', 'Alfa', 'Beta']);
+  });
+
+  it('una copia nueva de un libro viejo lo sube', async () => {
+    // Es la consecuencia de ordenar por el ejemplar y no por la edición, y es la
+    // correcta: lo que se acaba de agregar es esa copia.
+    await conFechas();
+    const [beta] = await db.select().from(edicion).where(eq(edicion.titulo, 'Beta'));
+    const [u] = await db.select().from(usuario);
+    await db.insert(ejemplar).values({
+      edicionId: beta.id, propietarioId: u.id, tipo: 'fisico', creado: new Date()
+    });
+
+    const libros = await edicionesFiltradas([], {}, 'recientes');
+    expect(libros[0].titulo).toBe('Beta');
+  });
+
+  it('el orden convive con los filtros de faceta', async () => {
+    await biblioteca();
+    const soloSpa = uno('idioma', 'spa');
+    const alfabetico = await edicionesFiltradas(soloSpa);
+    const recientes = await edicionesFiltradas(soloSpa, {}, 'recientes');
+
+    // Los mismos libros, en otro orden: el filtro no lo decide el orden.
+    expect(new Set(recientes.map((l) => l.edicionId)))
+      .toEqual(new Set(alfabetico.map((l) => l.edicionId)));
+    expect(recientes.length).toBeGreaterThan(1);
+  });
+
+  it('pagina sin repetir ni perder libros aunque entren todos a la vez', async () => {
+    // El caso real: una importación de Calibre da de alta 2000 libros en el mismo
+    // segundo. Sin desempatar por id, el orden dentro del lote lo decide el
+    // planificador y puede cambiar entre páginas — la misma edición saldría en la
+    // página 1 y en la 2, y otra en ninguna.
+    const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
+    const [u] = await db.insert(usuario).values({
+      nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', localizacionId: casa.id
+    }).returning();
+    const [o] = await db.insert(obra).values({
+      tituloCanonico: 'Lote', tituloNorm: 'lote'
+    }).returning();
+
+    const mismoInstante = new Date();
+    for (let i = 0; i < 20; i++) {
+      const [ed] = await db.insert(edicion).values({
+        obraId: o.id, titulo: `Libro ${i}`, tituloNorm: `libro ${i}`, idioma: 'spa'
+      }).returning();
+      await db.insert(ejemplar).values({
+        edicionId: ed.id, propietarioId: u.id, tipo: 'fisico', creado: mismoInstante
+      });
+    }
+
+    const p1 = await edicionesFiltradas([], { limite: 10, desplazamiento: 0 }, 'recientes');
+    const p2 = await edicionesFiltradas([], { limite: 10, desplazamiento: 10 }, 'recientes');
+    const ids = [...p1, ...p2].map((l) => l.edicionId);
+
+    expect(ids).toHaveLength(20);
+    expect(new Set(ids).size).toBe(20);
   });
 });

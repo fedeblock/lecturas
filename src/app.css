@@ -1188,6 +1188,40 @@ a.sello:hover {
   line-height: 1.3;
 }
 
+/* El orden de los resultados: dos palabras al tamaño de un sello, no una caja.
+   -------------------------------------------------------------------------
+   Comparte renglón con el contador de libros y con «Al azar →», así que un control
+   con caja —como `.facetas`— pesaría más que el dato al que acompaña. El elegido va
+   en tinta plena con subrayado, igual que la inicial abierta de `.letras`: es el
+   mismo problema —marcar uno de una lista corta sin dibujar una caja— y merece la
+   misma solución. El color nunca va solo: al lado está el subrayado. */
+.orden-resultados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-6);
+  align-items: baseline;
+}
+
+.orden-resultados a {
+  font-family: var(--fuente-catalogo);
+  font-size: var(--texto-sello);
+  letter-spacing: var(--letra-sello);
+  text-transform: uppercase;
+  color: var(--texto-apagado);
+  text-decoration: none;
+}
+
+.orden-resultados a:hover {
+  color: var(--texto-cuerpo);
+}
+
+.orden-resultados a.activo {
+  color: var(--texto-cuerpo);
+  font-weight: var(--peso-semi);
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
+
 /* El estado de lectura: cuatro opciones en una rejilla de 2×2.
    -------------------------------------------------------------------------
    NO usa `.segmentado`, que se desliza. Deslizarse funcionaba cuando el control

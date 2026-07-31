@@ -148,6 +148,26 @@
       <span class="conteo">
         {datos.total === 1 ? '1 libro' : `${datos.total.toLocaleString('es-AR')} libros`}
       </span>
+
+      <!--
+        El orden: dos enlaces, no un `<select>` con JavaScript. Conservan la faceta,
+        los valores puestos, la letra y la página del índice, y vuelven a la página 1
+        de libros — la 7 de un orden no tiene nada que ver con la 7 del otro.
+
+        «Recién añadidos» ordena por cuándo entró la COPIA, no por el año del libro.
+        Sirve para «¿qué acabo de escanear?» y para ver qué trajo la última
+        importación. Ojo con el catálogo que vino de Calibre de una vez: todos esos
+        libros entraron el mismo día, así que entre ellos el orden dice poco.
+      -->
+      <nav class="orden-resultados" aria-label="Ordenar los libros">
+        {#each datos.ordenes as o (o.clave)}
+          <a
+            href={o.href}
+            class:activo={o.activo}
+            aria-current={o.activo ? 'true' : undefined}
+          >{o.rotulo}</a>
+        {/each}
+      </nav>
       <!--
         «Al azar» toma uno de los libros que QUEDARON —no del catálogo entero— y
         lo abre. Con 2000 libros y ninguna gana en particular, es la salida más

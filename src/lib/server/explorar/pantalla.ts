@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { FACETAS, faceta, type ClaveFaceta, type Faceta } from './facetas';
 import {
-  acotar, contarFiltradas, edicionesFiltradas,
+  acotar, contarFiltradas, edicionesFiltradas, type OrdenResultados,
   type EntradaIndice, type Filtro
 } from './consultas';
 import type { ResultadoBusqueda } from '../busqueda/texto';
@@ -82,6 +82,8 @@ export type DatosExplorar = {
   hrefEntradasSiguiente: string | null;
   /** «Al azar», conservando los filtros puestos. */
   hrefAzar: string;
+  orden: OrdenResultados;
+  ordenes: { clave: OrdenResultados; rotulo: string; activo: boolean; href: string }[];
 };
 
 /**
@@ -94,7 +96,7 @@ export type DatosExplorar = {
 export function urlExplorar(
   clave: ClaveFaceta,
   activos: Activos,
-  extra: { pagina?: number; inicial?: string; ipagina?: number } = {}
+  extra: { pagina?: number; inicial?: string; ipagina?: number; orden?: OrdenResultados } = {}
 ): string {
   // El PRIMER valor de la faceta abierta va en el camino, para que las URLs de
   // siempre —`/explorar/etiqueta/42`— sigan significando lo mismo. Los demás
@@ -119,6 +121,9 @@ export function urlExplorar(
   // distintos —1233 etiquetas contra 1827 ediciones— en la misma pantalla, así
   // que una sola `pagina` movería las dos a la vez.
   if (extra.ipagina && extra.ipagina > 1) q.set('ipagina', String(extra.ipagina));
+  // `titulo` es el orden por defecto y NO se escribe, por lo mismo que la página 1:
+  // dos URLs para la misma pantalla son dos entradas en el historial.
+  if (extra.orden === 'recientes') q.set('orden', 'recientes');
 
   const s = q.toString();
   return s ? `${camino}?${s}` : camino;
@@ -222,8 +227,8 @@ export async function pantallaExplorar(
   // orden de llegada: de la URL no se puede saber cuál se puso primero, así que
   // «orden de llegada» habría sido en realidad «el del camino primero», que es
   // arbitrario y hace que los sellos salten de sitio al cambiar de faceta.
-  const orden = new Map(FACETAS.map((x, i) => [x.clave, i]));
-  puestos = [...puestos].sort((a, b) => orden.get(a.f.clave)! - orden.get(b.f.clave)!);
+  const ordenDeFacetas = new Map(FACETAS.map((x, i) => [x.clave, i]));
+  puestos = [...puestos].sort((a, b) => ordenDeFacetas.get(a.f.clave)! - ordenDeFacetas.get(b.f.clave)!);
 
   const activos: Activos = {};
   for (const o of puestos) {
@@ -275,6 +280,11 @@ export async function pantallaExplorar(
   // inicio llama «el más desaprovechado del catálogo».
   const ipagina = Math.max(Number(url.searchParams.get('ipagina') ?? 1) || 1, 1);
 
+  // Cualquier cosa que no sea exactamente `recientes` es el orden alfabético: un
+  // `?orden=loquesea` de una URL retocada no tiene que romper la pantalla.
+  const ordenLibros: OrdenResultados =
+    url.searchParams.get('orden') === 'recientes' ? 'recientes' : 'titulo';
+
   const [entradasCrudas, libros, total] = await Promise.all([
     f.indice({
       inicial, filtros: filtrosOtros,
@@ -284,7 +294,7 @@ export async function pantallaExplorar(
       limite: ENTRADAS_POR_PAGINA + 1,
       desplazamiento: (ipagina - 1) * ENTRADAS_POR_PAGINA
     }),
-    edicionesFiltradas(filtrosTodos, { limite, desplazamiento }),
+    edicionesFiltradas(filtrosTodos, { limite, desplazamiento }, ordenLibros),
     contarFiltradas(filtrosTodos)
   ]);
 
@@ -364,22 +374,37 @@ export async function pantallaExplorar(
     // La paginación conserva la inicial abierta: cambiar de página y perder la
     // letra dejaría la lista en otro sitio del que se estaba mirando.
     hrefAnterior: pagina > 1
-      ? urlExplorar(f.clave, activos, { inicial, ipagina, pagina: pagina - 1 })
+      ? urlExplorar(f.clave, activos, { inicial, ipagina, orden: ordenLibros, pagina: pagina - 1 })
       : null,
     hrefSiguiente: pagina < totalPaginas
-      ? urlExplorar(f.clave, activos, { inicial, ipagina, pagina: pagina + 1 })
+      ? urlExplorar(f.clave, activos, { inicial, ipagina, orden: ordenLibros, pagina: pagina + 1 })
       : null,
 
     // Paginar el índice no mueve los libros: los filtros no cambiaron, así que
     // la página de libros viaja igual.
     ipagina,
     hrefEntradasAnterior: ipagina > 1
-      ? urlExplorar(f.clave, activos, { inicial, pagina, ipagina: ipagina - 1 })
+      ? urlExplorar(f.clave, activos, { inicial, pagina, orden: ordenLibros, ipagina: ipagina - 1 })
       : null,
     hrefEntradasSiguiente: hayMasEntradas
-      ? urlExplorar(f.clave, activos, { inicial, pagina, ipagina: ipagina + 1 })
+      ? urlExplorar(f.clave, activos, { inicial, pagina, orden: ordenLibros, ipagina: ipagina + 1 })
       : null,
-    hrefAzar: urlAzar(activos)
+    hrefAzar: urlAzar(activos),
+
+    /**
+     * Los dos órdenes, cada uno con su enlace. No es un `<select>` con JavaScript:
+     * son dos enlaces que conservan todo lo demás —faceta, valores, letra, página del
+     * índice— y vuelven a la página 1 de libros, que es lo correcto: la página 7 de un
+     * orden no tiene nada que ver con la 7 del otro.
+     */
+    orden: ordenLibros,
+    ordenes: [
+      { clave: 'titulo' as const, rotulo: 'A-Z', activo: ordenLibros === 'titulo' },
+      { clave: 'recientes' as const, rotulo: 'Recién añadidos', activo: ordenLibros === 'recientes' }
+    ].map((o) => ({
+      ...o,
+      href: urlExplorar(f.clave, activos, { inicial, ipagina, orden: o.clave })
+    }))
   };
 }
 

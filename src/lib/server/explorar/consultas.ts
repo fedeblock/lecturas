@@ -310,6 +310,21 @@ function dondeDe(filtros: Filtro[]): SQL {
   return sql.join(grupos, sql` and `);
 }
 
+/** Cómo se ordenan los libros de una faceta. */
+export type OrdenResultados = 'titulo' | 'recientes';
+
+/**
+ * `coalesce(max(ej.creado), e.creado)`: cuándo entró esto en la biblioteca.
+ *
+ * La fecha del EJEMPLAR y no la de la edición, porque lo que llega es una copia:
+ * escanear el segundo tomo de algo que ya estaba lo sube, y así tiene que ser — lo
+ * que se acaba de agregar es esa copia. `max` porque una edición puede tener varias.
+ *
+ * El `coalesce` cae a `e.creado` para las ediciones sin ningún ejemplar, que existen:
+ * son las huérfanas que lista la pantalla de mantenimiento.
+ */
+const ENTRO = sql`coalesce(max(ej.creado), e.creado)`;
+
 /**
  * Las ediciones de una faceta, con la MISMA forma que devuelve `buscarTexto`,
  * para que la tarjeta de resultado sea una sola en toda la aplicación.
@@ -317,13 +332,23 @@ function dondeDe(filtros: Filtro[]): SQL {
  * No reutiliza `buscarTexto`: esa función está construida sobre
  * `plainto_tsquery` y devuelve [] con texto vacío, que es lo contrario de lo
  * que hace falta acá. `puntuacion` va en 0 porque hojear no ordena por
- * relevancia; el orden es alfabético.
+ * relevancia.
+ *
+ * El orden por defecto es alfabético. `recientes` es lo último que entró primero:
+ * sirve para «¿qué acabo de escanear?» y para ver qué trajo la última importación.
  */
 export async function edicionesFiltradas(
-  filtros: Filtro[], p: Pagina = {}
+  filtros: Filtro[], p: Pagina = {}, orden: OrdenResultados = 'titulo'
 ): Promise<ResultadoBusqueda[]> {
   const donde = dondeDe(filtros);
   const { limite, desplazamiento } = acotar(p);
+  // El desempate por id descendente en `recientes` no es decorativo: una importación
+  // entera comparte el segundo, así que sin él el orden dentro de un lote de 2000
+  // libros lo decide el planificador y cambia entre páginas — la misma edición podría
+  // salir en la página 1 y en la 2, y otra en ninguna.
+  const porOrden = orden === 'recientes'
+    ? sql`${ENTRO} desc, e.id desc`
+    : sql`e.titulo_norm asc, e.id asc`;
 
   const filas = await db.execute(sql`
     select
@@ -342,7 +367,7 @@ export async function edicionesFiltradas(
     left join ejemplar ej on ej.edicion_id = e.id
     where ${donde}
     group by e.id
-    order by e.titulo_norm asc, e.id asc
+    order by ${porOrden}
     limit ${limite} offset ${desplazamiento}
   `);
 

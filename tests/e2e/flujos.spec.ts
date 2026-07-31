@@ -1290,3 +1290,38 @@ test('los controles compactos miden 24px, el mínimo de WCAG AA', async ({ page 
   await page.goto('/');
   expect(await alto('.selector-tema button')).toBe(token);
 });
+
+test('Explorar se puede ordenar por lo último que entró, y el orden viaja', async ({ page }) => {
+  // «Recientes» no es una faceta —no hay valores que elegir— sino un ORDEN, así que
+  // acompaña a cualquier faceta y a cualquier filtro puesto.
+  await entrar(page);
+  await page.goto('/explorar/etiqueta');
+
+  const control = page.getByRole('navigation', { name: 'Ordenar los libros' });
+  await expect(control).toBeVisible();
+
+  // Por defecto, A-Z, y el orden por defecto NO se escribe en la URL: dos URLs para
+  // la misma pantalla son dos entradas en el historial.
+  await expect(control.getByRole('link', { name: 'A-Z' })).toHaveAttribute('aria-current', 'true');
+  expect(page.url()).not.toContain('orden=');
+
+  const titulosDe = () => page.locator('.rejilla .titulo-obra, .rejilla strong')
+    .allTextContents();
+  const alfabetico = await titulosDe();
+
+  await control.getByRole('link', { name: 'Recién añadidos' }).click();
+  await expect(page).toHaveURL(/orden=recientes/);
+  await expect(control.getByRole('link', { name: 'Recién añadidos' }))
+    .toHaveAttribute('aria-current', 'true');
+
+  const recientes = await titulosDe();
+  expect(recientes.length).toBeGreaterThan(1);
+  // Los mismos libros: el orden no filtra.
+  expect([...recientes].sort()).toEqual([...alfabetico].sort());
+
+  // Y el orden SOBREVIVE al elegir una etiqueta: es lo que lo hace útil.
+  await page.locator('.indice a').first().click();
+  await expect(page).toHaveURL(/orden=recientes/);
+  await expect(page.getByRole('navigation', { name: 'Ordenar los libros' })
+    .getByRole('link', { name: 'Recién añadidos' })).toHaveAttribute('aria-current', 'true');
+});
