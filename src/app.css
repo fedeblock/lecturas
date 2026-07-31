@@ -674,28 +674,37 @@ button:disabled {
    `auto-fit` con `1fr` reparte solo: seis columnas cuando hay sitio, tres y tres en
    un teléfono, y la última fila se estira para no dejar un hueco al costado —que es
    lo que hace que una caja plegada se lea como caja rota—. */
+/* FLEX y no una rejilla `auto-fit`.
+   Con rejilla, seis facetas en cuatro o cinco columnas dejaban la última fila con
+   celdas VACÍAS; y como los filetes los dibujaba el fondo del contenedor visto a
+   través de un hueco de 1px, esas celdas se veían como un bloque gris al costado
+   de la última opción. No hay forma de pintar una celda que no existe.
+   Con `flex-wrap` el problema no existe: las opciones CRECEN hasta llenar su
+   fila, así que nunca sobra sitio. Los filetes pasan a ser borde de cada opción
+   —arriba y a la izquierda— con margen negativo para que se solapen con el del
+   vecino y con el del contenedor; el radio y `overflow: hidden` recortan los de
+   fuera. */
 .facetas {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   border: var(--borde-marcado);
   border-radius: var(--radio);
   overflow: hidden;
-  /* Los filetes entre opciones los dibuja el HUECO, no un borde de cada una: el
-     hueco de 1px deja ver el fondo del contenedor. Es lo que resuelve lo que un
-     borde no puede — con `auto-fit` no se sabe en qué columna cae cada opción, así
-     que no hay forma de decir «borde izquierdo salvo en la primera de la fila», y
-     encima haría falta un filete horizontal entre filas. El hueco da los dos. */
-  gap: 1px;
-  background: var(--linea-fuerte);
+  background: var(--superficie-ficha);
 }
 
 .facetas a {
   display: flex;
+  flex: 1 1 6rem;
   align-items: center;
   justify-content: center;
   min-width: 0;
   min-height: var(--toque-min);
   padding: 0.5rem;
+  border-top: 1px solid var(--linea-fuerte);
+  border-left: 1px solid var(--linea-fuerte);
+  margin-top: -1px;
+  margin-left: -1px;
   border-radius: 0;
   background: var(--superficie-ficha);
   color: var(--texto-cuerpo);
