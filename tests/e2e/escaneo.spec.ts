@@ -109,3 +109,57 @@ test('el sitio elegido se recuerda entre escaneos y al volver', async ({ page })
   await expect(otra.getByLabel('Sitio de esta sesión')).toHaveValue('1');
   await otra.close();
 });
+
+test('escanear un libro que ya está avisa, y dice dónde está', async ({ page }) => {
+  // Escanear algo que ya tenés es lo más normal del mundo —recorriendo un estante ya
+  // cargado, o porque se compró dos veces— y la pantalla no decía nada: guardaba una
+  // segunda copia en silencio.
+  //
+  // ISBN PROPIO de esta prueba: con el que usan las otras del fichero, el libro ya
+  // estaba en el catálogo antes de empezar y el «primera vez, sin aviso» no se podía
+  // comprobar. Las pruebas de un fichero corren en orden sobre la misma base.
+  const ISBN = '9780441172719';
+  await entrar(page);
+  await page.goto('/escanear');
+  await page.getByLabel('Sitio de esta sesión').selectOption({ label: 'Living, estante 3' });
+
+  const escanear = async () => {
+    await page.getByLabel('ISBN').fill(ISBN);
+    await page.getByRole('button', { name: 'Buscar ISBN' }).click();
+  };
+
+  // Se guarda por el botón que haya: si algún proveedor contesta es «Agregar
+  // ejemplar» y si no «Guardar ISBN sin ficha». La prueba es del aviso, no de que
+  // Open Library o Inventaire conozcan este ISBN hoy — comprobado que uno de los dos
+  // conoce este y el otro no.
+  //
+  // Se ESPERA a que aparezca una de las dos antes de decidir: `count()` no espera, así
+  // que preguntarlo de entrada devuelve 0 mientras la petición está en vuelo y el
+  // `else` clicaba un botón que no existía.
+  const conFicha = page.getByRole('button', { name: 'Agregar ejemplar' });
+  const sinFicha = page.getByRole('button', { name: 'Guardar ISBN sin ficha' });
+  const guardar = async () => {
+    await expect(conFicha.or(sinFicha)).toBeVisible();
+    if (await conFicha.count() > 0) await conFicha.click();
+    else await sinFicha.click();
+  };
+
+  await escanear();
+  // La primera vez no hay nada que avisar.
+  await expect(page.locator('.ya-esta')).toHaveCount(0);
+  await guardar();
+  await expect(page.getByText(/Ejemplar guardado|ISBN guardado/)).toBeVisible();
+
+  // La lista de la sesión lo nombra y lo enlaza: es la respuesta a «de qué libro
+  // hablamos» y a «cómo lo abro para editarlo». Antes era solo el ISBN.
+  const enLaSesion = page.getByRole('listitem').filter({ hasText: ISBN });
+  await expect(enLaSesion.getByRole('link')).toHaveAttribute('href', /^\/obra\/\d+$/);
+
+  // La segunda vez sí: dice que ya está, cómo se llama y dónde.
+  await escanear();
+  const aviso = page.locator('.ya-esta');
+  await expect(aviso).toBeVisible();
+  await expect(aviso.getByText('Este libro ya está en el catálogo')).toBeVisible();
+  await expect(aviso.getByText('en Living, estante 3')).toBeVisible();
+  await expect(aviso.getByRole('link').first()).toHaveAttribute('href', /^\/obra\/\d+$/);
+});

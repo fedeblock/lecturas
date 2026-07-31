@@ -5,6 +5,7 @@ import { resultadoDeConfirmacion } from '$lib/server/enriquecimiento/confirmacio
 import { registrarEscaneo } from '$lib/server/enriquecimiento/ingesta';
 import { actualizarEjemplarEscaneado, borrarEjemplarEscaneado } from '$lib/server/ejemplares/escaneo';
 import { crearSitio, sitiosDeLocalizacion } from '$lib/server/ejemplares/sitios';
+import { dondeEstaElIsbn } from '$lib/server/ejemplares/paradero';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -70,12 +71,19 @@ export const actions: Actions = {
     // no se pierde. Es el paso que se repite cien veces seguidas.
     recordarSitio(cookies, idDe(datos, 'sitioId'));
     if (!isbn) return fail(400, { error: 'Escribí o escaneá un ISBN válido.', sitioId });
+    // Dónde está ya, si está. Va en las DOS ramas: un libro que ya tenés es igual de
+    // probable que no tenga datos en ningún proveedor.
+    const yaEsta = await dondeEstaElIsbn(isbn);
+
     try {
       const resultado = await buscarMetadatosPorIsbn(isbn);
-      if (!resultado) return { paso: 'sin-datos' as const, isbn, sitioId };
-      return { paso: 'confirmar' as const, isbn, sitioId, libro: resultado.libro, tienePortada: resultado.portadaUrl !== null, resultado };
+      if (!resultado) return { paso: 'sin-datos' as const, isbn, sitioId, yaEsta };
+      return {
+        paso: 'confirmar' as const, isbn, sitioId, yaEsta,
+        libro: resultado.libro, tienePortada: resultado.portadaUrl !== null, resultado
+      };
     } catch {
-      return { paso: 'sin-datos' as const, isbn, sitioId };
+      return { paso: 'sin-datos' as const, isbn, sitioId, yaEsta };
     }
   },
   confirmar: async ({ request, locals, cookies }) => {
@@ -102,6 +110,7 @@ export const actions: Actions = {
         propietarioId: locals.usuario.id,
         sitioId,
         notaEjemplar: String(datos.get('notaEjemplar') ?? ''),
+        tituloProvisional: String(datos.get('tituloProvisional') ?? ''),
         buscar: previsualizacion
           ? async () => previsualizacion
           : sinDatos ? async () => null : undefined
@@ -112,7 +121,12 @@ export const actions: Actions = {
         sitioId: sitioEnFormulario,
         mensaje: resultado.enriquecido ? 'Ejemplar guardado.' : 'ISBN guardado para completar después.',
         ejemplar: resultado.estado === 'guardado' ? {
-          id: resultado.ejemplarId, isbn, sitioId, notaEjemplar: String(datos.get('notaEjemplar') ?? '') || null,
+          id: resultado.ejemplarId, isbn, sitioId,
+          // El `obraId` y el título con el que quedó guardado: sin ellos, la lista de
+          // la sesión era una tira de ISBN sin forma de abrir ninguno para editarlo.
+          obraId: resultado.obraId,
+          titulo: resultado.titulo,
+          notaEjemplar: String(datos.get('notaEjemplar') ?? '') || null,
           creado: resultado.creado.toISOString()
         } : null
       };

@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation';
   import { onDestroy, tick, untrack } from 'svelte';
   import { iniciarCamara, type DetenerCamara } from '$lib/client/escaneo/camara';
+  import YaEnElCatalogo from '$lib/componentes/YaEnElCatalogo.svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -26,7 +27,10 @@
   let sitioId = $state(untrack(() => data.sitioElegido));
   let sitioDeFormularioProcesado = $state<string | null>(null);
   let isbnDeFormularioProcesado = $state<string | null>(null);
-  let sesion = $state<Array<{ id: number; isbn: string; sitioId: number; notaEjemplar: string | null; creado: string }>>([]);
+  let sesion = $state<Array<{
+    id: number; isbn: string; obraId: number; titulo: string;
+    sitioId: number; notaEjemplar: string | null; creado: string;
+  }>>([]);
 
   /**
    * La lista de sitios es la del SERVIDOR, sin copia local.
@@ -146,6 +150,7 @@
 {#if form?.paso === 'confirmar'}
   <hr class="separador" />
   <h2>Confirmar libro</h2>
+  {#if form.yaEsta}<YaEnElCatalogo paradero={form.yaEsta} />{/if}
   <article class="tarjeta">
     <strong>{form.libro.titulo}</strong>
     {#if form.libro.autores.length}<span class="autores">{form.libro.autores.join(', ')}</span>{/if}
@@ -156,10 +161,33 @@
   <form method="POST" action="?/confirmar" use:enhance><input type="hidden" name="isbn" value={form.isbn} /><input type="hidden" name="metadatos" value={JSON.stringify(form.resultado)} /><input type="hidden" name="sitioId" value={sitioId} />{#if repetido}<p class="error">Este ISBN ya se escaneó en esta sesión. Para agregar otra copia, explicá por qué.</p><div class="campo"><label for="nota-duplicado">Nota de la segunda copia</label><input id="nota-duplicado" name="notaEjemplar" required /></div>{/if}<div class="fila"><button type="submit">Agregar ejemplar</button><button type="button" class="secundario" onclick={volverCamara}>Volver a la cámara</button></div></form>
 {:else if form?.paso === 'sin-datos'}
   <hr class="separador" />
+  {#if form.yaEsta}<YaEnElCatalogo paradero={form.yaEsta} />{/if}
   <p class="vacio">No encontramos una ficha para este ISBN.</p>
   <p>Podés guardarlo igual y vamos a volver a buscar los datos después.</p>
   {@const repetido = sesion.some((item) => item.isbn === form.isbn)}
-  <form method="POST" action="?/confirmar" use:enhance><input type="hidden" name="isbn" value={form.isbn} /><input type="hidden" name="sinDatos" value="1" /><input type="hidden" name="sitioId" value={sitioId} />{#if repetido}<p class="error">Este ISBN ya se escaneó en esta sesión. Para agregar otra copia, explicá por qué.</p><div class="campo"><label for="nota-duplicado">Nota de la segunda copia</label><input id="nota-duplicado" name="notaEjemplar" required /></div>{/if}<div class="fila"><button type="submit">Guardar ISBN sin ficha</button><button type="button" class="secundario" onclick={volverCamara}>Volver a la cámara</button></div></form>
+  <form method="POST" action="?/confirmar" use:enhance><input type="hidden" name="isbn" value={form.isbn} /><input type="hidden" name="sinDatos" value="1" /><input type="hidden" name="sitioId" value={sitioId} />
+    <!--
+      Cómo llamarlo mientras no haya datos. Sin esto el título es «ISBN 9788499180304»
+      y una sesión de veinte libros sin ficha es una lista de veinte números donde no
+      se puede saber cuál es cuál.
+
+      Opcional a propósito: escaneando cien libros a toda velocidad nadie quiere
+      teclear. Y solo aparece si el libro NO está ya en el catálogo — si está, el
+      nombre que tiene manda, porque cambiarlo mandaría el libro a la cola de revisión
+      en vez de sumar la copia.
+    -->
+    {#if !form.yaEsta}
+      <div class="campo">
+        <label for="titulo-provisional">¿Qué libro es? (opcional)</label>
+        <input id="titulo-provisional" name="tituloProvisional" type="text" maxlength="300"
+          placeholder="El nombre de la tapa, para reconocerlo" />
+        <small class="subtitulo">
+          Es provisional: cuando algún proveedor conozca el ISBN, su ficha reemplaza
+          esto. Para un nombre que no se pise, editá la ficha del libro.
+        </small>
+      </div>
+    {/if}
+    {#if repetido}<p class="error">Este ISBN ya se escaneó en esta sesión. Para agregar otra copia, explicá por qué.</p><div class="campo"><label for="nota-duplicado">Nota de la segunda copia</label><input id="nota-duplicado" name="notaEjemplar" required /></div>{/if}<div class="fila"><button type="submit">Guardar ISBN sin ficha</button><button type="button" class="secundario" onclick={volverCamara}>Volver a la cámara</button></div></form>
 {:else if form?.paso === 'revision'}
   <hr class="separador" />
   <p class="error">Este ISBN se parece a una edición existente y quedó para revisar.</p>
@@ -170,7 +198,12 @@
   <h2>Escaneados en esta sesión</h2>
   <ul class="lista-simple">
     {#each sesion as item (item.id)}
-      <li><form method="POST" action="?/editarEjemplar" use:enhance class="en-linea"><input type="hidden" name="ejemplarId" value={item.id} /><strong>{item.isbn}</strong><span class="subtitulo">Agregado {new Date(item.creado).toLocaleString('es-ES')}</span><select name="sitioId" value={item.sitioId}>{#each sitios as sitio (sitio.id)}<option value={sitio.id}>{sitio.nombre}</option>{/each}</select><input name="notaEjemplar" value={item.notaEjemplar ?? ''} placeholder="Nota" /><button type="submit" class="secundario">Guardar</button></form><form method="POST" action="?/borrarEjemplar" use:enhance><input type="hidden" name="ejemplarId" value={item.id} /><button type="submit" class="secundario">Borrar copia</button></form></li>
+      <li><form method="POST" action="?/editarEjemplar" use:enhance class="en-linea"><input type="hidden" name="ejemplarId" value={item.id} />
+        <!-- El TÍTULO y no solo el ISBN, y enlazado a la ficha: es la respuesta a
+             «de qué libro hablamos» y a «cómo lo abro para editarlo». El ISBN queda
+             al lado en mono, que es la voz del catálogo. -->
+        <a class="titulo-obra" href="/obra/{item.obraId}">{item.titulo}</a>
+        <span class="subtitulo dato">{item.isbn}</span><span class="subtitulo">Agregado {new Date(item.creado).toLocaleString('es-ES')}</span><select name="sitioId" value={item.sitioId}>{#each sitios as sitio (sitio.id)}<option value={sitio.id}>{sitio.nombre}</option>{/each}</select><input name="notaEjemplar" value={item.notaEjemplar ?? ''} placeholder="Nota" /><button type="submit" class="secundario">Guardar</button></form><form method="POST" action="?/borrarEjemplar" use:enhance><input type="hidden" name="ejemplarId" value={item.id} /><button type="submit" class="secundario">Borrar copia</button></form></li>
     {/each}
   </ul>
 {/if}

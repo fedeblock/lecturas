@@ -91,6 +91,19 @@ export async function editarEdicion(edicionId: number, campos: CamposEdicion): P
     isbn13: normalizarIsbn(campos.isbn ?? null),
     sinopsis: limpio(campos.sinopsis),
     ...(campos.idioma ? { idioma: campos.idioma } : {}),
+    // La ficha deja de ser MÍNIMA en cuanto una persona la escribe, y esto no es
+    // cosmético: `procesarUno` del enriquecimiento pisa título, autores, editorial,
+    // año y sinopsis de cualquier edición cuya fuente siga siendo
+    // `scan-sin-metadata`. Sin esta línea, corregir a mano el título de un libro
+    // escaneado sin datos funcionaba… hasta que el cron de la noche lo reemplazaba
+    // por el del proveedor, en silencio y días después. Trabajo humano borrado por
+    // una tarea de fondo, que es lo que el esquema evita en otras partes con
+    // `onDelete: 'restrict'`.
+    //
+    // Y el enriquecimiento lo entiende sin cambios: su guarda es
+    // `fuente !== 'scan-sin-metadata'`, así que cierra el trabajo con «la edición ya
+    // no es una ficha mínima», que es exactamente lo que pasó.
+    fuenteMetadatos: 'manual',
     actualizado: new Date()
   }).where(eq(edicion.id, edicionId));
 

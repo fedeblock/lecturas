@@ -10,6 +10,10 @@ import {
 } from '../../src/lib/server/enriquecimiento/trabajos';
 import { altaLibro } from '../../src/lib/server/catalogo/alta';
 import type { ResultadoEnriquecimiento } from '../../src/lib/server/enriquecimiento/tipos';
+import { dondeEstaElIsbn } from '../../src/lib/server/ejemplares/paradero';
+import { editarEdicion } from '../../src/lib/server/catalogo/editar';
+import { prestar } from '../../src/lib/server/ejemplares/prestamos';
+import type { Usuario } from '../../src/lib/server/auth/session';
 import { limpiarTablas } from '../ayudas/db';
 
 async function crearPropietario() {
@@ -268,5 +272,177 @@ describe('las tres puertas del enriquecimiento', () => {
 
   it('una edición que no existe no revienta', async () => {
     expect(await enriquecerEdicion(999_999)).toMatchObject({ estado: 'no-aplica' });
+  });
+});
+
+describe('escanear un libro que ya está en el catálogo', () => {
+  beforeEach(limpiarTablas);
+
+  it('dice dónde está cada copia: en su sitio, o prestada', async () => {
+    // «Prestado» es una localización como cualquier otra: el libro está fuera de
+    // casa, con una persona, y eso es lo que hace falta saber cuando no aparece en
+    // su estante.
+    const persona = await crearPropietario();
+    const [estante] = await db.insert(sitio)
+      .values({ localizacionId: persona.localizacionId, nombre: 'Living', orden: 0 }).returning();
+
+    await registrarEscaneo({
+      isbn: '9780441172719', propietarioId: persona.id, sitioId: estante.id, buscar: async () => dune
+    });
+
+    const enCasa = await dondeEstaElIsbn('9780441172719');
+    expect(enCasa).toMatchObject({ titulo: 'Dune', esFichaMinima: false });
+    expect(enCasa!.copias).toHaveLength(1);
+    expect(enCasa!.copias[0]).toMatchObject({ tipo: 'fisico', sitio: 'Living', prestadoA: null });
+
+    // Se presta: la respuesta a «dónde está» cambia de estante a persona.
+    await prestar(persona as Usuario, enCasa!.copias[0].ejemplarId, { texto: 'Cacho' });
+    const prestado = await dondeEstaElIsbn('9780441172719');
+    expect(prestado!.copias[0]).toMatchObject({ sitio: 'Living', prestadoA: 'Cacho' });
+    expect(prestado!.copias[0].desde).toBeInstanceOf(Date);
+  });
+
+  it('un ISBN que no está devuelve null, sin inventar nada', async () => {
+    expect(await dondeEstaElIsbn('9788499180304')).toBeNull();
+  });
+
+  it('marca la ficha mínima, que es la que se puede nombrar', async () => {
+    const persona = await crearPropietario();
+    await registrarEscaneo({ isbn: '9788499180304', propietarioId: persona.id, buscar: async () => null });
+
+    const p = await dondeEstaElIsbn('9788499180304');
+    expect(p).toMatchObject({ esFichaMinima: true, titulo: 'ISBN 9788499180304' });
+    // Un ejemplar físico sin sitio no es un dato que falte: así entran los lotes.
+    expect(p!.copias[0]).toMatchObject({ sitio: null, prestadoA: null });
+  });
+
+  it('una segunda copia de un libro que ya está NO va a revisión', async () => {
+    // El defecto: `resolver` identifica por ISBN y compara el título normalizado. Con
+    // el proveedor callado, `entradaMinima` llamaba al libro «ISBN 978…» mientras en el
+    // catálogo se llamaba «Dune», así que devolvía `revisar` —«ISBN ya existe con otro
+    // título»— y la segunda copia no se agregaba: iba a la cola.
+    const persona = await crearPropietario();
+    const primera = await registrarEscaneo({
+      isbn: '9780441172719', propietarioId: persona.id, buscar: async () => dune
+    });
+    expect(primera.estado).toBe('guardado');
+
+    // Mismo ISBN, sin datos del proveedor esta vez.
+    const segunda = await registrarEscaneo({
+      isbn: '9780441172719', propietarioId: persona.id, buscar: async () => null
+    });
+
+    expect(segunda.estado).toBe('guardado');
+    const p = await dondeEstaElIsbn('9780441172719');
+    expect(p!.copias).toHaveLength(2);
+    // Y sigue llamándose Dune: la segunda no le cambió el nombre.
+    expect(p!.titulo).toBe('Dune');
+  });
+
+  it('un título provisional tampoco lo manda a revisión si el ISBN ya está', async () => {
+    const persona = await crearPropietario();
+    await registrarEscaneo({ isbn: '9780441172719', propietarioId: persona.id, buscar: async () => dune });
+
+    const segunda = await registrarEscaneo({
+      isbn: '9780441172719', propietarioId: persona.id,
+      tituloProvisional: 'El de la arena', buscar: async () => null
+    });
+
+    expect(segunda.estado).toBe('guardado');
+    expect((await dondeEstaElIsbn('9780441172719'))!.titulo).toBe('Dune');
+  });
+});
+
+describe('nombrar un libro que se escaneó sin ficha', () => {
+  beforeEach(limpiarTablas);
+
+  it('el nombre provisional reemplaza al «ISBN 978…»', async () => {
+    const persona = await crearPropietario();
+    const r = await registrarEscaneo({
+      isbn: '9788499180304', propietarioId: persona.id,
+      tituloProvisional: '  El de la tapa azul  ', buscar: async () => null
+    });
+
+    expect(r).toMatchObject({ estado: 'guardado', titulo: 'El de la tapa azul' });
+    const [ed] = await db.select().from(edicion).where(eq(edicion.isbn13, '9788499180304'));
+    expect(ed.titulo).toBe('El de la tapa azul');
+    // Sigue siendo mínima: el nombre es provisional hasta que un proveedor conteste.
+    expect(ed.fuenteMetadatos).toBe('scan-sin-metadata');
+  });
+
+  it('sin nombre provisional, el título es el ISBN', async () => {
+    const persona = await crearPropietario();
+    const r = await registrarEscaneo({
+      isbn: '9788499180304', propietarioId: persona.id, buscar: async () => null
+    });
+    expect(r).toMatchObject({ titulo: 'ISBN 9788499180304' });
+  });
+
+  it('el proveedor manda sobre el nombre provisional', async () => {
+    const persona = await crearPropietario();
+    const r = await registrarEscaneo({
+      isbn: '9780441172719', propietarioId: persona.id,
+      tituloProvisional: 'El de la arena', buscar: async () => dune
+    });
+    expect(r).toMatchObject({ titulo: 'Dune' });
+  });
+});
+
+describe('el enriquecimiento no pisa lo que escribió una persona', () => {
+  beforeEach(limpiarTablas);
+
+  it('editar la ficha a mano la saca de la cola del enriquecimiento', async () => {
+    // El defecto, silencioso y con pérdida de datos: `editarEdicion` no tocaba
+    // `fuente_metadatos`, así que una edición corregida a mano seguía siendo
+    // `scan-sin-metadata` y el cron de la noche le reemplazaba título, autores,
+    // editorial, año y sinopsis por los del proveedor. Días después y sin avisar.
+    const persona = await crearPropietario();
+    const r = await registrarEscaneo({
+      isbn: '9788499180304', propietarioId: persona.id, buscar: async () => null
+    });
+    if (r.estado !== 'guardado') throw new Error('debería haberse guardado');
+
+    await editarEdicion(r.edicionId, {
+      titulo: 'El libro del cementerio',
+      autores: ['Neil Gaiman'],
+      editorial: null, anio: null, paginas: null, isbn: '9788499180304', sinopsis: null
+    });
+
+    const [tras] = await db.select().from(edicion).where(eq(edicion.id, r.edicionId));
+    expect(tras.fuenteMetadatos).toBe('manual');
+
+    // Y ahora el enriquecimiento lo deja en paz: cierra el trabajo diciendo que ya no
+    // es una ficha mínima, en vez de sobrescribir el título escrito a mano.
+    const antes = tras.titulo;
+    await vaciarColaEnriquecimiento({
+      pausaMs: 0,
+      buscar: async () => ({
+        libro: {
+          titulo: 'TÍTULO DEL PROVEEDOR', autores: ['Otro'], idioma: 'spa',
+          isbn: '9788499180304', editorial: null, anio: null, paginas: null,
+          sinopsis: null, fuente: 'open-library'
+        },
+        portadaUrl: null
+      })
+    });
+
+    const [despues] = await db.select().from(edicion).where(eq(edicion.id, r.edicionId));
+    expect(despues.titulo).toBe(antes);
+    expect(despues.titulo).toBe('El libro del cementerio');
+  });
+
+  it('y «Buscar los datos» de la ficha dice que ya no aplica', async () => {
+    const persona = await crearPropietario();
+    const r = await registrarEscaneo({
+      isbn: '9788499180304', propietarioId: persona.id, buscar: async () => null
+    });
+    if (r.estado !== 'guardado') throw new Error('debería haberse guardado');
+
+    await editarEdicion(r.edicionId, {
+      titulo: 'Nombrado a mano', autores: [], editorial: null, anio: null,
+      paginas: null, isbn: '9788499180304', sinopsis: null
+    });
+
+    expect(await enriquecerEdicion(r.edicionId)).toMatchObject({ estado: 'no-aplica' });
   });
 });
