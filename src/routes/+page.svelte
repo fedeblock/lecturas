@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { enhance } from '$app/forms';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import Progreso from '$lib/componentes/Progreso.svelte';
   import Estante from '$lib/componentes/Estante.svelte';
@@ -70,6 +71,57 @@
           </span>
           <Progreso pct={l.progresoPct} paginas={l.paginas} />
         </a>
+      </li>
+    {/each}
+  </ul>
+{/if}
+
+<!--
+  2. ¿Qué me recomendaron? Solo aparece si hay algo sin ver — es el criterio del
+  kit, y el correcto: un rótulo «Te recomendaron 0» no responde ninguna pregunta,
+  ocupa un renglón y empuja hacia abajo lo que sí.
+
+  Cada ficha es un ENLACE a la obra, con el comentario de quien la mandó como cita
+  —es el contenido de la recomendación, no un adorno— y un botón «Visto» que la
+  saca. El botón va en su propio formulario y fuera del enlace: un `<button>`
+  dentro de un `<a>` es anidamiento inválido, y además tocarlo abriría el libro.
+-->
+{#if data.recomendaciones.length > 0}
+  <Rotulo contador={data.recomendaciones.length}>Te recomendaron</Rotulo>
+  <ul class="rejilla angosta">
+    {#each data.recomendaciones as r (r.id)}
+      <li>
+        <div class="tarjeta recomendacion">
+          <a class="titulo-recomendado" href="/obra/{r.obraId}">
+            {#if r.tienePortada && !sinPortada.includes(r.edicionId)}
+              <img
+                class="portada"
+                src="/portada/{r.edicionId}/288"
+                alt=""
+                width="60"
+                height="90"
+                decoding="async"
+                onerror={() => (sinPortada = [...sinPortada, r.edicionId])}
+              />
+            {:else}
+              <Lomo titulo={r.titulo} autor={r.autor} alto={90} />
+            {/if}
+            <span>
+              <strong>{r.titulo}</strong>
+              {#if r.autor}<span class="subtitulo">{r.autor}</span>{/if}
+            </span>
+          </a>
+
+          <p class="nota-recomendacion">«{r.mensaje}»</p>
+
+          <div class="fila">
+            <span class="subtitulo dato">De {r.de}</span>
+            <form method="POST" action="?/vista" use:enhance>
+              <input type="hidden" name="recomendacionId" value={r.id} />
+              <button type="submit" class="secundario">Visto</button>
+            </form>
+          </div>
+        </div>
       </li>
     {/each}
   </ul>
@@ -195,6 +247,48 @@
   .datos-leyendo strong,
   .datos-leyendo .subtitulo {
     display: block;
+  }
+
+  /* La ficha de una recomendación: el libro, el motivo y quién lo mandó.
+     -------------------------------------------------------------------------
+     Es la única tarjeta del producto que NO es toda ella un enlace, y tiene que
+     ser así: lleva un botón dentro. Un `<button>` dentro de un `<a>` es
+     anidamiento inválido, y aun si el navegador lo tolerara, tocar «Visto»
+     abriría el libro. Así que el enlace es solo la parte de arriba —la tapa y el
+     título— y la tarjeta es un `<div>`. */
+  .recomendacion {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .titulo-recomendado {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .titulo-recomendado strong,
+  .titulo-recomendado .subtitulo {
+    display: block;
+  }
+
+  /* El motivo es una CITA, con la misma voz que una nota de lectura: es lo que
+     escribió una persona, no un dato del catálogo. */
+  .nota-recomendacion {
+    margin: 0;
+    font-family: var(--fuente-titulo);
+    font-style: italic;
+    color: var(--texto-cuerpo);
+  }
+
+  /* «De Fede» a la izquierda y «Visto» a la derecha, en el mismo renglón: el
+     `form` de app.css es una columna, así que acá se suelta — un formulario de un
+     solo botón no necesita apilarse. */
+  .recomendacion .fila form {
+    display: contents;
   }
 
   /* Filas, no fichas: el filete alcanza para separarlas y ocupan la mitad. */

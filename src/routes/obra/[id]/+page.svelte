@@ -6,7 +6,7 @@
   import Progreso from '$lib/componentes/Progreso.svelte';
   import { formatearTamano } from '$lib/tamano';
   import { nombreDeIdioma } from '$lib/idiomas';
-  import { porLocalizacion } from '$lib/sitios';
+  import { porLocalizacion } from '$lib/localizaciones';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -323,6 +323,76 @@
         <button type="submit" class="secundario">Agregar</button>
       </form>
     {/if}
+
+    <!--
+      Recomendárselo a alguien. Va en «Tu lectura» y no en la columna de la obra
+      porque es una decisión que se toma sobre el libro, como marcar el estado o
+      sumarlo a una lista — no es un dato del libro.
+
+      Colapsado, como prestar y como el alta de notas: la ficha no puede volver a
+      ser el muro de formularios que era (deuda 6 de §12).
+
+      RECOMENDAR NO ES COMPARTIR. Compartir es mandarle el enlace de esta pantalla,
+      que cualquier cuenta con sesión abre; no hace falta ninguna función para eso.
+      Recomendar deja escrito el motivo y aparece en el inicio de la otra persona.
+    -->
+    <Rotulo>Recomendar</Rotulo>
+    {#if data.destinatarios.length === 0}
+      <p class="vacio">
+        No hay otra cuenta a la que recomendárselo.
+        {#if data.usuario?.rol === 'admin'}<a href="/admin/usuarios">Dar de alta una</a>.{/if}
+      </p>
+    {:else}
+      <!-- La confirmación dice A QUIÉN, y no solo «listo»: el desplegable puede
+           tener veinte nombres y equivocarse de persona es el error probable. -->
+      {#if form && 'recomendado' in form && form.recomendado}
+        <p class="exito">Se lo recomendaste a {form.recomendado}.</p>
+      {/if}
+
+      <details>
+        <summary>Recomendárselo a alguien</summary>
+        <p class="subtitulo">
+          Aparece en su inicio, con tu comentario, hasta que lo marque como visto.
+        </p>
+        <form method="POST" action="?/recomendar" use:enhance>
+          <div class="campo">
+            <!-- «¿A quién se lo recomendás?» y no «¿A quién?»: el formulario de
+                 prestar, en esta misma pantalla, ya tiene un «¿A quién?». Dos
+                 controles distintos con el mismo nombre accesible se anuncian
+                 igual, y quien navega con teclado o lector de pantalla no puede
+                 saber cuál es cuál. -->
+            <label for="recomendar-a">¿A quién se lo recomendás?</label>
+            <!-- Agrupado por localización: «Ana» de una casa y «Ana» de otra son
+                 dos personas. A diferencia de prestar, acá se ofrecen TODAS las
+                 cuentas — un libro físico se da en la mano, una recomendación
+                 viaja. -->
+            <select id="recomendar-a" name="aUsuarioId" required>
+              {#each porLocalizacion(data.destinatarios) as grupo (grupo.id)}
+                <optgroup label={grupo.nombre}>
+                  {#each grupo.dentro as persona (persona.id)}
+                    <option value={persona.id}>{persona.nombre}</option>
+                  {/each}
+                </optgroup>
+              {/each}
+            </select>
+          </div>
+          <div class="campo">
+            <label for="recomendar-mensaje">Por qué</label>
+            <!-- Obligatorio: sin motivo, esto no da nada que el enlace no diera
+                 gratis. Es lo que la ficha del inicio dibuja entre comillas. -->
+            <input
+              id="recomendar-mensaje"
+              name="mensaje"
+              type="text"
+              maxlength="500"
+              placeholder="Te va a gustar el desierto"
+              required
+            />
+          </div>
+          <button type="submit" class="secundario">Recomendar</button>
+        </form>
+      </details>
+    {/if}
   </aside>
 </div>
 
@@ -473,7 +543,7 @@
                         <select id="sitio-{ej.id}" name="sitioId" required>
                           {#each porLocalizacion(data.sitios) as grupo (grupo.id)}
                             <optgroup label={grupo.nombre}>
-                              {#each grupo.sitios as s (s.id)}
+                              {#each grupo.dentro as s (s.id)}
                                 <option value={s.id}>{s.nombre}</option>
                               {/each}
                             </optgroup>

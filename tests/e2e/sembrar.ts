@@ -34,6 +34,16 @@ export async function sembrarE2E() {
     });
   }
 
+  // La cuenta que RECIBE las recomendaciones, por la misma regla: una
+  // recomendación aparece en el inicio de quien la recibe, así que mandarle una a
+  // Fede —o a Riel, cuyo fichero recorre el inicio contando enlaces— le cambiaría
+  // la pantalla a otro fichero. Es `miembro` y no admin a propósito: recomendar no
+  // es una función de administración.
+  await db.insert(usuario).values({
+    nombre: 'Recomendada', email: 'recomendada@ejemplo.com',
+    hashPassword: await hashearPassword('secreto123'), localizacionId: casa.id
+  });
+
   // Sembrado directo con obra/edición (no vía /obra/nueva, que no tiene
   // campo de sinopsis) para que el spec "la búsqueda encuentra por
   // sinopsis" tenga algo real que probar. El título elegido no contiene

@@ -16,6 +16,7 @@ import {
 } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
 import { moverEjemplar, sitiosAgrupados } from '$lib/server/ejemplares/sitios';
+import { destinatariosPosibles, recomendar } from '$lib/server/social/recomendaciones';
 import { miembrosDeLocalizacion } from '$lib/server/social/miembros';
 import { historialDeEjemplar, traspasar, borrarPrestamo } from '$lib/server/ejemplares/prestamos';
 import { prestar, devolver } from '$lib/server/ejemplares/prestamos';
@@ -84,6 +85,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // poder llevarlo de la casa a la consulta. La ficha los agrupa por localización.
   const sitios = await sitiosAgrupados();
 
+  // A quién se le puede recomendar: cualquier cuenta activa que no sea la propia.
+  // A diferencia del «¿a quién?» de un préstamo, que se limita a los miembros de la
+  // localización porque un libro físico se da en la mano.
+  const destinatarios = await destinatariosPosibles(u);
+
   // listasVisibles trae toda lista familiar visible, pero agregarALista solo
   // deja escribir al dueño o, en una colaborativa familiar, a cualquiera. Si
   // el desplegable ofreciera las demás, elegirlas terminaría en un error de
@@ -118,6 +124,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     miembros,
     historial,
     sitios,
+    destinatarios,
     enListas,
     listas: listas.filter((l) => !yaEsta.has(l.id))
   };
@@ -346,6 +353,32 @@ export const actions: Actions = {
       await moverEjemplar(locals.usuario, ejemplarId, sitioId);
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo mover el ejemplar.' });
+    }
+  },
+
+  /**
+   * Recomendar la obra a otra cuenta, con el motivo escrito.
+   *
+   * `obraId` NO viene del formulario: se toma de la ruta. Es la obra que está
+   * abierta, así que aceptarlo del cuerpo solo agregaría una forma de recomendar
+   * algo distinto de lo que se está mirando.
+   */
+  recomendar: async ({ request, locals, params }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const obraId = idPositivo(params.id);
+    const aUsuarioId = idPositivo(datos.get('aUsuarioId'));
+    if (obraId === null || aUsuarioId === null) {
+      return fail(400, { error: 'Obra o destinatario inválidos.' });
+    }
+
+    try {
+      const { aQuien } = await recomendar(locals.usuario, {
+        obraId, aUsuarioId, mensaje: String(datos.get('mensaje') ?? '')
+      });
+      return { recomendado: aQuien };
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo recomendar.' });
     }
   },
 

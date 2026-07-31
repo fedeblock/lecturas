@@ -1,6 +1,8 @@
 import { prestamosAbiertos } from '$lib/server/ejemplares/prestamos';
 import { misLecturas } from '$lib/server/lecturas';
 import { resumenCatalogo, temasFrecuentes, terminadosEsteAnio } from '$lib/server/inicio';
+import { marcarVista, recomendacionesPara } from '$lib/server/social/recomendaciones';
+import { fail } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 const MUESTRA_PRESTAMOS = 3;
@@ -10,22 +12,25 @@ const MUESTRA_PRESTAMOS = 3;
  * cuatro preguntas con las que alguien abre la aplicación (§6 del handout):
  *
  *   1. ¿En qué iba?          → Leyendo ahora, con progreso
- *   2. ¿Qué me recomendaron? → BLOQUEADA: no existe la tabla `recomendacion`
+ *   2. ¿Qué me recomendaron? → Te recomendaron, hasta que se marca como visto
  *   3. ¿Qué falta en casa?   → Prestado ahora
  *   4. No sé qué leer        → Temas y el estante de lo terminado
  *
- * La pregunta 2 está anotada en docs/roadmap.md: §11 del handout afirma que
- * las recomendaciones están modeladas en el esquema, y no lo están.
+ * La 2 estuvo bloqueada hasta la migración 0022: §11 del handout afirmaba que las
+ * recomendaciones estaban modeladas en el esquema y no lo estaban. Ahora existe
+ * `recomendacion` y el bloque solo aparece cuando hay algo sin ver — un rótulo con
+ * un cero no responde ninguna pregunta.
  */
 export const load: PageServerLoad = async ({ locals }) => {
   const u = locals.usuario!;
 
-  const [abiertos, leyendo, resumen, temas, terminados] = await Promise.all([
+  const [abiertos, leyendo, resumen, temas, terminados, recomendaciones] = await Promise.all([
     prestamosAbiertos(),
     misLecturas(u.id, 'leyendo'),
     resumenCatalogo(),
     temasFrecuentes(),
-    terminadosEsteAnio(u.id)
+    terminadosEsteAnio(u.id),
+    recomendacionesPara(u.id)
   ]);
 
   return {
@@ -33,7 +38,31 @@ export const load: PageServerLoad = async ({ locals }) => {
     resumen,
     temas,
     terminados,
+    recomendaciones,
     prestamosAbiertos: abiertos.slice(0, MUESTRA_PRESTAMOS),
     totalPrestamos: abiertos.length
   };
+};
+
+export const actions = {
+  /**
+   * «Visto»: saca la recomendación del inicio sin borrar la fila.
+   *
+   * Vive acá y no en una ruta propia porque el botón está acá y no hay ninguna otra
+   * pantalla que lo necesite. `marcarVista` comprueba que la recomendación sea de
+   * quien la marca — sin eso, un id ajeno en el formulario le sacaría el aviso del
+   * inicio a otra persona.
+   *
+   * No devuelve mensaje de éxito: que la ficha desaparezca ES la confirmación, el
+   * mismo criterio que el cambio de tema.
+   */
+  vista: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const datos = await request.formData();
+    const id = Number(datos.get('recomendacionId'));
+    if (!Number.isInteger(id) || id <= 0) return fail(400, { error: 'Recomendación inválida.' });
+
+    await marcarVista(locals.usuario, id);
+    return { visto: true };
+  }
 };

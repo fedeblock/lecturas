@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
-  import { porLocalizacion } from '$lib/sitios';
+  import { porLocalizacion } from '$lib/localizaciones';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -106,7 +106,7 @@
                     <select id="adonde-{s.id}" name="aDonde">
                       {#each porLocalizacion(data.destinos.filter((o) => o.id !== s.id)) as grupo (grupo.id)}
                         <optgroup label={grupo.nombre}>
-                          {#each grupo.sitios as otro (otro.id)}
+                          {#each grupo.dentro as otro (otro.id)}
                             <option value={otro.id}>Al sitio «{otro.nombre}»</option>
                           {/each}
                         </optgroup>
