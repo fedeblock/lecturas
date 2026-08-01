@@ -239,23 +239,25 @@
     </span>
   </header>
 
-  {#if indiceAbierto}
-    <!-- Una lámina sobre la página, no un modal: el sistema no tiene modales.
-         Se cierra eligiendo un capítulo, con Escape, o volviendo a apretar. -->
-    <nav class="indice" aria-label="Índice del libro">
-      <ul class="lista-simple">
-        {#each indice as item (item.href)}
-          <li>
-            <button type="button" class="enlace-indice" onclick={() => irA(item.href)}>
-              {item.label}
-            </button>
-          </li>
-        {/each}
-      </ul>
-    </nav>
-  {/if}
-
   <div class="pagina" bind:this={contenedor}>
+    <!-- Dentro de `.pagina` y no al lado a propósito: es el único ancestro
+         posicionado, así que acá la lámina cae debajo de la barra en vez de
+         taparla. Lámina y no modal: el sistema no tiene modales. Se cierra
+         eligiendo un capítulo, con Escape, o volviendo a apretar «Índice». -->
+    {#if indiceAbierto}
+      <nav class="indice" aria-label="Índice del libro">
+        <ul class="lista-simple">
+          {#each indice as item (item.href)}
+            <li>
+              <button type="button" class="enlace-indice" onclick={() => irA(item.href)}>
+                {item.label}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </nav>
+    {/if}
+
     {#if cargando}
       <p class="vacio">
         Abriendo «{libro.titulo}»{#if tamano} — {tamano}{/if}…
@@ -360,12 +362,17 @@
 
   .indice {
     position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
     z-index: 2;
-    max-height: 60vh;
+    max-height: 60%;
     overflow-y: auto;
     margin: var(--espacio-3);
     padding: var(--espacio-3);
-    max-width: var(--ancho-lectura);
+    /* Con `position: absolute` el ancho se encoge al contenido, y los títulos
+       de capítulo largos se salían de la lámina. Se le da una medida propia,
+       topada por la pantalla para que en un teléfono no la desborde. */
+    width: min(22rem, calc(100% - var(--espacio-5)));
     background: var(--superficie-ficha);
     border: 1px solid var(--borde);
     border-radius: var(--radio-grande);
