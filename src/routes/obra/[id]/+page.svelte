@@ -6,6 +6,7 @@
   import Progreso from '$lib/componentes/Progreso.svelte';
   import DesglosePuntuaciones from '$lib/componentes/DesglosePuntuaciones.svelte';
   import { formatearTamano } from '$lib/tamano';
+  import { formatoParaLeer } from '$lib/lector/formatos';
   import { nombreDeIdioma } from '$lib/idiomas';
   import { porLocalizacion } from '$lib/localizaciones';
   import type { PageProps } from './$types';
@@ -353,6 +354,15 @@
 
               <span class="acciones">
                 {#if ej.tipo === 'digital'}
+                  <!--
+                    Leer va primero: con el lector puesto, lo normal que se hace
+                    con un ebook es abrirlo, y descargarlo pasó a ser lo otro.
+                    Solo aparece si hay un formato que el lector abra — un
+                    ejemplar solo-PDF sigue teniendo su descarga y nada más.
+                  -->
+                  {#if formatoParaLeer(formatos)}
+                    <a href="/leer/{ej.id}">Leer</a>
+                  {/if}
                   <!-- Los 2004 libros de un solo formato son el caso común, y ahí
                        elegir estorba: enlace directo. El renglón de formatos solo
                        aparece cuando hay algo que elegir. -->
