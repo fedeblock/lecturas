@@ -72,8 +72,59 @@ export const posicionLectura = pgTable('posicion_lectura', {
   uniqueIndex('posicion_lectura_uq').on(t.usuarioId, t.edicionId, t.formato)
 ]);
 
+export const tipoMarca = pgEnum('tipo_marca', ['marcapagina', 'subrayado', 'nota']);
+
+/**
+ * Un punto del libro que alguien quiso guardar.
+ *
+ * Un marcapáginas, un subrayado y una nota son el MISMO hecho con distinto
+ * relleno; lo que cambia es lo que se le cuelga encima. Por eso una tabla con
+ * un tipo y no tres tablas que se diferenciarían en qué columnas dejan nulas.
+ *
+ * No es lo mismo que `posicion_lectura`, y no van juntas: la posición es una
+ * sola por libro y la pisa el lector solo, sin que nadie la pida. Una marca es
+ * deliberada y hay muchas. Se parecen en tener un CFI y en nada más.
+ *
+ * Crear una marca NO crea ninguna `lectura` ni mueve `progresoPct`, igual que
+ * la posición. Es a propósito distinto de `escribirNota`, que sí abre una
+ * lectura: sentarse a anotar un libro desde la ficha es leerlo, pero subrayar
+ * una línea mientras se hojea no lo es.
+ */
+export const marca = pgTable('marca', {
+  id: serial('id').primaryKey(),
+  usuarioId: integer('usuario_id').notNull().references(() => usuario.id, { onDelete: 'cascade' }),
+  edicionId: integer('edicion_id').notNull().references(() => edicion.id, { onDelete: 'cascade' }),
+  // Las mismas claves que `posicion_lectura` y por los mismos motivos: la
+  // edición es la duradera, y el formato hace falta porque un CFI de EPUB no
+  // significa nada dentro del MOBI del mismo libro.
+  formato: text('formato').notNull(),
+  tipo: tipoMarca('tipo').notNull(),
+  cfi: text('cfi').notNull(),
+  // Para ordenar la lista por posición en el libro —que es como se lee, no por
+  // cuándo se marcó— y para mostrar el porcentaje al costado.
+  fraccion: integer('fraccion').notNull().default(0),
+  // DOS columnas de texto y no una: una nota tiene las dos cosas a la vez, el
+  // párrafo que la motivó y lo que la persona escribió, y el riel muestra las
+  // dos. `extracto` es lo que se seleccionó; `texto`, lo que se escribió.
+  extracto: text('extracto'),
+  texto: text('texto'),
+  visibilidad: visibilidad('visibilidad').notNull().default('privada'),
+  creada: timestamp('creada', { withTimezone: true }).notNull().defaultNow()
+}, (t) => [
+  check('marca_fraccion_ck', sql`${t.fraccion} between 0 and 100`),
+  // Los invariantes viven en el motor, como el resto del esquema: una ruta que
+  // los olvide debe fallar acá, no producir una marca incoherente.
+  check('marca_nota_ck', sql`${t.tipo} <> 'nota' or (${t.texto} is not null and length(trim(${t.texto})) > 0)`),
+  check('marca_marcapagina_ck', sql`${t.tipo} <> 'marcapagina' or (${t.texto} is null and ${t.extracto} is null)`),
+  // Marcar dos veces el mismo sitio del mismo libro es marcarlo una vez.
+  uniqueIndex('marca_uq').on(t.usuarioId, t.edicionId, t.formato, t.cfi),
+  index('marca_libro_idx').on(t.usuarioId, t.edicionId, t.formato)
+]);
+
 export type Lectura = typeof lectura.$inferSelect;
 export type PosicionLectura = typeof posicionLectura.$inferSelect;
+export type Marca = typeof marca.$inferSelect;
+export type TipoMarca = (typeof tipoMarca.enumValues)[number];
 export type Nota = typeof nota.$inferSelect;
 export type EstadoLectura = (typeof estadoLectura.enumValues)[number];
 export type Visibilidad = (typeof visibilidad.enumValues)[number];

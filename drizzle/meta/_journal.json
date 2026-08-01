@@ -183,6 +183,13 @@
       "when": 1785575451625,
       "tag": "0025_posicion-lectura",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1785584238707,
+      "tag": "0026_marcas-lector",
+      "breakpoints": true
     }
   ]
 }
