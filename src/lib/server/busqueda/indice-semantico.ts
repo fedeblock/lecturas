@@ -45,6 +45,14 @@ type FragmentoConVector = {
 const claveFragmento = ({ tipo, indice, idioma }: Pick<FragmentoPreparado, 'tipo' | 'indice' | 'idioma'>) =>
   `${tipo}\0${indice}\0${idioma}`;
 
+function autoresPreferidos(autoresTexto: string | null, autoresCanonicos: string[]): string[] {
+  const autoresEdicion = [...new Set((autoresTexto ?? '')
+    .split(',')
+    .map((nombre) => nombre.trim())
+    .filter(Boolean))];
+  return autoresEdicion.length > 0 ? autoresEdicion : autoresCanonicos;
+}
+
 export async function prepararIndexacionEdicion(
   edicionId: number,
   espacio: string
@@ -52,6 +60,7 @@ export async function prepararIndexacionEdicion(
   const [fila] = await db.select({
     obraId: edicion.obraId,
     titulo: edicion.titulo,
+    autoresTexto: edicion.autoresTexto,
     idioma: edicion.idioma,
     isbn13: edicion.isbn13,
     editorial: edicion.editorial,
@@ -90,7 +99,7 @@ export async function prepararIndexacionEdicion(
 
   const deseados = construirFragmentos({
     titulo: fila.titulo,
-    autores: autores.map(({ nombre }) => nombre),
+    autores: autoresPreferidos(fila.autoresTexto, autores.map(({ nombre }) => nombre)),
     idioma: fila.idioma,
     isbn13: fila.isbn13,
     editorial: fila.editorial,

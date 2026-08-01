@@ -82,6 +82,33 @@ async function fragmentosDe(edicionId: number, espacio = ESPACIO) {
   ));
 }
 
+async function crearEdicionConAutoria(opciones: {
+  autorCanonico: string;
+  autoresTexto: string | null;
+}) {
+  const sufijo = randomUUID();
+  const [libro] = await db.insert(obra).values({
+    tituloCanonico: `Libro de autoría ${sufijo}`,
+    tituloNorm: `libro autoria ${sufijo}`
+  }).returning();
+  const [escritor] = await db.insert(autor).values({
+    nombre: opciones.autorCanonico,
+    nombreNorm: `${opciones.autorCanonico.toLowerCase()} ${sufijo}`
+  }).returning();
+  await db.insert(obraAutor).values({
+    obraId: libro.id,
+    autorId: escritor.id,
+    orden: 0
+  });
+  const [publicacion] = await db.insert(edicion).values({
+    obraId: libro.id,
+    titulo: `Edición de autoría ${sufijo}`,
+    tituloNorm: `edicion autoria ${sufijo}`,
+    autoresTexto: opciones.autoresTexto
+  }).returning();
+  return publicacion.id;
+}
+
 describe('índice semántico por fragmentos', () => {
   it('genera identidad, temas, editorial y sinopsis de Dune en una sola llamada', async () => {
     const { edicionId, sufijo } = await crearDune();
@@ -216,6 +243,29 @@ describe('índice semántico por fragmentos', () => {
       .toEqual([0.11, 0.11, 0.11, 0.11]);
     expect((await fragmentosDe(segunda.edicionId)).map(({ embedding }) => embedding[0]))
       .toEqual([0.22, 0.22, 0.22, 0.22]);
+  });
+
+  it('prefiere la autoría de la edición y conserva el autor canónico como fallback', async () => {
+    const corregidaId = await crearEdicionConAutoria({
+      autorCanonico: 'Autor viejo',
+      autoresTexto: ' Autora corregida, Autora corregida '
+    });
+    const canonicaId = await crearEdicionConAutoria({
+      autorCanonico: 'Autor canónico',
+      autoresTexto: null
+    });
+    const { cliente } = crearCliente();
+
+    await indiceSemantico.indexarEdicion(corregidaId, cliente);
+    await indiceSemantico.indexarEdicion(canonicaId, cliente);
+
+    const identidadCorregida = (await fragmentosDe(corregidaId))
+      .find(({ tipo }) => tipo === 'identidad')?.texto;
+    const identidadCanonica = (await fragmentosDe(canonicaId))
+      .find(({ tipo }) => tipo === 'identidad')?.texto;
+    expect(identidadCorregida).toContain('Autor: Autora corregida.');
+    expect(identidadCorregida).not.toContain('Autor viejo');
+    expect(identidadCanonica).toContain('Autor: Autor canónico.');
   });
 
   it('no expone ningún camino para indexar notas', () => {
