@@ -1,4 +1,4 @@
-import { buscarTexto } from '$lib/server/busqueda/texto';
+import { buscarHibrida } from '$lib/server/busqueda/hibrida';
 import { analizarConsulta, componerConsulta, type Filtros } from '$lib/server/busqueda/consulta';
 import { idiomasPorFrecuencia } from '$lib/server/explorar/consultas';
 import type { PageServerLoad } from './$types';
@@ -10,7 +10,7 @@ function anio(valor: string | null): number | undefined {
   return Number.isInteger(n) && n > 0 ? n : undefined;
 }
 
-export const load: PageServerLoad = async ({ url }) => {
+export const load: PageServerLoad = async ({ url, locals }) => {
   const q = url.searchParams.get('q') ?? '';
 
   // El formulario avanzado y la caja de texto son la MISMA consulta: lo que se
@@ -43,7 +43,7 @@ export const load: PageServerLoad = async ({ url }) => {
     // ningún libro en danés es ofrecer un callejón sin salida.
     idiomas: await idiomasPorFrecuencia(),
     resultados: filtros.texto || hayFiltro
-      ? await buscarTexto(filtros.texto, { limite: 50, filtros })
+      ? await buscarHibrida(filtros.texto, { filtros, usuarioId: locals.usuario?.id })
       : []
   };
 };

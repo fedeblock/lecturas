@@ -68,6 +68,13 @@ services:
       # nunca. Es la escotilla para el día que rote la clave: lo ya cacheado se
       # sigue mostrando en vez de desaparecer.
       GOODREADS_DESACTIVADO: ${GOODREADS_DESACTIVADO:-}
+      GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      EMBEDDING_MODEL_QUERY: ${EMBEDDING_MODEL_QUERY:-openai/text-embedding-3-small}
+      EMBEDDING_MODEL_BATCH: ${EMBEDDING_MODEL_BATCH:-openai/text-embedding-3-small:batch}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
+      EMBEDDING_SPACE: ${EMBEDDING_SPACE:-openai/text-embedding-3-small:dimensions=1024:chunks=v1}
+      DERIVATION_MODEL: ${DERIVATION_MODEL:-openai/gpt-oss-120b}
     ports:
       - "3000:3000"
     volumes:

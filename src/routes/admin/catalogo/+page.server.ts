@@ -5,6 +5,7 @@ import { lotesReversibles, revertirLote } from '$lib/server/importacion/ejecutar
 import {
   pendientesDeEnriquecer, procesarTrabajosEnriquecimiento
 } from '$lib/server/enriquecimiento/trabajos';
+import { aplicarCamposPropuesta, propuestasPendientes } from '$lib/server/enriquecimiento/propuestas';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -27,13 +28,14 @@ export const load: PageServerLoad = async ({ locals }) => {
   // acción lleva su propia guarda.
   if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
 
-  const [huerfanas, lotes, sinDatos] = await Promise.all([
-    edicionesSinEjemplares(), lotesReversibles(), pendientesDeEnriquecer()
+  const [huerfanas, lotes, sinDatos, propuestas] = await Promise.all([
+    edicionesSinEjemplares(), lotesReversibles(), pendientesDeEnriquecer(), propuestasPendientes()
   ]);
 
   return {
     huerfanas,
     lotes,
+    propuestas,
     // Cuántos ISBN esperan datos de un proveedor. Es lo que decide si esta pantalla
     // ofrece el botón: sin cola, no hay nada que buscar y el botón sería un adorno.
     sinDatos,
@@ -44,6 +46,29 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
+  aplicarPropuesta: async ({ request, locals }) => {
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+
+    const datos = await request.formData();
+    const propuestaId = idPositivo(datos.get('propuestaId'));
+    const campos = datos.getAll('campo').map(String).filter((campo) =>
+      ['titulo', 'idioma', 'editorial', 'anio', 'paginas', 'sinopsis', 'tags'].includes(campo)
+    ) as Array<'titulo' | 'idioma' | 'editorial' | 'anio' | 'paginas' | 'sinopsis' | 'tags'>;
+
+    if (propuestaId === null || campos.length === 0) {
+      return fail(400, { error: 'Elegí al menos un campo válido.' });
+    }
+
+    try {
+      await aplicarCamposPropuesta(propuestaId, campos);
+      return { propuestaAplicada: propuestaId };
+    } catch (e) {
+      return fail(400, {
+        error: e instanceof Error ? e.message : 'No se pudo aplicar la propuesta.'
+      });
+    }
+  },
+
   // Sincronizar Calibre. Es una petición larga —del orden de 45 segundos con los
   // ~2000 libros de esta biblioteca, y de 4m20s en el servidor— y a propósito no
   // informa progreso: montar un canal de progreso para algo que se corre un

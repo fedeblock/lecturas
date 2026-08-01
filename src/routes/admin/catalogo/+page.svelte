@@ -11,6 +11,7 @@
   let sincronizando = $state(false);
 
   const fecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' });
+  const mostrarValor = (valor: unknown) => Array.isArray(valor) ? valor.join(', ') : String(valor);
 </script>
 
 <svelte:head><title>Catálogo · Administración · BlockReads</title></svelte:head>
@@ -121,6 +122,41 @@
   </p>
 {/if}
 
+<Rotulo contador={data.propuestas.length}>Propuestas de metadatos</Rotulo>
+<p class="subtitulo">
+  Datos sugeridos por BNE, Google Books, Wikidata o el proceso de derivación. La ficha
+  sólo cambia en los campos que una persona marque y aplique acá.
+</p>
+
+{#if form && 'propuestaAplicada' in form && form.propuestaAplicada}
+  <p class="exito">Se aplicaron los campos elegidos de la propuesta #{form.propuestaAplicada}.</p>
+{/if}
+
+{#if data.propuestas.length === 0}
+  <p class="vacio">No hay propuestas pendientes de revisión.</p>
+{:else}
+  <ul class="lista-simple">
+    {#each data.propuestas as item (item.propuesta.id)}
+      <li class="tarjeta">
+        <strong>{item.titulo}</strong>
+        <span class="subtitulo">Fuente: {item.propuesta.proveedor}</span>
+        <form method="POST" action="?/aplicarPropuesta" use:enhance>
+          <input type="hidden" name="propuestaId" value={item.propuesta.id} />
+          {#each Object.entries(item.propuesta.propuesta) as [campo, valor]}
+            {#if valor !== undefined}
+              <label class="campo-propuesta">
+                <input type="checkbox" name="campo" value={campo} />
+                <span><strong>{campo}</strong>: {mostrarValor(valor)}</span>
+              </label>
+            {/if}
+          {/each}
+          <button type="submit" class="secundario">Aplicar campos elegidos</button>
+        </form>
+      </li>
+    {/each}
+  </ul>
+{/if}
+
 <Rotulo>Revertir una importación</Rotulo>
 <p class="subtitulo">
   Borra los ejemplares que creó un lote de CSV. Se niega si alguien ya registró una lectura sobre
@@ -135,6 +171,19 @@
     ejemplar{form.revertido.ejemplaresBorrados === 1 ? '' : 'es'} borrado{form.revertido.ejemplaresBorrados === 1 ? '' : 's'}.
   </p>
 {/if}
+
+<style>
+  .campo-propuesta {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    margin: 0.6rem 0;
+  }
+
+  .campo-propuesta input {
+    margin-top: 0.25rem;
+  }
+</style>
 
 {#if data.lotes.length === 0}
   <p class="vacio">No hay lotes de importación sin revertir.</p>
