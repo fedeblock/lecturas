@@ -1,3 +1,4 @@
+// @ts-nocheck — librería de terceros, ver LEEME.md
 const parseViewport = str => str
     ?.split(/[,;\s]/) // NOTE: technically, only the comma is valid
     ?.filter(x => x)

@@ -1,3 +1,4 @@
+// @ts-nocheck — librería de terceros, ver LEEME.md
 const unescapeHTML = str => {
     if (!str) return ''
     const textarea = document.createElement('textarea')

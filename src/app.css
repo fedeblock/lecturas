@@ -1592,6 +1592,17 @@ a.filtro { text-decoration: none; }
   max-width: var(--ancho-lectura);
 }
 
+/* El lector, y solo el lector: la pantalla entera para el libro. Sin tope de
+   ancho —la medida de lectura la fija foliate dentro de su iframe, que es
+   donde corresponde— y sin relleno ni scroll propio, porque el que pagina es
+   el libro. Cuando esta clase está puesta, el armazón además no dibuja la
+   barra: no hay a dónde ir mientras se lee. */
+.contenido.completa {
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+
 /* Rejilla de catálogo: una columna en el teléfono, tres o cuatro en un
    escritorio, sin un solo punto de quiebre. El `min(100%, …)` es lo que evita
    el desborde horizontal cuando la pantalla es más angosta que la columna. */

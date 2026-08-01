@@ -1,3 +1,4 @@
+// @ts-nocheck — librería de terceros, ver LEEME.md
 // length for context in excerpts
 const CONTEXT_LENGTH = 50
 

@@ -36,6 +36,27 @@ Quedaron fuera `pdf.js` y `vendor/pdfjs` (13 de los 17 MB del repo), `tests/`,
 `view.js` los importa dinámicamente y quitarlos obligaría a más parches que los
 kilobytes que ahorran.
 
+## La cabecera `@ts-nocheck`
+
+Todos los `.js` copiados abren con `// @ts-nocheck`. El proyecto tiene
+`checkJs: true`, y esto es JavaScript de otra gente escrito sin tipos:
+comprobarlo son 1600 errores sobre código que no mantenemos.
+
+Excluir la carpeta en `tsconfig.json` **no alcanza**, y conviene saberlo antes
+de intentarlo: `exclude` saca ficheros de la lista raíz, pero TypeScript sigue
+comprobando lo que se importa desde un fichero que sí está incluido. La
+exclusión está puesta igual —evita que se comprueben sueltos— y la cabecera es
+lo que hace el trabajo.
+
+Al actualizar hay que volver a ponerla:
+
+```sh
+for f in $(find src/lib/vendor/foliate-js -name '*.js'); do
+  head -1 "$f" | grep -q '@ts-nocheck' ||
+    { printf '// @ts-nocheck — librería de terceros, ver LEEME.md\n' | cat - "$f" > "$f.tmp" && mv "$f.tmp" "$f"; }
+done
+```
+
 ## El único parche local
 
 En `view.js`, dentro de `makeBook`, la rama de PDF hacía

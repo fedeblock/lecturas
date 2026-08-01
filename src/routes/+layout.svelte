@@ -31,6 +31,12 @@
   // es prosa y formularios en la medida de lectura, catálogo a 76rem — y esto es
   // catálogo.
   const ANGOSTAS = ['/obra/nueva', '/importar', '/entrar'];
+
+  // El lector se queda con la pantalla entera: sin barra, sin tope de ancho y
+  // sin relleno. No es una excepción de estilo por capricho — mientras se lee
+  // un libro no hay ningún otro destino al que ir, y la barra le comería alto
+  // a la caja de texto, que es la pantalla. La salida es su propio «Volver».
+  const esLector = $derived(page.url.pathname.startsWith('/leer/'));
 </script>
 
 <div class="app">
@@ -39,11 +45,15 @@
     lectura; el catálogo llega a 76rem. Se decide acá, en un solo sitio, en vez
     de que cada plantilla se acuerde de ponerse la clase.
   -->
-  <main class="contenido" class:medida={ANGOSTAS.some((r) => page.url.pathname.startsWith(r))}>
+  <main
+    class="contenido"
+    class:medida={!esLector && ANGOSTAS.some((r) => page.url.pathname.startsWith(r))}
+    class:completa={esLector}
+  >
     {@render children()}
   </main>
 
-  {#if data.usuario}
+  {#if data.usuario && !esLector}
     <!-- Cuatro destinos, los de §6 del handout. Buscar no es pestaña: su campo
          vive arriba del inicio, que es donde se lo necesita estando de pie
          frente al estante. Admin tampoco: es para una persona y de vez en

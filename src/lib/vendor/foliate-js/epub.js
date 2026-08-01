@@ -1,3 +1,4 @@
+// @ts-nocheck — librería de terceros, ver LEEME.md
 import * as CFI from './epubcfi.js'
 
 const NS = {
