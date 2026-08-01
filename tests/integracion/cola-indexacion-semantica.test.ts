@@ -205,7 +205,7 @@ describe('cola durable de indexación semántica', () => {
     expect(actual?.proximoIntento.getTime()).toBeGreaterThan(antes);
   });
 
-  it('no aplica un retry antiguo sobre una versión reencolada', async () => {
+  it('un retry antiguo libera la versión reencolada con su mismo lease para reclamarla ya', async () => {
     const edicionId = await crearEdicionAislada();
     await encolarIndexacionSemantica([edicionId]);
     const reclamado = await reclamarPropio(edicionId);
@@ -216,7 +216,16 @@ describe('cola durable de indexación semántica', () => {
       version: reclamado.version + 1,
       intentos: 0,
       ultimoError: null,
-      tokenReclamacion: reclamado.tokenReclamacion
+      reservadoHasta: null,
+      tokenReclamacion: null
+    });
+    expect((await trabajo(edicionId))?.proximoIntento.getTime()).toBeLessThanOrEqual(Date.now());
+
+    const siguiente = await reclamarPropio(edicionId);
+    expect(siguiente).toMatchObject({
+      edicionId,
+      version: reclamado.version + 1,
+      tokenReclamacion: expect.not.stringMatching(reclamado.tokenReclamacion)
     });
   });
 
@@ -234,6 +243,33 @@ describe('cola durable de indexación semántica', () => {
     expect(reclamacionA.tokenReclamacion).not.toBe(reclamacionB.tokenReclamacion);
     expect(await completarTrabajosIndexacion([reclamacionA])).toBe(0);
     expect(await reintentarTrabajosIndexacion([reclamacionA], 'fallo tardío')).toBe(0);
+    expect(await trabajo(edicionId)).toMatchObject({
+      version: reclamacionB.version,
+      reservadoHasta: leaseB?.reservadoHasta,
+      tokenReclamacion: reclamacionB.tokenReclamacion,
+      intentos: 0,
+      ultimoError: null
+    });
+    expect(await completarTrabajosIndexacion([reclamacionB])).toBe(1);
+  });
+
+  it('el retry de A no libera la versión nueva después de que B la reclama', async () => {
+    const edicionId = await crearEdicionAislada();
+    await encolarIndexacionSemantica([edicionId]);
+    const reclamacionA = await reclamarPropio(edicionId);
+    await encolarIndexacionSemantica([edicionId]);
+    await db.update(trabajoIndexacionSemantica).set({
+      reservadoHasta: new Date(Date.now() - 1_000)
+    }).where(eq(trabajoIndexacionSemantica.edicionId, edicionId));
+    const reclamacionB = await reclamarPropio(edicionId);
+    const leaseB = await trabajo(edicionId);
+
+    expect(reclamacionB).toMatchObject({
+      edicionId,
+      version: reclamacionA.version + 1
+    });
+    expect(reclamacionB.tokenReclamacion).not.toBe(reclamacionA.tokenReclamacion);
+    expect(await reintentarTrabajosIndexacion([reclamacionA], 'fallo tardío de A')).toBe(0);
     expect(await trabajo(edicionId)).toMatchObject({
       version: reclamacionB.version,
       reservadoHasta: leaseB?.reservadoHasta,

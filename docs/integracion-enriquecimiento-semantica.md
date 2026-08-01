@@ -153,10 +153,14 @@ heredado y `fragmento_semantico` con sus índices HNSW. No reemplaza ni elimina
 ninguna tabla previa de catálogo, usuarios, localizaciones, préstamos,
 perfiles o Goodreads.
 
-La cola incremental se agrega en las migraciones posteriores. Si una migración
-concurrente del lector de ebooks cambia el último número o snapshot antes de
-integrar ambas ramas en `main`, hay que regenerar el número y el snapshot de la
-migración semántica contra ese nuevo estado antes de fusionarlas.
+La cola incremental se agrega en `0027_wooden_prowler.sql`, generado sobre el
+snapshot `0026` que ya contiene la posición y las marcas del lector. El claim se
+cerca con versión, token y lease vigente.
+
+La aceptación con OpenRouter real sigue siendo operativa y explícita: todavía
+quedan pendientes un smoke sintético multientrada, el backfill del catálogo y la
+comprobación autenticada de búsquedas híbridas. Ninguna suite local envía datos
+ni sustituye esa autorización.
 
 `GOOGLE_BOOKS_API_KEY` es opcional. `OPENROUTER_API_KEY` es necesaria para las
 derivaciones y los embeddings; sin ella la búsqueda textual sigue disponible.

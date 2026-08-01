@@ -2,11 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { sincronizarCalibre } from '../../src/lib/server/calibre/sync';
+import type { LibroCalibre } from '../../src/lib/server/calibre/leer-metadata';
+import { prepararIndexacionEdicion } from '../../src/lib/server/busqueda/indice-semantico';
+import { altaLibro } from '../../src/lib/server/catalogo/alta';
 import { db } from '../../src/lib/server/db';
 import {
   calibreEspejo,
+  edicion,
+  edicionTag,
   ejemplar,
   localizacion,
+  tag,
   trabajoIndexacionSemantica,
   usuario
 } from '../../src/lib/server/db/schema';
@@ -14,6 +20,28 @@ import { crearLibreriaFixture } from '../ayudas/calibre-fixture';
 
 function calibreBookIdAislado(): number {
   return 1_000_000 + Number.parseInt(randomUUID().replaceAll('-', '').slice(0, 7), 16);
+}
+
+function isbnAislado(): string {
+  const nueve = (Number.parseInt(randomUUID().replaceAll('-', '').slice(0, 8), 16) % 1_000_000_000)
+    .toString().padStart(9, '0');
+  const doce = `978${nueve}`;
+  const suma = [...doce].reduce((total, digito, indice) =>
+    total + Number(digito) * (indice % 2 === 0 ? 1 : 3), 0);
+  return `${doce}${(10 - (suma % 10)) % 10}`;
+}
+
+const ESPACIO = 'openai/text-embedding-3-small:dimensions=1024:chunks=v1';
+
+async function borrarTrabajo(edicionId: number) {
+  await db.delete(trabajoIndexacionSemantica)
+    .where(eq(trabajoIndexacionSemantica.edicionId, edicionId));
+}
+
+async function plan(edicionId: number) {
+  const preparado = await prepararIndexacionEdicion(edicionId, ESPACIO);
+  if (!preparado) throw new Error(`No se pudo preparar la edición ${edicionId}.`);
+  return preparado;
 }
 
 async function propietarioAislado(sufijo: string): Promise<number> {
@@ -61,8 +89,7 @@ describe('indexación incremental tras sincronizar Calibre', () => {
     expect(await trabajos(edicionId)).toHaveLength(1);
 
     // Simula que el worker terminó exclusivamente el trabajo de este fixture.
-    await db.delete(trabajoIndexacionSemantica)
-      .where(eq(trabajoIndexacionSemantica.edicionId, edicionId));
+    await borrarTrabajo(edicionId);
 
     const segunda = await sincronizarCalibre({ rutaLibreria: sinCambios, propietarioId });
     expect(segunda.omitidos).toBe(1);
@@ -120,8 +147,7 @@ describe('indexación incremental tras sincronizar Calibre', () => {
     }]);
     await sincronizarCalibre({ rutaLibreria: h1, propietarioId });
     const edicionId = await edicionDelLibro(calibreBookId);
-    await db.delete(trabajoIndexacionSemantica)
-      .where(eq(trabajoIndexacionSemantica.edicionId, edicionId));
+    await borrarTrabajo(edicionId);
 
     const h2 = crearLibreriaFixture([{
       id: calibreBookId,
@@ -141,5 +167,158 @@ describe('indexación incremental tras sincronizar Calibre', () => {
     const recuperada = await sincronizarCalibre({ rutaLibreria: h2, propietarioId });
     expect(recuperada).toMatchObject({ existentes: 1, omitidos: 0 });
     expect(await trabajos(edicionId)).toHaveLength(1);
+  });
+
+  it('normaliza y propaga un ISBN corregido hasta el plan semántico', async () => {
+    const sufijo = randomUUID();
+    const calibreBookId = calibreBookIdAislado();
+    const propietarioId = await propietarioAislado(sufijo);
+    const titulo = `Calibre ISBN ${sufijo}`;
+    const isbnInicial = isbnAislado();
+    const isbnNuevo = isbnAislado();
+    const inicial = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`, isbn: isbnInicial
+    }]);
+    await sincronizarCalibre({ rutaLibreria: inicial, propietarioId });
+    const edicionId = await edicionDelLibro(calibreBookId);
+    await borrarTrabajo(edicionId);
+
+    const conCambio = crearLibreriaFixture([{
+      id: calibreBookId,
+      title: titulo,
+      author: `Autora ${sufijo}`,
+      isbn: `${isbnNuevo.slice(0, 3)}-${isbnNuevo.slice(3, 4)}-${isbnNuevo.slice(4)}`
+    }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: conCambio, propietarioId });
+
+    expect(resumen.actualizados).toBe(1);
+    expect((await db.select({ isbn13: edicion.isbn13 }).from(edicion)
+      .where(eq(edicion.id, edicionId)))[0]?.isbn13).toBe(isbnNuevo);
+    expect((await plan(edicionId)).pendientes.find(({ tipo }) => tipo === 'editorial')?.texto)
+      .toContain(`ISBN-13: ${isbnNuevo}.`);
+  });
+
+  it('propaga un número de páginas corregido y conserva el valor si luego falta', async () => {
+    const sufijo = randomUUID();
+    const calibreBookId = calibreBookIdAislado();
+    const propietarioId = await propietarioAislado(sufijo);
+    const rutaLibreria = crearLibreriaFixture([{
+      id: calibreBookId, title: `Calibre páginas ${sufijo}`, author: `Autor ${sufijo}`
+    }]);
+    const base: LibroCalibre = {
+      calibreBookId,
+      titulo: `Calibre páginas ${sufijo}`,
+      autores: [`Autor ${sufijo}`],
+      idioma: 'spa',
+      formatos: [{ formato: 'EPUB', bytes: 1024 }],
+      fuente: 'calibre'
+    };
+    await sincronizarCalibre({
+      rutaLibreria, propietarioId, leerLibros: () => [{ ...base, paginas: 180 }]
+    });
+    const edicionId = await edicionDelLibro(calibreBookId);
+    await borrarTrabajo(edicionId);
+
+    const resumen = await sincronizarCalibre({
+      rutaLibreria, propietarioId, leerLibros: () => [{ ...base, paginas: 240 }]
+    });
+    expect(resumen.actualizados).toBe(1);
+    expect((await db.select({ paginas: edicion.paginas }).from(edicion)
+      .where(eq(edicion.id, edicionId)))[0]?.paginas).toBe(240);
+    expect((await plan(edicionId)).pendientes.find(({ tipo }) => tipo === 'editorial')?.texto)
+      .toContain('Páginas: 240.');
+
+    await borrarTrabajo(edicionId);
+    await sincronizarCalibre({
+      rutaLibreria, propietarioId, leerLibros: () => [{ ...base, paginas: undefined }]
+    });
+    expect((await db.select({ paginas: edicion.paginas }).from(edicion)
+      .where(eq(edicion.id, edicionId)))[0]?.paginas).toBe(240);
+  });
+
+  it('añade tags normalizados sin borrar los anteriores y los prepara para indexar', async () => {
+    const sufijo = randomUUID();
+    const calibreBookId = calibreBookIdAislado();
+    const propietarioId = await propietarioAislado(sufijo);
+    const titulo = `Calibre tags ${sufijo}`;
+    const tagInicial = `Tema inicial ${sufijo}`;
+    const tagNuevo = `Tema nuevo ${sufijo}`;
+    const inicial = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`, tags: [tagInicial]
+    }]);
+    await sincronizarCalibre({ rutaLibreria: inicial, propietarioId });
+    const edicionId = await edicionDelLibro(calibreBookId);
+    await borrarTrabajo(edicionId);
+
+    const conCambio = crearLibreriaFixture([{
+      id: calibreBookId,
+      title: titulo,
+      author: `Autora ${sufijo}`,
+      tags: [tagInicial, `  ${tagNuevo}  `, tagNuevo]
+    }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: conCambio, propietarioId });
+
+    expect(resumen.actualizados).toBe(1);
+    const nombres = await db.select({ nombre: tag.nombre }).from(edicionTag)
+      .innerJoin(tag, eq(tag.id, edicionTag.tagId))
+      .where(eq(edicionTag.edicionId, edicionId));
+    expect(nombres.map(({ nombre }) => nombre).sort()).toEqual([tagInicial, tagNuevo].sort());
+    expect((await plan(edicionId)).pendientes.find(({ tipo }) => tipo === 'temas')?.texto)
+      .toContain(tagNuevo);
+  });
+
+  it('aplica ISBN, páginas y tags al enlazar el primer ejemplar con una edición existente', async () => {
+    const sufijo = randomUUID();
+    const calibreBookId = calibreBookIdAislado();
+    const propietarioId = await propietarioAislado(sufijo);
+    const titulo = `Calibre enlazado ${sufijo}`;
+    const autor = `Autora enlazada ${sufijo}`;
+    const isbn = isbnAislado();
+    const tagAnterior = `Tema anterior ${sufijo}`;
+    const tagCalibre = `Tema Calibre ${sufijo}`;
+    const alta = await altaLibro({
+      titulo,
+      autores: [autor],
+      idioma: 'spa',
+      tags: [tagAnterior],
+      fuente: 'manual'
+    }, { tipo: 'nuevo' });
+    if (!alta) throw new Error('El alta canónica aislada no debía ir a revisión.');
+    const rutaLibreria = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: autor
+    }]);
+    const libro: LibroCalibre = {
+      calibreBookId,
+      titulo,
+      autores: [autor],
+      idioma: 'spa',
+      isbn,
+      paginas: 321,
+      tags: [`  ${tagCalibre}  `],
+      formatos: [{ formato: 'EPUB', bytes: 1024 }],
+      fuente: 'calibre'
+    };
+
+    const resumen = await sincronizarCalibre({
+      rutaLibreria,
+      propietarioId,
+      leerLibros: () => [libro]
+    });
+
+    expect(resumen.nuevos).toBe(1);
+    expect(await edicionDelLibro(calibreBookId)).toBe(alta.edicionId);
+    expect((await db.select({ isbn13: edicion.isbn13, paginas: edicion.paginas }).from(edicion)
+      .where(eq(edicion.id, alta.edicionId)))[0]).toEqual({ isbn13: isbn, paginas: 321 });
+    const nombres = await db.select({ nombre: tag.nombre }).from(edicionTag)
+      .innerJoin(tag, eq(tag.id, edicionTag.tagId))
+      .where(eq(edicionTag.edicionId, alta.edicionId));
+    expect(nombres.map(({ nombre }) => nombre).sort()).toEqual([tagAnterior, tagCalibre].sort());
+    const preparado = await plan(alta.edicionId);
+    expect(preparado.pendientes.find(({ tipo }) => tipo === 'editorial')?.texto)
+      .toContain(`ISBN-13: ${isbn}.`);
+    expect(preparado.pendientes.find(({ tipo }) => tipo === 'editorial')?.texto)
+      .toContain('Páginas: 321.');
+    expect(preparado.pendientes.find(({ tipo }) => tipo === 'temas')?.texto)
+      .toContain(tagCalibre);
   });
 });

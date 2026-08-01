@@ -18,9 +18,16 @@
 import { createHash } from 'node:crypto';
 import { and, count, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { edicion, ejemplar, calibreEspejo, type Ejemplar } from '../db/schema';
+import {
+  edicion,
+  edicionTag,
+  ejemplar,
+  calibreEspejo,
+  tag,
+  type Ejemplar
+} from '../db/schema';
 import { encolarIndexacionSemantica } from '../busqueda/cola-indexacion';
-import { normalizarTitulo } from '../catalogo/normalizar';
+import { normalizarIsbn, normalizarTitulo } from '../catalogo/normalizar';
 import { resolver, altaLibro } from '../catalogo/resolver';
 import { leerLibrosCalibre, type LibroCalibre, type FormatoEjemplar } from './leer-metadata';
 
@@ -63,6 +70,24 @@ function huellaLibro(libro: LibroCalibre): string {
     libro.portadaRuta ?? null
   ]);
   return createHash('sha256').update(material).digest('hex');
+}
+
+function normalizarPaginas(paginas: number | null | undefined): number | null {
+  return Number.isInteger(paginas) && Number(paginas) > 0 ? Number(paginas) : null;
+}
+
+function normalizarTags(tags: string[] | undefined): string[] {
+  return [...new Set((tags ?? []).map((nombre) => nombre.trim()).filter(Boolean))]
+    .sort();
+}
+
+function normalizarLibroCalibre(libro: LibroCalibre): LibroCalibre {
+  return {
+    ...libro,
+    isbn: normalizarIsbn(libro.isbn),
+    paginas: normalizarPaginas(libro.paginas),
+    tags: normalizarTags(libro.tags)
+  };
 }
 
 /**
@@ -147,6 +172,7 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
   if (aporta(tituloNorm, e.tituloNorm)) cambios.tituloNorm = tituloNorm;
 
   if (aporta(libro.idioma, e.idioma)) cambios.idioma = libro.idioma;
+  if (aporta(libro.isbn, e.isbn13)) cambios.isbn13 = libro.isbn ?? null;
   if (aporta(libro.editorial, e.editorial)) cambios.editorial = libro.editorial ?? null;
   // La portada se completa y se corrige como todo lo demás, pero nunca se
   // borra: si Calibre pierde la suya y la edición tiene una, se queda. La
@@ -157,6 +183,7 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
   // centinela '0101-01-01' de Calibre (272 de los 2056 libros) llega como
   // null, y el desfase de UTC del 31 de diciembre ya viene corregido.
   if (aporta(libro.anio, e.anio)) cambios.anio = libro.anio ?? null;
+  if (aporta(libro.paginas, e.paginas)) cambios.paginas = libro.paginas ?? null;
   if (aporta(libro.sinopsis, e.sinopsis)) cambios.sinopsis = libro.sinopsis ?? null;
   // Se completan y se corrigen como el resto, con la misma regla de `aporta`:
   // un valor ausente en Calibre nunca borra el guardado.
@@ -189,7 +216,21 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
       .where(eq(ejemplar.id, ya.id));
   }
 
-  return huboCambiosEdicion || formatosCambian ? e.id : null;
+  let tagsCambian = false;
+  for (const nombre of libro.tags ?? []) {
+    const [creado] = await db.insert(tag).values({ nombre })
+      .onConflictDoNothing()
+      .returning({ id: tag.id });
+    const [existente] = creado ? [creado] : await db.select({ id: tag.id }).from(tag)
+      .where(eq(tag.nombre, nombre)).limit(1);
+    if (!existente) continue;
+    const vinculados = await db.insert(edicionTag).values({ edicionId: e.id, tagId: existente.id })
+      .onConflictDoNothing()
+      .returning({ edicionId: edicionTag.edicionId });
+    tagsCambian ||= vinculados.length > 0;
+  }
+
+  return huboCambiosEdicion || formatosCambian || tagsCambian ? e.id : null;
 }
 
 export async function sincronizarCalibre(opciones: {
@@ -203,8 +244,10 @@ export async function sincronizarCalibre(opciones: {
   alProgresar?: (parcial: ResumenSync) => Promise<void>;
   cadaCuantos?: number;
   encolar?: typeof encolarIndexacionSemantica;
+  leerLibros?: typeof leerLibrosCalibre;
 }): Promise<ResumenSync> {
-  const libros = leerLibrosCalibre(opciones.rutaLibreria);
+  const libros = (opciones.leerLibros ?? leerLibrosCalibre)(opciones.rutaLibreria)
+    .map(normalizarLibroCalibre);
 
   // Guarda contra un montaje a medias o una ruta mal configurada: una lectura
   // vacía no distingue "de verdad no hay nada que sincronizar" de "el volumen
@@ -284,13 +327,21 @@ export async function sincronizarCalibre(opciones: {
         // sync no volvería a mirarlo nunca, porque en Calibre no cambió nada.
         resumen.enRevision++;
       } else {
-        await db.insert(ejemplar).values({
+        const [nuevoEjemplar] = await db.insert(ejemplar).values({
           edicionId: alta.edicionId,
           propietarioId: opciones.propietarioId,
           tipo: 'digital',
           calibreBookId: libro.calibreBookId,
           formatos: libro.formatos
-        });
+        }).returning();
+        // `altaLibro` puede haber creado una edición completa o haber enlazado
+        // el primer ejemplar Calibre a una edición canónica preexistente. En el
+        // segundo caso hay que aplicar el mismo contrato de metadatos antes de
+        // confirmar la huella; de otro modo páginas/tags (y un ISBN corregido)
+        // quedarían marcados como absorbidos sin persistirse.
+        if (r.tipo === 'edicion-existente') {
+          await actualizarDesdeCalibre(nuevoEjemplar, libro);
+        }
         resumen.nuevos++;
         edicionesAfectadas.add(alta.edicionId);
         absorbidos.push({ calibreBookId: libro.calibreBookId, huella });

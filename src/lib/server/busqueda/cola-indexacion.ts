@@ -188,23 +188,43 @@ export async function reintentarTrabajosIndexacion(
   const valores = valoresTrabajos(validos);
   const ultimoError = (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
-  const actualizados = await db.execute(sql<{ edicionId: number }>`
-    update trabajo_indexacion_semantica as trabajo
-    set intentos = trabajo.intentos + 1,
-        proximo_intento = now()
-          + least(86400000, 60000 * power(2, trabajo.intentos)) * interval '1 millisecond',
-        reservado_hasta = null,
-        token_reclamacion = null,
-        ultimo_error = ${ultimoError},
-        actualizado = now()
-    from (values ${valores}) as reclamado(edicion_id, version, token_reclamacion)
-    where trabajo.edicion_id = reclamado.edicion_id
-      and trabajo.version = reclamado.version
-      and trabajo.token_reclamacion = reclamado.token_reclamacion
-      and trabajo.reservado_hasta > now()
-    returning trabajo.edicion_id as "edicionId"
-  `);
-  return actualizados.length;
+  return db.transaction(async (tx) => {
+    const actualizados = await tx.execute(sql<{ edicionId: number }>`
+      update trabajo_indexacion_semantica as trabajo
+      set intentos = trabajo.intentos + 1,
+          proximo_intento = now()
+            + least(86400000, 60000 * power(2, trabajo.intentos)) * interval '1 millisecond',
+          reservado_hasta = null,
+          token_reclamacion = null,
+          ultimo_error = ${ultimoError},
+          actualizado = now()
+      from (values ${valores}) as reclamado(edicion_id, version, token_reclamacion)
+      where trabajo.edicion_id = reclamado.edicion_id
+        and trabajo.version = reclamado.version
+        and trabajo.token_reclamacion = reclamado.token_reclamacion
+        and trabajo.reservado_hasta > now()
+      returning trabajo.edicion_id as "edicionId"
+    `);
+
+    // Si la edición se reencoló mientras este intento usaba el lease, la fila
+    // ya representa una versión más nueva. El fallo de la versión antigua no
+    // se le aplica, pero sí debe soltar SU propio token para que la nueva quede
+    // disponible de inmediato. Un reclamador posterior tendrá otro token y no
+    // coincide con esta cerca.
+    await tx.execute(sql`
+      update trabajo_indexacion_semantica as trabajo
+      set reservado_hasta = null,
+          token_reclamacion = null,
+          proximo_intento = now(),
+          actualizado = now()
+      from (values ${valores}) as reclamado(edicion_id, version, token_reclamacion)
+      where trabajo.edicion_id = reclamado.edicion_id
+        and trabajo.version > reclamado.version
+        and trabajo.token_reclamacion = reclamado.token_reclamacion
+        and trabajo.reservado_hasta > now()
+    `);
+    return actualizados.length;
+  });
 }
 
 export async function pendientesIndexacionSemantica(): Promise<number> {

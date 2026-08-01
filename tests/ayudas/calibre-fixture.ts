@@ -23,6 +23,7 @@ export type FormatoFixture = string | { formato: string; bytes: number };
 export type LibroFixture = {
   id: number; title: string; author: string; authors?: string[]; lang?: string;
   isbn?: string; comments?: string; formats?: FormatoFixture[]; publisher?: string;
+  tags?: string[];
   /**
    * Otros identificadores de la tabla `identifiers`. `asin` se guarda con el
    * tipo 'amazon_es', que es el más frecuente en la biblioteca real.
@@ -97,6 +98,11 @@ export function crearLibreriaFixture(libros: LibroFixture[]): string {
     if (l.publisher) {
       db.prepare('insert into publishers (id, name) values (?, ?)').run(l.id, l.publisher);
       db.prepare('insert into books_publishers_link (book, publisher) values (?, ?)').run(l.id, l.id);
+    }
+    for (const [indice, nombre] of (l.tags ?? []).entries()) {
+      const tagId = l.id * 100 + indice;
+      db.prepare('insert into tags (id, name) values (?, ?)').run(tagId, nombre);
+      db.prepare('insert into books_tags_link (book, tag) values (?, ?)').run(l.id, tagId);
     }
     for (const f of l.formats ?? ['EPUB']) {
       const { formato, bytes } = typeof f === 'string' ? { formato: f, bytes: BYTES_POR_DEFECTO } : f;
