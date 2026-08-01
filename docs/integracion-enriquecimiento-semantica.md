@@ -24,6 +24,10 @@ El proceso operativo real recorre ediciones con ISBN mediante:
 npm run enriquecer:fuentes
 ```
 
+El recorrido pagina por ID hasta agotar el catálogo; no usa `OFFSET` ni vuelve
+a empezar en cada tanda. Repetirlo actualiza la misma propuesta por fuente y
+clave externa, sin duplicarla ni volver a ofrecer campos ya aceptados.
+
 La carga de una ficha que necesite mostrar el estado usa únicamente la lectura
 local:
 
@@ -37,6 +41,10 @@ No se llama a `enriquecerEdicionConFuentes`, al modelo generativo ni al
 indexador desde `load`. `/admin/catalogo` sólo lee propuestas pendientes con
 `propuestasPendientes`; la acción POST `?/aplicarPropuesta`, protegida para el
 rol administrador, es el único punto de revisión que escribe campos elegidos.
+Los autores sugeridos se muestran como contexto y no cambian automáticamente
+la autoría compartida de una obra. La persona puede aplicar los campos de
+edición disponibles o rechazar la propuesta completa para retirarla de la
+cola.
 
 ## Derivaciones generativas revisables
 

@@ -6,7 +6,12 @@ import { edicion, fragmentoSemantico } from '../../src/lib/server/db/schema';
 import { altaLibro } from '../../src/lib/server/catalogo/alta';
 import { indexarEdicion } from '../../src/lib/server/busqueda/indice-semantico';
 import type { ClienteEmbeddings } from '../../src/lib/server/busqueda/openrouter-embeddings';
-import { aplicarCamposPropuesta, guardarPropuesta, propuestasDeEdicion } from '../../src/lib/server/enriquecimiento/propuestas';
+import {
+  aplicarCamposPropuesta,
+  guardarPropuesta,
+  propuestasDeEdicion,
+  rechazarPropuesta
+} from '../../src/lib/server/enriquecimiento/propuestas';
 
 const ESPACIO = 'openai/text-embedding-3-small:dimensions=1024:chunks=v1';
 
@@ -92,5 +97,64 @@ describe('propuestas de enriquecimiento', () => {
     expect(llamadas).toHaveLength(1);
     expect(llamadas[0]).toHaveLength(1);
     expect(llamadas[0][0]).toContain('Sinopsis: Nueva sinopsis revisada.');
+  });
+
+  it('no resucita campos aceptados y cierra la propuesta aunque sólo queden autores informativos', async () => {
+    const sufijo = randomUUID();
+    const creada = await altaLibro({
+      titulo: `Solaris ${sufijo}`,
+      autores: [`Stanislaw Lem ${sufijo}`],
+      idioma: 'spa',
+      fuente: 'test-propuestas-parciales'
+    }, { tipo: 'nuevo' });
+    if (!creada) throw new Error('La edición inicial debería crearse.');
+
+    const propuesta = await guardarPropuesta(creada.edicionId, {
+      proveedor: 'google-books', claveExterna: `google-parcial-${sufijo}`, portadaUrl: null,
+      propuesta: { editorial: 'Minotauro', anio: 1977, autores: ['Stanisław Lem'] }
+    });
+    await aplicarCamposPropuesta(propuesta.id, ['editorial']);
+    await guardarPropuesta(creada.edicionId, {
+      proveedor: 'google-books', claveExterna: `google-parcial-${sufijo}`, portadaUrl: null,
+      propuesta: { editorial: 'Editorial remota nueva', anio: 1977, autores: ['Stanisław Lem'] }
+    });
+
+    const [actualizada] = await propuestasDeEdicion(creada.edicionId);
+    expect(actualizada).toMatchObject({
+      estado: 'pendiente',
+      camposAplicados: { editorial: 'Minotauro' }
+    });
+    expect(actualizada.propuesta).toEqual({ anio: 1977, autores: ['Stanisław Lem'] });
+
+    await aplicarCamposPropuesta(propuesta.id, ['anio']);
+    expect(await propuestasDeEdicion(creada.edicionId)).toMatchObject([{
+      estado: 'aplicada',
+      propuesta: { autores: ['Stanisław Lem'] },
+      camposAplicados: { editorial: 'Minotauro', anio: 1977 }
+    }]);
+    const [ficha] = await db.select().from(edicion).where(eq(edicion.id, creada.edicionId));
+    expect(ficha).toMatchObject({ editorial: 'Minotauro', anio: 1977 });
+  });
+
+  it('permite rechazar una propuesta que no aporta campos aplicables', async () => {
+    const sufijo = randomUUID();
+    const creada = await altaLibro({
+      titulo: `Autores ${sufijo}`,
+      autores: [`Autor original ${sufijo}`],
+      idioma: 'spa',
+      fuente: 'test-propuestas-rechazo'
+    }, { tipo: 'nuevo' });
+    if (!creada) throw new Error('La edición inicial debería crearse.');
+    const propuesta = await guardarPropuesta(creada.edicionId, {
+      proveedor: 'wikidata', claveExterna: `wikidata-${sufijo}`, portadaUrl: null,
+      propuesta: { autores: ['Autor sugerido'] }
+    });
+
+    await rechazarPropuesta(propuesta.id);
+
+    expect(await propuestasDeEdicion(creada.edicionId)).toMatchObject([{
+      id: propuesta.id,
+      estado: 'rechazada'
+    }]);
   });
 });

@@ -7,6 +7,10 @@ import type { PropuestaBibliografica, ResultadoFuenteBibliografica } from './tip
 type CampoPropuesta = keyof PropuestaBibliografica;
 const CAMPOS_EDITABLES: CampoPropuesta[] = ['titulo', 'idioma', 'editorial', 'anio', 'paginas', 'sinopsis', 'tags'];
 
+function esCampoEditable(campo: string): campo is CampoPropuesta {
+  return CAMPOS_EDITABLES.includes(campo as CampoPropuesta);
+}
+
 export async function guardarPropuesta(edicionId: number, resultado: ResultadoFuenteBibliografica) {
   const condicionClave = resultado.claveExterna === null
     ? isNull(propuestaEnriquecimiento.claveExterna)
@@ -17,8 +21,11 @@ export async function guardarPropuesta(edicionId: number, resultado: ResultadoFu
   )).limit(1);
   if (existente) {
     if (existente.estado === 'pendiente') {
+      const aplicados = new Set(Object.keys(existente.camposAplicados));
+      const propuesta = Object.fromEntries(Object.entries(resultado.propuesta)
+        .filter(([campo]) => !aplicados.has(campo))) as PropuestaBibliografica;
       const [actualizada] = await db.update(propuestaEnriquecimiento).set({
-        propuesta: resultado.propuesta, portadaUrl: resultado.portadaUrl, actualizado: new Date()
+        propuesta, portadaUrl: resultado.portadaUrl, actualizado: new Date()
       }).where(eq(propuestaEnriquecimiento.id, existente.id)).returning();
       return actualizada;
     }
@@ -40,14 +47,6 @@ export async function propuestasPendientes(limite = 50) {
   return db.select({ propuesta: propuestaEnriquecimiento, titulo: edicion.titulo })
     .from(propuestaEnriquecimiento).innerJoin(edicion, eq(edicion.id, propuestaEnriquecimiento.edicionId))
     .where(eq(propuestaEnriquecimiento.estado, 'pendiente')).orderBy(asc(propuestaEnriquecimiento.id)).limit(limite);
-}
-
-async function aplicarTags(edicionId: number, nombres: string[]) {
-  for (const nombre of nombres.map((n) => n.trim()).filter(Boolean)) {
-    const [existente] = await db.select({ id: tag.id }).from(tag).where(eq(tag.nombre, nombre)).limit(1);
-    const id = existente?.id ?? (await db.insert(tag).values({ nombre }).returning())[0].id;
-    await db.insert(edicionTag).values({ edicionId, tagId: id }).onConflictDoNothing();
-  }
 }
 
 /**
@@ -74,11 +73,32 @@ export async function aplicarCamposPropuesta(id: number, campos: CampoPropuesta[
   if (aplicar.sinopsis !== undefined) cambios.sinopsis = aplicar.sinopsis;
   await db.transaction(async (tx) => {
     await tx.update(edicion).set(cambios).where(eq(edicion.id, fila.edicionId));
-    if (aplicar.tags) await aplicarTags(fila.edicionId, aplicar.tags);
+    if (aplicar.tags) {
+      for (const nombre of aplicar.tags.map((n) => n.trim()).filter(Boolean)) {
+        const [existente] = await tx.select({ id: tag.id }).from(tag)
+          .where(eq(tag.nombre, nombre)).limit(1);
+        const tagId = existente?.id
+          ?? (await tx.insert(tag).values({ nombre }).returning({ id: tag.id }))[0].id;
+        await tx.insert(edicionTag).values({ edicionId: fila.edicionId, tagId })
+          .onConflictDoNothing();
+      }
+    }
     await tx.update(propuestaEnriquecimiento).set({
       propuesta: restantes,
       camposAplicados: { ...fila.camposAplicados, ...aplicar },
-      estado: Object.keys(restantes).length === 0 ? 'aplicada' : 'pendiente', actualizado: new Date()
+      estado: Object.keys(restantes).some(esCampoEditable) ? 'pendiente' : 'aplicada',
+      actualizado: new Date()
     }).where(eq(propuestaEnriquecimiento.id, id));
   });
+}
+
+export async function rechazarPropuesta(id: number) {
+  const [rechazada] = await db.update(propuestaEnriquecimiento).set({
+    estado: 'rechazada',
+    actualizado: new Date()
+  }).where(and(
+    eq(propuestaEnriquecimiento.id, id),
+    eq(propuestaEnriquecimiento.estado, 'pendiente')
+  )).returning({ id: propuestaEnriquecimiento.id });
+  if (!rechazada) throw new Error('La propuesta ya no está pendiente.');
 }

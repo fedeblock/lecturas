@@ -1,4 +1,4 @@
-import { eq, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull } from 'drizzle-orm';
 import { db } from '../db';
 import { edicion } from '../db/schema';
 import { buscarBnePorIsbn } from './bne';
@@ -8,6 +8,13 @@ import { guardarPropuesta } from './propuestas';
 import type { ResultadoFuenteBibliografica } from './tipos';
 
 type BuscarFuente = (isbn: string) => Promise<ResultadoFuenteBibliografica | null>;
+
+export type DependenciasProcesadorFuentes = {
+  listarEdicionesConIsbn(despuesDe: number, limite: number): Promise<number[]>;
+  enriquecer(edicionId: number): Promise<number>;
+};
+
+export type InformeFuentes = { ediciones: number; propuestas: number };
 
 /** Consulta todas las fuentes: una caída no cancela los resultados de las demás. */
 export async function consultarFuentesPorIsbn(isbn: string, proveedores: {
@@ -30,10 +37,48 @@ export async function enriquecerEdicionConFuentes(edicionId: number) {
   return resultados.length;
 }
 
-/** Backfill controlado: se puede ejecutar repetidamente sin modificar fichas. */
-export async function enriquecerEdicionesConIsbn(limite = 25) {
-  const filas = await db.select({ id: edicion.id }).from(edicion).where(isNotNull(edicion.isbn13)).limit(limite);
-  let propuestas = 0;
-  for (const fila of filas) propuestas += await enriquecerEdicionConFuentes(fila.id);
-  return { ediciones: filas.length, propuestas };
+const dependenciasPredeterminadas: DependenciasProcesadorFuentes = {
+  async listarEdicionesConIsbn(despuesDe, limite) {
+    const filas = await db.select({ id: edicion.id }).from(edicion)
+      .where(and(gt(edicion.id, despuesDe), isNotNull(edicion.isbn13)))
+      .orderBy(asc(edicion.id))
+      .limit(limite);
+    return filas.map(({ id }) => id);
+  },
+  enriquecer: enriquecerEdicionConFuentes
+};
+
+/** Backfill controlado, keyset e idempotente: nunca modifica fichas canónicas. */
+export function crearProcesadorFuentes(dependencias: DependenciasProcesadorFuentes) {
+  return async function procesarFuentes(opciones: {
+    tamanoPagina?: number;
+    desdeEdicionId?: number;
+  } = {}): Promise<InformeFuentes> {
+    const { tamanoPagina = 25, desdeEdicionId = 0 } = opciones;
+    if (!Number.isInteger(tamanoPagina) || tamanoPagina <= 0) {
+      throw new RangeError('tamanoPagina debe ser un entero positivo.');
+    }
+
+    const informe: InformeFuentes = { ediciones: 0, propuestas: 0 };
+    let ultimoId = desdeEdicionId;
+    while (true) {
+      const ids = await dependencias.listarEdicionesConIsbn(ultimoId, tamanoPagina);
+      if (ids.length === 0) return informe;
+      if (ids.some((id, indice) => id <= ultimoId || (indice > 0 && id <= ids[indice - 1]))) {
+        throw new Error('Las ediciones con ISBN deben venir ordenadas por ID y avanzar el cursor.');
+      }
+      for (const edicionId of ids) {
+        informe.ediciones++;
+        informe.propuestas += await dependencias.enriquecer(edicionId);
+      }
+      ultimoId = ids.at(-1)!;
+      if (ids.length < tamanoPagina) return informe;
+    }
+  };
+}
+
+const procesarConDependenciasPredeterminadas = crearProcesadorFuentes(dependenciasPredeterminadas);
+
+export async function enriquecerEdicionesConIsbn(tamanoPagina = 25) {
+  return procesarConDependenciasPredeterminadas({ tamanoPagina });
 }

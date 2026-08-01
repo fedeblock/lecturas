@@ -5,7 +5,11 @@ import { lotesReversibles, revertirLote } from '$lib/server/importacion/ejecutar
 import {
   pendientesDeEnriquecer, procesarTrabajosEnriquecimiento
 } from '$lib/server/enriquecimiento/trabajos';
-import { aplicarCamposPropuesta, propuestasPendientes } from '$lib/server/enriquecimiento/propuestas';
+import {
+  aplicarCamposPropuesta,
+  propuestasPendientes,
+  rechazarPropuesta
+} from '$lib/server/enriquecimiento/propuestas';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -46,6 +50,20 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
+  rechazarPropuesta: async ({ request, locals }) => {
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    const propuestaId = idPositivo((await request.formData()).get('propuestaId'));
+    if (propuestaId === null) return fail(400, { error: 'Propuesta inválida.' });
+    try {
+      await rechazarPropuesta(propuestaId);
+      return { propuestaRechazada: propuestaId };
+    } catch (e) {
+      return fail(400, {
+        error: e instanceof Error ? e.message : 'No se pudo rechazar la propuesta.'
+      });
+    }
+  },
+
   aplicarPropuesta: async ({ request, locals }) => {
     if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
 

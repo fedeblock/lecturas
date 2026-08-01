@@ -11,6 +11,7 @@
   let sincronizando = $state(false);
 
   const fecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' });
+  const camposAplicables = new Set(['titulo', 'idioma', 'editorial', 'anio', 'paginas', 'sinopsis', 'tags']);
   const mostrarValor = (valor: unknown) => Array.isArray(valor) ? valor.join(', ') : String(valor);
 </script>
 
@@ -131,6 +132,9 @@
 {#if form && 'propuestaAplicada' in form && form.propuestaAplicada}
   <p class="exito">Se aplicaron los campos elegidos de la propuesta #{form.propuestaAplicada}.</p>
 {/if}
+{#if form && 'propuestaRechazada' in form && form.propuestaRechazada}
+  <p class="exito">Se rechazó la propuesta #{form.propuestaRechazada}.</p>
+{/if}
 
 {#if data.propuestas.length === 0}
   <p class="vacio">No hay propuestas pendientes de revisión.</p>
@@ -144,13 +148,22 @@
           <input type="hidden" name="propuestaId" value={item.propuesta.id} />
           {#each Object.entries(item.propuesta.propuesta) as [campo, valor]}
             {#if valor !== undefined}
-              <label class="campo-propuesta">
-                <input type="checkbox" name="campo" value={campo} />
-                <span><strong>{campo}</strong>: {mostrarValor(valor)}</span>
-              </label>
+              {#if camposAplicables.has(campo)}
+                <label class="campo-propuesta">
+                  <input type="checkbox" name="campo" value={campo} />
+                  <span><strong>{campo}</strong>: {mostrarValor(valor)}</span>
+                </label>
+              {:else}
+                <p class="campo-informativo">
+                  <strong>{campo}</strong>: {mostrarValor(valor)} <span>(sólo informativo)</span>
+                </p>
+              {/if}
             {/if}
           {/each}
-          <button type="submit" class="secundario">Aplicar campos elegidos</button>
+          <div class="acciones-propuesta">
+            <button type="submit" class="secundario">Aplicar campos elegidos</button>
+            <button type="submit" class="secundario" formaction="?/rechazarPropuesta">Rechazar propuesta</button>
+          </div>
         </form>
       </li>
     {/each}
@@ -182,6 +195,20 @@
 
   .campo-propuesta input {
     margin-top: 0.25rem;
+  }
+
+  .campo-informativo {
+    margin: 0.6rem 0;
+  }
+
+  .campo-informativo span {
+    color: var(--tinta-tenue);
+  }
+
+  .acciones-propuesta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
   }
 </style>
 
