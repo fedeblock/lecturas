@@ -266,10 +266,10 @@ export async function sincronizarCalibre(opciones: {
         edicionesAfectadas.add(edicionId);
       } else {
         resumen.existentes++;
-        // Si no había espejo, el alta anterior pudo completar catálogo y
-        // ejemplar pero fallar al confirmar espejo+cola. Esta corrida es la
-        // recuperación: la edición debe encolarse antes de absorber la huella.
-        if (!huellaGuardada.has(libro.calibreBookId)) {
+        // Si el espejo no confirma esta huella, una corrida anterior pudo
+        // persistir el catálogo pero fallar al confirmar espejo+cola. Esta
+        // corrida recupera tanto un alta sin huella como un cambio H1 → H2.
+        if (huellaGuardada.get(libro.calibreBookId) !== huella) {
           edicionesAfectadas.add(ya.edicionId);
         }
       }

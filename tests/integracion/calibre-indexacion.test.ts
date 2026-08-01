@@ -106,4 +106,40 @@ describe('indexación incremental tras sincronizar Calibre', () => {
     expect(recuperada).toMatchObject({ existentes: 1, omitidos: 0 });
     expect(await trabajos(edicionId)).toHaveLength(1);
   });
+
+  it('recupera un cambio H2 cuyo enqueue falló dejando la huella H1', async () => {
+    const sufijo = randomUUID();
+    const calibreBookId = calibreBookIdAislado();
+    const propietarioId = await propietarioAislado(sufijo);
+    const titulo = `Calibre actualización rollback ${sufijo}`;
+    const h1 = crearLibreriaFixture([{
+      id: calibreBookId,
+      title: titulo,
+      author: `Autora ${sufijo}`,
+      comments: 'Sinopsis H1.'
+    }]);
+    await sincronizarCalibre({ rutaLibreria: h1, propietarioId });
+    const edicionId = await edicionDelLibro(calibreBookId);
+    await db.delete(trabajoIndexacionSemantica)
+      .where(eq(trabajoIndexacionSemantica.edicionId, edicionId));
+
+    const h2 = crearLibreriaFixture([{
+      id: calibreBookId,
+      title: titulo,
+      author: `Autora ${sufijo}`,
+      comments: 'Sinopsis H2.'
+    }]);
+    await expect(sincronizarCalibre({
+      rutaLibreria: h2,
+      propietarioId,
+      encolar: async () => {
+        throw new Error('enqueue H2 fallido');
+      }
+    })).rejects.toThrow('enqueue H2 fallido');
+    expect(await trabajos(edicionId)).toHaveLength(0);
+
+    const recuperada = await sincronizarCalibre({ rutaLibreria: h2, propietarioId });
+    expect(recuperada).toMatchObject({ existentes: 1, omitidos: 0 });
+    expect(await trabajos(edicionId)).toHaveLength(1);
+  });
 });
