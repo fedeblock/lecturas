@@ -2,10 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { edicion, fragmentoSemantico } from '../../src/lib/server/db/schema';
+import {
+  edicion,
+  fragmentoSemantico,
+  trabajoIndexacionSemantica
+} from '../../src/lib/server/db/schema';
 import { altaLibro } from '../../src/lib/server/catalogo/alta';
 import { indexarEdicion } from '../../src/lib/server/busqueda/indice-semantico';
 import type { ClienteEmbeddings } from '../../src/lib/server/busqueda/openrouter-embeddings';
+import { encolarIndexacionSemantica } from '../../src/lib/server/busqueda/cola-indexacion';
 import {
   aplicarCamposPropuesta,
   guardarPropuesta,
@@ -97,6 +102,34 @@ describe('propuestas de enriquecimiento', () => {
     expect(llamadas).toHaveLength(1);
     expect(llamadas[0]).toHaveLength(1);
     expect(llamadas[0][0]).toContain('Sinopsis: Nueva sinopsis revisada.');
+  });
+
+  it('encola la edición al aceptar un campo canónico de una propuesta', async () => {
+    const sufijo = randomUUID();
+    const creada = await altaLibro({
+      titulo: `Propuesta incremental ${sufijo}`,
+      autores: [`Autora incremental ${sufijo}`],
+      idioma: 'spa',
+      fuente: 'test-propuestas-indexacion',
+      editorial: 'Editorial inicial'
+    }, { tipo: 'nuevo' });
+    if (!creada) throw new Error('La edición inicial debería crearse.');
+    const propuesta = await guardarPropuesta(creada.edicionId, {
+      proveedor: 'bne',
+      claveExterna: `bne-indexacion-${sufijo}`,
+      portadaUrl: null,
+      propuesta: { editorial: 'Editorial aceptada' }
+    });
+    await encolarIndexacionSemantica([creada.edicionId]);
+    await db.delete(trabajoIndexacionSemantica)
+      .where(eq(trabajoIndexacionSemantica.edicionId, creada.edicionId));
+
+    await aplicarCamposPropuesta(propuesta.id, ['editorial']);
+
+    const [ficha] = await db.select().from(edicion).where(eq(edicion.id, creada.edicionId));
+    expect(ficha.editorial).toBe('Editorial aceptada');
+    expect(await db.select().from(trabajoIndexacionSemantica)
+      .where(eq(trabajoIndexacionSemantica.edicionId, creada.edicionId))).toHaveLength(1);
   });
 
   it('no resucita campos aceptados y cierra la propuesta aunque sólo queden autores informativos', async () => {

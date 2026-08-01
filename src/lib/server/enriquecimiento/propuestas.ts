@@ -2,6 +2,7 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import { db } from '../db';
 import { edicion, propuestaEnriquecimiento, tag, edicionTag } from '../db/schema';
 import { normalizarTitulo } from '../catalogo/normalizar';
+import { encolarIndexacionSemantica } from '../busqueda/cola-indexacion';
 import type { PropuestaBibliografica, ResultadoFuenteBibliografica } from './tipos';
 
 type CampoPropuesta = keyof PropuestaBibliografica;
@@ -51,8 +52,8 @@ export async function propuestasPendientes(limite = 50) {
 
 /**
  * Aplica sólo los campos indicados y deja el resto pendiente de revisión.
- * No llama a proveedores ni reindexa: las huellas detectan el cambio canónico
- * en la siguiente indexación incremental o batch.
+ * No llama a proveedores ni calcula embeddings: deja la edición en la cola
+ * durable para que el worker la reindexe fuera de esta transacción.
  */
 export async function aplicarCamposPropuesta(id: number, campos: CampoPropuesta[]) {
   const [fila] = await db.select().from(propuestaEnriquecimiento).where(eq(propuestaEnriquecimiento.id, id)).limit(1);
@@ -89,6 +90,7 @@ export async function aplicarCamposPropuesta(id: number, campos: CampoPropuesta[
       estado: Object.keys(restantes).some(esCampoEditable) ? 'pendiente' : 'aplicada',
       actualizado: new Date()
     }).where(eq(propuestaEnriquecimiento.id, id));
+    await encolarIndexacionSemantica([fila.edicionId], tx);
   });
 }
 

@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto';
 import { and, count, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { edicion, ejemplar, calibreEspejo, type Ejemplar } from '../db/schema';
+import { encolarIndexacionSemantica } from '../busqueda/cola-indexacion';
 import { normalizarTitulo } from '../catalogo/normalizar';
 import { resolver, altaLibro } from '../catalogo/resolver';
 import { leerLibrosCalibre, type LibroCalibre, type FormatoEjemplar } from './leer-metadata';
@@ -98,8 +99,8 @@ function huellaFormatos(lista: FormatoEjemplar[] | null): string {
 }
 
 /**
- * Pone al día una edición y su ejemplar con lo que trae Calibre. Devuelve
- * `true` si algo cambió de verdad.
+ * Pone al día una edición y su ejemplar con lo que trae Calibre. Devuelve el
+ * ID de la edición si algo cambió de verdad, o `null` si quedó intacta.
  *
  * **No reestructura la relación obra/autores a propósito.** Si en Calibre
  * cambian los autores se actualiza `edicion.autores_texto` —que es lo que
@@ -110,7 +111,7 @@ function huellaFormatos(lista: FormatoEjemplar[] | null): string {
  * solo: la consecuencia conocida y aceptada es que, en ese caso, el texto
  * indexado y `obra_autor` pueden discrepar hasta que una persona lo arregle.
  */
-async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promise<boolean> {
+async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promise<number | null> {
   // Una edición a la que apunta más de un libro de Calibre no tiene un dueño
   // de sus metadatos, y el sync no elige por su cuenta cuál manda.
   //
@@ -130,12 +131,12 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
     .select({ cuantos: count() })
     .from(ejemplar)
     .where(and(eq(ejemplar.edicionId, ya.edicionId), isNotNull(ejemplar.calibreBookId)));
-  if (cuantos > 1) return false;
+  if (cuantos > 1) return null;
 
   const [e] = await db.select().from(edicion).where(eq(edicion.id, ya.edicionId)).limit(1);
   // Un ejemplar sin edición no puede existir (la FK es notNull), pero leerlo
   // por separado deja la puerta teórica abierta: no hay nada que actualizar.
-  if (!e) return false;
+  if (!e) return null;
 
   const cambios: Partial<typeof edicion.$inferInsert> = {};
 
@@ -188,7 +189,7 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
       .where(eq(ejemplar.id, ya.id));
   }
 
-  return huboCambiosEdicion || formatosCambian;
+  return huboCambiosEdicion || formatosCambian ? e.id : null;
 }
 
 export async function sincronizarCalibre(opciones: {
@@ -201,6 +202,7 @@ export async function sincronizarCalibre(opciones: {
    */
   alProgresar?: (parcial: ResumenSync) => Promise<void>;
   cadaCuantos?: number;
+  encolar?: typeof encolarIndexacionSemantica;
 }): Promise<ResumenSync> {
   const libros = leerLibrosCalibre(opciones.rutaLibreria);
 
@@ -239,6 +241,7 @@ export async function sincronizarCalibre(opciones: {
   const cadaCuantos = opciones.cadaCuantos ?? 50;
   let procesados = 0;
   const absorbidos: { calibreBookId: number; huella: string }[] = [];
+  const edicionesAfectadas = new Set<number>();
 
   for (const libro of libros) {
     const huella = huellaLibro(libro);
@@ -257,8 +260,19 @@ export async function sincronizarCalibre(opciones: {
       // Antes esta rama contaba y seguía sin mirar ningún metadato, así que
       // un título corregido o una sinopsis añadida en Calibre no llegaban
       // nunca al catálogo.
-      if (await actualizarDesdeCalibre(ya, libro)) resumen.actualizados++;
-      else resumen.existentes++;
+      const edicionId = await actualizarDesdeCalibre(ya, libro);
+      if (edicionId !== null) {
+        resumen.actualizados++;
+        edicionesAfectadas.add(edicionId);
+      } else {
+        resumen.existentes++;
+        // Si no había espejo, el alta anterior pudo completar catálogo y
+        // ejemplar pero fallar al confirmar espejo+cola. Esta corrida es la
+        // recuperación: la edición debe encolarse antes de absorber la huella.
+        if (!huellaGuardada.has(libro.calibreBookId)) {
+          edicionesAfectadas.add(ya.edicionId);
+        }
+      }
       absorbidos.push({ calibreBookId: libro.calibreBookId, huella });
     } else {
       const r = await resolver(libro);
@@ -278,6 +292,7 @@ export async function sincronizarCalibre(opciones: {
           formatos: libro.formatos
         });
         resumen.nuevos++;
+        edicionesAfectadas.add(alta.edicionId);
         absorbidos.push({ calibreBookId: libro.calibreBookId, huella });
       }
     }
@@ -289,13 +304,20 @@ export async function sincronizarCalibre(opciones: {
   // primera corrida eso serían 2056 escrituras extra. Si la corrida se corta
   // antes de llegar acá no se guarda ninguna y la siguiente rehace el trabajo
   // — más lento, nunca incorrecto, porque el sync es idempotente.
-  if (absorbidos.length > 0) {
-    await db.insert(calibreEspejo)
-      .values(absorbidos.map((a) => ({ ...a, visto: new Date() })))
-      .onConflictDoUpdate({
-        target: calibreEspejo.calibreBookId,
-        set: { huella: sql`excluded.huella`, visto: sql`excluded.visto` }
-      });
+  if (absorbidos.length > 0 || edicionesAfectadas.size > 0) {
+    await db.transaction(async (tx) => {
+      if (absorbidos.length > 0) {
+        await tx.insert(calibreEspejo)
+          .values(absorbidos.map((a) => ({ ...a, visto: new Date() })))
+          .onConflictDoUpdate({
+            target: calibreEspejo.calibreBookId,
+            set: { huella: sql`excluded.huella`, visto: sql`excluded.visto` }
+          });
+      }
+      if (edicionesAfectadas.size > 0) {
+        await (opciones.encolar ?? encolarIndexacionSemantica)([...edicionesAfectadas], tx);
+      }
+    });
   }
 
   // Las huellas de libros que ya no están en Calibre se quedan: son peso
