@@ -11,7 +11,21 @@
 		"sourceMap": true,
 		"strict": true,
 		"moduleResolution": "bundler"
-	}
+	},
+	// `checkJs` está en true, y foliate-js es JavaScript de otra gente escrito sin
+	// tipos: comprobarlo produciría cientos de errores sobre código que no
+	// mantenemos. Se excluye la carpeta entera. Hay que repetir el `exclude` que
+	// genera SvelteKit porque este sustituye al heredado, no se suma.
+	"exclude": [
+		"./node_modules/**",
+		"./src/service-worker.js",
+		"./src/service-worker/**/*.js",
+		"./src/service-worker.ts",
+		"./src/service-worker/**/*.ts",
+		"./src/service-worker.d.ts",
+		"./src/service-worker/**/*.d.ts",
+		"./src/lib/vendor/**"
+	]
 	// Path aliases are handled by https://svelte.dev/docs/kit/configuration#alias
 	// except $lib which is handled by https://svelte.dev/docs/kit/configuration#files
 	//
