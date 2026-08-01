@@ -3,7 +3,7 @@ import { crearClienteOpenRouter } from '../src/lib/server/busqueda/openrouter-em
 
 const cliente = crearClienteOpenRouter({
   modelo: process.env.EMBEDDING_MODEL_BATCH
-    ?? 'openai/text-embedding-3-small:batch'
+    ?? 'openai/text-embedding-3-small'
 });
 
 console.log(JSON.stringify(await indexarEnLotes({ cliente })));

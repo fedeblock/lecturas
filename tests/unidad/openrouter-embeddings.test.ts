@@ -4,10 +4,17 @@ import { crearClienteOpenRouter } from '../../src/lib/server/busqueda/openrouter
 const vector = (valor: number) => Array.from({ length: 1024 }, () => valor);
 
 describe('cliente de embeddings OpenRouter', () => {
-  it('envía lotes con el modelo batch, dimensiones y sin input_type', async () => {
+  it('rechaza el sufijo batch obsoleto antes de llamar a OpenRouter', () => {
+    expect(() => crearClienteOpenRouter({
+      apiKey: 'secreto',
+      modelo: 'openai/text-embedding-3-small:batch'
+    })).toThrow('modelo de embeddings permitido');
+  });
+
+  it('envía lotes como un array con el modelo permitido, dimensiones y sin input_type', async () => {
     let cuerpo: unknown;
     const cliente = crearClienteOpenRouter({
-      apiKey: 'secreto', modelo: 'openai/text-embedding-3-small:batch',
+      apiKey: 'secreto', modelo: 'openai/text-embedding-3-small',
       fetchExterno: async (_url, init) => {
         cuerpo = JSON.parse(String(init?.body));
         return new Response(JSON.stringify({ data: [{ index: 0, embedding: vector(1) }, { index: 1, embedding: vector(2) }] }));
@@ -17,7 +24,7 @@ describe('cliente de embeddings OpenRouter', () => {
     await expect(cliente.embed(['uno', 'dos'], 'search_document')).resolves.toEqual([vector(1), vector(2)]);
     expect(cuerpo).toEqual({
       input: ['uno', 'dos'],
-      model: 'openai/text-embedding-3-small:batch',
+      model: 'openai/text-embedding-3-small',
       dimensions: 1024,
       provider: { data_collection: 'deny' }
     });

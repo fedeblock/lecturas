@@ -10,7 +10,6 @@ export type ClienteEmbeddings = {
 };
 
 const MODELO_QUERY = 'openai/text-embedding-3-small';
-const MODELO_BATCH = 'openai/text-embedding-3-small:batch';
 const ESPACIO = 'openai/text-embedding-3-small:dimensions=1024:chunks=v1';
 const DIMENSIONES = 1024;
 
@@ -26,7 +25,7 @@ export function crearClienteOpenRouter(opciones: {
   const espacio = opciones.espacio ?? process.env.EMBEDDING_SPACE ?? ESPACIO;
   const dimensiones = opciones.dimensiones ?? Number(process.env.EMBEDDING_DIMENSIONS ?? DIMENSIONES);
   const fetchExterno = opciones.fetchExterno ?? fetch;
-  if (modelo !== MODELO_QUERY && modelo !== MODELO_BATCH) {
+  if (modelo !== MODELO_QUERY) {
     throw new Error('Configurá un modelo de embeddings permitido.');
   }
   if (dimensiones !== DIMENSIONES) {

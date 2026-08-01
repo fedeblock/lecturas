@@ -103,7 +103,8 @@ npm run indexar:pendientes     # normal incremental worker
 El backfill sirve para la carga inicial o una reconciliación explícita. En la
 operación normal se usa `indexar:pendientes`; también está disponible desde
 `/admin/catalogo` en tandas de hasta diez trabajos y nunca inicia el recorrido
-completo por sí solo.
+completo por sí solo. Tanto el backfill como el worker agrupan textos enviando
+un array en `input`; «batch» describe ese payload, no un ID de modelo distinto.
 
 ## Búsqueda semántica e híbrida
 
@@ -135,9 +136,13 @@ de búsqueda. Tanto chat como embeddings declaran
 
 Los únicos modelos habilitados por esta integración son:
 
-- `openai/text-embedding-3-small` para consultas e indexación incremental;
-- `openai/text-embedding-3-small:batch` para el backfill;
+- `openai/text-embedding-3-small` para consultas, indexación incremental y
+  backfill por lotes;
 - `openai/gpt-oss-120b` para derivaciones revisables.
+
+El ID `openai/text-embedding-3-small:batch` no existe y se rechaza antes de
+llamar al proveedor. Para procesar un lote se mantiene el modelo
+`openai/text-embedding-3-small` y se envían varios textos en el array `input`.
 
 Los embeddings tienen 1024 dimensiones y comparten el espacio
 `openai/text-embedding-3-small:dimensions=1024:chunks=v1`. Antes de indexar o
