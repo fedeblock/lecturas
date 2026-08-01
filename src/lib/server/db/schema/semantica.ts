@@ -59,6 +59,7 @@ export const trabajoIndexacionSemantica = pgTable('trabajo_indexacion_semantica'
   intentos: integer('intentos').notNull().default(0),
   proximoIntento: timestamp('proximo_intento', { withTimezone: true }).notNull().defaultNow(),
   reservadoHasta: timestamp('reservado_hasta', { withTimezone: true }),
+  tokenReclamacion: text('token_reclamacion'),
   ultimoError: text('ultimo_error'),
   creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow(),
   actualizado: timestamp('actualizado', { withTimezone: true }).notNull().defaultNow()

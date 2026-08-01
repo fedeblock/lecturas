@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { db } from '../db';
 
@@ -6,7 +7,10 @@ export type EjecutorDb = Pick<typeof db, 'execute'>;
 export type TrabajoReclamado = {
   edicionId: number;
   version: number;
+  tokenReclamacion: string;
 };
+
+type TrabajoPendiente = Pick<TrabajoReclamado, 'edicionId' | 'version'>;
 
 function idsValidos(edicionIds: number[]): number[] {
   return [...new Set(edicionIds.filter((id) => Number.isInteger(id) && id > 0))];
@@ -16,15 +20,17 @@ function trabajosValidos(trabajos: TrabajoReclamado[]): TrabajoReclamado[] {
   const unicos = new Map<string, TrabajoReclamado>();
   for (const trabajo of trabajos) {
     if (!Number.isInteger(trabajo.edicionId) || trabajo.edicionId <= 0
-      || !Number.isInteger(trabajo.version) || trabajo.version <= 0) continue;
-    unicos.set(`${trabajo.edicionId}:${trabajo.version}`, trabajo);
+      || !Number.isInteger(trabajo.version) || trabajo.version <= 0
+      || typeof trabajo.tokenReclamacion !== 'string' || !trabajo.tokenReclamacion) continue;
+    unicos.set(`${trabajo.edicionId}:${trabajo.version}:${trabajo.tokenReclamacion}`, trabajo);
   }
   return [...unicos.values()];
 }
 
 function valoresTrabajos(trabajos: TrabajoReclamado[]) {
   return sql.join(
-    trabajos.map(({ edicionId, version }) => sql`(${edicionId}::integer, ${version}::integer)`),
+    trabajos.map(({ edicionId, version, tokenReclamacion }) =>
+      sql`(${edicionId}::integer, ${version}::integer, ${tokenReclamacion}::text)`),
     sql`, `
   );
 }
@@ -57,9 +63,10 @@ export async function reclamarTrabajosIndexacion(opciones: {
 } = {}): Promise<TrabajoReclamado[]> {
   const limite = opciones.limite ?? 25;
   const leaseMs = opciones.leaseMs ?? 5 * 60_000;
+  const tokenReclamacion = randomUUID();
 
   return db.transaction(async (tx) => {
-    const seleccionados = await tx.execute(sql<TrabajoReclamado>`
+    const seleccionados = await tx.execute(sql<TrabajoPendiente>`
       select edicion_id as "edicionId", version
       from trabajo_indexacion_semantica
       where proximo_intento <= now()
@@ -75,13 +82,16 @@ export async function reclamarTrabajosIndexacion(opciones: {
     const reclamados = await tx.execute(sql<TrabajoReclamado>`
       update trabajo_indexacion_semantica
       set reservado_hasta = now() + ${leaseMs} * interval '1 millisecond',
+          token_reclamacion = ${tokenReclamacion},
           actualizado = now()
       where edicion_id in (${listaIds})
-      returning edicion_id as "edicionId", version
+      returning edicion_id as "edicionId", version,
+        token_reclamacion as "tokenReclamacion"
     `);
-    return reclamados.map(({ edicionId, version }) => ({
+    return reclamados.map(({ edicionId, version, tokenReclamacion }) => ({
       edicionId: Number(edicionId),
-      version: Number(version)
+      version: Number(version),
+      tokenReclamacion: String(tokenReclamacion)
     })).sort((a, b) => a.edicionId - b.edicionId);
   });
 }
@@ -96,18 +106,20 @@ export async function completarTrabajosIndexacion(
   return db.transaction(async (tx) => {
     const eliminados = await tx.execute(sql<{ edicionId: number }>`
       delete from trabajo_indexacion_semantica
-      where (edicion_id, version) in (${valores})
+      where (edicion_id, version, token_reclamacion) in (${valores})
       returning edicion_id as "edicionId"
     `);
 
     await tx.execute(sql`
       update trabajo_indexacion_semantica as trabajo
       set reservado_hasta = null,
+          token_reclamacion = null,
           proximo_intento = now(),
           actualizado = now()
-      from (values ${valores}) as reclamado(edicion_id, version)
+      from (values ${valores}) as reclamado(edicion_id, version, token_reclamacion)
       where trabajo.edicion_id = reclamado.edicion_id
         and trabajo.version > reclamado.version
+        and trabajo.token_reclamacion = reclamado.token_reclamacion
     `);
     return eliminados.length;
   });
@@ -128,11 +140,13 @@ export async function reintentarTrabajosIndexacion(
         proximo_intento = now()
           + least(86400000, 60000 * power(2, trabajo.intentos)) * interval '1 millisecond',
         reservado_hasta = null,
+        token_reclamacion = null,
         ultimo_error = ${ultimoError},
         actualizado = now()
-    from (values ${valores}) as reclamado(edicion_id, version)
+    from (values ${valores}) as reclamado(edicion_id, version, token_reclamacion)
     where trabajo.edicion_id = reclamado.edicion_id
       and trabajo.version = reclamado.version
+      and trabajo.token_reclamacion = reclamado.token_reclamacion
     returning trabajo.edicion_id as "edicionId"
   `);
   return actualizados.length;
