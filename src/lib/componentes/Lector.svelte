@@ -218,7 +218,11 @@
     // `fraction` es del LIBRO ENTERO, no de la sección: lo calcula
     // SectionProgress pesando cada sección por su tamaño.
     if (typeof fraction === 'number') porcentaje = Math.round(fraction * 100);
-    if (tocItem?.label) capitulo = tocItem.label;
+    // Se limpia cuando no hay: antes solo se asignaba si venía un rótulo, así
+    // que al saltar a un sitio sin entrada en el índice quedaba en el pie el
+    // nombre del capítulo ANTERIOR. Decir mal en qué capítulo estás es peor
+    // que no decir nada.
+    capitulo = tocItem?.label ?? null;
     if (cfi) programarGuardado({ cfi, fraccion: porcentaje });
   }
 
@@ -544,6 +548,12 @@
   .lector {
     display: grid;
     grid-template-rows: auto 1fr auto;
+    /* La columna, explícita y topada en 0. Sin esto la columna implícita es
+       `auto`, o sea que se dimensiona por su contenido: con el riel abierto en
+       un teléfono el ancho se iba a 452px sobre una pantalla de 390 y se salían
+       la barra y el propio riel. Es el mismo motivo por el que `.app` declara
+       las suyas en app.css. */
+    grid-template-columns: minmax(0, 1fr);
     height: 100%;
     min-height: 0;
     background: var(--superficie-pagina);
@@ -588,8 +598,12 @@
     white-space: nowrap;
   }
 
+  /* Envuelve, y hace falta desde que la barra tiene seis controles: en 390px
+     no entran en un renglón y el último —«Marcar como leyendo»— se salía de la
+     pantalla, recortado por el `overflow: hidden` del armazón. */
   .controles {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--espacio-3);
   }
@@ -625,11 +639,14 @@
     position: relative;
   }
 
+  /* En el teléfono ocupa el ancho entero y no una parte: si tapa el texto de
+     todos modos, dejar una franja de 70px del libro asomando por el costado no
+     es «se ve el texto», es un borde sucio. */
   .zona > :global(.riel) {
     grid-area: 1 / 1;
     z-index: 2;
     justify-self: end;
-    width: min(20rem, 100%);
+    width: 100%;
     background: var(--superficie-ficha);
   }
 
