@@ -4,6 +4,7 @@ CREATE TABLE "trabajo_indexacion_semantica" (
 	"intentos" integer DEFAULT 0 NOT NULL,
 	"proximo_intento" timestamp with time zone DEFAULT now() NOT NULL,
 	"reservado_hasta" timestamp with time zone,
+	"token_reclamacion" text,
 	"ultimo_error" text,
 	"creado" timestamp with time zone DEFAULT now() NOT NULL,
 	"actualizado" timestamp with time zone DEFAULT now() NOT NULL

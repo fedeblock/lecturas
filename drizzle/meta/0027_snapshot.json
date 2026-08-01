@@ -1,6 +1,6 @@
 {
-  "id": "9aef877a-8a18-4d47-ba7d-48c398611215",
-  "prevId": "8f773c5b-48fd-4232-8a4b-4170e41052cc",
+  "id": "08b880d6-94db-4340-94a0-6a3d075ade13",
+  "prevId": "7d7094fa-eec7-4506-acd1-35cc8bea540a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1482,6 +1482,191 @@
         "lectura_valoracion_ck": {
           "name": "lectura_valoracion_ck",
           "value": "\"lectura\".\"valoracion\" is null or \"lectura\".\"valoracion\" between 1 and 5"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.marca": {
+      "name": "marca",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "edicion_id": {
+          "name": "edicion_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "formato": {
+          "name": "formato",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_marca",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cfi": {
+          "name": "cfi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fraccion": {
+          "name": "fraccion",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "extracto": {
+          "name": "extracto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "texto": {
+          "name": "texto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visibilidad": {
+          "name": "visibilidad",
+          "type": "visibilidad",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'privada'"
+        },
+        "creada": {
+          "name": "creada",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "marca_uq": {
+          "name": "marca_uq",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "edicion_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "formato",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cfi",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "marca_libro_idx": {
+          "name": "marca_libro_idx",
+          "columns": [
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "edicion_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "formato",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "marca_usuario_id_usuario_id_fk": {
+          "name": "marca_usuario_id_usuario_id_fk",
+          "tableFrom": "marca",
+          "tableTo": "usuario",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "marca_edicion_id_edicion_id_fk": {
+          "name": "marca_edicion_id_edicion_id_fk",
+          "tableFrom": "marca",
+          "tableTo": "edicion",
+          "columnsFrom": [
+            "edicion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "marca_fraccion_ck": {
+          "name": "marca_fraccion_ck",
+          "value": "\"marca\".\"fraccion\" between 0 and 100"
+        },
+        "marca_nota_ck": {
+          "name": "marca_nota_ck",
+          "value": "\"marca\".\"tipo\" <> 'nota' or (\"marca\".\"texto\" is not null and length(trim(\"marca\".\"texto\")) > 0)"
+        },
+        "marca_marcapagina_ck": {
+          "name": "marca_marcapagina_ck",
+          "value": "\"marca\".\"tipo\" <> 'marcapagina' or (\"marca\".\"texto\" is null and \"marca\".\"extracto\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -2977,6 +3162,15 @@
         "leyendo",
         "terminado",
         "abandonado"
+      ]
+    },
+    "public.tipo_marca": {
+      "name": "tipo_marca",
+      "schema": "public",
+      "values": [
+        "marcapagina",
+        "subrayado",
+        "nota"
       ]
     },
     "public.visibilidad": {

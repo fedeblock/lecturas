@@ -1,1 +1,0 @@
-ALTER TABLE "trabajo_indexacion_semantica" ADD COLUMN "token_reclamacion" text;
