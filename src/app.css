@@ -245,6 +245,11 @@
   --ancho-catalogo: 76rem;
   --ancho-entrar: 22rem;
   --ancho-rail: 13rem;      /* riel de navegación, a partir de 60rem */
+  /* El riel del lector es más ancho que el de navegación y no es un descuido:
+     aquel sostiene cinco palabras sueltas, este sostiene extractos del libro y
+     notas escritas a mano. A 13rem quedan estrangulados. Mismo punto de
+     quiebre, distinta medida, porque distinto contenido. */
+  --ancho-riel-lector: 18rem;
 
   /* Columna mínima de la rejilla de fichas: es lo que necesita una ficha con
      portada de 44px, título y autores sin que el título se parta en cada
