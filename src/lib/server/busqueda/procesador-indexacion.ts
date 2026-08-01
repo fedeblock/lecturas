@@ -1,11 +1,13 @@
 import {
-  completarTrabajosIndexacion,
+  confirmarTrabajosIndexacion,
   reclamarTrabajosIndexacion,
   reintentarTrabajosIndexacion,
   type TrabajoReclamado
 } from './cola-indexacion';
 import {
-  ejecutarPlanesIndexacion,
+  filtrarIndexacionPreparada,
+  generarEmbeddingsPlanesIndexacion,
+  persistirIndexacionPreparada,
   prepararIndexacionEdicion,
   type PlanIndexacionEdicion,
   type ResultadoIndexacion
@@ -18,15 +20,19 @@ export type InformeIndexacionPendiente = ResultadoIndexacion & {
   reintentados: number;
 };
 
+type ResultadoEjecucionTrabajos = ResultadoIndexacion & {
+  completados: number;
+};
+
 export type DependenciasProcesadorIndexacion = {
   reclamar(opciones: { limite?: number; leaseMs?: number }): Promise<TrabajoReclamado[]>;
   preparar(edicionId: number, espacio: string): Promise<PlanIndexacionEdicion | null>;
   ejecutar(
     planes: PlanIndexacionEdicion[],
+    trabajos: TrabajoReclamado[],
     cliente: ClienteEmbeddings,
     maxTextosPorPeticion?: number
-  ): Promise<ResultadoIndexacion>;
-  completar(trabajos: TrabajoReclamado[]): Promise<number>;
+  ): Promise<ResultadoEjecucionTrabajos>;
   reintentar(trabajos: TrabajoReclamado[], error: unknown): Promise<number>;
 };
 
@@ -43,6 +49,31 @@ const resultadoVacio = (): ResultadoIndexacion => ({
   omitidos: 0,
   eliminados: 0
 });
+
+export async function ejecutarTrabajosIndexacion(
+  planes: PlanIndexacionEdicion[],
+  trabajos: TrabajoReclamado[],
+  cliente: ClienteEmbeddings,
+  maxTextosPorPeticion?: number
+): Promise<ResultadoEjecucionTrabajos> {
+  const preparacion = await generarEmbeddingsPlanesIndexacion(
+    planes,
+    cliente,
+    maxTextosPorPeticion
+  );
+  const { completados, resultado } = await confirmarTrabajosIndexacion(
+    trabajos,
+    async (tx, trabajosVigentes) => {
+      const edicionIdsVigentes = new Set(trabajosVigentes.map(({ edicionId }) => edicionId));
+      return persistirIndexacionPreparada(
+        filtrarIndexacionPreparada(preparacion, edicionIdsVigentes),
+        cliente,
+        tx
+      );
+    }
+  );
+  return { ...resultado, completados };
+}
 
 export function crearProcesadorIndexacion(dependencias: DependenciasProcesadorIndexacion) {
   return async function procesarIndexacionPendiente(
@@ -65,10 +96,12 @@ export function crearProcesadorIndexacion(dependencias: DependenciasProcesadorIn
       const preparados = await Promise.all(trabajos.map(({ edicionId }) =>
         dependencias.preparar(edicionId, opciones.cliente.espacio)));
       const planes = preparados.filter((plan): plan is PlanIndexacionEdicion => plan !== null);
-      const resultado = planes.length > 0
-        ? await dependencias.ejecutar(planes, opciones.cliente, opciones.maxTextosPorPeticion)
-        : resultadoVacio();
-      const completados = await dependencias.completar(trabajos);
+      const { completados, ...resultado } = await dependencias.ejecutar(
+        planes,
+        trabajos,
+        opciones.cliente,
+        opciones.maxTextosPorPeticion
+      );
       return {
         reclamados: trabajos.length,
         completados,
@@ -90,8 +123,7 @@ export function crearProcesadorIndexacion(dependencias: DependenciasProcesadorIn
 const procesarConDependenciasPredeterminadas = crearProcesadorIndexacion({
   reclamar: reclamarTrabajosIndexacion,
   preparar: prepararIndexacionEdicion,
-  ejecutar: ejecutarPlanesIndexacion,
-  completar: completarTrabajosIndexacion,
+  ejecutar: ejecutarTrabajosIndexacion,
   reintentar: reintentarTrabajosIndexacion
 });
 

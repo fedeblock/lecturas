@@ -244,6 +244,35 @@ describe('cola durable de indexación semántica', () => {
     expect(await completarTrabajosIndexacion([reclamacionB])).toBe(1);
   });
 
+  it('un lease expirado no puede completar ni reabrir aunque todavía conserve su token', async () => {
+    const edicionId = await crearEdicionAislada();
+    await encolarIndexacionSemantica([edicionId]);
+    const reclamacion = await reclamarPropio(edicionId);
+    await db.update(trabajoIndexacionSemantica).set({
+      reservadoHasta: new Date(Date.now() - 1_000)
+    }).where(eq(trabajoIndexacionSemantica.edicionId, edicionId));
+
+    expect(await completarTrabajosIndexacion([reclamacion])).toBe(0);
+    expect(await trabajo(edicionId)).toMatchObject({
+      version: reclamacion.version,
+      tokenReclamacion: reclamacion.tokenReclamacion,
+      reservadoHasta: expect.any(Date)
+    });
+  });
+
+  it('un lease expirado no puede reintentar ni modificar la fila aunque conserve su token', async () => {
+    const edicionId = await crearEdicionAislada();
+    await encolarIndexacionSemantica([edicionId]);
+    const reclamacion = await reclamarPropio(edicionId);
+    await db.update(trabajoIndexacionSemantica).set({
+      reservadoHasta: new Date(Date.now() - 1_000)
+    }).where(eq(trabajoIndexacionSemantica.edicionId, edicionId));
+    const antes = await trabajo(edicionId);
+
+    expect(await reintentarTrabajosIndexacion([reclamacion], 'fallo tardío')).toBe(0);
+    expect(await trabajo(edicionId)).toEqual(antes);
+  });
+
   it('cuenta sólo trabajos vencidos que no tienen un lease vigente', async () => {
     const antes = await pendientesIndexacionSemantica();
     const edicionId = await crearEdicionAislada();

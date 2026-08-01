@@ -47,9 +47,6 @@ function dependenciasBase(
     async ejecutar() {
       throw new Error('No debería ejecutar planes.');
     },
-    async completar() {
-      throw new Error('No debería completar trabajos.');
-    },
     async reintentar() {
       throw new Error('No debería reintentar trabajos.');
     },
@@ -83,13 +80,12 @@ describe('worker incremental de indexación semántica', () => {
     expect(reclamos).toEqual([{ limite: 7, leaseMs: 12_000 }]);
   });
 
-  it('prepara dos ediciones, ejecuta ambos planes juntos y completa sus leases', async () => {
+  it('entrega planes y leases juntos al ejecutor que persiste y completa atómicamente', async () => {
     const preparaciones: Array<{ edicionId: number; espacio: string }> = [];
     const ejecuciones: Array<{
       planes: PlanIndexacionEdicion[];
       maxTextosPorPeticion: number | undefined;
     }> = [];
-    const completados: TrabajoReclamado[][] = [];
     const planes = trabajos.map(({ edicionId }) => plan(edicionId));
     const procesar = crearProcesadorIndexacion(dependenciasBase({
       async reclamar() {
@@ -99,13 +95,16 @@ describe('worker incremental de indexación semántica', () => {
         preparaciones.push({ edicionId, espacio });
         return planes.find((actual) => actual.edicionId === edicionId) ?? null;
       },
-      async ejecutar(recibidos, _cliente, maxTextosPorPeticion) {
+      async ejecutar(recibidos, leases, _cliente, maxTextosPorPeticion) {
         ejecuciones.push({ planes: recibidos, maxTextosPorPeticion });
-        return { creados: 3, actualizados: 4, omitidos: 5, eliminados: 6 };
-      },
-      async completar(recibidos) {
-        completados.push(recibidos);
-        return recibidos.length;
+        expect(leases).toBe(trabajos);
+        return {
+          creados: 3,
+          actualizados: 4,
+          omitidos: 5,
+          eliminados: 6,
+          completados: leases.length
+        };
       }
     }));
 
@@ -126,11 +125,10 @@ describe('worker incremental de indexación semántica', () => {
       planes,
       maxTextosPorPeticion: 40
     }]);
-    expect(completados).toEqual([trabajos]);
   });
 
-  it('completa el trabajo de una edición desaparecida sin ejecutar planes', async () => {
-    const completados: TrabajoReclamado[][] = [];
+  it('entrega un plan vacío al mismo fence para completar una edición desaparecida', async () => {
+    const ejecuciones: Array<{ planes: PlanIndexacionEdicion[]; trabajos: TrabajoReclamado[] }> = [];
     const [desaparecido] = trabajos;
     const procesar = crearProcesadorIndexacion(dependenciasBase({
       async reclamar() {
@@ -139,9 +137,9 @@ describe('worker incremental de indexación semántica', () => {
       async preparar() {
         return null;
       },
-      async completar(recibidos) {
-        completados.push(recibidos);
-        return 1;
+      async ejecutar(planes, recibidos) {
+        ejecuciones.push({ planes, trabajos: recibidos });
+        return { ...resultadoVacio, completados: 1 };
       }
     }));
 
@@ -151,7 +149,7 @@ describe('worker incremental de indexación semántica', () => {
       reintentados: 0,
       ...resultadoVacio
     });
-    expect(completados).toEqual([[desaparecido]]);
+    expect(ejecuciones).toEqual([{ planes: [], trabajos: [desaparecido] }]);
   });
 
   it('reintenta cada lease reclamado cuando falla el proveedor', async () => {

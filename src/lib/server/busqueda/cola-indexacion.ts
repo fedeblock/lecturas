@@ -4,6 +4,11 @@ import { db } from '../db';
 
 export type EjecutorDb = Pick<typeof db, 'execute'>;
 
+export type EjecutorFenceIndexacion = Pick<
+  typeof db,
+  'delete' | 'execute' | 'insert' | 'update'
+>;
+
 export type TrabajoReclamado = {
   edicionId: number;
   version: number;
@@ -34,6 +39,11 @@ function valoresTrabajos(trabajos: TrabajoReclamado[]) {
     sql`, `
   );
 }
+
+type ConfirmacionTrabajos<T> = {
+  completados: number;
+  resultado: T;
+};
 
 export async function encolarIndexacionSemantica(
   edicionIds: number[],
@@ -101,27 +111,71 @@ export async function completarTrabajosIndexacion(
 ): Promise<number> {
   const validos = trabajosValidos(trabajos);
   if (validos.length === 0) return 0;
-  const valores = valoresTrabajos(validos);
+
+  const { completados } = await confirmarTrabajosIndexacion(
+    validos,
+    async () => undefined
+  );
+  return completados;
+}
+
+export async function confirmarTrabajosIndexacion<T>(
+  trabajos: TrabajoReclamado[],
+  persistir: (
+    ejecutor: EjecutorFenceIndexacion,
+    trabajosVigentes: TrabajoReclamado[]
+  ) => Promise<T>
+): Promise<ConfirmacionTrabajos<T>> {
+  const validos = trabajosValidos(trabajos);
+  const valores = validos.length > 0 ? valoresTrabajos(validos) : null;
 
   return db.transaction(async (tx) => {
-    const eliminados = await tx.execute(sql<{ edicionId: number }>`
-      delete from trabajo_indexacion_semantica
-      where (edicion_id, version, token_reclamacion) in (${valores})
-      returning edicion_id as "edicionId"
-    `);
+    const filasVigentes = valores
+      ? await tx.execute(sql<TrabajoReclamado>`
+          select trabajo.edicion_id as "edicionId", trabajo.version,
+            trabajo.token_reclamacion as "tokenReclamacion"
+          from trabajo_indexacion_semantica as trabajo
+          inner join (values ${valores})
+            as reclamado(edicion_id, version, token_reclamacion)
+            on trabajo.edicion_id = reclamado.edicion_id
+            and trabajo.version = reclamado.version
+            and trabajo.token_reclamacion = reclamado.token_reclamacion
+          where trabajo.reservado_hasta > now()
+          for update of trabajo
+        `)
+      : [];
+    const trabajosVigentes = filasVigentes.map(({ edicionId, version, tokenReclamacion }) => ({
+      edicionId: Number(edicionId),
+      version: Number(version),
+      tokenReclamacion: String(tokenReclamacion)
+    }));
+    const resultado = await persistir(tx, trabajosVigentes);
+    const valoresVigentes = trabajosVigentes.length > 0
+      ? valoresTrabajos(trabajosVigentes)
+      : null;
+    const eliminados = valoresVigentes
+      ? await tx.execute(sql<{ edicionId: number }>`
+          delete from trabajo_indexacion_semantica
+          where (edicion_id, version, token_reclamacion) in (${valoresVigentes})
+          returning edicion_id as "edicionId"
+        `)
+      : [];
 
-    await tx.execute(sql`
-      update trabajo_indexacion_semantica as trabajo
-      set reservado_hasta = null,
-          token_reclamacion = null,
-          proximo_intento = now(),
-          actualizado = now()
-      from (values ${valores}) as reclamado(edicion_id, version, token_reclamacion)
-      where trabajo.edicion_id = reclamado.edicion_id
-        and trabajo.version > reclamado.version
-        and trabajo.token_reclamacion = reclamado.token_reclamacion
-    `);
-    return eliminados.length;
+    if (valores) {
+      await tx.execute(sql`
+        update trabajo_indexacion_semantica as trabajo
+        set reservado_hasta = null,
+            token_reclamacion = null,
+            proximo_intento = now(),
+            actualizado = now()
+        from (values ${valores}) as reclamado(edicion_id, version, token_reclamacion)
+        where trabajo.edicion_id = reclamado.edicion_id
+          and trabajo.version > reclamado.version
+          and trabajo.token_reclamacion = reclamado.token_reclamacion
+          and trabajo.reservado_hasta > now()
+      `);
+    }
+    return { completados: eliminados.length, resultado };
   });
 }
 
@@ -147,6 +201,7 @@ export async function reintentarTrabajosIndexacion(
     where trabajo.edicion_id = reclamado.edicion_id
       and trabajo.version = reclamado.version
       and trabajo.token_reclamacion = reclamado.token_reclamacion
+      and trabajo.reservado_hasta > now()
     returning trabajo.edicion_id as "edicionId"
   `);
   return actualizados.length;

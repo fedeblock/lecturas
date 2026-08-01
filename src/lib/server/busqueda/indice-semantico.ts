@@ -42,6 +42,13 @@ type FragmentoConVector = {
   embedding: number[];
 };
 
+export type IndexacionPreparada = {
+  planes: PlanIndexacionEdicion[];
+  fragmentos: FragmentoConVector[];
+};
+
+export type EjecutorPersistenciaIndexacion = Pick<typeof db, 'delete' | 'insert' | 'update'>;
+
 const claveFragmento = ({ tipo, indice, idioma }: Pick<FragmentoPreparado, 'tipo' | 'indice' | 'idioma'>) =>
   `${tipo}\0${indice}\0${idioma}`;
 
@@ -127,17 +134,17 @@ export async function prepararIndexacionEdicion(
   };
 }
 
-export async function ejecutarPlanesIndexacion(
+export async function generarEmbeddingsPlanesIndexacion(
   planes: PlanIndexacionEdicion[],
   cliente: ClienteEmbeddings,
   maxTextosPorPeticion = 256
-): Promise<ResultadoIndexacion> {
+): Promise<IndexacionPreparada> {
   if (planes.some((plan) => plan.espacio !== cliente.espacio)) {
     throw new Error('El espacio de todos los planes debe coincidir con el del cliente.');
   }
   const pendientes = planes.flatMap((plan) =>
     plan.pendientes.map((fragmento) => ({ plan, fragmento })));
-  const preparados: FragmentoConVector[] = [];
+  const fragmentos: FragmentoConVector[] = [];
 
   for (let inicio = 0; inicio < pendientes.length; inicio += maxTextosPorPeticion) {
     const grupo = pendientes.slice(inicio, inicio + maxTextosPorPeticion);
@@ -145,11 +152,33 @@ export async function ejecutarPlanesIndexacion(
     if (embeddings.length !== grupo.length || embeddings.some((vector) => vector.length !== cliente.dimensiones)) {
       throw new Error(`El modelo de embeddings debe devolver ${cliente.dimensiones} dimensiones por texto.`);
     }
-    preparados.push(...grupo.map((pendiente, indice) => ({
+    fragmentos.push(...grupo.map((pendiente, indice) => ({
       ...pendiente,
       embedding: embeddings[indice]
     })));
   }
+
+  return { planes, fragmentos };
+}
+
+export function filtrarIndexacionPreparada(
+  preparacion: IndexacionPreparada,
+  edicionIds: ReadonlySet<number>
+): IndexacionPreparada {
+  const planes = preparacion.planes.filter(({ edicionId }) => edicionIds.has(edicionId));
+  const planesVigentes = new Set(planes);
+  return {
+    planes,
+    fragmentos: preparacion.fragmentos.filter(({ plan }) => planesVigentes.has(plan))
+  };
+}
+
+export async function persistirIndexacionPreparada(
+  preparacion: IndexacionPreparada,
+  cliente: ClienteEmbeddings,
+  ejecutor: EjecutorPersistenciaIndexacion
+): Promise<ResultadoIndexacion> {
+  const { planes, fragmentos } = preparacion;
 
   const resultado: ResultadoIndexacion = {
     creados: 0,
@@ -158,56 +187,67 @@ export async function ejecutarPlanesIndexacion(
     eliminados: 0
   };
 
-  await db.transaction(async (tx) => {
-    for (const { plan, fragmento, embedding } of preparados) {
-      const clave = and(
-        eq(fragmentoSemantico.edicionId, plan.edicionId),
-        eq(fragmentoSemantico.espacio, plan.espacio),
-        eq(fragmentoSemantico.tipo, fragmento.tipo),
-        eq(fragmentoSemantico.indice, fragmento.indice),
-        eq(fragmentoSemantico.idioma, fragmento.idioma)
-      );
-      const actualizados = await tx.update(fragmentoSemantico).set({
+  for (const { plan, fragmento, embedding } of fragmentos) {
+    const clave = and(
+      eq(fragmentoSemantico.edicionId, plan.edicionId),
+      eq(fragmentoSemantico.espacio, plan.espacio),
+      eq(fragmentoSemantico.tipo, fragmento.tipo),
+      eq(fragmentoSemantico.indice, fragmento.indice),
+      eq(fragmentoSemantico.idioma, fragmento.idioma)
+    );
+    const actualizados = await ejecutor.update(fragmentoSemantico).set({
+      texto: fragmento.texto,
+      huella: fragmento.huella,
+      modeloGeneracion: cliente.modelo,
+      embedding,
+      actualizado: new Date()
+    }).where(clave).returning({ id: fragmentoSemantico.id });
+
+    if (actualizados.length) {
+      resultado.actualizados += actualizados.length;
+    } else {
+      await ejecutor.insert(fragmentoSemantico).values({
+        edicionId: plan.edicionId,
+        tipo: fragmento.tipo,
+        indice: fragmento.indice,
+        idioma: fragmento.idioma,
         texto: fragmento.texto,
         huella: fragmento.huella,
+        espacio: plan.espacio,
         modeloGeneracion: cliente.modelo,
-        embedding,
-        actualizado: new Date()
-      }).where(clave).returning({ id: fragmentoSemantico.id });
-
-      if (actualizados.length) {
-        resultado.actualizados += actualizados.length;
-      } else {
-        await tx.insert(fragmentoSemantico).values({
-          edicionId: plan.edicionId,
-          tipo: fragmento.tipo,
-          indice: fragmento.indice,
-          idioma: fragmento.idioma,
-          texto: fragmento.texto,
-          huella: fragmento.huella,
-          espacio: plan.espacio,
-          modeloGeneracion: cliente.modelo,
-          embedding
-        });
-        resultado.creados++;
-      }
+        embedding
+      });
+      resultado.creados++;
     }
+  }
 
-    for (const plan of planes) {
-      for (const obsoleto of plan.clavesObsoletas) {
-        const eliminados = await tx.delete(fragmentoSemantico).where(and(
-          eq(fragmentoSemantico.edicionId, plan.edicionId),
-          eq(fragmentoSemantico.espacio, plan.espacio),
-          eq(fragmentoSemantico.tipo, obsoleto.tipo),
-          eq(fragmentoSemantico.indice, obsoleto.indice),
-          eq(fragmentoSemantico.idioma, obsoleto.idioma)
-        )).returning({ id: fragmentoSemantico.id });
-        resultado.eliminados += eliminados.length;
-      }
+  for (const plan of planes) {
+    for (const obsoleto of plan.clavesObsoletas) {
+      const eliminados = await ejecutor.delete(fragmentoSemantico).where(and(
+        eq(fragmentoSemantico.edicionId, plan.edicionId),
+        eq(fragmentoSemantico.espacio, plan.espacio),
+        eq(fragmentoSemantico.tipo, obsoleto.tipo),
+        eq(fragmentoSemantico.indice, obsoleto.indice),
+        eq(fragmentoSemantico.idioma, obsoleto.idioma)
+      )).returning({ id: fragmentoSemantico.id });
+      resultado.eliminados += eliminados.length;
     }
-  });
+  }
 
   return resultado;
+}
+
+export async function ejecutarPlanesIndexacion(
+  planes: PlanIndexacionEdicion[],
+  cliente: ClienteEmbeddings,
+  maxTextosPorPeticion = 256
+): Promise<ResultadoIndexacion> {
+  const preparacion = await generarEmbeddingsPlanesIndexacion(
+    planes,
+    cliente,
+    maxTextosPorPeticion
+  );
+  return db.transaction((tx) => persistirIndexacionPreparada(preparacion, cliente, tx));
 }
 
 export async function indexarEdicion(
