@@ -31,7 +31,7 @@
     bytes: number | null;
     posicion: { cfi: string; fraccion: number } | null;
     marcas: Marca[];
-    yaLeyendo: boolean;
+    estadoLectura: 'pendiente' | 'leyendo' | 'terminado' | 'abandonado' | null;
   };
 
   let { libro }: { libro: Libro } = $props();
@@ -92,8 +92,14 @@
   // mueve el lector, no el servidor. Sin él, Svelte avisa —con razón— de que
   // leer un `$props()` dentro de un `$state()` suele ser un error.
   let porcentaje = $state(untrack(() => libro.posicion?.fraccion ?? 0));
-  let leyendo = $state(untrack(() => libro.yaLeyendo));
+  let leyendo = $state(untrack(() => libro.estadoLectura === 'leyendo'));
   let capitulo = $state<string | null>(null);
+
+  // Si el libro está terminado o abandonado, el botón no marca: relee. También
+  // es el valor inicial —una vez que se aprieta, la pantalla ya dice «Leyendo».
+  const cerrada = untrack(
+    () => libro.estadoLectura === 'terminado' || libro.estadoLectura === 'abandonado'
+  );
 
   // El tamaño del cuerpo del libro. Vive en el navegador y no en la base: es
   // una preferencia de lectura de este rato, no un dato del catálogo.
@@ -453,19 +459,28 @@
 
       <!-- Hojear no publica: abrir el lector no marca nada, y guardar la
            posición tampoco. Empezar a leer sigue siendo un acto deliberado, y
-           este es el botón que lo hace. -->
+           este es el botón que lo hace.
+
+           Sobre un libro ya terminado el botón dice «Releer» y va a otra acción,
+           porque son dos cosas distintas: una corrige el estado y la otra empieza
+           una vuelta nueva. Cuando las dos entraban por la misma puerta, abrir un
+           libro terminado bifurcaba la lectura sin que nadie lo pidiera. -->
       {#if leyendo}
         <span class="sello">Leyendo</span>
       {:else}
         <form
           method="POST"
-          action="?/leyendo"
-          use:enhance={() => async ({ update }) => {
-            leyendo = true;
+          action={cerrada ? '?/releer' : '?/leyendo'}
+          use:enhance={() => async ({ result, update }) => {
+            // Solo si de verdad se escribió. Antes se daba por hecho, y con una
+            // sola acción infalible daba igual; ahora las dos pueden fallar —las
+            // guardas de `releer` y el choque contra `lectura_abierta_uq`—, y dar
+            // el sello por puesto dejaría dicho «Leyendo» sin nada guardado.
+            if (result.type === 'success') leyendo = true;
             await update({ reset: false });
           }}
         >
-          <button type="submit">Marcar como leyendo</button>
+          <button type="submit">{cerrada ? 'Releer' : 'Marcar como leyendo'}</button>
         </form>
       {/if}
     </span>

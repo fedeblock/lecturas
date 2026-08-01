@@ -5,7 +5,7 @@ import { ejemplar, edicion } from '$lib/server/db/schema';
 import { formatoParaLeer } from '$lib/lector/formatos';
 import { posicionDe } from '$lib/server/lecturas/posicion';
 import { marcasDe } from '$lib/server/lecturas/marcas';
-import { marcarEstado, ultimaLectura } from '$lib/server/lecturas';
+import { marcarEstado, releer, ultimaLectura } from '$lib/server/lecturas';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -69,30 +69,70 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     // Todas de una vez y no por sección: son pocas por libro, y el riel las
     // necesita completas para listarlas ordenadas por posición.
     marcas,
-    // Para decidir si ofrecer «Marcar como leyendo». Abrir el lector no cambia
-    // ningún estado: empezar a leer sigue siendo un acto deliberado.
-    yaLeyendo: lectura?.estado === 'leyendo' && lectura.fin === null
+    // El estado, y no un booleano «ya leyendo»: el botón tiene tres caras y una
+    // de ellas es «Releer». Sobre un libro terminado, empezar a leerlo otra vez
+    // es una vuelta nueva y tiene que decirlo — con el booleano, este botón
+    // llamaba a `marcarEstado` a ciegas y era la tercera puerta al duplicado.
+    // Abrir el lector sigue sin cambiar ningún estado: leer es deliberado.
+    estadoLectura: lectura?.estado ?? null
   };
 };
+
+/**
+ * La edición de un ejemplar, o el `fail` que corresponda. Lo comparten las dos
+ * acciones, que solo se diferencian en qué le piden después al módulo de
+ * lecturas.
+ */
+async function edicionDe(ejemplarId: string, usuarioId: number | undefined) {
+  if (!usuarioId) return { error: fail(401, { error: 'Necesitás iniciar sesión.' }) };
+
+  const id = Number(ejemplarId);
+  if (!Number.isInteger(id) || id <= 0) return { error: fail(400, { error: 'Ejemplar inválido.' }) };
+
+  const [fila] = await db.select({ edicionId: ejemplar.edicionId })
+    .from(ejemplar).where(eq(ejemplar.id, id)).limit(1);
+  if (!fila) return { error: fail(404, { error: 'Ese ejemplar no existe.' }) };
+
+  return { edicionId: fila.edicionId, usuarioId };
+}
 
 export const actions: Actions = {
   /**
    * «Marcar como leyendo», desde el propio lector.
    *
    * Llama al mismo `marcarEstado` que la ficha: no hay un segundo camino para
-   * empezar una lectura, y por eso tampoco hay que repetir acá la lógica de
-   * relecturas que ese módulo ya resolvió.
+   * empezar una lectura, y por eso tampoco hay que repetir acá su lógica.
    */
   leyendo: async ({ params, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Necesitás iniciar sesión.' });
+    const r = await edicionDe(params.ejemplarId, locals.usuario?.id);
+    if (r.error) return r.error;
 
-    const id = Number(params.ejemplarId);
-    if (!Number.isInteger(id) || id <= 0) return fail(400, { error: 'Ejemplar inválido.' });
+    // Con `lectura_abierta_uq` en la base, esto ya puede fallar: dos envíos a la
+    // vez sobre un libro sin estado insertan los dos. Una acción que lanza es
+    // una pantalla de error, no un aviso en el formulario.
+    try {
+      await marcarEstado(r.usuarioId, r.edicionId, 'leyendo');
+    } catch (err) {
+      return fail(400, { error: err instanceof Error ? err.message : 'No se pudo marcar.' });
+    }
+  },
 
-    const [fila] = await db.select({ edicionId: ejemplar.edicionId })
-      .from(ejemplar).where(eq(ejemplar.id, id)).limit(1);
-    if (!fila) return fail(404, { error: 'Ese ejemplar no existe.' });
+  /**
+   * «Releer», desde el lector: la vuelta nueva sobre un libro ya terminado.
+   *
+   * Separada de `leyendo` a propósito, igual que en la ficha. Bifurcar una
+   * lectura es un acto explícito y el botón lo dice; cuando las dos cosas
+   * entraban por la misma puerta, abrir un libro terminado duplicaba la lectura
+   * sin que nadie lo pidiera.
+   */
+  releer: async ({ params, locals }) => {
+    const r = await edicionDe(params.ejemplarId, locals.usuario?.id);
+    if (r.error) return r.error;
 
-    await marcarEstado(locals.usuario.id, fila.edicionId, 'leyendo');
+    try {
+      await releer(r.usuarioId, r.edicionId);
+    } catch (err) {
+      return fail(400, { error: err instanceof Error ? err.message : 'No se pudo releer.' });
+    }
   }
 };

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "lectura_abierta_uq" ON "lectura" USING btree ("usuario_id","edicion_id") WHERE "lectura"."fin" is null;

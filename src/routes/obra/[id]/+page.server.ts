@@ -12,7 +12,7 @@ import { resultadoDeConfirmacion } from '$lib/server/enriquecimiento/confirmacio
 import { guardarImagenSubida } from '$lib/server/imagenes';
 import { normalizarIsbn } from '$lib/server/catalogo/normalizar';
 import {
-  lecturaAbierta, ultimaLectura, marcarEstado, actualizarProgreso,
+  lecturaAbierta, ultimaLectura, marcarEstado, releer, actualizarProgreso,
   actualizarProgresoPorPagina, valorar, quitarEstado, fijarFin
 } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
@@ -318,6 +318,26 @@ export const actions: Actions = {
       return { progresoPuesto: true };
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo actualizar.' });
+    }
+  },
+
+  /**
+   * Empezar otra vuelta sobre un libro ya leído.
+   *
+   * La única puerta de la ficha que crea una segunda lectura de la misma edición. Los
+   * tres botones de estado ya no lo hacen: corrigen la vigente. Separar las dos cosas
+   * es lo que arregló el duplicado — ver el aviso de `marcarEstado`.
+   */
+  releer: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const edicionId = idPositivo((await request.formData()).get('edicionId'));
+    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+
+    try {
+      await releer(locals.usuario.id, edicionId);
+      return { relecturaEmpezada: true };
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo releer.' });
     }
   },
 

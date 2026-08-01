@@ -21,7 +21,14 @@ export const lectura = pgTable('lectura', {
   check('lectura_progreso_ck', sql`${t.progresoPct} between 0 and 100`),
   check('lectura_valoracion_ck', sql`${t.valoracion} is null or ${t.valoracion} between 1 and 5`),
   index('lectura_usuario_idx').on(t.usuarioId),
-  index('lectura_edicion_idx').on(t.edicionId)
+  index('lectura_edicion_idx').on(t.edicionId),
+  // Una sola lectura ABIERTA por persona y edición. No contradice lo de arriba:
+  // las cerradas quedan exentas, así que releer sigue siendo posible. El
+  // predicado es el mismo que define `lecturaAbierta`, y convierte su `limit 1`
+  // en una garantía del motor en vez de una esperanza — que es lo único que
+  // cubre la carrera del doble envío, imposible de atrapar leyendo antes de
+  // escribir.
+  uniqueIndex('lectura_abierta_uq').on(t.usuarioId, t.edicionId).where(sql`${t.fin} is null`)
 ]);
 
 // Las notas cuelgan de la lectura, no del libro: son de quien leyó, y de

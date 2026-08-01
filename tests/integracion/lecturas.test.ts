@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, obra, edicion, lectura, nota } from '../../src/lib/server/db/schema';
 import {
-  marcarEstado, actualizarProgreso, ultimaLectura, valorar, misLecturas, conteoPorEstado,
+  marcarEstado, releer, actualizarProgreso, ultimaLectura, valorar, misLecturas, conteoPorEstado,
   quitarEstado, fijarFin, actualizarProgresoPorPagina
 } from '../../src/lib/server/lecturas';
 import { escribirNota, notasVisibles } from '../../src/lib/server/lecturas/notas';
@@ -47,11 +47,124 @@ describe('lecturas', () => {
   it('permite una relectura después de terminar', async () => {
     const { fede, ed } = await contexto();
     await marcarEstado(fede.id, ed.id, 'terminado');
-    const relectura = await marcarEstado(fede.id, ed.id, 'leyendo');
+    const relectura = await releer(fede.id, ed.id);
 
     const todas = await db.select().from(lectura).where(eq(lectura.usuarioId, fede.id));
     expect(todas).toHaveLength(2);
     expect(relectura.estado).toBe('leyendo');
+  });
+
+  /**
+   * El duplicado, en rojo. Los tres botones son un SELECTOR de estado: apretarlos
+   * corrige la lectura vigente. Cuando bifurcaban, corregir un «Terminado»
+   * equivocado pasando por «Leyendo» dejaba dos filas «terminado» del mismo libro,
+   * y «Terminado este año» lo contaba dos veces. Pasó dos veces en producción.
+   */
+  it('corregir terminado pasando por leyendo no duplica la lectura', async () => {
+    const { fede, ed } = await contexto();
+    const primera = await marcarEstado(fede.id, ed.id, 'terminado');
+    expect(primera.progresoPct).toBe(100);
+
+    // El progreso se suelta al reabrir: el 100 lo escribió `marcarEstado` al
+    // cerrar, no lo leyó nadie. Si sobreviviera, la ficha diría «voy en la
+    // página 350 de 350» y el lector pelearía contra un progreso no ganado.
+    const corregida = await marcarEstado(fede.id, ed.id, 'leyendo');
+    expect(corregida.id).toBe(primera.id);
+    expect(corregida.fin).toBeNull();
+    expect(corregida.progresoPct).toBe(0);
+
+    const otraVez = await marcarEstado(fede.id, ed.id, 'terminado');
+    expect(otraVez.id).toBe(primera.id);
+    expect(otraVez.progresoPct).toBe(100);
+    expect(await db.select().from(lectura)).toHaveLength(1);
+  });
+
+  it('un progreso ganado sobrevive a la corrección, el 100 automático no', async () => {
+    const { fede, ed } = await contexto();
+    const l = await marcarEstado(fede.id, ed.id, 'leyendo');
+    await actualizarProgreso(l.id, fede.id, 42);
+    await marcarEstado(fede.id, ed.id, 'abandonado');
+
+    const abandonada = await ultimaLectura(fede.id, ed.id);
+    expect(abandonada!.progresoPct).toBe(42);
+
+    const reabierta = await marcarEstado(fede.id, ed.id, 'leyendo');
+    expect(reabierta.progresoPct).toBe(42);
+  });
+
+  it('abandonar un libro terminado no lo deja abandonado al 100 %', async () => {
+    // Quien llegó al final lo terminó: un abandono al 100 % es una contradicción,
+    // y el 100 venía de `marcarEstado`, no de nadie.
+    const { fede, ed } = await contexto();
+    await marcarEstado(fede.id, ed.id, 'terminado');
+    const abandonada = await marcarEstado(fede.id, ed.id, 'abandonado');
+    expect(abandonada.progresoPct).toBe(0);
+  });
+
+  it('corregir a pendiente deja el libro como si no se hubiera empezado', async () => {
+    const { fede, ed } = await contexto();
+    const primera = await marcarEstado(fede.id, ed.id, 'terminado');
+    const corregida = await marcarEstado(fede.id, ed.id, 'pendiente');
+
+    expect(corregida.id).toBe(primera.id);
+    expect(corregida.inicio).toBeNull();
+    expect(corregida.fin).toBeNull();
+    expect(corregida.progresoPct).toBe(0);
+    expect(await db.select().from(lectura)).toHaveLength(1);
+  });
+
+  it('volver a marcar terminado no pisa la fecha corregida con fijarFin', async () => {
+    // `marcarEstado` escribe la fecha de hoy al cerrar, que es falso muy a menudo:
+    // se cargan libros leídos hace años. Una vez corregida, apretar el botón otra
+    // vez no puede devolverla a hoy.
+    const { fede, ed } = await contexto();
+    await marcarEstado(fede.id, ed.id, 'terminado');
+    const real = new Date('2019-03-14T12:00:00Z');
+    await fijarFin(fede.id, ed.id, real);
+
+    const otraVez = await marcarEstado(fede.id, ed.id, 'terminado');
+    expect(otraVez.fin!.getTime()).toBe(real.getTime());
+  });
+
+  describe('releer', () => {
+    it('empieza una vuelta nueva y deja la anterior intacta', async () => {
+      const { fede, ed } = await contexto();
+      const primera = await marcarEstado(fede.id, ed.id, 'terminado');
+      const vuelta = await releer(fede.id, ed.id);
+
+      expect(vuelta.id).not.toBe(primera.id);
+      expect(vuelta.estado).toBe('leyendo');
+      expect(vuelta.inicio).not.toBeNull();
+      expect(vuelta.fin).toBeNull();
+      expect(vuelta.progresoPct).toBe(0);
+
+      const [vieja] = await db.select().from(lectura).where(eq(lectura.id, primera.id));
+      expect(vieja.estado).toBe('terminado');
+      expect(vieja.fin).not.toBeNull();
+    });
+
+    it('no se puede releer un libro que nunca se leyó', async () => {
+      const { fede, ed } = await contexto();
+      await expect(releer(fede.id, ed.id)).rejects.toThrow();
+      expect(await db.select().from(lectura)).toHaveLength(0);
+    });
+
+    it('no se puede releer un libro que se está leyendo', async () => {
+      const { fede, ed } = await contexto();
+      await marcarEstado(fede.id, ed.id, 'leyendo');
+      await expect(releer(fede.id, ed.id)).rejects.toThrow();
+      expect(await db.select().from(lectura)).toHaveLength(1);
+    });
+
+    it('la base no deja dos lecturas abiertas de la misma edición', async () => {
+      // `lectura_abierta_uq`: la garantía de que `lecturaAbierta` devuelve una sola.
+      // Cierra la carrera del doble envío, que ninguna comprobación previa cubre.
+      const { fede, ed } = await contexto();
+      await marcarEstado(fede.id, ed.id, 'leyendo');
+      await expect(
+        db.insert(lectura).values({ usuarioId: fede.id, edicionId: ed.id, estado: 'leyendo' })
+      ).rejects.toThrow();
+    });
   });
 
   it('dos personas leen la misma edición sin pisarse', async () => {
@@ -87,6 +200,8 @@ describe('lecturas', () => {
     const segunda = await marcarEstado(fede.id, ed.id, 'terminado');
 
     expect(segunda.id).toBe(primera.id);
+    // Ni la fecha se mueve: es la misma vuelta, y volver a apretar no la recierra.
+    expect(segunda.fin!.getTime()).toBe(primera.fin!.getTime());
     expect(await db.select().from(lectura)).toHaveLength(1);
   });
 
@@ -147,17 +262,33 @@ describe('notas', () => {
   it('manda la nota a la relectura abierta, no a la cerrada', async () => {
     const { fede, ed } = await contexto();
     await marcarEstado(fede.id, ed.id, 'terminado');
-    const abierta = await marcarEstado(fede.id, ed.id, 'leyendo');
+    const abierta = await releer(fede.id, ed.id);
     const n = await escribirNota(fede.id, ed.id, 'En la segunda vuelta.');
     expect(n.lecturaId).toBe(abierta.id);
   });
 
-  it('abre una lectura nueva si todas las anteriores están cerradas', async () => {
+  it('anotar un libro terminado no lo reabre: la nota va a la lectura cerrada', async () => {
+    // Antes abría una lectura nueva en estado «leyendo», así que anotar un libro
+    // terminado lo desmarcaba solo — y era la segunda puerta al duplicado.
+    // Anotar es recordar, no volver a empezar.
     const { fede, ed } = await contexto();
     const cerrada = await marcarEstado(fede.id, ed.id, 'terminado');
     const n = await escribirNota(fede.id, ed.id, 'Un recuerdo posterior.');
-    expect(n.lecturaId).not.toBe(cerrada.id);
-    expect(await db.select().from(lectura)).toHaveLength(2);
+
+    expect(n.lecturaId).toBe(cerrada.id);
+    expect(await db.select().from(lectura)).toHaveLength(1);
+    const sigue = await ultimaLectura(fede.id, ed.id);
+    expect(sigue!.estado).toBe('terminado');
+    expect(sigue!.fin!.getTime()).toBe(cerrada.fin!.getTime());
+  });
+
+  it('sin ninguna lectura, anotar abre una en leyendo: no hay notas huérfanas', async () => {
+    const { fede, ed } = await contexto();
+    const n = await escribirNota(fede.id, ed.id, 'Empiezo apuntando.');
+
+    const abierta = await ultimaLectura(fede.id, ed.id);
+    expect(abierta!.estado).toBe('leyendo');
+    expect(n.lecturaId).toBe(abierta!.id);
   });
 });
 
@@ -222,7 +353,7 @@ describe('valoración', () => {
     const primera = await marcarEstado(fede.id, ed.id, 'terminado');
     await valorar(fede.id, ed.id, 3);
 
-    const relectura = await marcarEstado(fede.id, ed.id, 'leyendo');
+    const relectura = await releer(fede.id, ed.id);
     await valorar(fede.id, ed.id, 5);
 
     const [vieja] = await db.select().from(lectura).where(eq(lectura.id, primera.id));
@@ -264,7 +395,7 @@ describe('misLecturas', () => {
     // saldría a la vez en «Leyendo» y en «Terminado».
     const { fede, ed } = await dosLibros();
     await marcarEstado(fede.id, ed.id, 'terminado');
-    await marcarEstado(fede.id, ed.id, 'leyendo');   // relectura
+    await releer(fede.id, ed.id);   // relectura
 
     expect(await misLecturas(fede.id, 'terminado')).toEqual([]);
     expect((await misLecturas(fede.id, 'leyendo')).map((l) => l.titulo)).toEqual(['Dune']);
@@ -287,7 +418,7 @@ describe('misLecturas', () => {
   it('cuenta por estado sin contar dos veces un libro releído', async () => {
     const { fede, ed, ed2 } = await dosLibros();
     await marcarEstado(fede.id, ed.id, 'terminado');
-    await marcarEstado(fede.id, ed.id, 'leyendo');
+    await releer(fede.id, ed.id);
     await marcarEstado(fede.id, ed2.id, 'pendiente');
 
     expect(await conteoPorEstado(fede.id)).toEqual({
@@ -355,7 +486,7 @@ describe('quitar el estado de lectura', () => {
     const { fede: u, ed } = await contexto();
     await marcarEstado(u.id, ed.id, 'terminado');
     const primera = (await ultimaLectura(u.id, ed.id))!;
-    await marcarEstado(u.id, ed.id, 'leyendo');   // relectura: fila nueva
+    await releer(u.id, ed.id);   // relectura: fila nueva
     const segunda = (await ultimaLectura(u.id, ed.id))!;
     expect(segunda.id).not.toBe(primera.id);
 

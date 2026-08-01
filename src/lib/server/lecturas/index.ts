@@ -32,51 +32,120 @@ export async function ultimaLectura(usuarioId: number, edicionId: number): Promi
 }
 
 /**
- * Marca el estado de lectura. Reutiliza la lectura abierta si la hay; si la
- * última está cerrada y el nuevo estado la reabre, empieza una relectura.
+ * Marca el estado de lectura CORRIGIENDO la lectura vigente. Nunca bifurca.
  *
- * **Ojo con esa relectura**, que produjo un duplicado real en producción: hasta que
- * existió `quitarEstado`, apretar el estado ya activo no hacía nada, así que quien se
- * equivocaba marcando «Terminado» solo podía corregirse apretando OTRO estado — y eso
- * bifurcaba una segunda lectura. Quedaron dos filas «terminado» del mismo libro para
- * la misma persona, «Terminado este año» lo contaba dos veces, y la valoración se fue
- * a una de las dos. El camino de deshacer ahora es explícito y no pasa por acá.
+ * Los tres botones de «Tu lectura» son un selector de estado —tienen
+ * `aria-pressed` y aspecto de segmentado—, y esto es lo que la gente cree que
+ * hacen: decir en qué estado tengo yo este libro. Empezar otra vuelta es un
+ * acto distinto y tiene su propia puerta, `releer`.
+ *
+ * **Antes bifurcaba, y duplicó lecturas en producción dos veces.** Si la última
+ * lectura estaba cerrada y se pedía otro estado, se insertaba una fila nueva:
+ * `terminado` → `leyendo` → `terminado` dejaba DOS filas «terminado» del mismo
+ * libro, «Terminado este año» lo contaba dos veces y la valoración se iba a una
+ * de las dos. El arreglo de julio cerró el camino en la ficha y no tocó esta
+ * función, así que volvió por las otras dos puertas —las notas y el lector—.
+ * Por eso ahora la regla vive acá, donde entran los tres.
+ *
+ * La idempotencia que antes era una guarda aparte es ahora un caso particular
+ * de «actualizá la última»: `fin: ultima.fin ?? ahora` no mueve la fecha de una
+ * lectura ya cerrada, lo que además protege la que se corrigió con `fijarFin`.
  */
 export async function marcarEstado(
   usuarioId: number, edicionId: number, estado: EstadoLectura
 ): Promise<Lectura> {
-  const abierta = await lecturaAbierta(usuarioId, edicionId);
+  const ultima = await ultimaLectura(usuarioId, edicionId);
   const cierra = CERRADOS.includes(estado);
   const ahora = new Date();
 
-  if (abierta) {
+  if (ultima) {
     const [actualizada] = await db.update(lectura).set({
       estado,
-      inicio: abierta.inicio ?? (estado === 'leyendo' || cierra ? ahora : null),
-      fin: cierra ? ahora : null,
-      progresoPct: estado === 'terminado' ? 100 : abierta.progresoPct
-    }).where(eq(lectura.id, abierta.id)).returning();
+      // «Pendiente» es no haber empezado: se limpia el rastro. Los otros tres
+      // conservan el inicio real, o lo estrenan si la lectura venía de pendiente.
+      inicio: estado === 'pendiente' ? null : (ultima.inicio ?? ahora),
+      fin: cierra ? (ultima.fin ?? ahora) : null,
+      progresoPct: progresoAlCorregir(ultima, estado)
+    }).where(and(eq(lectura.id, ultima.id), eq(lectura.usuarioId, usuarioId))).returning();
     return actualizada;
   }
 
-  // Idempotencia: si no hay lectura abierta, el estado cierra una,
-  // y la más reciente ya está en ese estado, devolverla sin crear una nueva.
-  if (cierra) {
-    const [ultima] = await db.select().from(lectura)
-      .where(and(eq(lectura.usuarioId, usuarioId), eq(lectura.edicionId, edicionId)))
-      .orderBy(desc(lectura.id))
-      .limit(1);
-    if (ultima && ultima.estado === estado) {
-      return ultima;
-    }
-  }
-
-  const [nueva] = await db.insert(lectura).values({
+  const [nueva] = await traducirChoque(() => db.insert(lectura).values({
     usuarioId, edicionId, estado,
     inicio: estado === 'pendiente' ? null : ahora,
     fin: cierra ? ahora : null,
     progresoPct: estado === 'terminado' ? 100 : 0
-  }).returning();
+  }).returning());
+  return nueva;
+}
+
+/**
+ * El progreso que queda al corregir el estado de una lectura que ya existía.
+ *
+ * Un 100 se suelta SOLO si venía de una lectura cerrada. Ahí lo escribió
+ * `marcarEstado` al cerrarla y no lo leyó nadie, así que al reabrirla sobra: si
+ * sobreviviera, la ficha pediría el progreso en «voy en la página 350 de 350»,
+ * `guardarPosicion` —que solo mueve el de una lectura abierta— pelearía contra
+ * un 100 no ganado, y en «Abandonados» quedaría un libro abandonado al 100 %,
+ * que es una contradicción: quien llegó al final lo terminó.
+ *
+ * En una lectura ABIERTA el 100 puede ser de una persona: lo ponen
+ * `actualizarProgresoPorPagina` cuando la página iguala al total y
+ * `guardarPosicion` al llegar al fin del EPUB. Ese no se toca — volver a
+ * apretar «Leyendo» sobre un libro que se venía leyendo no puede borrar cuánto
+ * se leyó.
+ *
+ * Un progreso MENOR se conserva siempre: ese lo puso una persona, y sigue siendo
+ * cierto tanto si se abandona el libro como si se vuelve a él. «Pendiente» es la
+ * excepción, porque es no haber empezado.
+ */
+function progresoAlCorregir(ultima: Lectura, estado: EstadoLectura): number {
+  if (estado === 'terminado') return 100;
+  if (estado === 'pendiente') return 0;
+  const automatico = ultima.progresoPct === 100 && ultima.fin !== null;
+  return automatico ? 0 : ultima.progresoPct;
+}
+
+/**
+ * Traduce el choque contra `lectura_abierta_uq` a una frase en castellano.
+ *
+ * El índice es la red que atrapa lo que ninguna comprobación previa puede: dos
+ * envíos a la vez sobre un libro sin estado leen los dos «no hay lectura» y los
+ * dos insertan. Sin esto, esa carrera —rara pero real— le llega a la persona
+ * como `duplicate key value violates unique constraint`, en inglés y hablando de
+ * índices, en un producto que está entero en castellano.
+ *
+ * Va acá y no en cada ruta porque las tres puertas pasan por este módulo.
+ */
+async function traducirChoque<T>(escribir: () => Promise<T>): Promise<T> {
+  try {
+    return await escribir();
+  } catch (e) {
+    const codigo = (e as { cause?: { code?: string }; code?: string })?.cause?.code
+      ?? (e as { code?: string })?.code;
+    if (codigo === '23505') throw new Error('Ya tenés una lectura abierta de este libro.');
+    throw e;
+  }
+}
+
+/**
+ * Empieza otra vuelta: una lectura nueva sobre un libro ya leído.
+ *
+ * Es la ÚNICA puerta que inserta una segunda lectura de la misma edición, y es
+ * deliberadamente explícita. Releer un libro es una lectura nueva —por eso
+ * `lectura` no tiene unicidad sobre (usuario, edición)—, pero equivocarse
+ * apretando un botón no lo es, y durante mucho tiempo las dos cosas entraban
+ * por el mismo lugar.
+ */
+export async function releer(usuarioId: number, edicionId: number): Promise<Lectura> {
+  const ultima = await ultimaLectura(usuarioId, edicionId);
+  if (!ultima) throw new Error('Marcá primero tu estado de lectura para poder releerlo.');
+  if (ultima.fin === null) throw new Error('Ya tenés una lectura abierta de este libro.');
+
+  const [nueva] = await traducirChoque(() => db.insert(lectura).values({
+    usuarioId, edicionId, estado: 'leyendo',
+    inicio: new Date(), fin: null, progresoPct: 0
+  }).returning());
   return nueva;
 }
 

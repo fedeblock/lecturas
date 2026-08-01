@@ -1440,6 +1440,60 @@ test('con valoración de por medio, quitar el estado avisa de lo que se pierde',
   await expect(page.getByText('Estado quitado.')).toBeVisible();
 });
 
+test('corregirse el estado no duplica el libro en «Terminado este año»', async ({ page }) => {
+  // El duplicado, de punta a punta. Volvió después del primer arreglo porque aquel
+  // cerró el camino en esta pantalla y no tocó `marcarEstado`, que era donde estaba
+  // la bifurcación: cualquier cambio de estado sobre un libro terminado insertaba
+  // una lectura nueva. Terminado → Leyendo → Terminado dejaba DOS filas «terminado»
+  // y el estante del inicio mostraba el libro dos veces.
+  await entrar(page);
+  const titulo = `Un libro que no se duplica ${Date.now() % 100000}`;
+  await crearLibroPropio(page, titulo);
+
+  const terminado = page.getByRole('button', { name: 'Terminado' });
+  const leyendo = page.getByRole('button', { name: 'Leyendo' });
+
+  await terminado.click();
+  await expect(terminado).toHaveClass(/\bactivo\b/);
+
+  // Corregirse: los tres botones son un selector, así que esto CAMBIA la lectura.
+  await leyendo.click();
+  await expect(leyendo).toHaveClass(/\bactivo\b/);
+  await terminado.click();
+  await expect(terminado).toHaveClass(/\bactivo\b/);
+
+  // Una sola vuelta en el estante del inicio, que cuenta filas de lectura sin
+  // deduplicar —y hace bien: muestra vueltas, no títulos—. Ahí es donde el
+  // duplicado se veía.
+  await page.goto('/');
+  await expect(page.locator('.estante').getByRole('link', { name: new RegExp(titulo) }))
+    .toHaveCount(1);
+});
+
+test('«Releer» sí empieza otra vuelta, y la anterior queda guardada', async ({ page }) => {
+  // La contracara: bifurcar sigue siendo posible, pero solo cuando se pide. Es lo
+  // que permite separar «me equivoqué» de «lo leí otra vez», que antes entraban
+  // por el mismo botón y eran indistinguibles.
+  await entrar(page);
+  const titulo = `Un libro para releer ${Date.now() % 100000}`;
+  await crearLibroPropio(page, titulo);
+
+  await page.getByRole('button', { name: 'Terminado' }).click();
+  await page.getByRole('button', { name: 'Releer' }).click();
+
+  await expect(page.getByText('Otra vuelta. La anterior queda guardada.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Leyendo' })).toHaveClass(/\bactivo\b/);
+
+  // La vuelta vieja sigue en el estante —una sola vez, no duplicada— y la nueva
+  // está en curso arriba, en «Leyendo». Las dos a la vez son la prueba de que
+  // releer conserva la vuelta anterior en vez de pisarla.
+  await page.goto('/');
+  await expect(page.locator('.estante').getByRole('link', { name: new RegExp(titulo) }))
+    .toHaveCount(1);
+  await expect(page.locator('.lista-simple').getByRole('link', { name: new RegExp(titulo) }))
+    .toHaveCount(1);
+});
+
 test('cualquier cuenta puede crear una localización desde Sitios', async ({ page }) => {
   // Lo reportó el uso real: una cuenta nueva no podía crear una localización, así que
   // tampoco un estante donde poner sus libros. Hacía falta un admin para decir «tengo

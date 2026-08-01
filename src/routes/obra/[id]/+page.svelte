@@ -791,19 +791,21 @@
              se desliza: en esta columna, deslizarse dejaba opciones fuera, y una
              opción que no se ve es una opción que no existe. -->
         <!--
+          Es un SELECTOR de estado: apretar un botón corrige la lectura vigente y
+          nunca bifurca. Lo garantiza `marcarEstado`, no esta pantalla. Empezar otra
+          vuelta es un acto distinto y tiene su propio botón, «Releer», más abajo.
+
+          Esa separación es la que arregló el duplicado, que apareció dos veces en
+          producción: mientras cualquier cambio de estado sobre un libro terminado
+          insertaba una lectura nueva, corregirse dejaba dos filas «terminado» del
+          mismo libro, «Terminado este año» lo contaba dos veces y la valoración se
+          iba a una de las dos.
+
           El botón ACTIVO apaga. Con `formaction`, que es HTML de siempre: el mismo
-          formulario, otro destino, sin una línea de JavaScript.
-
-          Hacía falta y su ausencia causó un duplicado real en producción. Sin apagado,
-          quien se equivocaba marcando «Terminado» solo podía corregirse apretando otro
-          estado — y eso bifurca una relectura, porque `marcarEstado` reutiliza la
-          lectura ABIERTA y la terminada ya no lo está. Quedaron dos filas del mismo
-          libro, «Terminado este año» lo contaba dos veces y la valoración se fue a una
-          de las dos.
-
-          Cuando hay algo que perder —una valoración o notas— el apagado no va acá: va
-          en el bloque de más abajo, con su aviso. No se destruye trabajo humano de un
-          clic sin decirlo.
+          formulario, otro destino, sin una línea de JavaScript. Cuando hay algo que
+          perder —una valoración o notas— el apagado no va acá: va en el bloque de
+          más abajo, con su aviso. No se destruye trabajo humano de un clic sin
+          decirlo.
         -->
         <form method="POST" action="?/marcarLectura" class="estado-lectura" use:enhance>
           <input type="hidden" name="edicionId" value={e.id} />
@@ -843,6 +845,10 @@
 
         {#if form && 'estadoQuitado' in form && form.estadoQuitado}
           <p class="exito">Estado quitado.</p>
+        {/if}
+
+        {#if form && 'relecturaEmpezada' in form && form.relecturaEmpezada}
+          <p class="exito">Otra vuelta. La anterior queda guardada.</p>
         {/if}
 
         {#if data.lecturas[e.id]?.estado === 'leyendo'}
@@ -932,6 +938,19 @@
               <button type="submit" class="secundario">Guardar</button>
             </form>
           {/if}
+
+          <!--
+            Releer: la única puerta de esta pantalla que empieza una lectura nueva de
+            la misma edición, y por eso es un botón aparte y explícito. Los tres de
+            arriba corrigen; este bifurca. Cuando las dos cosas entraban por el mismo
+            lugar, equivocarse y releer eran indistinguibles, y de ahí salían los
+            libros duplicados en «Terminado este año».
+          -->
+          <form method="POST" action="?/releer" class="en-linea" use:enhance>
+            <input type="hidden" name="edicionId" value={e.id} />
+            <button type="submit" class="secundario">Releer</button>
+            <span class="subtitulo">Empieza otra vuelta y guarda esta.</span>
+          </form>
         {/if}
       </div>
     {/each}

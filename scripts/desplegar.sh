@@ -114,6 +114,21 @@ ssh "$HOST" "
 paso "Construyendo y levantando"
 ssh "$HOST" "cd $DIR && docker compose up -d --build" 2>&1 | grep -Ev '^#[0-9]+ ' | tail -12
 
+paso "Fundiendo lecturas abiertas duplicadas"
+# ANTES de migrar, y no por prolijidad: `0028_lectura-abierta-unica` crea un
+# índice único sobre las lecturas ABIERTAS de cada (usuario, edición), y si
+# alguien tuviera dos abiertas del mismo libro la migración fallaría y el
+# despliegue se cortaría a la mitad, con la imagen nueva ya sirviendo.
+#
+# `--solo-abiertas` es lo que lo hace seguro como paso fijo: funde ÚNICAMENTE
+# las abiertas y no mira las cerradas. La fusión completa NO puede ir acá — una
+# relectura legítima también son dos filas, y fundirla borraría la vuelta
+# anterior que «Releer» promete guardar. Esa limpieza es manual y de una vez:
+#   docker compose exec web node --experimental-strip-types \
+#     scripts/reparar-lecturas-duplicadas.ts            # revisión
+#     scripts/reparar-lecturas-duplicadas.ts --aplicar  # después de mirarla
+ssh "$HOST" "cd $DIR && docker compose exec -T web node --experimental-strip-types scripts/reparar-lecturas-duplicadas.ts --solo-abiertas --aplicar"
+
 paso "Migraciones"
 # El migrador de Drizzle solo aplica las que faltan: es seguro repetirlo.
 ssh "$HOST" "cd $DIR && docker compose exec -T web node --experimental-strip-types scripts/aplicar-migraciones.ts"

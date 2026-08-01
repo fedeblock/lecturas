@@ -1,12 +1,18 @@
 import { and, desc, eq, or } from 'drizzle-orm';
 import { db } from '../db';
 import { lectura, nota, type Nota, type Visibilidad } from '../db/schema';
-import { lecturaAbierta, marcarEstado } from './index';
+import { ultimaLectura, marcarEstado } from './index';
 
 /**
- * Escribe una nota. Si el usuario no tiene una lectura abierta de esa
- * edición, se crea una en estado 'leyendo': no existen notas huérfanas.
- * Con varias relecturas, la nota va a la abierta.
+ * Escribe una nota. Va a la ÚLTIMA lectura del usuario sobre esa edición, esté
+ * abierta o cerrada; solo si no hay ninguna se abre una en 'leyendo', porque no
+ * existen notas huérfanas. Con varias relecturas, la nota va a la más reciente.
+ *
+ * A la última y no a la abierta: anotar es recordar, no volver a empezar. Antes
+ * se buscaba `lecturaAbierta` y, si no había, se llamaba a `marcarEstado`, así
+ * que anotar un libro terminado lo desmarcaba solo —era la segunda puerta al
+ * duplicado de lecturas—. Con `marcarEstado` corrigiendo en vez de bifurcar
+ * sería peor todavía: le borraría el `fin` a la lectura terminada.
  */
 export async function escribirNota(
   usuarioId: number,
@@ -16,11 +22,11 @@ export async function escribirNota(
 ): Promise<Nota> {
   if (!texto.trim()) throw new Error('La nota no puede estar vacía.');
 
-  const abierta = await lecturaAbierta(usuarioId, edicionId)
+  const suya = await ultimaLectura(usuarioId, edicionId)
     ?? await marcarEstado(usuarioId, edicionId, 'leyendo');
 
   const [creada] = await db.insert(nota).values({
-    lecturaId: abierta.id,
+    lecturaId: suya.id,
     texto: texto.trim(),
     pagina: opciones.pagina ?? null,
     visibilidad: opciones.visibilidad ?? 'privada'
