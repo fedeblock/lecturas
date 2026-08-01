@@ -2,6 +2,7 @@
   import { onMount, onDestroy, untrack } from 'svelte';
   import { enhance } from '$app/forms';
   import { formatearTamano } from '$lib/tamano';
+  import RielLector from '$lib/componentes/RielLector.svelte';
 
   /**
    * El lector de libros, dentro de su propia pantalla.
@@ -12,6 +13,15 @@
    * correr `onMount` y se seguiría viendo el libro anterior. La página lo
    * monta dentro de un `{#key}`, y así cada libro empieza de cero.
    */
+  type Marca = {
+    id: number;
+    tipo: 'marcapagina' | 'subrayado' | 'nota';
+    cfi: string;
+    fraccion: number;
+    extracto: string | null;
+    texto: string | null;
+  };
+
   type Libro = {
     ejemplarId: number;
     obraId: number;
@@ -20,6 +30,7 @@
     formatoUrl: string;
     bytes: number | null;
     posicion: { cfi: string; fraccion: number } | null;
+    marcas: Marca[];
     yaLeyendo: boolean;
   };
 
@@ -32,6 +43,9 @@
     next(): Promise<void>;
     prev(): Promise<void>;
     goTo(destino: unknown): Promise<unknown>;
+    getCFI(index: number, range: Range): string;
+    addAnnotation(anotacion: { value: string }, borrar?: boolean): Promise<unknown>;
+    deleteAnnotation(anotacion: { value: string }): Promise<unknown>;
     renderer: { setAttribute(nombre: string, valor: string): void };
     book?: { toc?: { label: string; href: string }[] };
   };
@@ -42,13 +56,37 @@
     tocItem?: { label?: string } | null;
   }>;
 
+  /** foliate emite este con `{ doc, index }` cada vez que renderiza una sección. */
+  type CargaSeccion = CustomEvent<{ doc: Document; index: number }>;
+
+  /**
+   * `addAnnotation` no dibuja: emite esto con un `draw(func, opts)` para que la
+   * aplicación elija el trazo. Es la única forma de pintar una marca.
+   */
+  type DibujarMarca = CustomEvent<{
+    draw: (func: unknown, opts?: Record<string, unknown>) => void;
+    annotation: { value: string };
+  }>;
+
+  type MostrarMarca = CustomEvent<{ value: string }>;
+
   let contenedor: HTMLDivElement;
   let vista: VistaFoliate | null = null;
 
   let cargando = $state(true);
   let errorCarga = $state<string | null>(null);
   let indice = $state<{ label: string; href: string }[]>([]);
-  let indiceAbierto = $state(false);
+
+  // El riel arranca cerrado: el lector se fue a pantalla completa por algo. La
+  // preferencia se recuerda en el navegador, como el tamaño de letra.
+  const CLAVE_RIEL = 'blockreads:riel-lector';
+  let rielAbierto = $state(false);
+
+  let marcas = $state<Marca[]>(untrack(() => libro.marcas));
+  let seleccion = $state<{ cfi: string; extracto: string; x: number; y: number } | null>(null);
+  let escribiendoNota = $state(false);
+  let textoNota = $state('');
+  let errorMarca = $state<string | null>(null);
 
   // `untrack` porque son el valor INICIAL a propósito: a partir del montaje los
   // mueve el lector, no el servidor. Sin él, Svelte avisa —con razón— de que
@@ -134,6 +172,17 @@
 
       vista = document.createElement('foliate-view') as VistaFoliate;
       vista.addEventListener('relocate', alMoverse as EventListener);
+      // Cada sección que se renderiza trae su documento: es el único sitio
+      // donde engancharle un escucha de selección, porque foliate no emite
+      // ningún evento propio para eso.
+      vista.addEventListener('load', alCargarSeccion as EventListener);
+      // `addAnnotation` no dibuja: pide el trazo por acá.
+      vista.addEventListener('draw-annotation', alDibujarMarca as unknown as EventListener);
+      // Tocar un subrayado ya dibujado.
+      vista.addEventListener('show-annotation', alTocarMarca as EventListener);
+      // Cada overlayer nuevo empieza vacío: hay que volver a poner las marcas
+      // de esa sección o desaparecen al salir del capítulo y volver.
+      vista.addEventListener('create-overlay', redibujarMarcas as EventListener);
       contenedor.append(vista);
 
       await vista.open(fichero);
@@ -148,6 +197,9 @@
 
       indice = vista.book?.toc ?? [];
       cargando = false;
+      redibujarMarcas();
+
+      rielAbierto = localStorage.getItem(CLAVE_RIEL) === 'abierto';
     } catch (e) {
       errorCarga = e instanceof Error ? e.message : 'No se pudo abrir el libro.';
       cargando = false;
@@ -166,7 +218,11 @@
     // `fraction` es del LIBRO ENTERO, no de la sección: lo calcula
     // SectionProgress pesando cada sección por su tamaño.
     if (typeof fraction === 'number') porcentaje = Math.round(fraction * 100);
-    if (tocItem?.label) capitulo = tocItem.label;
+    // Se limpia cuando no hay: antes solo se asignaba si venía un rótulo, así
+    // que al saltar a un sitio sin entrada en el índice quedaba en el pie el
+    // nombre del capítulo ANTERIOR. Decir mal en qué capítulo estás es peor
+    // que no decir nada.
+    capitulo = tocItem?.label ?? null;
     if (cfi) programarGuardado({ cfi, fraccion: porcentaje });
   }
 
@@ -174,15 +230,191 @@
     escala = Math.min(MAX, Math.max(MIN, escala + delta));
   }
 
-  function irA(href: string) {
-    indiceAbierto = false;
-    vista?.goTo(href);
+  function irA(destino: string) {
+    // En el teléfono el riel tapa el texto, así que elegir algo tiene que
+    // cerrarlo: si no, se salta a un sitio que no se ve.
+    if (!hayEspacioParaRiel()) rielAbierto = false;
+    vista?.goTo(destino);
   }
 
+  function alternarRiel() {
+    rielAbierto = !rielAbierto;
+    localStorage.setItem(CLAVE_RIEL, rielAbierto ? 'abierto' : 'cerrado');
+  }
+
+  const hayEspacioParaRiel = () => window.matchMedia('(min-width: 60rem)').matches;
+
   function alTeclado(evento: KeyboardEvent) {
+    // Con una nota abierta las flechas escriben, no pasan página.
+    if (escribiendoNota) {
+      if (evento.key === 'Escape') cancelarNota();
+      return;
+    }
     if (evento.key === 'ArrowRight') vista?.next();
     if (evento.key === 'ArrowLeft') vista?.prev();
-    if (evento.key === 'Escape') indiceAbierto = false;
+    if (evento.key === 'Escape') {
+      seleccion = null;
+      rielAbierto = false;
+    }
+  }
+
+  // --- Marcas -------------------------------------------------------------
+
+  /**
+   * Engancha la captura de selección al documento de cada sección.
+   *
+   * foliate no emite ningún evento de selección para la aplicación: el
+   * `selectionchange` de `paginator.js` es interno, lo usa para paginar. El
+   * único punto de entrada es este `load`, que trae el documento del libro y
+   * su índice de sección — y el índice hace falta para `getCFI`.
+   */
+  function alCargarSeccion(evento: CargaSeccion) {
+    const { doc, index } = evento.detail;
+
+    doc.addEventListener('pointerup', () => {
+      const sel = doc.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+        if (!escribiendoNota) seleccion = null;
+        return;
+      }
+
+      const rango = sel.getRangeAt(0);
+      const texto = sel.toString().trim();
+      if (!texto) return;
+
+      const cfi = vista?.getCFI(index, rango);
+      if (!cfi) return;
+
+      // El rectángulo del texto seleccionado está en coordenadas del iframe;
+      // se le suma la posición del iframe dentro de la página para colocar la
+      // acción flotante donde de verdad está la selección.
+      const r = rango.getBoundingClientRect();
+      const marco = doc.defaultView?.frameElement?.getBoundingClientRect();
+      seleccion = {
+        cfi,
+        extracto: texto,
+        x: r.left + r.width / 2 + (marco?.left ?? 0),
+        y: r.top + (marco?.top ?? 0)
+      };
+    });
+  }
+
+  /** El trazo. `addAnnotation` solo resuelve el ancla y pide que se dibuje. */
+  async function alDibujarMarca(evento: DibujarMarca) {
+    const { Overlayer } = await import('$lib/vendor/foliate-js/overlayer.js');
+    // Subrayado y no resaltado: el resaltado es un lavado de color y este
+    // sistema no tiene ni una transparencia. El filete es su lenguaje.
+    evento.detail.draw(Overlayer.underline, { color: 'var(--acento)' });
+  }
+
+  function alTocarMarca(evento: MostrarMarca) {
+    const m = marcas.find((x) => x.cfi === evento.detail.value);
+    if (!m) return;
+    rielAbierto = true;
+  }
+
+  /**
+   * Vuelve a poner las marcas sobre el texto.
+   *
+   * Hace falta en cada `create-overlay` porque el overlayer de una sección
+   * nace vacío: sin esto, un subrayado desaparece al salir del capítulo y
+   * volver. `addAnnotation` ignora las que no caen en la sección renderizada.
+   */
+  function redibujarMarcas() {
+    for (const m of marcas) {
+      if (m.tipo === 'marcapagina') continue;
+      vista?.addAnnotation({ value: m.cfi }).catch(() => {
+        // Un CFI que ya no resuelve —el libro cambió en Calibre— no debe
+        // romper el resto del dibujado.
+      });
+    }
+  }
+
+  const urlMarcas = $derived(`/leer/${libro.ejemplarId}/marcas`);
+
+  async function crearMarca(datos: {
+    tipo: Marca['tipo'];
+    cfi: string;
+    extracto?: string | null;
+    texto?: string | null;
+  }) {
+    errorMarca = null;
+    try {
+      const r = await fetch(urlMarcas, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...datos, fraccion: porcentaje })
+      });
+      if (!r.ok) throw new Error((await r.json()).message ?? 'No se pudo guardar.');
+
+      const creada: Marca = await r.json();
+      // Se reemplaza si ya existía una en el mismo sitio: el servidor hace
+      // upsert sobre (usuario, edición, formato, cfi) y devuelve la fila viva.
+      marcas = [...marcas.filter((m) => m.id !== creada.id), creada]
+        .sort((a, b) => a.fraccion - b.fraccion || a.id - b.id);
+
+      if (creada.tipo !== 'marcapagina') vista?.addAnnotation({ value: creada.cfi });
+      return creada;
+    } catch (e) {
+      errorMarca = e instanceof Error ? e.message : 'No se pudo guardar la marca.';
+      return null;
+    }
+  }
+
+  async function borrarMarca(id: number) {
+    const m = marcas.find((x) => x.id === id);
+    try {
+      const r = await fetch(urlMarcas, {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      if (!r.ok) throw new Error((await r.json()).message ?? 'No se pudo borrar.');
+
+      marcas = marcas.filter((x) => x.id !== id);
+      if (m && m.tipo !== 'marcapagina') vista?.deleteAnnotation({ value: m.cfi });
+    } catch (e) {
+      errorMarca = e instanceof Error ? e.message : 'No se pudo borrar la marca.';
+    }
+  }
+
+  async function marcarPagina() {
+    // El CFI de la posición actual es el que ya viene guardando el lector.
+    const cfi = pendiente?.cfi ?? libro.posicion?.cfi;
+    if (!cfi) {
+      errorMarca = 'Todavía no sé en qué punto del libro estás.';
+      return;
+    }
+    await crearMarca({ tipo: 'marcapagina', cfi });
+    rielAbierto = true;
+  }
+
+  async function subrayar() {
+    if (!seleccion) return;
+    await crearMarca({ tipo: 'subrayado', cfi: seleccion.cfi, extracto: seleccion.extracto });
+    seleccion = null;
+  }
+
+  function empezarNota() {
+    escribiendoNota = true;
+    textoNota = '';
+  }
+
+  function cancelarNota() {
+    escribiendoNota = false;
+    textoNota = '';
+    seleccion = null;
+  }
+
+  async function guardarNota() {
+    if (!seleccion || !textoNota.trim()) return;
+    await crearMarca({
+      tipo: 'nota',
+      cfi: seleccion.cfi,
+      extracto: seleccion.extracto,
+      texto: textoNota
+    });
+    cancelarNota();
   }
 </script>
 
@@ -198,14 +430,14 @@
     </span>
 
     <span class="controles">
-      {#if indice.length > 0}
-        <button
-          type="button"
-          class="secundario"
-          aria-expanded={indiceAbierto}
-          onclick={() => (indiceAbierto = !indiceAbierto)}
-        >Índice</button>
-      {/if}
+      <button type="button" class="secundario" onclick={marcarPagina}>Marcar</button>
+
+      <button
+        type="button"
+        class="secundario"
+        aria-expanded={rielAbierto}
+        onclick={alternarRiel}
+      >Índice y marcas{#if marcas.length > 0} ({marcas.length}){/if}</button>
 
       <span class="escala" role="group" aria-label="Tamaño del texto">
         <button
@@ -239,23 +471,39 @@
     </span>
   </header>
 
+  <div class="zona" class:con-riel={rielAbierto}>
   <div class="pagina" bind:this={contenedor}>
-    <!-- Dentro de `.pagina` y no al lado a propósito: es el único ancestro
-         posicionado, así que acá la lámina cae debajo de la barra en vez de
-         taparla. Lámina y no modal: el sistema no tiene modales. Se cierra
-         eligiendo un capítulo, con Escape, o volviendo a apretar «Índice». -->
-    {#if indiceAbierto}
-      <nav class="indice" aria-label="Índice del libro">
-        <ul class="lista-simple">
-          {#each indice as item (item.href)}
-            <li>
-              <button type="button" class="enlace-indice" onclick={() => irA(item.href)}>
-                {item.label}
-              </button>
-            </li>
-          {/each}
-        </ul>
-      </nav>
+    {#if errorMarca}<p class="error flotante">{errorMarca}</p>{/if}
+
+    <!--
+      La acción de la selección. Se coloca sobre el texto seleccionado con las
+      coordenadas que devolvió el rango, corregidas por la posición del iframe:
+      lo que se marca tiene que estar donde se está mirando.
+    -->
+    {#if seleccion && !escribiendoNota}
+      <div class="accion-seleccion" style="left: {seleccion.x}px; top: {seleccion.y}px">
+        <button type="button" onclick={subrayar}>Subrayar</button>
+        <button type="button" class="secundario" onclick={empezarNota}>Nota</button>
+      </div>
+    {/if}
+
+    {#if seleccion && escribiendoNota}
+      <div class="caja-nota">
+        <p class="extracto-nota">{seleccion.extracto}</p>
+        <!-- svelte-ignore a11y_autofocus -->
+        <textarea
+          bind:value={textoNota}
+          rows="3"
+          autofocus
+          placeholder="Lo que quieras dejar anotado"
+        ></textarea>
+        <div class="acciones-nota">
+          <button type="button" onclick={guardarNota} disabled={!textoNota.trim()}>
+            Guardar la nota
+          </button>
+          <button type="button" class="secundario" onclick={cancelarNota}>Cancelar</button>
+        </div>
+      </div>
     {/if}
 
     {#if cargando}
@@ -277,6 +525,11 @@
     {/if}
   </div>
 
+    {#if rielAbierto}
+      <RielLector {indice} {marcas} onIr={irA} onBorrar={borrarMarca} />
+    {/if}
+  </div>
+
   <footer class="pie">
     <!-- El único gráfico del sistema: una raya de 3px. -->
     <span class="progreso" role="img" aria-label="{porcentaje} por ciento leído">
@@ -295,6 +548,12 @@
   .lector {
     display: grid;
     grid-template-rows: auto 1fr auto;
+    /* La columna, explícita y topada en 0. Sin esto la columna implícita es
+       `auto`, o sea que se dimensiona por su contenido: con el riel abierto en
+       un teléfono el ancho se iba a 452px sobre una pantalla de 390 y se salían
+       la barra y el propio riel. Es el mismo motivo por el que `.app` declara
+       las suyas en app.css. */
+    grid-template-columns: minmax(0, 1fr);
     height: 100%;
     min-height: 0;
     background: var(--superficie-pagina);
@@ -339,8 +598,12 @@
     white-space: nowrap;
   }
 
+  /* Envuelve, y hace falta desde que la barra tiene seis controles: en 390px
+     no entran en un renglón y el último —«Marcar como leyendo»— se salía de la
+     pantalla, recortado por el `overflow: hidden` del armazón. */
   .controles {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--espacio-3);
   }
@@ -360,41 +623,110 @@
     text-align: center;
   }
 
-  .indice {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    z-index: 2;
-    max-height: 60%;
-    overflow-y: auto;
-    margin: var(--espacio-3);
-    padding: var(--espacio-3);
-    /* Con `position: absolute` el ancho se encoge al contenido, y los títulos
-       de capítulo largos se salían de la lámina. Se le da una medida propia,
-       topada por la pantalla para que en un teléfono no la desborde. */
-    width: min(22rem, calc(100% - var(--espacio-5)));
-    background: var(--superficie-ficha);
-    border: 1px solid var(--borde);
-    border-radius: var(--radio-grande);
+  /*
+    La zona de lectura: el texto y, si está abierto, el riel.
+
+    En pantalla ancha son DOS columnas, así que el riel empuja el texto en vez
+    de taparlo — se puede leer y consultar a la vez, que es la razón de que sea
+    un riel. Por debajo del punto de quiebre es una sola columna y las dos
+    cosas se superponen: en 390px no hay sitio para ambas, y fingir que lo hay
+    deja el texto en un canuto.
+  */
+  .zona {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    position: relative;
   }
 
-  .enlace-indice {
-    background: none;
-    border: none;
-    padding: var(--espacio-2) 0;
-    min-height: var(--toque-min);
-    color: var(--texto-enlace);
-    font-family: var(--fuente-interfaz);
-    font-size: var(--texto-secundario);
-    text-align: left;
+  /* En el teléfono ocupa el ancho entero y no una parte: si tapa el texto de
+     todos modos, dejar una franja de 70px del libro asomando por el costado no
+     es «se ve el texto», es un borde sucio. */
+  .zona > :global(.riel) {
+    grid-area: 1 / 1;
+    z-index: 2;
+    justify-self: end;
     width: 100%;
-    cursor: pointer;
+    background: var(--superficie-ficha);
+  }
+
+  /* 60rem es el ÚNICO punto de quiebre del sistema, el mismo del riel de
+     navegación. No se agrega un segundo. */
+  @media (min-width: 60rem) {
+    .zona.con-riel {
+      grid-template-columns: minmax(0, 1fr) var(--ancho-riel-lector);
+    }
+
+    .zona > :global(.riel) {
+      grid-area: auto;
+      width: auto;
+      z-index: auto;
+    }
   }
 
   .pagina {
     position: relative;
     min-height: 0;
     display: grid;
+    grid-area: 1 / 1;
+  }
+
+  /* La acción que aparece al soltar una selección. `translate` la centra sobre
+     el texto y la sube lo justo para no taparlo. */
+  .accion-seleccion {
+    position: absolute;
+    z-index: 3;
+    transform: translate(-50%, calc(-100% - var(--espacio-2)));
+    display: flex;
+    gap: var(--espacio-2);
+    padding: var(--espacio-2);
+    background: var(--superficie-ficha);
+    border: 1px solid var(--borde-marcado);
+    border-radius: var(--radio);
+  }
+
+  .caja-nota {
+    position: absolute;
+    z-index: 3;
+    inset-block-end: var(--espacio-5);
+    inset-inline: var(--espacio-5);
+    max-width: var(--ancho-lectura);
+    margin-inline: auto;
+    padding: var(--espacio-3);
+    background: var(--superficie-ficha);
+    border: 1px solid var(--borde-marcado);
+    border-radius: var(--radio-grande);
+  }
+
+  .extracto-nota {
+    font-family: var(--fuente-titulo);
+    font-size: var(--texto-menor);
+    color: var(--texto-apagado);
+    margin-bottom: var(--espacio-2);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .caja-nota textarea {
+    width: 100%;
+  }
+
+  .acciones-nota {
+    display: flex;
+    gap: var(--espacio-2);
+    margin-top: var(--espacio-2);
+  }
+
+  .error.flotante {
+    position: absolute;
+    z-index: 4;
+    inset-block-start: var(--espacio-3);
+    inset-inline: var(--espacio-5);
+    max-width: var(--ancho-lectura);
+    margin-inline: auto;
   }
 
   /* El tamaño de letra del libro. Va al elemento de foliate, que lo propaga al

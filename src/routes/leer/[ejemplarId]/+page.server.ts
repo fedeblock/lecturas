@@ -4,6 +4,7 @@ import { db } from '$lib/server/db';
 import { ejemplar, edicion } from '$lib/server/db/schema';
 import { formatoParaLeer } from '$lib/lector/formatos';
 import { posicionDe } from '$lib/server/lecturas/posicion';
+import { marcasDe } from '$lib/server/lecturas/marcas';
 import { marcarEstado, ultimaLectura } from '$lib/server/lecturas';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -44,9 +45,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // no ofrece el enlace. El mensaje dice por qué, que es más útil que un 404.
   if (!elegido) error(404, 'El lector abre EPUB, MOBI y FB2, y este libro no tiene ninguno.');
 
-  const [posicion, lectura] = await Promise.all([
-    posicionDe(locals.usuario.id, fila.edicionId, elegido.formato.toUpperCase()),
-    ultimaLectura(locals.usuario.id, fila.edicionId)
+  const formato = elegido.formato.toUpperCase();
+  const [posicion, lectura, marcas] = await Promise.all([
+    posicionDe(locals.usuario.id, fila.edicionId, formato),
+    ultimaLectura(locals.usuario.id, fila.edicionId),
+    marcasDe(locals.usuario.id, fila.edicionId, formato)
   ]);
 
   return {
@@ -57,12 +60,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     obraId: fila.obraId,
     titulo: fila.titulo,
     autores: fila.autores,
-    formato: elegido.formato.toUpperCase(),
+    formato,
     // La URL de descarga la arma la plantilla, y `/ebook` espera el formato en
     // minúsculas: se manda ya normalizado para no repetir el criterio allá.
     formatoUrl: elegido.formato.toLowerCase(),
     bytes: elegido.bytes,
     posicion,
+    // Todas de una vez y no por sección: son pocas por libro, y el riel las
+    // necesita completas para listarlas ordenadas por posición.
+    marcas,
     // Para decidir si ofrecer «Marcar como leyendo». Abrir el lector no cambia
     // ningún estado: empezar a leer sigue siendo un acto deliberado.
     yaLeyendo: lectura?.estado === 'leyendo' && lectura.fin === null
