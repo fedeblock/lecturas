@@ -12,6 +12,23 @@ function idsValidos(edicionIds: number[]): number[] {
   return [...new Set(edicionIds.filter((id) => Number.isInteger(id) && id > 0))];
 }
 
+function trabajosValidos(trabajos: TrabajoReclamado[]): TrabajoReclamado[] {
+  const unicos = new Map<string, TrabajoReclamado>();
+  for (const trabajo of trabajos) {
+    if (!Number.isInteger(trabajo.edicionId) || trabajo.edicionId <= 0
+      || !Number.isInteger(trabajo.version) || trabajo.version <= 0) continue;
+    unicos.set(`${trabajo.edicionId}:${trabajo.version}`, trabajo);
+  }
+  return [...unicos.values()];
+}
+
+function valoresTrabajos(trabajos: TrabajoReclamado[]) {
+  return sql.join(
+    trabajos.map(({ edicionId, version }) => sql`(${edicionId}::integer, ${version}::integer)`),
+    sql`, `
+  );
+}
+
 export async function encolarIndexacionSemantica(
   edicionIds: number[],
   ejecutor: EjecutorDb = db
@@ -67,4 +84,66 @@ export async function reclamarTrabajosIndexacion(opciones: {
       version: Number(version)
     })).sort((a, b) => a.edicionId - b.edicionId);
   });
+}
+
+export async function completarTrabajosIndexacion(
+  trabajos: TrabajoReclamado[]
+): Promise<number> {
+  const validos = trabajosValidos(trabajos);
+  if (validos.length === 0) return 0;
+  const valores = valoresTrabajos(validos);
+
+  return db.transaction(async (tx) => {
+    const eliminados = await tx.execute(sql<{ edicionId: number }>`
+      delete from trabajo_indexacion_semantica
+      where (edicion_id, version) in (${valores})
+      returning edicion_id as "edicionId"
+    `);
+
+    await tx.execute(sql`
+      update trabajo_indexacion_semantica as trabajo
+      set reservado_hasta = null,
+          proximo_intento = now(),
+          actualizado = now()
+      from (values ${valores}) as reclamado(edicion_id, version)
+      where trabajo.edicion_id = reclamado.edicion_id
+        and trabajo.version > reclamado.version
+    `);
+    return eliminados.length;
+  });
+}
+
+export async function reintentarTrabajosIndexacion(
+  trabajos: TrabajoReclamado[],
+  error: unknown
+): Promise<number> {
+  const validos = trabajosValidos(trabajos);
+  if (validos.length === 0) return 0;
+  const valores = valoresTrabajos(validos);
+  const ultimoError = (error instanceof Error ? error.message : String(error)).slice(0, 500);
+
+  const actualizados = await db.execute(sql<{ edicionId: number }>`
+    update trabajo_indexacion_semantica as trabajo
+    set intentos = trabajo.intentos + 1,
+        proximo_intento = now()
+          + least(86400000, 60000 * power(2, trabajo.intentos)) * interval '1 millisecond',
+        reservado_hasta = null,
+        ultimo_error = ${ultimoError},
+        actualizado = now()
+    from (values ${valores}) as reclamado(edicion_id, version)
+    where trabajo.edicion_id = reclamado.edicion_id
+      and trabajo.version = reclamado.version
+    returning trabajo.edicion_id as "edicionId"
+  `);
+  return actualizados.length;
+}
+
+export async function pendientesIndexacionSemantica(): Promise<number> {
+  const [fila] = await db.execute(sql<{ total: number }>`
+    select count(*)::int as total
+    from trabajo_indexacion_semantica
+    where proximo_intento <= now()
+      and (reservado_hasta is null or reservado_hasta <= now())
+  `);
+  return Number(fila?.total ?? 0);
 }
