@@ -108,33 +108,56 @@ export async function buscarTexto(
   const porTexto = texto.length > 0;
   const condicionTexto = porTexto ? [sql`e.busqueda @@ consulta.q`] : [];
   const donde = sql.join([...condicionTexto, ...condiciones], sql` and `);
-  const orden = porTexto
-    ? sql`puntuacion desc, e.titulo asc, e.id asc`
-    : sql`e.titulo_norm asc, e.id asc`;
 
-  const filas = await db.execute(sql`
-    with consulta as (select plainto_tsquery('espanol_sin_acentos', unaccent(${texto})) as q)
-    select
-      e.id                                        as "edicionId",
-      e.obra_id                                   as "obraId",
-      e.titulo                                    as titulo,
-      e.idioma                                    as idioma,
-      e.anio                                      as anio,
-      coalesce(string_agg(distinct a.nombre, ', '), '') as autores,
-      ts_rank(e.busqueda, consulta.q)             as puntuacion,
-      bool_or(ej.tipo = 'fisico')                 as "tieneFisico",
-      bool_or(ej.tipo = 'digital')                as "tieneDigital",
-      (e.portada_ruta is not null or e.portada_externa_ruta is not null) as "tienePortada"
-    from edicion e
-    cross join consulta
-    left join obra_autor oa on oa.obra_id = e.obra_id
-    left join autor a on a.id = oa.autor_id
-    left join ejemplar ej on ej.edicion_id = e.id
-    where ${donde}
-    group by e.id, consulta.q
-    order by ${orden}
-    limit ${limite} offset ${desplazamiento}
-  `);
+  // No se construye siquiera un tsquery cuando sólo hay filtros. Además de
+  // ser trabajo inútil, Postgres evalúa plainto_tsquery('') durante el GROUP
+  // BY y emite un NOTICE por las filas consideradas. Las dos ramas mantienen
+  // exactamente la misma forma de resultado para que el mapeo siga compartido.
+  const filas = porTexto
+    ? await db.execute(sql`
+      with consulta as (select plainto_tsquery('espanol_sin_acentos', unaccent(${texto})) as q)
+      select
+        e.id                                        as "edicionId",
+        e.obra_id                                   as "obraId",
+        e.titulo                                    as titulo,
+        e.idioma                                    as idioma,
+        e.anio                                      as anio,
+        coalesce(string_agg(distinct a.nombre, ', '), '') as autores,
+        ts_rank(e.busqueda, consulta.q)             as puntuacion,
+        bool_or(ej.tipo = 'fisico')                 as "tieneFisico",
+        bool_or(ej.tipo = 'digital')                as "tieneDigital",
+        (e.portada_ruta is not null or e.portada_externa_ruta is not null) as "tienePortada"
+      from edicion e
+      cross join consulta
+      left join obra_autor oa on oa.obra_id = e.obra_id
+      left join autor a on a.id = oa.autor_id
+      left join ejemplar ej on ej.edicion_id = e.id
+      where ${donde}
+      group by e.id, consulta.q
+      order by puntuacion desc, e.titulo asc, e.id asc
+      limit ${limite} offset ${desplazamiento}
+    `)
+    : await db.execute(sql`
+      select
+        e.id                                        as "edicionId",
+        e.obra_id                                   as "obraId",
+        e.titulo                                    as titulo,
+        e.idioma                                    as idioma,
+        e.anio                                      as anio,
+        coalesce(string_agg(distinct a.nombre, ', '), '') as autores,
+        0::real                                     as puntuacion,
+        bool_or(ej.tipo = 'fisico')                 as "tieneFisico",
+        bool_or(ej.tipo = 'digital')                as "tieneDigital",
+        (e.portada_ruta is not null or e.portada_externa_ruta is not null) as "tienePortada"
+      from edicion e
+      left join obra_autor oa on oa.obra_id = e.obra_id
+      left join autor a on a.id = oa.autor_id
+      left join ejemplar ej on ej.edicion_id = e.id
+      where ${donde}
+      group by e.id
+      order by e.titulo_norm asc, e.id asc
+      limit ${limite} offset ${desplazamiento}
+    `);
 
   return filas.map((f) => ({
     edicionId: Number(f.edicionId),
