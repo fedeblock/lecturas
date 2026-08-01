@@ -51,3 +51,18 @@ export const fragmentoSemantico = pgTable('fragmento_semantico', {
     .on(t.edicionId, t.tipo, t.indice, t.idioma, t.espacio),
   index('fragmento_semantico_edicion_idx').on(t.edicionId)
 ]);
+
+export const trabajoIndexacionSemantica = pgTable('trabajo_indexacion_semantica', {
+  edicionId: integer('edicion_id').primaryKey()
+    .references(() => edicion.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull().default(1),
+  intentos: integer('intentos').notNull().default(0),
+  proximoIntento: timestamp('proximo_intento', { withTimezone: true }).notNull().defaultNow(),
+  reservadoHasta: timestamp('reservado_hasta', { withTimezone: true }),
+  ultimoError: text('ultimo_error'),
+  creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow(),
+  actualizado: timestamp('actualizado', { withTimezone: true }).notNull().defaultNow()
+}, (t) => [
+  index('trabajo_indexacion_semantica_pendiente_idx')
+    .on(t.proximoIntento, t.reservadoHasta)
+]);
