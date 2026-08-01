@@ -92,11 +92,18 @@ await indexarEdicion(edicionId, crearClienteOpenRouter());
 ```
 
 El backfill batch recorre todas las ediciones con paginación por ID y omite los
-fragmentos cuya huella no cambió:
+fragmentos cuya huella no cambió. El worker incremental reclama sólo las
+ediciones encoladas por un cambio bibliográfico:
 
 ```bash
-npm run indexar:semantica
+npm run indexar:semantica      # one-time/reconciliation backfill
+npm run indexar:pendientes     # normal incremental worker
 ```
+
+El backfill sirve para la carga inicial o una reconciliación explícita. En la
+operación normal se usa `indexar:pendientes`; también está disponible desde
+`/admin/catalogo` en tandas de hasta diez trabajos y nunca inicia el recorrido
+completo por sí solo.
 
 ## Búsqueda semántica e híbrida
 
@@ -140,6 +147,11 @@ habilita `vector` y crea de forma aditiva propuestas, el almacén semántico
 heredado y `fragmento_semantico` con sus índices HNSW. No reemplaza ni elimina
 ninguna tabla previa de catálogo, usuarios, localizaciones, préstamos,
 perfiles o Goodreads.
+
+La cola incremental se agrega en las migraciones posteriores. Si una migración
+concurrente del lector de ebooks cambia el último número o snapshot antes de
+integrar ambas ramas en `main`, hay que regenerar el número y el snapshot de la
+migración semántica contra ese nuevo estado antes de fusionarlas.
 
 `GOOGLE_BOOKS_API_KEY` es opcional. `OPENROUTER_API_KEY` es necesaria para las
 derivaciones y los embeddings; sin ella la búsqueda textual sigue disponible.

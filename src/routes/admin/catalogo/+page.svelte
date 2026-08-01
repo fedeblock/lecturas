@@ -9,6 +9,7 @@
   // Sin este estado el botón se queda igual que antes de pulsarlo y la pantalla
   // parece colgada.
   let sincronizando = $state(false);
+  let indexandoSemantica = $state(false);
 
   const fecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' });
   const camposAplicables = new Set(['titulo', 'idioma', 'editorial', 'anio', 'paginas', 'sinopsis', 'tags']);
@@ -76,6 +77,58 @@
       Sin cambios desde la última corrida, no consultados: {form.resumen.omitidos}
     </li>
   </ul>
+{/if}
+
+<Rotulo contador={data.pendientesSemantica}>Índice semántico pendiente</Rotulo>
+<ul class="ops">
+  <li class="op">
+    <span class="rotulo-op">Pendientes</span>
+    <span class="cuerpo">
+      {data.pendientesSemantica}
+      {data.pendientesSemantica === 1 ? 'edición espera' : 'ediciones esperan'}
+    </span>
+    <form
+      method="POST"
+      action="?/indexarSemantica"
+      class="en-linea"
+      use:enhance={() => {
+        indexandoSemantica = true;
+        return async ({ update }) => {
+          await update();
+          indexandoSemantica = false;
+        };
+      }}
+    >
+      <button
+        type="submit"
+        class="chico"
+        disabled={indexandoSemantica || data.pendientesSemantica === 0}
+      >
+        {indexandoSemantica ? 'Actualizando…' : 'Actualizar una tanda'}
+      </button>
+    </form>
+    <p class="ayuda">
+      Actualiza una tanda chica de hasta diez ediciones pendientes. No ejecuta el backfill
+      inicial completo del catálogo.
+    </p>
+  </li>
+</ul>
+
+{#if form && 'indexacionSemantica' in form && form.indexacionSemantica}
+  {@const r = form.indexacionSemantica}
+  {#if r.reintentados > 0}
+    <p class="error">
+      No se pudo completar la tanda: {r.reintentados}
+      {r.reintentados === 1 ? 'trabajo quedó' : 'trabajos quedaron'} para reintentar.
+      Hay {r.quedan} disponibles ahora.
+    </p>
+  {:else}
+    <p class="exito">
+      Tanda semántica procesada: {r.completados}
+      {r.completados === 1 ? 'trabajo completado' : 'trabajos completados'}.
+      Quedan {r.quedan} disponibles ahora.
+    </p>
+  {/if}
 {/if}
 
 <!--

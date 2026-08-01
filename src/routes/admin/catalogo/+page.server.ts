@@ -10,6 +10,9 @@ import {
   propuestasPendientes,
   rechazarPropuesta
 } from '$lib/server/enriquecimiento/propuestas';
+import { pendientesIndexacionSemantica } from '$lib/server/busqueda/cola-indexacion';
+import { crearClienteOpenRouter } from '$lib/server/busqueda/openrouter-embeddings';
+import { procesarIndexacionPendiente } from '$lib/server/busqueda/procesador-indexacion';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -32,8 +35,12 @@ export const load: PageServerLoad = async ({ locals }) => {
   // acción lleva su propia guarda.
   if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
 
-  const [huerfanas, lotes, sinDatos, propuestas] = await Promise.all([
-    edicionesSinEjemplares(), lotesReversibles(), pendientesDeEnriquecer(), propuestasPendientes()
+  const [huerfanas, lotes, sinDatos, propuestas, pendientesSemantica] = await Promise.all([
+    edicionesSinEjemplares(),
+    lotesReversibles(),
+    pendientesDeEnriquecer(),
+    propuestasPendientes(),
+    pendientesIndexacionSemantica()
   ]);
 
   return {
@@ -43,6 +50,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     // Cuántos ISBN esperan datos de un proveedor. Es lo que decide si esta pantalla
     // ofrece el botón: sin cola, no hay nada que buscar y el botón sería un adorno.
     sinDatos,
+    pendientesSemantica,
     // Se manda si está configurada o no, nunca la ruta en sí: no hay motivo para
     // publicar una ruta del sistema de ficheros del servidor en el HTML.
     calibreConfigurado: Boolean(process.env.CALIBRE_LIBRARY_PATH)
@@ -50,6 +58,37 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
+  indexarSemantica: async ({ locals }) => {
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+
+    const apiKey = process.env.OPENROUTER_API_KEY;
+    if (!apiKey) {
+      return fail(400, {
+        error: 'Falta OPENROUTER_API_KEY en el entorno: no se puede actualizar el índice semántico.'
+      });
+    }
+
+    try {
+      const informe = await procesarIndexacionPendiente({
+        cliente: crearClienteOpenRouter({
+          apiKey,
+          modelo: 'openai/text-embedding-3-small'
+        }),
+        limite: 10
+      });
+      return {
+        indexacionSemantica: {
+          ...informe,
+          quedan: await pendientesIndexacionSemantica()
+        }
+      };
+    } catch (e) {
+      return fail(500, {
+        error: e instanceof Error ? e.message : 'No se pudo actualizar el índice semántico.'
+      });
+    }
+  },
+
   rechazarPropuesta: async ({ request, locals }) => {
     if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
     const propuestaId = idPositivo((await request.formData()).get('propuestaId'));

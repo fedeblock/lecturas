@@ -12,7 +12,7 @@ type Opciones = {
   cliente?: ClienteEmbeddings;
   buscarTexto?: (texto: string, opciones: { filtros?: Filtros }) => Promise<ResultadoBusqueda[]>;
   buscarSemantica?: (texto: string) => Promise<CoincidenciaSemantica[]>;
-  buscarPorIds?: (ids: number[]) => Promise<ResultadoBusqueda[]>;
+  buscarPorIds?: (ids: number[], filtros: Filtros) => Promise<ResultadoBusqueda[]>;
 };
 
 /** Fusiona texto y vectores; cualquier fallo externo deja intacto el buscador actual. */
@@ -25,8 +25,9 @@ export async function buscarHibrida(texto: string, opciones: Opciones = {}): Pro
       ?? ((q) => buscarSemantica(q, opciones.cliente ?? crearClienteOpenRouter())))(texto);
     const idsSemanticos = semanticos.map(({ edicionId }) => edicionId);
     const evidenciaPorEdicion = new Map(semanticos.map(({ edicionId, extracto }) => [edicionId, extracto]));
-    const porIds = opciones.buscarPorIds ?? ((ids) => buscarPorEdicionIds(ids, filtros));
-    const tarjetasSemanticas = await porIds(idsSemanticos);
+    const porIds = opciones.buscarPorIds ?? ((ids, filtrosVigentes) =>
+      buscarPorEdicionIds(ids, filtrosVigentes));
+    const tarjetasSemanticas = await porIds(idsSemanticos, filtros);
     const ordenSemantico = tarjetasSemanticas
       .map((tarjeta) => ({ ...tarjeta, extracto: evidenciaPorEdicion.get(tarjeta.edicionId) }))
       .sort((a, b) => idsSemanticos.indexOf(a.edicionId) - idsSemanticos.indexOf(b.edicionId));
