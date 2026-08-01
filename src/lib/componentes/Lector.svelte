@@ -3,6 +3,7 @@
   import { enhance } from '$app/forms';
   import { formatearTamano } from '$lib/tamano';
   import RielLector from '$lib/componentes/RielLector.svelte';
+  import { aplanarIndice, type ItemIndice, type NodoToc } from '$lib/lector/indice';
 
   /**
    * El lector de libros, dentro de su propia pantalla.
@@ -43,11 +44,16 @@
     next(): Promise<void>;
     prev(): Promise<void>;
     goTo(destino: unknown): Promise<unknown>;
+    close?(): void;
     getCFI(index: number, range: Range): string;
     addAnnotation(anotacion: { value: string }, borrar?: boolean): Promise<unknown>;
     deleteAnnotation(anotacion: { value: string }): Promise<unknown>;
-    renderer: { setAttribute(nombre: string, valor: string): void };
-    book?: { toc?: { label: string; href: string }[] };
+    renderer: {
+      setAttribute(nombre: string, valor: string): void;
+      setStyles?(css: string): void;
+      destroy?(): void;
+    };
+    book?: { toc?: NodoToc[] };
   };
 
   type Relocate = CustomEvent<{
@@ -75,7 +81,10 @@
 
   let cargando = $state(true);
   let errorCarga = $state<string | null>(null);
-  let indice = $state<{ label: string; href: string }[]>([]);
+  // El índice de foliate es un ÁRBOL, no una lista. Aplanarlo vive en
+  // `$lib/lector/indice.ts`, con sus pruebas: es lógica pura, y es la que
+  // estaba mal.
+  let indice = $state<ItemIndice[]>([]);
 
   // El riel arranca cerrado: el lector se fue a pantalla completa por algo. La
   // preferencia se recuerda en el navegador, como el tamaño de letra.
@@ -122,6 +131,26 @@
   const ESPERA = 2000;
   let temporizador: ReturnType<typeof setTimeout> | null = null;
   let pendiente: { cfi: string; fraccion: number } | null = null;
+
+  /**
+   * Dónde está el libro AHORA. No es lo mismo que `pendiente`, y confundirlas
+   * era un defecto real: `pendiente` significa «esto todavía no se escribió en
+   * el servidor» y `guardar()` la pone en null en cuanto vence el debounce, así
+   * que solo tiene valor durante dos segundos después de pasar página.
+   *
+   * «Marcar» leía de ahí, con `libro.posicion` de respaldo — la posición con la
+   * que se abrió la pantalla, que nunca se actualiza. El resultado eran dos
+   * cosas malas: en un libro sin posición guardada, decir «no sé dónde estás»
+   * a alguien que lleva diez minutos leyendo; y en uno con posición guardada,
+   * crear el marcapáginas en el punto de CARGA mientras se le escribía el
+   * porcentaje ACTUAL. La fila quedaba incoherente: el riel decía 64 % y al
+   * tocarla saltaba al 3 %.
+   *
+   * Esta se actualiza en cada `relocate` y no se limpia nunca.
+   */
+  let posicionActual: { cfi: string; fraccion: number } | null = untrack(() =>
+    libro.posicion ? { ...libro.posicion } : null
+  );
 
   const urlPosicion = $derived(`/leer/${libro.ejemplarId}/posicion`);
 
@@ -195,13 +224,14 @@
       vista.renderer.setAttribute('max-inline-size', '38rem');
       vista.renderer.setAttribute('gap', '6');
       vista.renderer.setAttribute('margin', '48px');
+      aplicarEscala();
 
       // `lastLocation` acepta el CFI tal cual: es lo que devolvió `getCFI` la
       // última vez, y foliate lo resuelve solo, sea real (EPUB) o sintético
       // (MOBI, FB2).
       await vista.init({ lastLocation: libro.posicion?.cfi ?? null });
 
-      indice = vista.book?.toc ?? [];
+      indice = aplanarIndice(vista.book?.toc);
       cargando = false;
       redibujarMarcas();
 
@@ -217,6 +247,9 @@
     // En una navegación interna no hay `pagehide`: este es el cierre que evita
     // perder los últimos segundos de lectura.
     guardarAlSalir();
+    // Quitar el elemento del DOM no desarma el renderer: sus observers y su
+    // iframe siguen vivos. Sin esto, ir de un libro a otro los va acumulando.
+    vista?.close?.();
   });
 
   function alMoverse(evento: Relocate) {
@@ -229,11 +262,33 @@
     // nombre del capítulo ANTERIOR. Decir mal en qué capítulo estás es peor
     // que no decir nada.
     capitulo = tocItem?.label ?? null;
-    if (cfi) programarGuardado({ cfi, fraccion: porcentaje });
+    if (cfi) {
+      posicionActual = { cfi, fraccion: porcentaje };
+      programarGuardado(posicionActual);
+    }
   }
 
   function cambiarEscala(delta: number) {
     escala = Math.min(MAX, Math.max(MIN, escala + delta));
+    aplicarEscala();
+  }
+
+  /**
+   * El tamaño del cuerpo del libro.
+   *
+   * Va por `renderer.setStyles` y NO por CSS de esta pantalla, que es como
+   * estaba y por lo que no funcionaba: el libro se pinta dentro de un iframe, y
+   * una regla sobre `<foliate-view>` no cruza esa frontera. `setStyles` inyecta
+   * la hoja dentro del documento del libro (`paginator.js:1101`), que es el
+   * único sitio donde el texto la ve.
+   *
+   * `!important` porque muchos EPUB traen su propio `font-size` en `html` o en
+   * `body`, y sin esto ganarían ellos. Y se guarda en el renderer, así que las
+   * secciones que se carguen después salen ya con la escala puesta
+   * (`paginator.js:1011`) — no hay que reaplicarla al pasar de capítulo.
+   */
+  function aplicarEscala() {
+    vista?.renderer.setStyles?.(`html { font-size: ${escala}% !important; }`);
   }
 
   function irA(destino: string) {
@@ -359,7 +414,11 @@
       marcas = [...marcas.filter((m) => m.id !== creada.id), creada]
         .sort((a, b) => a.fraccion - b.fraccion || a.id - b.id);
 
-      if (creada.tipo !== 'marcapagina') vista?.addAnnotation({ value: creada.cfi });
+      // El `.catch` por el mismo motivo que en `redibujarMarcas`: un CFI que ya
+      // no resuelve no debe convertirse en un rechazo sin capturar.
+      if (creada.tipo !== 'marcapagina') {
+        vista?.addAnnotation({ value: creada.cfi }).catch(() => {});
+      }
       return creada;
     } catch (e) {
       errorMarca = e instanceof Error ? e.message : 'No se pudo guardar la marca.';
@@ -378,20 +437,21 @@
       if (!r.ok) throw new Error((await r.json()).message ?? 'No se pudo borrar.');
 
       marcas = marcas.filter((x) => x.id !== id);
-      if (m && m.tipo !== 'marcapagina') vista?.deleteAnnotation({ value: m.cfi });
+      if (m && m.tipo !== 'marcapagina') {
+        vista?.deleteAnnotation({ value: m.cfi }).catch(() => {});
+      }
     } catch (e) {
       errorMarca = e instanceof Error ? e.message : 'No se pudo borrar la marca.';
     }
   }
 
   async function marcarPagina() {
-    // El CFI de la posición actual es el que ya viene guardando el lector.
-    const cfi = pendiente?.cfi ?? libro.posicion?.cfi;
-    if (!cfi) {
+    // De `posicionActual` y NO de `pendiente`: ver el docblock de aquella.
+    if (!posicionActual) {
       errorMarca = 'Todavía no sé en qué punto del libro estás.';
       return;
     }
-    await crearMarca({ tipo: 'marcapagina', cfi });
+    await crearMarca({ tipo: 'marcapagina', cfi: posicionActual.cfi });
     rielAbierto = true;
   }
 
@@ -426,7 +486,7 @@
 
 <svelte:window onkeydown={alTeclado} onpagehide={guardarAlSalir} />
 
-<div class="lector" style="--escala-lectura: {escala}%">
+<div class="lector">
   <header class="barra">
     <a class="salir" href="/obra/{libro.obraId}">← Volver</a>
 
@@ -744,11 +804,10 @@
     margin-inline: auto;
   }
 
-  /* El tamaño de letra del libro. Va al elemento de foliate, que lo propaga al
-     iframe del contenido; el CSS del libro vive ahí adentro y no se escapa. */
-  .pagina :global(foliate-view) {
-    font-size: var(--escala-lectura);
-  }
+  /* El tamaño de letra NO se pone acá. Esta regla existía y no hacía nada: el
+     comentario decía que foliate «lo propaga al iframe», y no es cierto — el
+     CSS no cruza la frontera de un documento. Lo hace `aplicarEscala()` con
+     `renderer.setStyles`, que inyecta la hoja dentro del libro. */
 
   .pagina .vacio,
   .pagina .error {

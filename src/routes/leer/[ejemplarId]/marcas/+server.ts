@@ -2,9 +2,9 @@ import { error, json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { ejemplar } from '$lib/server/db/schema';
-import { crearMarca, borrarMarca, editarMarca } from '$lib/server/lecturas/marcas';
+import { crearMarca, borrarMarca } from '$lib/server/lecturas/marcas';
 import { formatoParaLeer } from '$lib/lector/formatos';
-import type { TipoMarca, Visibilidad } from '$lib/server/db/schema';
+import type { TipoMarca } from '$lib/server/db/schema';
 import type { RequestHandler } from './$types';
 
 /**
@@ -81,31 +81,11 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   }
 };
 
-export const PATCH: RequestHandler = async ({ params, request, locals }) => {
-  if (!locals.usuario) error(401, 'Necesitás iniciar sesión.');
-  idDeRuta(params.ejemplarId);
-
-  const datos = await cuerpo(request);
-  const marcaId = Number(datos.id);
-  if (!Number.isInteger(marcaId) || marcaId <= 0) error(400, 'Marca inválida.');
-
-  try {
-    const guardada = await editarMarca(marcaId, locals.usuario.id, {
-      texto: typeof datos.texto === 'string' ? datos.texto : undefined,
-      visibilidad: datos.visibilidad === 'familia'
-        ? ('familia' as Visibilidad)
-        : datos.visibilidad === 'privada'
-          ? ('privada' as Visibilidad)
-          : undefined
-    });
-    return json(guardada);
-  } catch (e) {
-    error(400, e instanceof Error ? e.message : 'No se pudo guardar la marca.');
-  }
-};
-
 export const DELETE: RequestHandler = async ({ params, request, locals }) => {
   if (!locals.usuario) error(401, 'Necesitás iniciar sesión.');
+  // Solo valida la forma del segmento de ruta. La autorización NO viene de
+  // acá: viene del `usuarioId` que `borrarMarca` mete en el `WHERE`, así que
+  // nadie puede borrar una marca ajena por más que acierte el ejemplar.
   idDeRuta(params.ejemplarId);
 
   const datos = await cuerpo(request);

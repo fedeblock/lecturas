@@ -86,29 +86,6 @@ export async function crearMarca(
   return creada;
 }
 
-/** Cambia el texto o la visibilidad de una nota o un subrayado propios. */
-export async function editarMarca(
-  id: number, usuarioId: number, cambios: { texto?: string | null; visibilidad?: Visibilidad }
-): Promise<Marca> {
-  const [actual] = await db.select().from(marca)
-    .where(and(eq(marca.id, id), eq(marca.usuarioId, usuarioId))).limit(1);
-  if (!actual) throw new Error('Esa marca no es tuya.');
-
-  const texto = cambios.texto === undefined ? actual.texto : (cambios.texto?.trim() || null);
-  if (actual.tipo === 'nota' && !texto) throw new Error('Una nota necesita texto.');
-  if (actual.tipo === 'marcapagina' && (texto || cambios.visibilidad === 'familia')) {
-    throw new Error('Un marcapáginas no lleva texto ni se comparte.');
-  }
-  if (texto && texto.length > MAX_TEXTO) throw new Error('La nota es demasiado larga.');
-
-  const [guardada] = await db.update(marca)
-    .set({ texto, visibilidad: cambios.visibilidad ?? actual.visibilidad })
-    .where(and(eq(marca.id, id), eq(marca.usuarioId, usuarioId)))
-    .returning();
-
-  return guardada;
-}
-
 export async function borrarMarca(id: number, usuarioId: number): Promise<void> {
   // El `usuarioId` va en el WHERE y no en una comprobación previa: así no hay
   // ventana entre leer y borrar, y una marca ajena simplemente no coincide.

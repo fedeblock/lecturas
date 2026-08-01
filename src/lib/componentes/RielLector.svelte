@@ -11,7 +11,8 @@
    * La diferencia la hace el CSS del lector, no este fichero: acá solo se
    * decide qué se muestra.
    */
-  type ItemIndice = { label: string; href: string };
+  /** Ya viene aplanado del lector: `nivel` sangra los hijos, `clave` es única. */
+  type ItemIndice = { clave: string; label: string; href: string; nivel: number };
 
   /** La forma de una fila de `marca`, declarada acá para no atar un componente
       del navegador al esquema del servidor. */
@@ -50,26 +51,42 @@
        dos botones sueltos que dejarían la duda de cuál está activo. -->
   <div class="segmentado" role="tablist">
     <button
-      type="button" role="tab" aria-selected={solapa === 'indice'}
+      type="button" role="tab" id="solapa-indice" aria-controls="panel-riel"
+      aria-selected={solapa === 'indice'}
       class:elegida={solapa === 'indice'} onclick={() => (solapa = 'indice')}
     >Índice</button>
     <button
-      type="button" role="tab" aria-selected={solapa === 'marcas'}
+      type="button" role="tab" id="solapa-marcas" aria-controls="panel-riel"
+      aria-selected={solapa === 'marcas'}
       class:elegida={solapa === 'marcas'} onclick={() => (solapa = 'marcas')}
     >Marcas{#if marcas.length > 0}<span class="cuenta">{marcas.length}</span>{/if}</button>
   </div>
 
-  <div class="cuerpo-riel">
+  <!-- UN solo panel para las dos solapas, y por eso `aria-labelledby` cambia
+       con la elegida: no son dos regiones que se muestran y se ocultan, es la
+       misma que cambia de contenido. -->
+  <div
+    class="cuerpo-riel"
+    id="panel-riel"
+    role="tabpanel"
+    aria-labelledby={solapa === 'indice' ? 'solapa-indice' : 'solapa-marcas'}
+  >
     {#if solapa === 'indice'}
       {#if indice.length === 0}
         <p class="vacio">Este libro no trae índice.</p>
       {:else}
+        <!-- La clave es la posición y no el `href`: dos entradas del índice
+             pueden apuntar al mismo fichero —el encabezado de una parte y su
+             primer capítulo, muy común— y eso rompía la lista. -->
         <ul class="lista-simple">
-          {#each indice as item (item.href)}
+          {#each indice as item (item.clave)}
             <li>
-              <button type="button" class="renglon" onclick={() => onIr(item.href)}>
-                {item.label}
-              </button>
+              <button
+                type="button"
+                class="renglon"
+                style="padding-inline-start: {item.nivel * 0.9}rem"
+                onclick={() => onIr(item.href)}
+              >{item.label}</button>
             </li>
           {/each}
         </ul>
