@@ -17,6 +17,7 @@ export default async function prepararTestDb() {
   const test = postgres(process.env.DATABASE_URL_TEST!, { max: 1 });
   await test`create extension if not exists pg_trgm`;
   await test`create extension if not exists unaccent`;
+  await test`create extension if not exists vector`;
 
   // En la tarea 1 todavía no hay migraciones versionadas (./drizzle no
   // existe). A partir de la tarea 2, drizzle-kit generate las va dejando

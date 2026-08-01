@@ -76,7 +76,6 @@ function condicionesDe(f: Filtros): SQL[] {
 
   return cs;
 }
-
 export async function buscarTexto(
   consulta: string,
   opciones: { limite?: number; desplazamiento?: number; filtros?: Filtros } = {}
@@ -148,5 +147,30 @@ export async function buscarTexto(
     tieneFisico: f.tieneFisico === true,
     tieneDigital: f.tieneDigital === true,
     tienePortada: f.tienePortada === true
+  }));
+}
+
+/** Recupera tarjetas para un ranking externo sin saltarse los filtros vigentes. */
+export async function buscarPorEdicionIds(ids: number[], filtros: Filtros): Promise<ResultadoBusqueda[]> {
+  const seguros = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))];
+  if (seguros.length === 0) return [];
+  const condiciones = condicionesDe(filtros);
+  const donde = sql.join([sql`e.id in (${sql.join(seguros.map((id) => sql`${id}`), sql`, `)})`, ...condiciones], sql` and `);
+  const filas = await db.execute(sql`
+    select e.id as "edicionId", e.obra_id as "obraId", e.titulo, e.idioma, e.anio,
+      coalesce(string_agg(distinct a.nombre, ', '), '') as autores,
+      0::real as puntuacion, bool_or(ej.tipo = 'fisico') as "tieneFisico",
+      bool_or(ej.tipo = 'digital') as "tieneDigital",
+      (e.portada_ruta is not null or e.portada_externa_ruta is not null) as "tienePortada"
+    from edicion e
+    left join obra_autor oa on oa.obra_id = e.obra_id
+    left join autor a on a.id = oa.autor_id
+    left join ejemplar ej on ej.edicion_id = e.id
+    where ${donde} group by e.id order by e.id
+  `);
+  return filas.map((f) => ({
+    edicionId: Number(f.edicionId), obraId: Number(f.obraId), titulo: String(f.titulo), idioma: String(f.idioma),
+    autores: String(f.autores ?? ''), anio: f.anio === null ? null : Number(f.anio), puntuacion: Number(f.puntuacion),
+    tieneFisico: f.tieneFisico === true, tieneDigital: f.tieneDigital === true, tienePortada: f.tienePortada === true
   }));
 }

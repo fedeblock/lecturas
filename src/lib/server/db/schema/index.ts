@@ -7,3 +7,4 @@ export * from './social';
 export * from './calibre';
 export * from './enriquecimiento';
 export * from './goodreads';
+export * from './semantica';

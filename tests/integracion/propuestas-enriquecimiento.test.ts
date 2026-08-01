@@ -1,0 +1,96 @@
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { and, eq } from 'drizzle-orm';
+import { db } from '../../src/lib/server/db';
+import { edicion, fragmentoSemantico } from '../../src/lib/server/db/schema';
+import { altaLibro } from '../../src/lib/server/catalogo/alta';
+import { indexarEdicion } from '../../src/lib/server/busqueda/indice-semantico';
+import type { ClienteEmbeddings } from '../../src/lib/server/busqueda/openrouter-embeddings';
+import { aplicarCamposPropuesta, guardarPropuesta, propuestasDeEdicion } from '../../src/lib/server/enriquecimiento/propuestas';
+
+const ESPACIO = 'openai/text-embedding-3-small:dimensions=1024:chunks=v1';
+
+function clienteEmbeddings() {
+  const llamadas: string[][] = [];
+  const cliente: ClienteEmbeddings = {
+    modelo: 'openai/text-embedding-3-small',
+    espacio: ESPACIO,
+    dimensiones: 1024,
+    async embed(textos) {
+      llamadas.push([...textos]);
+      return textos.map(() => Array(1024).fill(0.15));
+    }
+  };
+  return { cliente, llamadas };
+}
+
+describe('propuestas de enriquecimiento', () => {
+  it('guarda una propuesta sin alterar la edición y aplica únicamente los campos aprobados', async () => {
+    const sufijo = randomUUID();
+    const creada = await altaLibro({
+      titulo: `Dune ${sufijo}`, autores: [`Frank Herbert ${sufijo}`], idioma: 'eng', fuente: 'calibre', editorial: null
+    }, { tipo: 'nuevo' });
+    if (!creada) throw new Error('La edición inicial debería crearse.');
+
+    const propuesta = await guardarPropuesta(creada.edicionId, {
+      proveedor: 'bne', claveExterna: null, portadaUrl: null,
+      propuesta: { editorial: 'Ace', anio: 1990, tags: ['Ciencia ficción'] }
+    });
+    await guardarPropuesta(creada.edicionId, {
+      proveedor: 'bne', claveExterna: null, portadaUrl: null,
+      propuesta: { editorial: 'Ace', anio: 1990, tags: ['Ciencia ficción'] }
+    });
+    expect(await propuestasDeEdicion(creada.edicionId)).toHaveLength(1);
+    const [antes] = await db.select().from(edicion).where(eq(edicion.id, creada.edicionId));
+    expect(antes).toMatchObject({ editorial: null, anio: null });
+
+    await aplicarCamposPropuesta(propuesta.id, ['editorial']);
+    const [despues] = await db.select().from(edicion).where(eq(edicion.id, creada.edicionId));
+    expect(despues).toMatchObject({ editorial: 'Ace', anio: null });
+    expect(await propuestasDeEdicion(creada.edicionId)).toMatchObject([
+      { estado: 'pendiente', propuesta: { anio: 1990, tags: ['Ciencia ficción'] } }
+    ]);
+  });
+
+  it('reindexa sólo después de aceptar una sinopsis propuesta', async () => {
+    const sufijo = randomUUID();
+    const creada = await altaLibro({
+      titulo: `La mano izquierda de la oscuridad ${sufijo}`,
+      autores: [`Ursula K. Le Guin ${sufijo}`],
+      idioma: 'spa',
+      fuente: 'test-propuestas',
+      sinopsis: 'Sinopsis canónica inicial.'
+    }, { tipo: 'nuevo' });
+    if (!creada) throw new Error('La edición inicial debería crearse.');
+    const propuesta = await guardarPropuesta(creada.edicionId, {
+      proveedor: 'google-books',
+      claveExterna: `google-${sufijo}`,
+      portadaUrl: null,
+      propuesta: { sinopsis: 'Nueva sinopsis revisada.' }
+    });
+    const { cliente, llamadas } = clienteEmbeddings();
+    await indexarEdicion(creada.edicionId, cliente);
+    llamadas.length = 0;
+
+    await expect(indexarEdicion(creada.edicionId, cliente)).resolves.toMatchObject({
+      actualizados: 0
+    });
+    expect(llamadas).toHaveLength(0);
+    const [antes] = await db.select({ texto: fragmentoSemantico.texto })
+      .from(fragmentoSemantico)
+      .where(and(
+        eq(fragmentoSemantico.edicionId, creada.edicionId),
+        eq(fragmentoSemantico.tipo, 'sinopsis')
+      ));
+    expect(antes.texto).toContain('Sinopsis canónica inicial.');
+
+    await aplicarCamposPropuesta(propuesta.id, ['sinopsis']);
+    expect(llamadas).toHaveLength(0);
+    await expect(indexarEdicion(creada.edicionId, cliente)).resolves.toMatchObject({
+      actualizados: 1
+    });
+    expect(llamadas).toHaveLength(1);
+    expect(llamadas[0]).toHaveLength(1);
+    expect(llamadas[0][0]).toContain('Sinopsis: Nueva sinopsis revisada.');
+  });
+});
