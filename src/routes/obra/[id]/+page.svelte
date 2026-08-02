@@ -152,178 +152,21 @@
     {/if}
 
     <!--
-      El formato es un dato: sello neutro. La disponibilidad es la respuesta que
-      se buscaba y es lo único que se colorea. El color nunca va solo: al lado
-      siempre está la palabra.
+      Los ejemplares viven acá y no doscientos píxeles más abajo. El renglón de
+      un ejemplar digital decía los mismos dos sellos que decía esta tarjeta y
+      agregaba lo único que uno vino a buscar —«Leer» y «Descargar»—: era la
+      misma información escrita dos veces, separada por la sinopsis entera.
+
+      Por eso desapareció también `.sellos-obra`, que estaba acá: los calculaba
+      de `todos` los ejemplares, así que con una obra de un ejemplar —el 98,7%
+      del catálogo— repetía exactamente los del renglón.
+
+      El rótulo de edición solo aparece cuando hay más de una. Un rótulo que
+      dice siempre lo mismo en 1833 de 1835 fichas no informa de nada; en las 2
+      que tienen dos ediciones, no rotular sería confuso.
     -->
-    <p class="sellos-obra">
-      {#if todos.some((x) => x.tipo === 'fisico')}<span class="sello">Físico</span>{/if}
-      {#if todos.some((x) => x.tipo === 'digital')}<span class="sello">Ebook</span>{/if}
-      {#if todos.length > 0}
-        <span class="sello" class:prestado class:disponible={!prestado}
-        >{prestado ? 'Prestado' : 'Disponible'}</span>
-      {/if}
-    </p>
-  </div>
-</div>
-
-<!-- El error de la búsqueda por ISBN se muestra junto a su propio control, no
-     acá: repetirlo en la cabecera lo diría dos veces en pantallas distintas. -->
-{#if form?.error && !('desde' in form && form.desde === 'isbn')}
-  <p class="error">{form.error}</p>
-{/if}
-
-<!--
-  La sinopsis se topa en la MEDIDA DE LECTURA (38rem) porque un párrafo de 76rem
-  es un defecto: el ojo pierde el renglón al volver. Lo que estaba mal no era el
-  tope, era que el espacio al costado quedaba VACÍO — ahora lo ocupa lo que se
-  decide sobre el libro.
-
-  Nombres por contenido y no por posición: `.sobre-la-obra` es lo que se lee del
-  libro —sinopsis, etiquetas, cómo lo recibieron— y `.tu-lectura` es la relación
-  de esta persona con él. Reemplazan a `.dos-columnas` / `.principal` /
-  `.lateral`, que decían dónde caía cada cosa y no qué era.
-
-  Dirección normal, NO `row-reverse`: al envolverse, `.tu-lectura` cae DEBAJO de
-  la sinopsis. Es un cambio de criterio respecto del handout, que la ponía arriba
-  en un teléfono para tener el estado de lectura a mano; ahora primero se lee de
-  qué va el libro y después se decide sobre él.
--->
-<div class="obra-y-lectura">
-  <div class="sobre-la-obra">
-{#if principal?.sinopsis}<p class="sinopsis">{principal.sinopsis}</p>{/if}
-
-{#if principal?.etiquetas.length}
-  <!-- Las etiquetas vienen crudas de Calibre: no hay entidad «género» todavía,
-       así que acá conviven «Novela» con «Verificados» y `prose_contemporary`. -->
-  <p class="etiquetas">
-    {#each principal.etiquetas as t (t.id)}
-      <a class="sello" href="/explorar/etiqueta/{t.id}">{t.nombre}</a>
-    {/each}
-  </p>
-{/if}
-
-<!--
-  Datos de Goodreads, cacheados 30 días. Lo cacheado llega en `data` y se
-  pinta en el servidor; si la fila venció o no existe, `load` lo dice con
-  `necesitaRefresco` y se pide al montar. La consulta NO puede vivir en `load`:
-  `data-sveltekit-preload-data="hover"` lo ejecuta con solo pasar el mouse por
-  una grilla de portadas.
-
-  Sin estados de carga ni de error a la vista: si Goodreads no contesta o no
-  conoce el libro, acá no aparece nada y la ficha se ve igual que antes de que
-  existiera esta función.
--->
-{#if recepcion}
-  <section class="recepcion">
-    <!-- El rótulo lleva el enlace a la página pública del libro: es la salida
-         para todo lo que Goodreads tiene y acá no se muestra —las reseñas
-         escritas, las ediciones, las listas—. Sale del `legacyId`, así que
-         apunta al libro que se emparejó y no a una búsqueda. -->
-    <Rotulo accionHref={recepcion.enlace} accionTexto="Ver en Goodreads →" accionExterna>En Goodreads</Rotulo>
-
-    {#if recepcion.valoracion !== null}
-      <p class="valoracion">
-        <strong>{recepcion.valoracion.toFixed(2).replace('.', ',')}</strong>
-        <!-- Con `join` y no con un `{#if}` suelto: Svelte recorta el espacio del
-             principio de un bloque condicional y el punto medio quedaba pegado
-             a la palabra («valoraciones· 1.520 reseñas»). Es la misma trampa
-             que ya se documentó en la línea de metadatos del perfil. -->
-        <span class="dato">
-          {[
-            `de ${recepcion.valoraciones.toLocaleString('es-AR')} valoraciones`,
-            recepcion.resenas > 0 ? `${recepcion.resenas.toLocaleString('es-AR')} reseñas` : null
-          ].filter(Boolean).join(' · ')}
-        </span>
-      </p>
-    {:else}
-      <p class="dato">Sin valoraciones.</p>
-    {/if}
-
-    <!-- Cómo se reparten esas valoraciones. Debajo del promedio porque es su
-         desglose: el 4,02 de arriba es la misma cifra vista de otra manera. -->
-    {#if recepcion.distribucion}
-      <DesglosePuntuaciones distribucion={recepcion.distribucion} />
-    {/if}
-
-    <!-- Serie y páginas en un renglón: son los dos datos de catálogo que
-         Goodreads sabe y nosotros no siempre. Las páginas son las de SU
-         edición, que puede no ser la nuestra, y por eso viven acá dentro y
-         nunca completan `edicion.paginas`. -->
-    {#if recepcion.serieTitulo || recepcion.paginas}
-      <p class="dato">
-        {[
-          recepcion.serieTitulo
-            ? `Serie: ${recepcion.serieTitulo}${recepcion.seriePosicion ? `, #${recepcion.seriePosicion}` : ''}`
-            : null,
-          recepcion.paginas ? `${recepcion.paginas} pág.` : null
-        ].filter(Boolean).join(' · ')}
-      </p>
-    {/if}
-
-    <!-- La descripción va sin etiqueta de atribución: el rótulo de arriba ya
-         dice de quién es. Llega en texto plano —se limpia al guardar— y se
-         pinta con la misma clase que la sinopsis, porque es lo mismo: prosa
-         que cuenta de qué va el libro, en su medida de lectura. -->
-    {#if recepcion.descripcion}
-      <p class="descripcion-goodreads">{recepcion.descripcion}</p>
-    {/if}
-
-    {#if recepcion.generos.length}
-      <p class="etiquetas">
-        {#each recepcion.generos as g (g)}<span class="sello">{g}</span>{/each}
-      </p>
-    {/if}
-  </section>
-{/if}
-<!--
-  Los ejemplares, las notas y la ficha son lo que se LEE del libro, así que van en
-  la columna principal y no a ancho completo. A 76rem, un renglón de ejemplar
-  ponía los botones de Prestar y Mover a un palmo de los sellos que describen la
-  copia, y el costado —donde se decide sobre el libro— quedaba vacío de la mitad
-  para abajo. Es lo que pide §8.2 del handout.
--->
-  {#each data.ficha.ediciones as e, i (e.id)}
-    <section class="edicion">
-      {#if varias}
-        <Rotulo>{rotuloEdicion(e.idioma)}</Rotulo>
-        <p class="subtitulo dato">
-          {[e.anio, e.editorial, e.paginas ? `${e.paginas} pág.` : null]
-            .filter(Boolean).join(' · ')}
-        </p>
-        {#if i > 0 && e.sinopsis}<p class="sinopsis">{e.sinopsis}</p>{/if}
-      {/if}
-
-      <!--
-        La ficha MÍNIMA se ofrece a sí misma. Una edición con
-        `fuente_metadatos = 'scan-sin-metadata'` es un libro que se escaneó y del que
-        ningún proveedor tenía datos: el título ES el ISBN, no hay autor ni sinopsis.
-        Quedaba esperando al cron de la noche sin ninguna señal en pantalla.
-
-        Va acá, en el bloque de la edición concreta, y no arriba en la contratapa:
-        los datos son de la edición, y una obra puede tener una mínima y otra
-        completa.
-      -->
-      {#if e.fuenteMetadatos === 'scan-sin-metadata'}
-        <div class="ficha-minima">
-          <p class="subtitulo">
-            Esta edición se cargó escaneando el código de barras y ningún proveedor
-            tenía sus datos: el título que ves es el ISBN.
-            {#if e.isbn13}Se puede volver a buscar ahora.{:else}Sin ISBN no hay dónde buscar.{/if}
-          </p>
-          {#if e.isbn13}
-            <form method="POST" action="?/enriquecer" use:enhance>
-              <input type="hidden" name="edicionId" value={e.id} />
-              <button type="submit" class="secundario">Buscar los datos</button>
-            </form>
-          {/if}
-        </div>
-      {/if}
-
-      {#if form && 'enriquecida' in form && form.enriquecida}
-        <p class="exito">Datos encontrados: la ficha ya está completa.</p>
-      {/if}
-
+    {#each data.ficha.ediciones as e (e.id)}
+      {#if varias}<Rotulo>{rotuloEdicion(e.idioma)}</Rotulo>{/if}
       <Rotulo contador={e.ejemplares.length}>Ejemplares</Rotulo>
       {#if e.ejemplares.length === 0}
         <p class="vacio">No hay ejemplares de esta edición.</p>
@@ -593,6 +436,194 @@
         </ul>
       {/if}
 
+      <!--
+        Enlaces con contador, no las secciones enteras: el formulario de nota
+        lleva textarea, página y selector de visibilidad, y meterlo acá
+        convertiría la tarjeta que identifica el libro en otra cosa.
+
+        Agregados y no desglosados en marcadores/subrayados/notas, siguiendo a
+        `2bd13af`: el riel del lector —que es adonde lleva el enlace— ya
+        desglosa por tipo. Un contador en cero no se dibuja: no es información.
+      -->
+      {@const marcas = data.lector[e.id]?.marcas ?? 0}
+      {@const cuantasNotas = data.notas[e.id]?.length ?? 0}
+      {#if cuantasNotas > 0 || marcas > 0}
+        <p class="anotaciones">
+          <!-- Singular y plural escritos a mano: nunca «nota(s)». -->
+          {#if cuantasNotas > 0}
+            <a href="#notas-{e.id}"
+              >{cuantasNotas === 1 ? '1 nota' : `${cuantasNotas} notas`}</a>
+          {/if}
+          {#if marcas > 0}
+            <a href="/leer/{data.lector[e.id]?.ejemplarId}?ver=marcas"
+              >{marcas === 1 ? '1 marca' : `${marcas} marcas`}</a>
+          {/if}
+        </p>
+      {/if}
+    {/each}
+  </div>
+</div>
+
+<!-- El error de la búsqueda por ISBN se muestra junto a su propio control, no
+     acá: repetirlo en la cabecera lo diría dos veces en pantallas distintas. -->
+{#if form?.error && !('desde' in form && form.desde === 'isbn')}
+  <p class="error">{form.error}</p>
+{/if}
+
+<!--
+  La sinopsis se topa en la MEDIDA DE LECTURA (38rem) porque un párrafo de 76rem
+  es un defecto: el ojo pierde el renglón al volver. Lo que estaba mal no era el
+  tope, era que el espacio al costado quedaba VACÍO — ahora lo ocupa lo que se
+  decide sobre el libro.
+
+  Nombres por contenido y no por posición: `.sobre-la-obra` es lo que se lee del
+  libro —sinopsis, etiquetas, cómo lo recibieron— y `.tu-lectura` es la relación
+  de esta persona con él. Reemplazan a `.dos-columnas` / `.principal` /
+  `.lateral`, que decían dónde caía cada cosa y no qué era.
+
+  Dirección normal, NO `row-reverse`: al envolverse, `.tu-lectura` cae DEBAJO de
+  la sinopsis. Es un cambio de criterio respecto del handout, que la ponía arriba
+  en un teléfono para tener el estado de lectura a mano; ahora primero se lee de
+  qué va el libro y después se decide sobre él.
+-->
+<div class="obra-y-lectura">
+  <div class="sobre-la-obra">
+{#if principal?.sinopsis}<p class="sinopsis">{principal.sinopsis}</p>{/if}
+
+{#if principal?.etiquetas.length}
+  <!-- Las etiquetas vienen crudas de Calibre: no hay entidad «género» todavía,
+       así que acá conviven «Novela» con «Verificados» y `prose_contemporary`. -->
+  <p class="etiquetas">
+    {#each principal.etiquetas as t (t.id)}
+      <a class="sello" href="/explorar/etiqueta/{t.id}">{t.nombre}</a>
+    {/each}
+  </p>
+{/if}
+
+<!--
+  Datos de Goodreads, cacheados 30 días. Lo cacheado llega en `data` y se
+  pinta en el servidor; si la fila venció o no existe, `load` lo dice con
+  `necesitaRefresco` y se pide al montar. La consulta NO puede vivir en `load`:
+  `data-sveltekit-preload-data="hover"` lo ejecuta con solo pasar el mouse por
+  una grilla de portadas.
+
+  Sin estados de carga ni de error a la vista: si Goodreads no contesta o no
+  conoce el libro, acá no aparece nada y la ficha se ve igual que antes de que
+  existiera esta función.
+-->
+{#if recepcion}
+  <section class="recepcion">
+    <!-- El rótulo lleva el enlace a la página pública del libro: es la salida
+         para todo lo que Goodreads tiene y acá no se muestra —las reseñas
+         escritas, las ediciones, las listas—. Sale del `legacyId`, así que
+         apunta al libro que se emparejó y no a una búsqueda. -->
+    <Rotulo accionHref={recepcion.enlace} accionTexto="Ver en Goodreads →" accionExterna>En Goodreads</Rotulo>
+
+    {#if recepcion.valoracion !== null}
+      <p class="valoracion">
+        <strong>{recepcion.valoracion.toFixed(2).replace('.', ',')}</strong>
+        <!-- Con `join` y no con un `{#if}` suelto: Svelte recorta el espacio del
+             principio de un bloque condicional y el punto medio quedaba pegado
+             a la palabra («valoraciones· 1.520 reseñas»). Es la misma trampa
+             que ya se documentó en la línea de metadatos del perfil. -->
+        <span class="dato">
+          {[
+            `de ${recepcion.valoraciones.toLocaleString('es-AR')} valoraciones`,
+            recepcion.resenas > 0 ? `${recepcion.resenas.toLocaleString('es-AR')} reseñas` : null
+          ].filter(Boolean).join(' · ')}
+        </span>
+      </p>
+    {:else}
+      <p class="dato">Sin valoraciones.</p>
+    {/if}
+
+    <!-- Cómo se reparten esas valoraciones. Debajo del promedio porque es su
+         desglose: el 4,02 de arriba es la misma cifra vista de otra manera. -->
+    {#if recepcion.distribucion}
+      <DesglosePuntuaciones distribucion={recepcion.distribucion} />
+    {/if}
+
+    <!-- Serie y páginas en un renglón: son los dos datos de catálogo que
+         Goodreads sabe y nosotros no siempre. Las páginas son las de SU
+         edición, que puede no ser la nuestra, y por eso viven acá dentro y
+         nunca completan `edicion.paginas`. -->
+    {#if recepcion.serieTitulo || recepcion.paginas}
+      <p class="dato">
+        {[
+          recepcion.serieTitulo
+            ? `Serie: ${recepcion.serieTitulo}${recepcion.seriePosicion ? `, #${recepcion.seriePosicion}` : ''}`
+            : null,
+          recepcion.paginas ? `${recepcion.paginas} pág.` : null
+        ].filter(Boolean).join(' · ')}
+      </p>
+    {/if}
+
+    <!-- La descripción va sin etiqueta de atribución: el rótulo de arriba ya
+         dice de quién es. Llega en texto plano —se limpia al guardar— y se
+         pinta con la misma clase que la sinopsis, porque es lo mismo: prosa
+         que cuenta de qué va el libro, en su medida de lectura. -->
+    {#if recepcion.descripcion}
+      <p class="descripcion-goodreads">{recepcion.descripcion}</p>
+    {/if}
+
+    {#if recepcion.generos.length}
+      <p class="etiquetas">
+        {#each recepcion.generos as g (g)}<span class="sello">{g}</span>{/each}
+      </p>
+    {/if}
+  </section>
+{/if}
+<!--
+  Los ejemplares, las notas y la ficha son lo que se LEE del libro, así que van en
+  la columna principal y no a ancho completo. A 76rem, un renglón de ejemplar
+  ponía los botones de Prestar y Mover a un palmo de los sellos que describen la
+  copia, y el costado —donde se decide sobre el libro— quedaba vacío de la mitad
+  para abajo. Es lo que pide §8.2 del handout.
+-->
+  {#each data.ficha.ediciones as e, i (e.id)}
+    <section class="edicion">
+      {#if varias}
+        <Rotulo>{rotuloEdicion(e.idioma)}</Rotulo>
+        <p class="subtitulo dato">
+          {[e.anio, e.editorial, e.paginas ? `${e.paginas} pág.` : null]
+            .filter(Boolean).join(' · ')}
+        </p>
+        {#if i > 0 && e.sinopsis}<p class="sinopsis">{e.sinopsis}</p>{/if}
+      {/if}
+
+      <!--
+        La ficha MÍNIMA se ofrece a sí misma. Una edición con
+        `fuente_metadatos = 'scan-sin-metadata'` es un libro que se escaneó y del que
+        ningún proveedor tenía datos: el título ES el ISBN, no hay autor ni sinopsis.
+        Quedaba esperando al cron de la noche sin ninguna señal en pantalla.
+
+        Va acá, en el bloque de la edición concreta, y no arriba en la contratapa:
+        los datos son de la edición, y una obra puede tener una mínima y otra
+        completa.
+      -->
+      {#if e.fuenteMetadatos === 'scan-sin-metadata'}
+        <div class="ficha-minima">
+          <p class="subtitulo">
+            Esta edición se cargó escaneando el código de barras y ningún proveedor
+            tenía sus datos: el título que ves es el ISBN.
+            {#if e.isbn13}Se puede volver a buscar ahora.{:else}Sin ISBN no hay dónde buscar.{/if}
+          </p>
+          {#if e.isbn13}
+            <form method="POST" action="?/enriquecer" use:enhance>
+              <input type="hidden" name="edicionId" value={e.id} />
+              <button type="submit" class="secundario">Buscar los datos</button>
+            </form>
+          {/if}
+        </div>
+      {/if}
+
+      {#if form && 'enriquecida' in form && form.enriquecida}
+        <p class="exito">Datos encontrados: la ficha ya está completa.</p>
+      {/if}
+
+      <!-- El destino del «N notas» de la tarjeta. Va como elemento propio y no
+           como atributo del rótulo porque `Rotulo` no expone `id`. -->
+      <div id="notas-{e.id}"></div>
       <Rotulo contador={data.notas[e.id]?.length ?? 0}>Notas</Rotulo>
       {#if data.notas[e.id]?.length}
         <ul class="lista-simple">
@@ -1138,8 +1169,19 @@
     margin-bottom: 0.25rem;
   }
 
-  .sellos-obra {
-    margin: 0.125rem 0 0;
+  /* Los enlaces a lo anotado, debajo de los ejemplares. Apagados y separados:
+     acompañan a «Leer» y «Descargar», no compiten con ellos. Es el mismo
+     tratamiento que le da la tarjeta de libro a su contador de marcas. */
+  .anotaciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espacio-4);
+    margin: var(--espacio-3) 0 0;
+    font-size: var(--texto-menor);
+  }
+
+  .anotaciones a {
+    color: var(--texto-apagado);
   }
 
   /* Los tres controles de «Tu lectura» —progreso, valoración y fecha— son la
