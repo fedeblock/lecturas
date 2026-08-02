@@ -89,19 +89,83 @@ describe('marcas del lector', () => {
   });
 
   describe('lo que NO hace', () => {
-    it('no crea ninguna lectura', async () => {
+    // Un marcapáginas es «esto lo miro después», que es lo contrario de haber
+    // empezado. Sigue sin publicar nada.
+    it('un marcapáginas no crea ninguna lectura', async () => {
       const { fede, ed } = await contexto();
-      await crearMarca(fede.id, ed.id, 'EPUB', { tipo: 'subrayado', cfi: 'x', fraccion: 40, extracto: 'algo' });
+      await crearMarca(fede.id, ed.id, 'EPUB', { tipo: 'marcapagina', cfi: 'x', fraccion: 40 });
 
       expect(await db.select().from(lectura)).toHaveLength(0);
     });
 
-    it('no mueve el progreso de una lectura abierta', async () => {
+    it('ninguna marca mueve el progreso, ni con una lectura abierta', async () => {
       const { fede, ed } = await contexto();
       await marcarEstado(fede.id, ed.id, 'leyendo');
       await crearMarca(fede.id, ed.id, 'EPUB', { tipo: 'marcapagina', cfi: 'x', fraccion: 70 });
+      await crearMarca(fede.id, ed.id, 'EPUB', { tipo: 'subrayado', cfi: 'y', fraccion: 80, extracto: 'a' });
 
       expect((await ultimaLectura(fede.id, ed.id))?.progresoPct).toBe(0);
+    });
+  });
+
+  /**
+   * Nadie subraya un párrafo de un libro que no está leyendo. Pasar páginas
+   * puede ser hojear; esto no.
+   */
+  describe('subrayar o anotar implica «leyendo»', () => {
+    it('abre una lectura si no había ninguna', async () => {
+      const { fede, ed } = await contexto();
+      await crearMarca(fede.id, ed.id, 'EPUB', { tipo: 'subrayado', cfi: 'x', fraccion: 40, extracto: 'algo' });
+
+      const l = await ultimaLectura(fede.id, ed.id);
+      expect(l?.estado).toBe('leyendo');
+    });
+
+    it('una nota hace lo mismo', async () => {
+      const { fede, ed } = await contexto();
+      await crearMarca(fede.id, ed.id, 'EPUB', {
+        tipo: 'nota', cfi: 'x', fraccion: 1, extracto: 'a', texto: 'algo'
+      });
+
+      expect((await ultimaLectura(fede.id, ed.id))?.estado).toBe('leyendo');
+    });
+
+    // 'pendiente' es «quiero leerlo»; subrayarlo dice que ya no.
+    it('mueve una lectura pendiente a leyendo', async () => {
+      const { fede, ed } = await contexto();
+      const antes = await marcarEstado(fede.id, ed.id, 'pendiente');
+      await crearMarca(fede.id, ed.id, 'EPUB', { tipo: 'subrayado', cfi: 'x', fraccion: 5, extracto: 'a' });
+
+      const despues = await ultimaLectura(fede.id, ed.id);
+      expect(despues?.id).toBe(antes.id);
+      expect(despues?.estado).toBe('leyendo');
+    });
+
+    /**
+     * La lección que ya está escrita en `escribirNota`: reabrir con
+     * `marcarEstado` le borra el `fin` a una lectura terminada, y volver a un
+     * libro terminado a buscar una cita es corriente.
+     */
+    it('NO reabre una lectura terminada ni bifurca una relectura', async () => {
+      const { fede, ed } = await contexto();
+      const terminada = await marcarEstado(fede.id, ed.id, 'terminado');
+      await crearMarca(fede.id, ed.id, 'EPUB', { tipo: 'subrayado', cfi: 'x', fraccion: 90, extracto: 'a' });
+
+      const todas = await db.select().from(lectura);
+      expect(todas).toHaveLength(1);
+      expect(todas[0].id).toBe(terminada.id);
+      expect(todas[0].estado).toBe('terminado');
+      expect(todas[0].fin).not.toBeNull();
+    });
+
+    it('no toca una lectura que ya está en leyendo', async () => {
+      const { fede, ed } = await contexto();
+      const abierta = await marcarEstado(fede.id, ed.id, 'leyendo');
+      await crearMarca(fede.id, ed.id, 'EPUB', { tipo: 'subrayado', cfi: 'x', fraccion: 5, extracto: 'a' });
+
+      const todas = await db.select().from(lectura);
+      expect(todas).toHaveLength(1);
+      expect(todas[0].id).toBe(abierta.id);
     });
   });
 

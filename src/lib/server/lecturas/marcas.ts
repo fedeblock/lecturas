@@ -2,12 +2,18 @@ import { and, asc, eq } from 'drizzle-orm';
 import { db } from '../db';
 import { marca, type Marca, type TipoMarca, type Visibilidad } from '../db/schema';
 import { esLegible } from '../../lector/formatos';
+import { ultimaLectura, marcarEstado } from './index';
 
 /**
  * Los marcapáginas, subrayados y notas que alguien dejó en un libro.
  *
- * La regla del módulo es la misma que la de la posición: **hojear no publica**.
- * Crear una marca no crea ninguna `lectura` ni toca `progresoPct`.
+ * **Hojear no publica, pero subrayar sí.** Pasar páginas y poner un
+ * marcapáginas no tocan ninguna `lectura`: pueden ser hojear. Un subrayado o
+ * una nota, en cambio, declaran que se está leyendo el libro — ver
+ * `asumirLeyendo`, abajo.
+ *
+ * Ninguna de las dos cosas toca `progresoPct`: eso lo sigue moviendo solo el
+ * guardado de posición, y solo sobre una lectura ya abierta en 'leyendo'.
  */
 
 /** Un CFI cabe de sobra; el tope es contra un cuerpo hostil. Igual que en la posición. */
@@ -83,7 +89,36 @@ export async function crearMarca(
     })
     .returning();
 
+  await asumirLeyendo(usuarioId, edicionId, tipo);
+
   return creada;
+}
+
+/**
+ * Subrayar o anotar es declarar que estás leyendo el libro. Un marcapáginas no.
+ *
+ * Cambia lo que decía el spec —«crear una marca no crea ninguna lectura»— y el
+ * motivo salió del uso real: pasar páginas puede ser hojear, pero nadie subraya
+ * un párrafo de un libro que no está leyendo. Un marcapáginas sí es hojear:
+ * «esto lo miro después» es exactamente lo contrario de haber empezado.
+ *
+ * **Nunca reabre una lectura cerrada**, y eso no es un detalle: es la lección
+ * que ya está escrita en `escribirNota`. Reabrir con `marcarEstado` le borra el
+ * `fin` a una lectura terminada, y antes de esa corrección era «la segunda
+ * puerta al duplicado de lecturas». Volver a un libro terminado para sacar una
+ * cita es un caso corriente y no debe desmarcarlo.
+ *
+ * Solo actúa en los dos casos donde «asumir leyendo» significa algo: cuando no
+ * hay ninguna lectura, y cuando la que hay está abierta en 'pendiente' —que es
+ * «quiero leerlo», y subrayarlo dice que ya no.
+ */
+async function asumirLeyendo(usuarioId: number, edicionId: number, tipo: TipoMarca) {
+  if (tipo === 'marcapagina') return;
+
+  const ultima = await ultimaLectura(usuarioId, edicionId);
+  if (!ultima || (ultima.fin === null && ultima.estado === 'pendiente')) {
+    await marcarEstado(usuarioId, edicionId, 'leyendo');
+  }
 }
 
 export async function borrarMarca(id: number, usuarioId: number): Promise<void> {

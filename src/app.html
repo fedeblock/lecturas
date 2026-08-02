@@ -2,7 +2,17 @@
 <html lang="es"%tema%>
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<!--
+			`interactive-widget=resizes-content` hace que el teclado del teléfono
+			ENCOJA el viewport en vez de taparlo. Sin esto, en Android el armazón
+			sigue midiendo la pantalla entera —`.app` es `height: 100dvh`— y todo lo
+			que queda debajo del teclado es inalcanzable. Se notó escribiendo una
+			nota en el lector; afecta a cualquier campo cerca del borde inferior.
+		-->
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+		/>
 		<meta name="text-scale" content="scale" />
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<meta name="theme-color" content="#3d3226" />

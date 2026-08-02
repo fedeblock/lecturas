@@ -78,6 +78,7 @@
 
   let contenedor: HTMLDivElement;
   let vista: VistaFoliate | null = null;
+  let preferenciaOscura: MediaQueryList | null = null;
 
   let cargando = $state(true);
   let errorCarga = $state<string | null>(null);
@@ -224,7 +225,7 @@
       vista.renderer.setAttribute('max-inline-size', '38rem');
       vista.renderer.setAttribute('gap', '6');
       vista.renderer.setAttribute('margin', '48px');
-      aplicarEscala();
+      aplicarEstilos();
 
       // `lastLocation` acepta el CFI tal cual: es lo que devolvió `getCFI` la
       // última vez, y foliate lo resuelve solo, sea real (EPUB) o sintético
@@ -236,6 +237,11 @@
       redibujarMarcas();
 
       rielAbierto = localStorage.getItem(CLAVE_RIEL) === 'abierto';
+
+      // Con el tema en «sistema», el teléfono puede pasar a oscuro solo —de
+      // noche es justo cuando pasa— y el libro tiene que seguirlo sin recargar.
+      preferenciaOscura = window.matchMedia('(prefers-color-scheme: dark)');
+      preferenciaOscura.addEventListener('change', aplicarEstilos);
     } catch (e) {
       errorCarga = e instanceof Error ? e.message : 'No se pudo abrir el libro.';
       cargando = false;
@@ -247,6 +253,7 @@
     // En una navegación interna no hay `pagehide`: este es el cierre que evita
     // perder los últimos segundos de lectura.
     guardarAlSalir();
+    preferenciaOscura?.removeEventListener('change', aplicarEstilos);
     // Quitar el elemento del DOM no desarma el renderer: sus observers y su
     // iframe siguen vivos. Sin esto, ir de un libro a otro los va acumulando.
     vista?.close?.();
@@ -270,25 +277,63 @@
 
   function cambiarEscala(delta: number) {
     escala = Math.min(MAX, Math.max(MIN, escala + delta));
-    aplicarEscala();
+    aplicarEstilos();
   }
 
   /**
-   * El tamaño del cuerpo del libro.
+   * El tamaño y los colores del cuerpo del libro.
    *
    * Va por `renderer.setStyles` y NO por CSS de esta pantalla, que es como
-   * estaba y por lo que no funcionaba: el libro se pinta dentro de un iframe, y
-   * una regla sobre `<foliate-view>` no cruza esa frontera. `setStyles` inyecta
-   * la hoja dentro del documento del libro (`paginator.js:1101`), que es el
-   * único sitio donde el texto la ve.
+   * estaba y por lo que ni el zoom ni el tema funcionaban: el libro se pinta
+   * dentro de un iframe, y ni una regla ni una variable CSS cruzan esa
+   * frontera. `setStyles` inyecta la hoja dentro del documento del libro
+   * (`paginator.js:1101`), que es el único sitio donde el texto la ve.
    *
-   * `!important` porque muchos EPUB traen su propio `font-size` en `html` o en
-   * `body`, y sin esto ganarían ellos. Y se guarda en el renderer, así que las
-   * secciones que se carguen después salen ya con la escala puesta
-   * (`paginator.js:1011`) — no hay que reaplicarla al pasar de capítulo.
+   * Por eso los colores se pasan **resueltos**: `var(--texto-cuerpo)` allá
+   * adentro no significa nada, así que se lee su valor calculado de esta página
+   * y viaja el color literal.
+   *
+   * Se guarda en el renderer, así que las secciones que se carguen después
+   * salen ya con todo puesto (`paginator.js:1011`).
    */
-  function aplicarEscala() {
-    vista?.renderer.setStyles?.(`html { font-size: ${escala}% !important; }`);
+  function aplicarEstilos() {
+    if (!vista) return;
+
+    const raiz = getComputedStyle(document.documentElement);
+    const token = (n: string) => raiz.getPropertyValue(n).trim();
+    const tinta = token('--texto-cuerpo');
+    const papel = token('--superficie-pagina');
+    const enlace = token('--texto-enlace');
+
+    // De noche hay que ir más allá de `html` y `body`. Un EPUB que trae su
+    // propio color de texto —negro, o el rojo del Borges de la biblioteca—
+    // quedaría ilegible sobre fondo oscuro, y el libro gana porque su regla es
+    // más específica. Se neutraliza el color de los elementos de texto, y solo
+    // de noche: de día el color del libro no molesta y es suyo.
+    const forzarTinta = esDeNoche()
+      ? `p, div, span, li, td, th, blockquote, h1, h2, h3, h4, h5, h6 {
+           color: ${tinta} !important;
+         }`
+      : '';
+
+    vista.renderer.setStyles?.(`
+      html {
+        font-size: ${escala}% !important;
+        color: ${tinta} !important;
+        background: ${papel} !important;
+      }
+      body { color: ${tinta} !important; background: transparent !important; }
+      a, a:visited { color: ${enlace} !important; }
+      ${forzarTinta}
+    `);
+  }
+
+  /** El tema resuelto: el que eligió la persona, o el del sistema si no eligió. */
+  function esDeNoche(): boolean {
+    const elegido = document.documentElement.dataset.tema;
+    if (elegido === 'noche') return true;
+    if (elegido === 'dia') return false;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
   }
 
   function irA(destino: string) {
@@ -418,6 +463,11 @@
       // no resuelve no debe convertirse en un rechazo sin capturar.
       if (creada.tipo !== 'marcapagina') {
         vista?.addAnnotation({ value: creada.cfi }).catch(() => {});
+        // El servidor acaba de abrir una lectura en 'leyendo' —subrayar o
+        // anotar lo declara— y la barra tiene que decirlo sin recargar. La
+        // condición espeja la del servidor: sobre una lectura cerrada no
+        // reabre nada, así que ahí tampoco cambia el botón.
+        if (!cerrada) leyendo = true;
       }
       return creada;
     } catch (e) {
@@ -760,10 +810,17 @@
     border-radius: var(--radio);
   }
 
+  /*
+    Anclada ARRIBA y no abajo, que es donde estaba y por lo que el teclado de
+    Android la tapaba. El teclado sube desde el borde inferior, así que lo de
+    abajo es precisamente lo que se pierde; lo de arriba es inmune, sin
+    depender de que el navegador redimensione el viewport. Encima del texto no
+    estorba: el párrafo que se está anotando ya está seleccionado y visible.
+  */
   .caja-nota {
     position: absolute;
     z-index: 3;
-    inset-block-end: var(--espacio-5);
+    inset-block-start: var(--espacio-3);
     inset-inline: var(--espacio-5);
     max-width: var(--ancho-lectura);
     margin-inline: auto;
@@ -806,7 +863,7 @@
 
   /* El tamaño de letra NO se pone acá. Esta regla existía y no hacía nada: el
      comentario decía que foliate «lo propaga al iframe», y no es cierto — el
-     CSS no cruza la frontera de un documento. Lo hace `aplicarEscala()` con
+     CSS no cruza la frontera de un documento. Lo hace `aplicarEstilos()` con
      `renderer.setStyles`, que inyecta la hoja dentro del libro. */
 
   .pagina .vacio,
