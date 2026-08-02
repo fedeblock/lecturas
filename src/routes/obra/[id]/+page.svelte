@@ -3,6 +3,7 @@
   import Lomo from '$lib/componentes/Lomo.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import Antiguedad from '$lib/componentes/Antiguedad.svelte';
+  import Icono from '$lib/componentes/Icono.svelte';
   import Progreso from '$lib/componentes/Progreso.svelte';
   import DesglosePuntuaciones from '$lib/componentes/DesglosePuntuaciones.svelte';
   import { formatearTamano } from '$lib/tamano';
@@ -204,19 +205,36 @@
                     ejemplar solo-PDF sigue teniendo su descarga y nada más.
                   -->
                   {#if formatoParaLeer(formatos)}
-                    <a href="/leer/{ej.id}">Leer</a>
+                    <a href="/leer/{ej.id}"><Icono nombre="libro-abierto" />Leer</a>
                   {/if}
                   <!-- Los 2004 libros de un solo formato son el caso común, y ahí
                        elegir estorba: enlace directo. El renglón de formatos solo
                        aparece cuando hay algo que elegir. -->
                   {#if formatos.length === 1}
                     <a href="/ebook/{ej.id}/{formatos[0].formato}">
-                      Descargar {formatos[0].formato} ({etiquetaTamano(formatos[0].bytes)})
+                      <Icono nombre="descargar" />Descargar {formatos[0].formato} ({etiquetaTamano(formatos[0].bytes)})
                     </a>
                   {:else if formatos.length > 1}
                     <button type="button" class="secundario chico"
                       class:activo={abiertaEj(ej.id, 'descargar')}
-                      onclick={() => abrirEj(ej.id, 'descargar')}>Descargar</button>
+                      onclick={() => abrirEj(ej.id, 'descargar')}
+                    ><Icono nombre="descargar" />Descargar</button>
+                  {/if}
+                  <!--
+                    Las marcas van ACÁ y no con las notas, que es donde estaban.
+                    Una `marca` exige `formato` y `cfi`: sólo existe dentro del
+                    lector, y su enlace entra por él. Es el mismo grupo que
+                    «Leer». Una `nota` cuelga de la `lectura` y un libro FÍSICO
+                    puede tener notas y jamás marcas: por eso queda aparte.
+
+                    Sólo en el ejemplar que el lector abre para esta edición
+                    —`resumenLectorPorEdicion` elige uno—, o con dos ejemplares
+                    digitales el contador saldría repetido.
+                  -->
+                  {#if data.lector[e.id]?.ejemplarId === ej.id && (data.lector[e.id]?.marcas ?? 0) > 0}
+                    {@const n = data.lector[e.id]!.marcas}
+                    <a class="anotacion" href="/leer/{ej.id}?ver=marcas"
+                      ><Icono nombre="marca" />{n === 1 ? '1 marca' : `${n} marcas`}</a>
                   {/if}
                 {:else if ej.estado === 'prestado'}
                   <button type="button" class="chico"
@@ -437,27 +455,25 @@
       {/if}
 
       <!--
-        Enlaces con contador, no las secciones enteras: el formulario de nota
+        Un enlace con contador, no la sección entera: el formulario de nota
         lleva textarea, página y selector de visibilidad, y meterlo acá
         convertiría la tarjeta que identifica el libro en otra cosa.
 
-        Agregados y no desglosados en marcadores/subrayados/notas, siguiendo a
-        `2bd13af`: el riel del lector —que es adonde lleva el enlace— ya
-        desglosa por tipo. Un contador en cero no se dibuja: no es información.
+        SOLO las notas. Las marcas se fueron arriba, al renglón del ejemplar,
+        junto a «Leer»: viven dentro del lector y se llega a ellas por él. Una
+        nota no —cuelga de la `lectura`, y un libro físico puede tener notas sin
+        poder tener jamás una marca. Estaban juntas y no son lo mismo.
+
+        El contador va agregado, siguiendo a `2bd13af`; en cero no se dibuja.
       -->
-      {@const marcas = data.lector[e.id]?.marcas ?? 0}
       {@const cuantasNotas = data.notas[e.id]?.length ?? 0}
-      {#if cuantasNotas > 0 || marcas > 0}
+      {#if cuantasNotas > 0}
         <p class="anotaciones">
           <!-- Singular y plural escritos a mano: nunca «nota(s)». -->
-          {#if cuantasNotas > 0}
-            <a href="#notas-{e.id}"
-              >{cuantasNotas === 1 ? '1 nota' : `${cuantasNotas} notas`}</a>
-          {/if}
-          {#if marcas > 0}
-            <a href="/leer/{data.lector[e.id]?.ejemplarId}?ver=marcas"
-              >{marcas === 1 ? '1 marca' : `${marcas} marcas`}</a>
-          {/if}
+          <a class="anotacion" href="#notas-{e.id}"
+            ><Icono nombre="nota" />{cuantasNotas === 1
+              ? '1 nota'
+              : `${cuantasNotas} notas`}</a>
         </p>
       {/if}
     {/each}
@@ -1169,19 +1185,31 @@
     margin-bottom: 0.25rem;
   }
 
-  /* Los enlaces a lo anotado, debajo de los ejemplares. Apagados y separados:
-     acompañan a «Leer» y «Descargar», no compiten con ellos. Es el mismo
-     tratamiento que le da la tarjeta de libro a su contador de marcas. */
-  .anotaciones {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--espacio-4);
-    margin: var(--espacio-3) 0 0;
-    font-size: var(--texto-menor);
+  /* Icono + palabra en un solo control. `inline-flex` y no un `vertical-align`
+     sobre el svg: centra por el alto real de la caja, así que la palabra y el
+     trazo quedan alineados aunque cambie el cuerpo de letra. De paso resuelve
+     el desajuste que tenía «Leer» —un enlace— contra «Descargar» —un botón—,
+     que se alineaban por arriba porque `.op > .acciones` no fija `align-items`. */
+  .acciones :global(a),
+  .acciones :global(button) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espacio-2);
   }
 
-  .anotaciones a {
+  /* El enlace a lo anotado. Apagado: acompaña a «Leer» y «Descargar», no
+     compite con ellos. Es el tratamiento que ya le da la tarjeta de libro a su
+     contador de marcas. */
+  .anotaciones {
+    margin: var(--espacio-3) 0 0;
+  }
+
+  .anotacion {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espacio-2);
     color: var(--texto-apagado);
+    font-size: var(--texto-menor);
   }
 
   /* Los tres controles de «Tu lectura» —progreso, valoración y fecha— son la
