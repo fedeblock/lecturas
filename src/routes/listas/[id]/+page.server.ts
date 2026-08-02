@@ -6,6 +6,7 @@ import {
   verLista, quitarDeLista, editarLista, borrarLista, etiquetasDeLista, resumenBorrado
 } from '$lib/server/social/listas';
 import { guardarImagenSubida, borrarImagenSubida } from '$lib/server/imagenes';
+import { resumenLectorPorEdicion } from '$lib/server/lecturas/marcas';
 import type { Actions, PageServerLoad } from './$types';
 
 // Number(null) es 0 y Number.isInteger(0) es true: exigir > 0 descarta un
@@ -44,6 +45,14 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   return {
     ...resultado,
     esDuenio,
+    // Lo mismo que en Lecturas: qué se puede abrir en el lector, y con cuántas
+    // marcas. Un objeto y no un Map, que no sobrevive la serialización.
+    lector: Object.fromEntries(
+      await resumenLectorPorEdicion(
+        locals.usuario!.id,
+        resultado.items.map((i) => i.edicionId)
+      )
+    ),
     etiquetas: await etiquetasDeLista(listaId),
     // El aviso de borrado necesita saber qué se destruye; si no sos el dueño
     // no hay aviso que dibujar, así que tampoco se consulta.

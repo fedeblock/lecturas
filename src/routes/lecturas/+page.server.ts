@@ -1,4 +1,5 @@
 import { misLecturas, conteoPorEstado } from '$lib/server/lecturas';
+import { resumenLectorPorEdicion } from '$lib/server/lecturas/marcas';
 import { terminadosEsteAnio } from '$lib/server/inicio';
 import type { EstadoLectura } from '$lib/server/db/schema';
 import type { PageServerLoad } from './$types';
@@ -24,5 +25,18 @@ export const load: PageServerLoad = async ({ url, locals }) => {
     estado === 'terminado' ? terminadosEsteAnio(u.id) : Promise.resolve([])
   ]);
 
-  return { estado, libros, conteo, terminados };
+  // Qué se puede leer en el navegador de lo que hay en pantalla, y cuántas
+  // marcas tiene cada uno. Una consulta para toda la lista, después de saber
+  // qué libros son: es el mismo criterio que usa la ficha para sus ejemplares.
+  const lector = await resumenLectorPorEdicion(u.id, libros.map((l) => l.edicionId));
+
+  return {
+    estado,
+    libros,
+    conteo,
+    terminados,
+    // Un objeto y no un Map: lo que devuelve `load` viaja serializado al
+    // navegador, y un Map no sobrevive el viaje.
+    lector: Object.fromEntries(lector)
+  };
 };

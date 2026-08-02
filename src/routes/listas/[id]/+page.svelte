@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import FichaLibro from '$lib/componentes/FichaLibro.svelte';
+  import AccionesLector from '$lib/componentes/AccionesLector.svelte';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -173,6 +174,7 @@
           nota={`Agregado por ${item.agregadoPor}${item.comentario ? ` · ${item.comentario}` : ''}`}
         >
           {#snippet acciones()}
+            <AccionesLector resumen={data.lector[item.edicionId]} />
             <form method="POST" action="?/quitar" use:enhance>
               <input type="hidden" name="obraId" value={item.obraId} />
               <button type="submit" class="secundario chico">Quitar</button>

@@ -8,13 +8,14 @@ import { marcarEstado } from '../../src/lib/server/lecturas';
 import { limpiarTablas } from '../ayudas/db';
 
 // El `load` de una ruta se llama con mucho más de lo que usa. Se le pasa lo
-// que mira —`params` y `locals`— y se lo fuerza al tipo del framework, que es
-// lo mismo que hace SvelteKit al invocarlo.
+// que mira —`params`, `locals` y `url`— y se lo fuerza al tipo del framework,
+// que es lo mismo que hace SvelteKit al invocarlo.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const cargar = (ejemplarId: number, usuarioId: number | null) =>
+const cargar = (ejemplarId: number, usuarioId: number | null, query = '') =>
   (load as any)({
     params: { ejemplarId: String(ejemplarId) },
-    locals: { usuario: usuarioId === null ? null : { id: usuarioId, rol: 'miembro' } }
+    locals: { usuario: usuarioId === null ? null : { id: usuarioId, rol: 'miembro' } },
+    url: new URL(`http://x/leer/${ejemplarId}${query}`)
   });
 
 /** Igual que `cargar`, para las acciones. Ninguna de las dos lee el cuerpo. */
@@ -65,6 +66,19 @@ describe('load de /leer/[ejemplarId]', () => {
       posicion: null,
       estadoLectura: null
     });
+  });
+
+  // El marcador de una tarjeta enlaza con `?ver=marcas` para que el riel abra
+  // donde se lo fue a buscar.
+  it('reconoce el ?ver=marcas con el que llega el marcador de una tarjeta', async () => {
+    const { fede, ed } = await contexto();
+    const ej = await digital(ed.id, fede.id, [{ formato: 'EPUB', bytes: 100 }], 1);
+
+    expect((await cargar(ej.id, fede.id)).verMarcas).toBe(false);
+    expect((await cargar(ej.id, fede.id, '?ver=marcas')).verMarcas).toBe(true);
+    // Cualquier otro valor no abre nada: es una intención concreta, no un
+    // interruptor genérico.
+    expect((await cargar(ej.id, fede.id, '?ver=otracosa')).verMarcas).toBe(false);
   });
 
   it('devuelve la posición guardada de quien pide, no la de otro', async () => {

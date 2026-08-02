@@ -33,6 +33,8 @@
     posicion: { cfi: string; fraccion: number } | null;
     marcas: Marca[];
     estadoLectura: 'pendiente' | 'leyendo' | 'terminado' | 'abandonado' | null;
+    /** Se llegó desde el marcador de una tarjeta: abrir el riel en Marcas. */
+    verMarcas: boolean;
   };
 
   let { libro }: { libro: Libro } = $props();
@@ -236,7 +238,10 @@
       cargando = false;
       redibujarMarcas();
 
-      rielAbierto = localStorage.getItem(CLAVE_RIEL) === 'abierto';
+      // Llegar por el marcador de una tarjeta manda sobre la preferencia
+      // guardada: quien tocó «3 marcas» quiere verlas, tuviera el riel abierto
+      // o cerrado la última vez.
+      rielAbierto = libro.verMarcas || localStorage.getItem(CLAVE_RIEL) === 'abierto';
 
       // Con el tema en «sistema», el teléfono puede pasar a oscuro solo —de
       // noche es justo cuando pasa— y el libro tiene que seguirlo sin recargar.
@@ -651,7 +656,10 @@
   </div>
 
     {#if rielAbierto}
-      <RielLector {indice} {marcas} onIr={irA} onBorrar={borrarMarca} />
+      <RielLector
+        {indice} {marcas} onIr={irA} onBorrar={borrarMarca}
+        solapaInicial={libro.verMarcas ? 'marcas' : 'indice'}
+      />
     {/if}
   </div>
 

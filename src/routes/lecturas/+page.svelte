@@ -1,6 +1,7 @@
 <script lang="ts">
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import FichaLibro from '$lib/componentes/FichaLibro.svelte';
+  import AccionesLector from '$lib/componentes/AccionesLector.svelte';
   import Estante from '$lib/componentes/Estante.svelte';
   import type { PageProps } from './$types';
 
@@ -61,7 +62,11 @@
           progreso={l.estado === 'leyendo' ? l.progresoPct : null}
           valoracion={l.estado === 'terminado' ? l.valoracion : null}
           nota={l.estado === 'abandonado' ? `Abandonado al ${l.progresoPct}%` : null}
-        />
+        >
+          {#snippet acciones()}
+            <AccionesLector resumen={data.lector[l.edicionId]} />
+          {/snippet}
+        </FichaLibro>
       </li>
     {/each}
   </ul>

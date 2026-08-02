@@ -1,7 +1,7 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { marca, type Marca, type TipoMarca, type Visibilidad } from '../db/schema';
-import { esLegible } from '../../lector/formatos';
+import { marca, ejemplar, type Marca, type TipoMarca, type Visibilidad } from '../db/schema';
+import { esLegible, formatoParaLeer } from '../../lector/formatos';
 import { ultimaLectura, marcarEstado } from './index';
 
 /**
@@ -51,6 +51,68 @@ export async function marcasDe(
     // recorre como se lee. `id` desempata para que el orden sea total cuando
     // dos marcas caen en la misma fracción redondeada.
     .orderBy(asc(marca.fraccion), asc(marca.id));
+}
+
+/**
+ * Lo que una tarjeta de libro necesita del lector: qué ejemplar abrir y cuántas
+ * marcas hay.
+ *
+ * Para un puñado de ediciones a la vez —lo que muestra una pantalla— y no una
+ * consulta por tarjeta.
+ *
+ * Las ediciones que el lector no abre **no aparecen en el mapa**: un libro solo
+ * físico, o solo en PDF, no tiene «Leer», y devolver una fila con nulos
+ * obligaría a cada pantalla a distinguirlo. Ausente es más claro.
+ */
+export async function resumenLectorPorEdicion(
+  usuarioId: number,
+  edicionIds: number[]
+): Promise<Map<number, { ejemplarId: number; formato: string; marcas: number }>> {
+  const salida = new Map<number, { ejemplarId: number; formato: string; marcas: number }>();
+  if (edicionIds.length === 0) return salida;
+
+  const ejemplares = await db
+    .select({ id: ejemplar.id, edicionId: ejemplar.edicionId, formatos: ejemplar.formatos })
+    .from(ejemplar)
+    .where(and(eq(ejemplar.tipo, 'digital'), inArray(ejemplar.edicionId, edicionIds)))
+    // Por id, para que con dos ejemplares digitales de la misma edición gane
+    // siempre el mismo: la posición y las marcas se guardan por formato, y una
+    // elección que cambiara sola abriría el libro en otro sitio.
+    .orderBy(asc(ejemplar.id));
+
+  for (const e of ejemplares) {
+    if (salida.has(e.edicionId)) continue;
+    const elegido = formatoParaLeer(e.formatos);
+    if (elegido) {
+      salida.set(e.edicionId, {
+        ejemplarId: e.id,
+        formato: elegido.formato.toUpperCase(),
+        marcas: 0
+      });
+    }
+  }
+
+  if (salida.size === 0) return salida;
+
+  // El conteo va por (edición, formato) y no por edición a secas: el riel
+  // muestra las del formato que el lector abre, así que si el número contara
+  // también las del MOBI no coincidiría con lo que se ve al llegar.
+  const conteos = await db
+    .select({
+      edicionId: marca.edicionId,
+      formato: marca.formato,
+      cuantas: sql<number>`count(*)::int`
+    })
+    .from(marca)
+    .where(and(eq(marca.usuarioId, usuarioId), inArray(marca.edicionId, [...salida.keys()])))
+    .groupBy(marca.edicionId, marca.formato);
+
+  for (const c of conteos) {
+    const fila = salida.get(c.edicionId);
+    if (fila && fila.formato === c.formato) fila.marcas = c.cuantas;
+  }
+
+  return salida;
 }
 
 export async function crearMarca(

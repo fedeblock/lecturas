@@ -16,7 +16,7 @@ import type { Actions, PageServerLoad } from './$types';
  * comprueba la sesión por su cuenta. Acá solo se decide QUÉ se abre y CON QUÉ
  * posición, que es lo que hace falta antes de pintar nada.
  */
-export const load: PageServerLoad = async ({ params, locals }) => {
+export const load: PageServerLoad = async ({ params, locals, url }) => {
   // `hooks.server.ts` ya redirige a los anónimos, pero esta ruta expone el
   // contenido de un libro y comprueba por su cuenta, igual que `/ebook`.
   if (!locals.usuario) error(401, 'Necesitás iniciar sesión.');
@@ -74,7 +74,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     // es una vuelta nueva y tiene que decirlo — con el booleano, este botón
     // llamaba a `marcarEstado` a ciegas y era la tercera puerta al duplicado.
     // Abrir el lector sigue sin cambiar ningún estado: leer es deliberado.
-    estadoLectura: lectura?.estado ?? null
+    estadoLectura: lectura?.estado ?? null,
+    // `?ver=marcas` lo pone el marcador de una tarjeta. Que sea un parámetro y
+    // no una ruta aparte es a propósito: es el mismo lector, abierto de otra
+    // manera, y así compartir el enlace conserva la intención.
+    verMarcas: url.searchParams.get('ver') === 'marcas'
   };
 };
 
