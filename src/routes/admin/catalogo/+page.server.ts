@@ -133,12 +133,15 @@ export const actions: Actions = {
   /**
    * Buscar los datos que faltan, en una tanda.
    *
-   * UNA TANDA y no la cola entera: cada trabajo es una consulta a las fuentes
-   * bibliográficas, así que trescientos serían trescientas consultas encadenadas
-   * dentro de una petición HTTP. Diez tardan unos segundos, la pantalla dice
-   * cuántos quedan, y el botón se puede volver a apretar. La cola completa la
-   * vacía el cron de la noche, que sí puede tomarse su tiempo y hace pausas entre
-   * tandas.
+   * UNA TANDA y no la cola entera: cada trabajo recorre la cascada de fuentes
+   * bibliográficas, así que trescientos serían trescientas cascadas encadenadas
+   * dentro de una petición HTTP. Diez tardan lo que tarden las fuentes: en el
+   * caso normal —alguna contesta enseguida— unos segundos, pero un ISBN que no
+   * conoce nadie agota el presupuesto de la cascada, que `buscar.ts` fija en 25
+   * segundos, así que una tanda entera de ISBN raros puede irse a minutos. La
+   * pantalla dice cuántos quedan y el botón se puede volver a apretar. La cola
+   * completa la vacía el cron de la noche, que sí puede tomarse su tiempo y
+   * hace pausas entre tandas.
    */
   enriquecer: async ({ locals }) => {
     if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });

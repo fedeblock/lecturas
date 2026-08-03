@@ -306,6 +306,67 @@ describe('buscarMetadatosPorIsbn', () => {
     expect(resultado).toBeNull();
     expect(consultados).toHaveLength(4);
   });
+
+  /**
+   * El presupuesto global, con un reloj de mentira: probarlo esperando de
+   * verdad costaría medio minuto por caso.
+   */
+  describe('presupuesto de tiempo', () => {
+    /** Un reloj que arranca en cero y solo avanza cuando se le dice. */
+    function relojFalso() {
+      let instante = 0;
+      return { ahora: () => instante, avanzar: (ms: number) => { instante += ms; } };
+    }
+
+    it('deja de consultar fuentes cuando el presupuesto se agota a mitad de camino', async () => {
+      const reloj = relojFalso();
+      const consultados: string[] = [];
+      const resultado = await buscarMetadatosPorIsbn('9780441172719', {
+        ...cascada({
+          inventaire: async () => { reloj.avanzar(30_000); return null; }
+        }, consultados),
+        ahora: reloj.ahora
+      });
+
+      // Ni Google ni Goodreads llegan a preguntarse, y el llamador ve lo mismo
+      // que si ninguna fuente lo conociera.
+      expect(consultados).toEqual(['openLibrary', 'inventaire']);
+      expect(resultado).toBeNull();
+    });
+
+    it('no estorba a un proveedor que contesta dentro del presupuesto', async () => {
+      const reloj = relojFalso();
+      const consultados: string[] = [];
+      const resultado = await buscarMetadatosPorIsbn('9780441172719', {
+        ...cascada({
+          openLibrary: async () => { reloj.avanzar(9_000); return null; },
+          inventaire: async () => { reloj.avanzar(9_000); return ficha('inventaire'); }
+        }, consultados),
+        ahora: reloj.ahora
+      });
+
+      expect(resultado?.libro.fuente).toBe('inventaire');
+      expect(consultados).toEqual(['openLibrary', 'inventaire']);
+    });
+
+    // Rendirse sin preguntarle a nadie sería peor que preguntar una vez.
+    it('consulta a la primera fuente aunque el presupuesto ya esté agotado', async () => {
+      const consultados: string[] = [];
+      // La fecha límite se fija con la PRIMERA lectura del reloj; a partir de
+      // la segunda ya está vencida, y la segunda ocurre antes de que se
+      // consulte a nadie.
+      const resultado = await buscarMetadatosPorIsbn('9780441172719', {
+        ...cascada({ openLibrary: async () => ficha('open-library') }, consultados),
+        ahora: (() => {
+          let primera = true;
+          return () => { if (primera) { primera = false; return 0; } return 1_000_000; };
+        })()
+      });
+
+      expect(resultado?.libro.fuente).toBe('open-library');
+      expect(consultados).toEqual(['openLibrary']);
+    });
+  });
 });
 
 describe('resultadoDeConfirmacion', () => {
