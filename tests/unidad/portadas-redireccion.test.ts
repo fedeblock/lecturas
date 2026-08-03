@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { guardarPortadaExterna } from '../../src/lib/server/enriquecimiento/portadas';
+import {
+  esUrlPortadaExternaPermitida, guardarPortadaExterna
+} from '../../src/lib/server/enriquecimiento/portadas';
 
 // Un PNG real de 4×4: lo que se comprueba es que sharp lo decodifique.
 const PNG = Buffer.from(
@@ -82,5 +84,36 @@ describe('portadas externas y redirecciones', () => {
       fetchExterno: async () => redireccion('//ejemplo.com/a.jpg')
     });
     expect(nombre).toBeNull();
+  });
+});
+
+describe('hosts de portada admitidos', () => {
+  // Comprobados en vivo el 2026-08-03: los dos responden 200 image/* sin
+  // redirección, así que entran en HOSTS_PORTADA y no en HOSTS_REDIRECCION.
+  it('acepta los hosts desde los que sirven Google Books y Goodreads', () => {
+    for (const url of [
+      'https://covers.openlibrary.org/b/id/1-L.jpg',
+      'https://inventaire.io/img/entities/portada',
+      'https://books.google.com/books/content?id=DGkQCwAAQBAJ&printsec=frontcover&img=1&zoom=1',
+      'https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1311585513i/12134916.jpg'
+    ]) {
+      expect(esUrlPortadaExternaPermitida(url), url).toBe(true);
+    }
+  });
+
+  // La lista sigue siendo una lista: ampliarla no la convierte en «cualquier
+  // host de ese dominio», que es por donde se cuela un SSRF.
+  it('sigue rechazando lo que no es exactamente uno de esos hosts', () => {
+    for (const url of [
+      'https://books.google.com.malo.test/a.jpg',
+      'https://evil.m.media-amazon.com/a.jpg',
+      'https://m.media-amazon.com.malo.test/a.jpg',
+      'http://books.google.com/a.jpg',
+      'https://books.google.com:8080/a.jpg',
+      'https://169.254.169.254/latest/meta-data/',
+      'no-es-una-url'
+    ]) {
+      expect(esUrlPortadaExternaPermitida(url), url).toBe(false);
+    }
   });
 });

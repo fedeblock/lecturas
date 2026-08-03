@@ -7,7 +7,25 @@ import type { FetchExterno } from './tipos';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const NOMBRE_PORTADA = /^[a-f0-9]{64}\.webp$/;
-const HOSTS_PORTADA = new Set(['covers.openlibrary.org', 'inventaire.io']);
+/**
+ * Los hosts desde los que se admite DESCARGAR una portada.
+ *
+ * Es una lista, no un dominio: `esUrlPortadaExternaPermitida` compara el
+ * hostname entero, así que `books.google.com.malo.test` no entra.
+ *
+ * Los dos últimos se comprobaron en vivo antes de añadirlos: ninguno redirige
+ * —responden 200 con `image/*` directamente—, por lo que no hacen falta en
+ * HOSTS_REDIRECCION.
+ */
+const HOSTS_PORTADA = new Set([
+  'covers.openlibrary.org',
+  'inventaire.io',
+  // La miniatura de `imageLinks.thumbnail` de la API de volúmenes.
+  'books.google.com',
+  // Goodreads no sirve sus propias portadas: el `imageUrl` que devuelven tanto
+  // su GraphQL como el `__NEXT_DATA__` de la página apunta acá.
+  'm.media-amazon.com'
+]);
 
 /**
  * Los hosts a los que se admite SEGUIR una redirección.
