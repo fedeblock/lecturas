@@ -20,6 +20,7 @@
     "test:semantica": "vitest run --config .superpowers/integration/vitest-no-reset.config.ts tests/unidad/fragmentos-semanticos.test.ts tests/unidad/openrouter-embeddings.test.ts tests/unidad/indexador-lotes.test.ts tests/unidad/busqueda-hibrida.test.ts tests/unidad/gpt-oss.test.ts tests/unidad/procesador-derivaciones.test.ts tests/unidad/procesador-indexacion.test.ts tests/unidad/indexar-pendientes.test.ts tests/unidad/ranking-hibrido.test.ts tests/unidad/fuentes-bibliograficas.test.ts tests/unidad/fuentes-orquestador.test.ts tests/integracion/schema-semantica.test.ts tests/integracion/propuestas-enriquecimiento.test.ts tests/integracion/indice-semantico.test.ts tests/integracion/cola-indexacion-semantica.test.ts tests/integracion/fence-indexacion-semantica.test.ts tests/integracion/calibre-indexacion.test.ts tests/integracion/busqueda-semantica.test.ts tests/integracion/derivaciones-enriquecimiento.test.ts tests/integracion/procesador-derivaciones.test.ts",
     "usuarios": "node --env-file=.env --experimental-strip-types --import ./scripts/lib/registrar-hooks.mjs scripts/usuarios.ts",
     "deploy": "bash scripts/desplegar.sh",
+    "preparar-servidor": "bash scripts/preparar-servidor.sh",
     "db:up": "docker compose -f docker-compose.dev.yml up -d",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

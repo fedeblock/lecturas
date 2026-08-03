@@ -134,6 +134,27 @@ paso "Migraciones"
 ssh "$HOST" "cd $DIR && docker compose exec -T web node --experimental-strip-types scripts/aplicar-migraciones.ts"
 
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Solo AVISA, y sin sudo. No lo arregla acá por dos razones: un deploy que
+# cambia units de systemd por su cuenta es una sorpresa desagradable, y `sudo`
+# pide contraseña — cortaría a mitad un comando que se corre seguido. La
+# aplicación funciona igual con el arranque mal configurado; el precio se paga
+# en el siguiente reinicio, así que un aviso basta y no debe fallar.
+paso "Comprobando que el servidor sobreviva un corte"
+ssh "$HOST" "
+  falta=''
+  [ \"\$(systemctl is-enabled tailscaled 2>/dev/null)\" = enabled ] || falta=\"\$falta tailscaled-no-habilitado\"
+  systemctl show docker.service -p RequiresMountsFor --value 2>/dev/null | grep -q /mnt \
+    || falta=\"\$falta docker-no-espera-al-montaje\"
+  if [ -n \"\$falta\" ]; then
+    printf '\033[33m  ⚠ arranque frágil:%s\033[0m\n' \"\$falta\"
+    echo '    Tras un reinicio la app puede no volver sola. Se arregla con:'
+    echo '    npm run preparar-servidor'
+  else
+    echo 'el arranque vuelve solo'
+  fi
+"
+
 paso "Verificando"
 ssh "$HOST" "
   cd $DIR
