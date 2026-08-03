@@ -134,6 +134,17 @@
     untrack(() => (libro.verMarcas ? 'marcas' : 'indice'))
   );
 
+  /**
+   * Si la barra y el pie están a la vista.
+   *
+   * Arrancan visibles y se van solos a los pocos segundos: la pantalla es un
+   * libro, no un panel de control con un libro adentro. Vuelven al tocar el
+   * centro del texto, con Escape, o al abrir cualquier panel.
+   */
+  let cromo = $state(true);
+  let relojCromo: ReturnType<typeof setTimeout> | null = null;
+  const ESPERA_CROMO = 4200;
+
   // Si hay a dónde volver tras un salto interno. Sale del historial de foliate,
   // que avisa por `index-change` — así el botón aparece y desaparece solo, sin
   // que haya que preguntárselo en cada `relocate`.
@@ -333,6 +344,11 @@
       // noche es justo cuando pasa— y el libro tiene que seguirlo sin recargar.
       preferenciaOscura = window.matchMedia('(prefers-color-scheme: dark)');
       preferenciaOscura.addEventListener('change', aplicarEstilos);
+
+      // El cromo se va solo. Se arma acá y no al declarar el estado porque
+      // hasta que el libro no está abierto no hay nada que mirar: esconder los
+      // controles sobre una pantalla en blanco sería esconderlo todo.
+      relojCromo = setTimeout(() => (cromo = false), ESPERA_CROMO);
     } catch (e) {
       errorCarga = e instanceof Error ? e.message : 'No se pudo abrir el libro.';
       cargando = false;
@@ -341,6 +357,7 @@
 
   onDestroy(() => {
     if (temporizador) clearTimeout(temporizador);
+    quieto();
     // En una navegación interna no hay `pagehide`: este es el cierre que evita
     // perder los últimos segundos de lectura.
     guardarAlSalir();
@@ -381,6 +398,64 @@
    */
   function volverAlTexto() {
     vista?.history.back();
+  }
+
+  // --- El cromo y las zonas de toque --------------------------------------
+
+  /**
+   * Pasar de página tocando: tercio izquierdo atrás, derecho adelante, centro
+   * trae o esconde el cromo.
+   *
+   * El handler va sobre el CONTENEDOR y no sobre botones superpuestos a
+   * propósito: un botón encima del texto impediría seleccionarlo, que es de
+   * donde salen los subrayados.
+   *
+   * `desplaceX` es la posición del iframe cuando el clic viene de dentro del
+   * libro, donde las coordenadas son de otro documento. Desde la página vale 0.
+   */
+  function alClicEnPagina(e: MouseEvent, desplaceX = 0, docLibro?: Document) {
+    if (escribiendoNota) return;
+
+    // Con selección viva el clic es el final de un arrastre, no una intención
+    // de pasar página. Se pregunta al documento correcto: el del libro tiene su
+    // propia selección, separada de la de la página.
+    const sel = docLibro ? docLibro.getSelection() : window.getSelection();
+    if (sel && !sel.isCollapsed && sel.toString().trim()) return;
+
+    // Y no le roba el clic a un enlace o una nota al pie del propio EPUB.
+    const destino = e.target as Element | null;
+    if (destino?.closest?.('button, a, textarea, input')) return;
+
+    if (!contenedor) return;
+    const caja = contenedor.getBoundingClientRect();
+    const x = (e.clientX + desplaceX - caja.left) / caja.width;
+
+    quieto();
+    if (x < 0.33) vista?.prev();
+    else if (x > 0.67) vista?.next();
+    else {
+      cromo = !cromo;
+      seleccion = null;
+    }
+  }
+
+  /**
+   * Cancela el temporizador que esconde el cromo.
+   *
+   * Cualquier interacción deliberada lo llama primero: si alguien acaba de
+   * tocar un botón, el reloj no le puede sacar la barra de abajo del dedo.
+   */
+  function quieto() {
+    if (relojCromo) {
+      clearTimeout(relojCromo);
+      relojCromo = null;
+    }
+  }
+
+  /** Trae el cromo y lo deja quieto. Lo llama todo lo que abre un panel. */
+  function traerCromo() {
+    quieto();
+    cromo = true;
   }
 
   /**
@@ -518,6 +593,9 @@
   }
 
   function alternarRiel() {
+    // Abrir un panel es una intención deliberada: el reloj no puede esconder la
+    // barra desde la que se acaba de tocar.
+    traerCromo();
     rielAbierto = !rielAbierto;
     localStorage.setItem(CLAVE_RIEL, rielAbierto ? 'abierto' : 'cerrado');
   }
@@ -540,6 +618,9 @@
     if (evento.key === 'Escape') {
       seleccion = null;
       rielAbierto = false;
+      // Escape es la salida de teclado del cromo escondido: sin esto, quien no
+      // usa el ratón no tendría cómo recuperar los controles.
+      traerCromo();
     }
   }
 
@@ -575,6 +656,19 @@
       engancharla, el mismo `load` del que ya sale el documento de la sección.
     */
     doc.addEventListener('keydown', alTeclado);
+
+    /*
+      El clic para pasar de página, por la misma frontera y por el mismo motivo
+      que las flechas: dentro del iframe, un evento no llega a la ventana padre.
+
+      Las coordenadas que trae son del DOCUMENTO DEL LIBRO, no de la página. Hay
+      que sumarles la posición del iframe —igual que ya se hace más abajo para
+      colocar la acción de selección— o los tercios caen donde no son.
+    */
+    doc.addEventListener('click', (e) => {
+      const marco = doc.defaultView?.frameElement?.getBoundingClientRect();
+      alClicEnPagina(e as MouseEvent, marco?.left ?? 0, doc);
+    });
 
     doc.addEventListener('pointerup', () => {
       const sel = doc.getSelection();
@@ -740,79 +834,20 @@
 <svelte:window onkeydown={alTeclado} onpagehide={guardarAlSalir} />
 
 <div class="lector">
-  <header class="barra">
-    <a class="salir" href="/obra/{libro.obraId}">← Volver</a>
-
-    <span class="obra">
-      <span class="titulo-obra">{libro.titulo}</span>
-      {#if libro.autores}<span class="autores-obra">{libro.autores}</span>{/if}
-    </span>
-
-    <span class="controles">
-      <!--
-        Aparece SOLO después de un salto interno, y por eso no se llama
-        «Volver»: al lado está el «← Volver» que sale del lector, y dos
-        controles con el mismo nombre y destinos distintos en la misma barra es
-        una trampa. Al desaparecer cuando no hay a dónde volver, tampoco
-        conviven salvo cuando de verdad hace falta.
-      -->
-      {#if puedeVolver}
-        <button type="button" class="secundario" onclick={volverAlTexto}
-        >↩ Al texto</button>
-      {/if}
-
-      <button type="button" class="secundario" onclick={marcarPagina}>Marcar</button>
-
-      <button
-        type="button"
-        class="secundario"
-        aria-expanded={rielAbierto}
-        onclick={alternarRiel}
-      >Índice y marcas{#if marcas.length > 0} ({marcas.length}){/if}</button>
-
-      <span class="escala" role="group" aria-label="Tamaño del texto">
-        <button
-          type="button" class="secundario" onclick={() => cambiarEscala(-PASO)}
-          disabled={escala <= MIN} aria-label="Achicar el texto"
-        >A−</button>
-        <span class="valor-escala">{escala}%</span>
-        <button
-          type="button" class="secundario" onclick={() => cambiarEscala(PASO)}
-          disabled={escala >= MAX} aria-label="Agrandar el texto"
-        >A+</button>
-      </span>
-
-      <!-- Hojear no publica: abrir el lector no marca nada, y guardar la
-           posición tampoco. Empezar a leer sigue siendo un acto deliberado, y
-           este es el botón que lo hace.
-
-           Sobre un libro ya terminado el botón dice «Releer» y va a otra acción,
-           porque son dos cosas distintas: una corrige el estado y la otra empieza
-           una vuelta nueva. Cuando las dos entraban por la misma puerta, abrir un
-           libro terminado bifurcaba la lectura sin que nadie lo pidiera. -->
-      {#if leyendo}
-        <span class="sello">Leyendo</span>
-      {:else}
-        <form
-          method="POST"
-          action={cerrada ? '?/releer' : '?/leyendo'}
-          use:enhance={() => async ({ result, update }) => {
-            // Solo si de verdad se escribió. Antes se daba por hecho, y con una
-            // sola acción infalible daba igual; ahora las dos pueden fallar —las
-            // guardas de `releer` y el choque contra `lectura_abierta_uq`—, y dar
-            // el sello por puesto dejaría dicho «Leyendo» sin nada guardado.
-            if (result.type === 'success') leyendo = true;
-            await update({ reset: false });
-          }}
-        >
-          <button type="submit">{cerrada ? 'Releer' : 'Marcar como leyendo'}</button>
-        </form>
-      {/if}
-    </span>
-  </header>
 
   <div class="zona" class:con-riel={rielAbierto}>
-  <div class="pagina" bind:this={contenedor}>
+  <!--
+    El clic va acá, sobre el contenedor de la página, y NO sobre botones
+    superpuestos: un botón encima del texto impediría seleccionarlo, que es de
+    donde salen los subrayados.
+
+    `role`/`tabindex` no: el teclado ya tiene las flechas y Escape para lo mismo,
+    y anunciar la zona de texto como un botón sería mentir sobre lo que es. Por
+    eso el aviso de accesibilidad de Svelte se silencia con motivo.
+  -->
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="pagina" bind:this={contenedor} onclick={(e) => alClicEnPagina(e)}>
     {#if errorMarca}<p class="error flotante">{errorMarca}</p>{/if}
 
     <!--
@@ -884,6 +919,104 @@
     {/if}
   </div>
 
+  <!--
+    La barra y el pie viven DENTRO de la zona, no fuera.
+    Son hermanos de `.pagina` y del riel, y en un solo contexto de apilado:
+    texto (auto) < cromo (5) < riel (6). Colgando de `.lector` quedaban en otro
+    contexto y se estiraban por encima del riel — comprobado con
+    `elementFromPoint`, que sobre la cabecera del riel devolvía un botón de la
+    barra y sobre su borde inferior devolvía el pie.
+  -->
+    <!-- `inert` además de invisible: un control transparente sigue siendo tocable
+         y sigue estando en el tabulador. Sin esto, con el cromo escondido el
+         primer Tab caería en un botón que nadie ve. -->
+    <header class="barra" class:oculto={!cromo} inert={!cromo}>
+      <a class="salir" href="/obra/{libro.obraId}">← Volver</a>
+
+      <span class="obra">
+        <span class="titulo-obra">{libro.titulo}</span>
+        {#if libro.autores}<span class="autores-obra">{libro.autores}</span>{/if}
+      </span>
+
+      <span class="controles">
+        <!--
+          Aparece SOLO después de un salto interno, y por eso no se llama
+          «Volver»: al lado está el «← Volver» que sale del lector, y dos
+          controles con el mismo nombre y destinos distintos en la misma barra es
+          una trampa. Al desaparecer cuando no hay a dónde volver, tampoco
+          conviven salvo cuando de verdad hace falta.
+        -->
+        {#if puedeVolver}
+          <button type="button" class="secundario" onclick={volverAlTexto}
+          >↩ Al texto</button>
+        {/if}
+
+        <button type="button" class="secundario" onclick={marcarPagina}>Marcar</button>
+
+        <button
+          type="button"
+          class="secundario"
+          aria-expanded={rielAbierto}
+          onclick={alternarRiel}
+        >Índice y marcas{#if marcas.length > 0} ({marcas.length}){/if}</button>
+
+        <span class="escala" role="group" aria-label="Tamaño del texto">
+          <button
+            type="button" class="secundario" onclick={() => cambiarEscala(-PASO)}
+            disabled={escala <= MIN} aria-label="Achicar el texto"
+          >A−</button>
+          <span class="valor-escala">{escala}%</span>
+          <button
+            type="button" class="secundario" onclick={() => cambiarEscala(PASO)}
+            disabled={escala >= MAX} aria-label="Agrandar el texto"
+          >A+</button>
+        </span>
+
+        <!-- Hojear no publica: abrir el lector no marca nada, y guardar la
+             posición tampoco. Empezar a leer sigue siendo un acto deliberado, y
+             este es el botón que lo hace.
+
+             Sobre un libro ya terminado el botón dice «Releer» y va a otra acción,
+             porque son dos cosas distintas: una corrige el estado y la otra empieza
+             una vuelta nueva. Cuando las dos entraban por la misma puerta, abrir un
+             libro terminado bifurcaba la lectura sin que nadie lo pidiera. -->
+        {#if leyendo}
+          <span class="sello">Leyendo</span>
+        {:else}
+          <form
+            method="POST"
+            action={cerrada ? '?/releer' : '?/leyendo'}
+            use:enhance={() => async ({ result, update }) => {
+              // Solo si de verdad se escribió. Antes se daba por hecho, y con una
+              // sola acción infalible daba igual; ahora las dos pueden fallar —las
+              // guardas de `releer` y el choque contra `lectura_abierta_uq`—, y dar
+              // el sello por puesto dejaría dicho «Leyendo» sin nada guardado.
+              if (result.type === 'success') leyendo = true;
+              await update({ reset: false });
+            }}
+          >
+            <button type="submit">{cerrada ? 'Releer' : 'Marcar como leyendo'}</button>
+          </form>
+        {/if}
+      </span>
+    </header>
+
+    <!--
+      La raya de progreso NO se esconde con el resto del pie: es lo único que
+      queda en pantalla cuando el cromo se va, y es la única señal de por dónde va
+      el libro. Por eso vive fuera de `.cifras`, que sí se oculta.
+    -->
+    <footer class="pie" class:desnudo={!cromo}>
+      <!-- El único gráfico del sistema: una raya de 3px. -->
+      <span class="progreso" role="img" aria-label="{porcentaje} por ciento leído">
+        <span class="relleno" style="width: {porcentaje}%"></span>
+      </span>
+      <span class="cifras" class:oculto={!cromo} inert={!cromo}>
+        {#if capitulo}<span class="capitulo">{capitulo}</span>{/if}
+        <span class="pct">{porcentaje}%</span>
+      </span>
+    </footer>
+
     {#if rielAbierto}
       <!-- `bind:solapa` y no un valor inicial: este `{#if}` destruye el riel al
            cerrarlo, así que un estado local suyo se re-sembraría en cada
@@ -897,24 +1030,24 @@
     {/if}
   </div>
 
-  <footer class="pie">
-    <!-- El único gráfico del sistema: una raya de 3px. -->
-    <span class="progreso" role="img" aria-label="{porcentaje} por ciento leído">
-      <span class="relleno" style="width: {porcentaje}%"></span>
-    </span>
-    <span class="cifras">
-      {#if capitulo}<span class="capitulo">{capitulo}</span>{/if}
-      <span class="pct">{porcentaje}%</span>
-    </span>
-  </footer>
 </div>
 
 <style>
   /* Alto completo y sin scroll de página: el que pagina es el libro, dentro de
      su propio iframe. */
+  /* UNA SOLA FILA para el texto, y el cromo encima.
+     -------------------------------------------------------------------------
+     Antes eran tres filas —barra, zona, pie— y el cromo EMPUJABA el texto. Con
+     el cromo yéndose y volviendo eso significaría re-paginar el iframe entero
+     en cada toque: foliate recalcula columnas al cambiar el alto, así que el
+     lector perdería el renglón cada vez.
+
+     Ahora la zona ocupa toda la altura, `.pagina` reserva el alto de las dos
+     barras como margen, y barra y pie se superponen sobre ese margen. El texto
+     no se mueve nunca. */
   .lector {
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: minmax(0, 1fr);
     /* La columna, explícita y topada en 0. Sin esto la columna implícita es
        `auto`, o sea que se dimensiona por su contenido: con el riel abierto en
        un teléfono el ancho se iba a 452px sobre una pantalla de 390 y se salían
@@ -934,6 +1067,47 @@
     padding: var(--espacio-3) var(--espacio);
     border-bottom: 1px solid var(--borde);
     background: var(--superficie-nav);
+    /* `grid-column: 1` NO es decorativo: la barra y el riel son hijos de la
+       misma rejilla, y sin esto la barra se estira por encima del riel y le
+       tapa la cabecera — el botón de cerrar deja de ser tocable y el clic cae
+       en el control que quedó debajo. El riel va por encima (z-index 6) porque
+       en el teléfono comparte columna con el texto. */
+    position: absolute;
+    /* `1 / 2` con el final EXPLÍCITO, no `grid-area: 1 / 1`. Para un hijo
+       absoluto de una rejilla, una línea `auto` no resuelve a «una columna»
+       sino al borde del contenedor: con el final en auto, la barra abarcaba
+       también la columna del riel y le tapaba la cabecera. Medido: la barra
+       iba de 0 a 1552 cuando el texto termina en 1264. */
+    grid-row: 1 / 2;
+    grid-column: 1 / 2;
+    inset-inline: 0;
+    top: 0;
+    z-index: 5;
+    align-self: start;
+  }
+
+  /* Se van juntos y vuelven juntos. `visibility` además de `opacity` para que
+     no queden capturando el ratón mientras están invisibles; la transición la
+     retiene hasta que termina el desvanecido. */
+  .barra.oculto,
+  .cifras.oculto {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--transicion), visibility 0s var(--transicion);
+  }
+
+  .barra,
+  .cifras {
+    transition: opacity var(--transicion);
+  }
+
+  /* Sin cromo el pie es solo la raya: se le van el fondo, el filete y el aire.
+     Es lo único que queda en pantalla, y es la única señal de por dónde va el
+     libro. */
+  .pie.desnudo {
+    background: none;
+    border-top-color: transparent;
+    padding-block: 0;
   }
 
   .salir {
@@ -1009,9 +1183,12 @@
   /* En el teléfono ocupa el ancho entero y no una parte: si tapa el texto de
      todos modos, dejar una franja de 70px del libro asomando por el costado no
      es «se ve el texto», es un borde sucio. */
+  /* Por ENCIMA de la barra y el pie (z-index 5). En el teléfono el riel comparte
+     columna con el texto, así que si quedara debajo, el cromo le taparía la
+     cabecera y su botón de cerrar dejaría de ser tocable. */
   .zona > :global(.riel) {
     grid-area: 1 / 1;
-    z-index: 2;
+    z-index: 6;
     justify-self: end;
     width: 100%;
     background: var(--superficie-ficha);
@@ -1031,11 +1208,14 @@
     }
   }
 
+  /* El alto del cromo, reservado como margen. Es lo que permite que las barras
+     se superpongan sin que el texto se mueva ni una vez. */
   .pagina {
     position: relative;
     min-height: 0;
     display: grid;
     grid-area: 1 / 1;
+    padding-block: 4.5rem 5rem;
   }
 
   /* LA ESQUINA DOBLADA -------------------------------------------------------
@@ -1168,6 +1348,21 @@
     padding: var(--espacio-3) var(--espacio);
     border-top: 1px solid var(--borde);
     background: var(--superficie-nav);
+    /* Misma columna que la barra y por el mismo motivo: sin esto se estira
+       sobre el riel y le solapa el borde inferior. */
+    position: absolute;
+    /* `1 / 2` con el final EXPLÍCITO, no `grid-area: 1 / 1`. Para un hijo
+       absoluto de una rejilla, una línea `auto` no resuelve a «una columna»
+       sino al borde del contenedor: con el final en auto, la barra abarcaba
+       también la columna del riel y le tapaba la cabecera. Medido: la barra
+       iba de 0 a 1552 cuando el texto termina en 1264. */
+    grid-row: 1 / 2;
+    grid-column: 1 / 2;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 5;
+    align-self: end;
+    transition: background var(--transicion), padding var(--transicion);
   }
 
   .progreso {
