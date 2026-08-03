@@ -73,7 +73,14 @@
       setStyles?(css: string): void;
       destroy?(): void;
     };
-    book?: { toc?: NodoToc[]; sections?: { id?: string | null; href?: string | null }[] };
+    book?: {
+      toc?: NodoToc[];
+      sections?: {
+        id?: string | null;
+        href?: string | null;
+        createDocument?: () => Promise<Document>;
+      }[];
+    };
   };
 
   type Relocate = CustomEvent<{
@@ -190,6 +197,57 @@
       return;
     }
     paginaDelCapitulo = `${pag} de ${total} del capítulo`;
+  }
+
+  /**
+   * Pone los rótulos de verdad en el índice derivado, en segundo plano.
+   *
+   * Sin esto el panel abre con los nombres de los ficheros —«Index split 000»—
+   * y sólo mejoran las secciones que se visitan. Con esto quedan bien de
+   * entrada, que es lo que uno espera de un índice.
+   *
+   * Se hace DESPUÉS de que el libro esté abierto y cediendo el control entre
+   * secciones, porque hay libros de 267 en esta biblioteca: hacerlo antes de la
+   * primera página sería parsear el libro entero para decorar un panel que
+   * quizá nadie abra. `createDocument()` sólo descomprime y parsea —no carga
+   * recursos ni crea blobs (`epub.js:1039`)—, así que no hay nada que liberar.
+   *
+   * Los rótulos se escriben de a tandas y no uno por uno: 267 asignaciones
+   * sueltas son 267 renderizados del riel.
+   */
+  let resolviendoRotulos = false;
+  async function resolverRotulosDerivados() {
+    if (resolviendoRotulos || !indiceDerivado) return;
+    resolviendoRotulos = true;
+
+    const secciones = vista?.book?.sections ?? [];
+    let pendientes: { i: number; label: string }[] = [];
+
+    const volcar = () => {
+      if (!pendientes.length) return;
+      const porIndice = new Map(pendientes.map((p) => [p.i, p.label]));
+      indice = indice.map((it, i) => (porIndice.has(i) ? { ...it, label: porIndice.get(i)! } : it));
+      pendientes = [];
+    };
+
+    for (const [i, sec] of secciones.entries()) {
+      // El componente se fue —otro libro, o se salió del lector— y seguir
+      // parseando sería trabajo tirado sobre un estado que ya no se pinta.
+      if (!vista || !indiceDerivado) break;
+      if (!indice[i] || typeof sec?.createDocument !== 'function') continue;
+      try {
+        const doc = await sec.createDocument();
+        const rotulo = rotuloDesdeDocumento(doc);
+        if (rotulo && rotulo !== indice[i].label) pendientes.push({ i, label: rotulo });
+      } catch {
+        // Una sección que no parsea se queda con el nombre de su fichero.
+      }
+      if (pendientes.length >= 8) volcar();
+      // Ceder: el lector tiene que seguir respondiendo mientras esto corre.
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    volcar();
+    resolviendoRotulos = false;
   }
 
   function alternarAjustes() {
@@ -421,6 +479,9 @@
       // hasta que el libro no está abierto no hay nada que mirar: esconder los
       // controles sobre una pantalla en blanco sería esconderlo todo.
       relojCromo = setTimeout(() => (cromo = false), ESPERA_CROMO);
+
+      // Sin await: es trabajo de fondo y no debe retrasar la primera página.
+      if (indiceDerivado) resolverRotulosDerivados();
     } catch (e) {
       errorCarga = e instanceof Error ? e.message : 'No se pudo abrir el libro.';
       cargando = false;
