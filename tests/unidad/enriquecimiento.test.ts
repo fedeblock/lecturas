@@ -4,6 +4,7 @@ import { resultadoDeConfirmacion } from '../../src/lib/server/enriquecimiento/co
 import { buscarGoogleBooksEscaneoPorIsbn } from '../../src/lib/server/enriquecimiento/google-books';
 import { buscarInventairePorIsbn } from '../../src/lib/server/enriquecimiento/inventaire';
 import { buscarOpenLibraryPorIsbn } from '../../src/lib/server/enriquecimiento/open-library';
+import type { ResultadoEnriquecimiento } from '../../src/lib/server/enriquecimiento/tipos';
 
 describe('buscarOpenLibraryPorIsbn', () => {
   it('normaliza una edición de Open Library a la entrada común del catálogo', async () => {
@@ -219,39 +220,91 @@ describe('buscarGoogleBooksEscaneoPorIsbn', () => {
 });
 
 describe('buscarMetadatosPorIsbn', () => {
+  /** Una ficha cualquiera atribuida a la fuente que se le diga. */
+  const ficha = (fuente: string): ResultadoEnriquecimiento => ({
+    libro: {
+      titulo: 'Dune', autores: [], idioma: 'eng', isbn: '9780441172719',
+      editorial: null, anio: null, paginas: null, sinopsis: null, fuente
+    },
+    portadaUrl: null
+  });
+
+  /**
+   * Los CUATRO proveedores, siempre. Con la cascada de cuatro, dejar uno sin
+   * inyectar hace que la prueba salga a internet de verdad.
+   */
+  function cascada(respuestas: Partial<Record<
+    'openLibrary' | 'inventaire' | 'googleBooks' | 'goodreads',
+    () => Promise<ResultadoEnriquecimiento | null>
+  >>, consultados: string[] = []) {
+    const nombres = ['openLibrary', 'inventaire', 'googleBooks', 'goodreads'] as const;
+    return Object.fromEntries(nombres.map((nombre) => [nombre, async () => {
+      consultados.push(nombre);
+      return (await respuestas[nombre]?.()) ?? null;
+    }]));
+  }
+
   it('recurre a Inventaire cuando Open Library no encuentra una edición', async () => {
-    const resultado = await buscarMetadatosPorIsbn('9780441172719', {
-      openLibrary: async () => null,
-      inventaire: async () => ({
-        libro: {
-          titulo: 'Dune', autores: [], idioma: 'eng', isbn: '9780441172719',
-          editorial: null, anio: 1990, paginas: null, sinopsis: null, fuente: 'inventaire'
-        },
-        portadaUrl: null
-      })
-    });
+    const resultado = await buscarMetadatosPorIsbn('9780441172719', cascada({
+      inventaire: async () => ficha('inventaire')
+    }));
 
     expect(resultado?.libro.fuente).toBe('inventaire');
   });
 
-  it('conserva el resultado de Open Library sin consultar el fallback', async () => {
-    let inventaireConsultado = false;
-    const resultado = await buscarMetadatosPorIsbn('9780441172719', {
-      openLibrary: async () => ({
-        libro: {
-          titulo: 'Dune', autores: [], idioma: 'eng', isbn: '9780441172719',
-          editorial: null, anio: null, paginas: null, sinopsis: null, fuente: 'open-library'
-        },
-        portadaUrl: null
-      }),
-      inventaire: async () => {
-        inventaireConsultado = true;
-        return null;
-      }
-    });
+  it('conserva el resultado de Open Library sin consultar a los demás', async () => {
+    const consultados: string[] = [];
+    const resultado = await buscarMetadatosPorIsbn('9780441172719', cascada({
+      openLibrary: async () => ficha('open-library')
+    }, consultados));
 
     expect(resultado?.libro.fuente).toBe('open-library');
-    expect(inventaireConsultado).toBe(false);
+    expect(consultados).toEqual(['openLibrary']);
+  });
+
+  // El orden es el del diseño: Google va DESPUÉS de Inventaire y ANTES de
+  // Goodreads, que es el último recurso porque es del que menos datos salen.
+  it('llega a Google Books solo tras Open Library e Inventaire', async () => {
+    const consultados: string[] = [];
+    const resultado = await buscarMetadatosPorIsbn('9780441172719', cascada({
+      googleBooks: async () => ficha('google-books')
+    }, consultados));
+
+    expect(resultado?.libro.fuente).toBe('google-books');
+    expect(consultados).toEqual(['openLibrary', 'inventaire', 'googleBooks']);
+  });
+
+  it('llega a Goodreads solo cuando ninguna de las tres anteriores contesta', async () => {
+    const consultados: string[] = [];
+    const resultado = await buscarMetadatosPorIsbn('9780441172719', cascada({
+      goodreads: async () => ficha('goodreads')
+    }, consultados));
+
+    expect(resultado?.libro.fuente).toBe('goodreads');
+    expect(consultados).toEqual(['openLibrary', 'inventaire', 'googleBooks', 'goodreads']);
+  });
+
+  it('una fuente que se cae no impide consultar las siguientes', async () => {
+    const consultados: string[] = [];
+    const resultado = await buscarMetadatosPorIsbn('9780441172719', cascada({
+      openLibrary: async () => { throw new Error('DNS'); },
+      inventaire: async () => { throw new Error('HTTP 503'); },
+      googleBooks: async () => { throw new Error('cuota agotada'); },
+      goodreads: async () => ficha('goodreads')
+    }, consultados));
+
+    expect(resultado?.libro.fuente).toBe('goodreads');
+    expect(consultados).toHaveLength(4);
+  });
+
+  it('devuelve null cuando ninguna fuente encuentra la ficha', async () => {
+    const consultados: string[] = [];
+    const resultado = await buscarMetadatosPorIsbn('9780441172719', cascada({
+      goodreads: async () => { throw new Error('Cloudflare'); }
+    }, consultados));
+
+    expect(resultado).toBeNull();
+    expect(consultados).toHaveLength(4);
   });
 });
 
