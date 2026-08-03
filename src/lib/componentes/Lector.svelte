@@ -53,6 +53,8 @@
     next(): Promise<void>;
     prev(): Promise<void>;
     goTo(destino: unknown): Promise<unknown>;
+    goToFraction(fraccion: number): Promise<void>;
+    goToTextStart(): Promise<unknown>;
     close?(): void;
     /**
      * El historial PROPIO de foliate, que no es el del navegador: apila cada
@@ -71,11 +73,14 @@
     deleteAnnotation(anotacion: { value: string }): Promise<unknown>;
     renderer: {
       setAttribute(nombre: string, valor: string): void;
+      removeAttribute?(nombre: string): void;
       setStyles?(css: string): void;
       destroy?(): void;
     };
     book?: {
       toc?: NodoToc[];
+      /** Los puntos de referencia del EPUB. Muchos libres no los traen. */
+      landmarks?: { type?: string | string[]; href?: string }[];
       sections?: {
         id?: string | null;
         href?: string | null;
@@ -215,6 +220,16 @@
     // doble de lo que el sistema fija para prosa.
     vista.renderer.setAttribute('max-column-count', String(columnas));
     vista.renderer.setAttribute('flow', modo === 'continuo' ? 'scrolled' : 'paginated');
+
+    // La página cambiaba de golpe y no había forma de saber si el gesto había
+    // funcionado. `animated` es un atributo del paginador que ya estaba
+    // compilado y sin usar. Se respeta a quien pidió menos movimiento: para
+    // quien marca esa preferencia, una transición no es retroalimentación.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      vista.renderer.removeAttribute?.('animated');
+    } else {
+      vista.renderer.setAttribute('animated', '');
+    }
     aplicarEstilos();
     guardarAjustes();
   }
@@ -306,6 +321,83 @@
     resolviendoRotulos = false;
   }
 
+  // --- La raya de progreso, que es el mapa del libro --------------------
+
+  let rayaProgreso = $state<HTMLElement | null>(null);
+  /**
+   * El porcentaje que se está arrastrando, o null si nadie arrastra.
+   *
+   * Se pinta ÉSTE mientras dura el gesto y no `porcentaje`: el salto real ocurre
+   * al soltar, así que sin esto la raya no se movería bajo el dedo y parecería
+   * rota.
+   */
+  let arrastrando = $state<number | null>(null);
+
+  function fraccionDelEvento(e: PointerEvent): number {
+    if (!rayaProgreso) return 0;
+    const caja = rayaProgreso.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - caja.left) / caja.width));
+  }
+
+  function empezarArrastre(e: PointerEvent) {
+    if (!cromo) return;
+    quieto();
+    // Captura: si el dedo se sale de los 44px de la raya —que es lo normal en un
+    // arrastre— los eventos siguen llegando acá.
+    rayaProgreso?.setPointerCapture(e.pointerId);
+    arrastrando = Math.round(fraccionDelEvento(e) * 100);
+  }
+
+  function moverArrastre(e: PointerEvent) {
+    if (arrastrando === null) return;
+    arrastrando = Math.round(fraccionDelEvento(e) * 100);
+  }
+
+  function soltarArrastre(e: PointerEvent) {
+    if (arrastrando === null) return;
+    const destino = fraccionDelEvento(e);
+    arrastrando = null;
+    rayaProgreso?.releasePointerCapture?.(e.pointerId);
+    // El salto va al SOLTAR y no en cada movimiento: repaginar el iframe en cada
+    // píxel del arrastre sería inusable.
+    vista?.goToFraction(destino);
+  }
+
+  /** Las flechas mueven de a un punto; con Shift, de a diez. */
+  function alTecladoEnRaya(e: KeyboardEvent) {
+    const paso = e.shiftKey ? 10 : 1;
+    let destino: number | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') destino = porcentaje + paso;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') destino = porcentaje - paso;
+    if (e.key === 'Home') destino = 0;
+    if (e.key === 'End') destino = 100;
+    if (destino === null) return;
+    // Se le quita el evento a `alTeclado`, que si no pasaría página además.
+    e.preventDefault();
+    e.stopPropagation();
+    vista?.goToFraction(Math.max(0, Math.min(100, destino)) / 100);
+  }
+
+  /**
+   * Salta al cuerpo del libro, saltándose cubierta, créditos e índice.
+   *
+   * `goToTextStart()` de foliate sirve SÓLO si el EPUB declara landmarks: sin
+   * ellos cae a `sections.findIndex(s => s.linear !== 'no')` (`view.js:314`),
+   * que es la primera sección lineal — o sea la propia cubierta. Comprobado: el
+   * botón no movía el libro ni un punto.
+   *
+   * Así que cuando no hay landmark de cuerpo se avanza a la sección siguiente,
+   * que es lo que uno hace con una tapa.
+   */
+  function empezarALeer() {
+    quieto();
+    const conCuerpo = vista?.book?.landmarks?.some(
+      (m) => typeof m?.type === 'string' && (m.type.includes('bodymatter') || m.type.includes('text'))
+    );
+    if (conCuerpo) vista?.goToTextStart();
+    else vista?.next();
+  }
+
   function alternarAjustes() {
     traerCromo();
     ajustesAbiertos = !ajustesAbiertos;
@@ -383,6 +475,17 @@
   let porcentaje = $state(untrack(() => libro.posicion?.fraccion ?? 0));
   let leyendo = $state(untrack(() => libro.estadoLectura === 'leyendo'));
   let capitulo = $state<string | null>(null);
+
+  /**
+   * Si lo que se ve es la cubierta y todavía no se empezó a leer.
+   *
+   * Al 0% se veía la tapa chica arrimada a la izquierda con dos tercios de
+   * fondo al lado, y en los libros cuya primera sección es su propia tabla de
+   * contenidos, ocho enlaces arriba a la izquierda. Lo único que se quiere
+   * hacer ahí es entrar.
+   */
+  const enLaCubierta = $derived(porcentaje === 0 && seccionActual <= 0);
+
 
   // Si el libro está terminado o abandonado, el botón no marca: relee. También
   // es el valor inicial —una vez que se aprieta, la pantalla ya dice «Leyendo».
@@ -1164,6 +1267,14 @@
   >
     {#if errorMarca}<p class="error flotante">{errorMarca}</p>{/if}
 
+    <!-- Sobre la cubierta, lo único que se quiere hacer es entrar. `goToTextStart`
+         de foliate salta al cuerpo saltándose tapa, créditos e índice. -->
+    {#if enLaCubierta && !cargando && !errorCarga}
+      <div class="entrar-al-libro">
+        <button type="button" onclick={empezarALeer}>Empezar a leer →</button>
+      </div>
+    {/if}
+
     <!--
       La esquina doblada: esta página está marcada.
       Va en ESTE documento y no dentro del libro — el contenido vive en un
@@ -1412,8 +1523,47 @@
     -->
     <footer class="pie" class:desnudo={!cromo}>
       <!-- El único gráfico del sistema: una raya de 3px. -->
-      <span class="progreso" role="img" aria-label="{porcentaje} por ciento leído">
-        <span class="relleno" style="width: {porcentaje}%"></span>
+      <!--
+        El único MAPA del libro que hay en pantalla, y hasta ahora no se podía
+        tocar: era `role="img"`. Se arrastra para saltar y lleva una muesca por
+        marca.
+
+        El objetivo de toque crece a 44px mientras el cromo está visible: la raya
+        sola de 3px es un blanco de ratón, no de pulgar. Con el cromo escondido
+        vuelve a ser la raya fina y decorativa, y para saltar se trae el cromo.
+      -->
+      <span
+        class="progreso"
+        class:tocable={cromo}
+        role="slider"
+        tabindex={cromo ? 0 : -1}
+        aria-label="Posición en el libro"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow={porcentaje}
+        aria-valuetext="{porcentaje} por ciento"
+        bind:this={rayaProgreso}
+        onpointerdown={empezarArrastre}
+        onpointermove={moverArrastre}
+        onpointerup={soltarArrastre}
+        onpointercancel={soltarArrastre}
+        onkeydown={alTecladoEnRaya}
+      >
+        <span class="relleno" style="width: {arrastrando ?? porcentaje}%"></span>
+        <!--
+          Una muesca por marca. Acento para los marcapáginas y línea fuerte para
+          subrayados y notas: son dos cosas distintas —una es «volvé acá», la
+          otra es «acá dijiste algo»— y el sistema tiene exactamente dos trazos
+          para distinguirlas sin inventar un tercer color.
+        -->
+        {#each marcas as m (m.id)}
+          <span
+            class="muesca"
+            class:pagina={m.tipo === 'marcapagina'}
+            style="left: {m.fraccion}%"
+            title="{m.tipo === 'marcapagina' ? 'Marca' : m.tipo === 'nota' ? 'Nota' : 'Subrayado'} · {m.fraccion}%"
+          ></span>
+        {/each}
       </span>
       <span class="cifras" class:oculto={!cromo} inert={!cromo}>
         {#if capitulo}<span class="capitulo">{capitulo}</span>{/if}
@@ -1656,6 +1806,59 @@
 
   /* El aviso que se va solo. Centrado sobre el pie, donde está la acción que
      lo dispara. */
+  /* El objetivo de toque, sólo con el cromo visible. La raya sigue midiendo
+     3px: lo que crece es la caja que la contiene, con el relleno centrado. */
+  .progreso.tocable {
+    height: var(--toque-min);
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .progreso.tocable .relleno,
+  .progreso.tocable .muesca {
+    height: 3px;
+  }
+
+  .progreso.tocable .relleno {
+    align-self: center;
+  }
+
+  /* Una muesca por marca. 1.5px: se ve y no tapa la raya. */
+  .muesca {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1.5px;
+    background: var(--linea-fuerte);
+    pointer-events: none;
+  }
+
+  .progreso.tocable .muesca {
+    align-self: center;
+  }
+
+  /* El marcapáginas en acento: es «volvé acá», no «acá dijiste algo». */
+  .muesca.pagina {
+    background: var(--acento);
+  }
+
+  /* La invitación de la cubierta, centrada sobre ella. */
+  .entrar-al-libro {
+    position: absolute;
+    z-index: 4;
+    inset-inline: 0;
+    bottom: 18%;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .entrar-al-libro button {
+    pointer-events: auto;
+  }
+
   .aviso-lector {
     position: absolute;
     z-index: 6;
@@ -1903,6 +2106,7 @@
   }
 
   .progreso {
+    position: relative;
     flex: 1;
     height: 3px;
     background: var(--superficie-hundida);
