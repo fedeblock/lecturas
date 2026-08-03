@@ -158,4 +158,27 @@ describe('buscarGoodreadsPorIsbn', () => {
 
     expect(resultado).toBeNull();
   });
+
+  /**
+   * `GOODREADS_DESACTIVADO` apaga TODA salida a Goodreads, no solo el refresco
+   * del bloque de la ficha: es el mismo endpoint detrás del mismo Cloudflare.
+   */
+  it('con GOODREADS_DESACTIVADO no consulta ni una vez', async () => {
+    const previo = process.env.GOODREADS_DESACTIVADO;
+    process.env.GOODREADS_DESACTIVADO = '1';
+    try {
+      const registro = { autocompletados: [] as string[], detalles: [] as string[] };
+      const resultado = await buscarGoodreadsPorIsbn(ISBN,
+        clienteCon({ estado: 'ok', datos: identidad }, { estado: 'ok', datos: detalle }, registro));
+
+      expect(resultado).toBeNull();
+      expect(registro.autocompletados).toEqual([]);
+      expect(registro.detalles).toEqual([]);
+    } finally {
+      // `= previo` con `previo` sin definir dejaría la cadena «undefined», que
+      // no es '1' pero sí contamina al resto de la suite.
+      if (previo === undefined) delete process.env.GOODREADS_DESACTIVADO;
+      else process.env.GOODREADS_DESACTIVADO = previo;
+    }
+  });
 });

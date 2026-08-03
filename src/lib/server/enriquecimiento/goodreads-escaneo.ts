@@ -4,6 +4,17 @@ import { esUrlPortadaExternaPermitida } from './portadas';
 import type { ResultadoEnriquecimiento } from './tipos';
 
 /**
+ * Está desactivado cuando lo dice el entorno; se puede forzar en pruebas.
+ *
+ * Se repiten las dos líneas de `recepcion.ts` en vez de importarlas de ahí:
+ * ese módulo arrastra la capa de base de datos, y este cuelga de `buscar.ts`,
+ * que a su vez cuelga de la acción de `/escanear`.
+ */
+function estaDesactivado(explicito?: boolean): boolean {
+  return explicito ?? process.env.GOODREADS_DESACTIVADO === '1';
+}
+
+/**
  * El último respaldo del escaneo: título, autor y portada de Goodreads.
  *
  * Un `fallo` del servicio se trata como ausencia, AL REVÉS que en
@@ -16,13 +27,24 @@ import type { ResultadoEnriquecimiento } from './tipos';
  * De lo que Goodreads devuelve se usa solo título, autor y portada. La
  * descripción NO se copia a `edicion.sinopsis`: sigue estando, atribuida, en el
  * bloque «En Goodreads» de la ficha, y copiarla acá la convertiría en un dato
- * del catálogo sin decir de dónde salió. El idioma tampoco se usa: Goodreads lo
- * publica como nombre («Spanish; Castilian»), no como código.
+ * del catálogo sin decir de dónde salió. El idioma se fija en `spa` sin mirar
+ * lo que diga Goodreads, que lo publica como nombre («Spanish; Castilian») y no
+ * como el código de tres letras que el catálogo guarda: es el mismo respaldo al
+ * que caen Open Library e Inventaire cuando el suyo no se puede traducir.
+ *
+ * Respeta `GOODREADS_DESACTIVADO`, que apaga TODA salida a Goodreads y no solo
+ * el refresco del bloque de la ficha. Es el mismo endpoint y el mismo
+ * Cloudflare: vaciar la cola de enriquecimiento puede hacer una petición por
+ * ISBN pendiente, y si eso dispara un límite de tasa el que se degrada es el
+ * bloque «En Goodreads». La escotilla tiene que cerrar las dos puertas.
  */
 export async function buscarGoodreadsPorIsbn(
   bruto: string,
-  cliente: ClienteGoodreads = crearClienteGoodreads()
+  cliente: ClienteGoodreads = crearClienteGoodreads(),
+  desactivado?: boolean
 ): Promise<ResultadoEnriquecimiento | null> {
+  if (estaDesactivado(desactivado)) return null;
+
   const isbn = normalizarIsbn(bruto);
   if (!isbn) return null;
 
