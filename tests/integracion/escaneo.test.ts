@@ -49,6 +49,44 @@ describe('registrarEscaneo', () => {
     expect(await db.select().from(trabajoEnriquecimiento)).toHaveLength(0);
   });
 
+  it('da de alta una ficha de Goodreads con su portada y sin su descripción', async () => {
+    const propietarioId = (await crearPropietario()).id;
+    const portada =
+      'https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1311585513i/12134916.jpg';
+    const desdeGoodreads: ResultadoEnriquecimiento = {
+      libro: {
+        titulo: 'El libro del día del juicio final',
+        autores: ['Connie Willis'], idioma: 'spa', isbn: '9788466623414',
+        editorial: null, anio: null, paginas: null, sinopsis: null, fuente: 'goodreads'
+      },
+      portadaUrl: portada
+    };
+
+    let pedida: string | null = null;
+    const resultado = await registrarEscaneo({
+      isbn: '978-84-666-2341-4', propietarioId,
+      buscar: async () => desdeGoodreads,
+      guardarPortada: async (url) => { pedida = url; return 'a'.repeat(64) + '.webp'; }
+    });
+
+    expect(resultado).toMatchObject({ estado: 'guardado', enriquecido: true });
+    const [guardada] = await db.select().from(edicion).where(eq(edicion.id, resultado.edicionId!));
+
+    expect(guardada).toMatchObject({
+      titulo: 'El libro del día del juicio final',
+      // El ISBN LEÍDO manda, con guiones y todo: es la identidad que se mostró.
+      isbn13: '9788466623414',
+      fuenteMetadatos: 'goodreads',
+      autoresTexto: 'Connie Willis',
+      portadaExternaRuta: 'a'.repeat(64) + '.webp'
+    });
+    // La descripción de Goodreads se queda en su bloque atribuido de la ficha.
+    expect(guardada.sinopsis).toBeNull();
+    expect(pedida).toBe(portada);
+    // Hubo ficha: no se encola nada.
+    expect(await db.select().from(trabajoEnriquecimiento)).toHaveLength(0);
+  });
+
   it('completa el ISBN de una edición existente que todavía no lo tenía', async () => {
     const propietarioId = (await crearPropietario()).id;
     const inicial = await altaLibro({ ...dune.libro, isbn: null, fuente: 'calibre' }, { tipo: 'nuevo' });
