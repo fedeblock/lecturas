@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   /**
    * El riel del lector: el índice del libro y las marcas de quien lee.
    *
@@ -25,17 +26,39 @@
     texto: string | null;
   };
 
+  /** Un grupo de coincidencias por sección. `pre`/`match`/`post` ya vienen
+      partidos de `search.js`: es lo que permite resaltar solo lo que casó. */
+  type GrupoResultados = {
+    rotulo: string;
+    items: { cfi: string; pre: string; match: string; post: string }[];
+  };
+
   let {
     indice,
     marcas,
+    resultados,
+    buscando,
+    buscado,
+    consulta,
     onIr,
     onBorrar,
+    onBuscar,
+    onLimpiarBusqueda,
     solapa = $bindable('indice')
   }: {
     indice: ItemIndice[];
     marcas: MarcaEnRiel[];
+    resultados: GrupoResultados[];
+    /** Sigue recorriendo el libro: la lista se llena mientras tanto. */
+    buscando: boolean;
+    /** Ya se buscó algo alguna vez, para distinguir «sin resultados» de «todavía
+        no buscaste» — un «Nada» de entrada sería mentira. */
+    buscado: boolean;
+    consulta: string;
     onIr: (destino: string) => void;
     onBorrar: (id: number) => void;
+    onBuscar: (texto: string) => void;
+    onLimpiarBusqueda: () => void;
     /**
      * Qué solapa se ve. La posee `Lector` y no este componente: el riel se
      * monta dentro de un `{#if rielAbierto}`, así que se DESTRUYE al cerrarlo y
@@ -43,7 +66,7 @@
      * `?ver=marcas` dejaba el riel abriendo en Marcas el resto de la sesión, y
      * quien quisiera el índice tenía que tocar la solapa cada vez.
      */
-    solapa?: 'indice' | 'marcas';
+    solapa?: 'indice' | 'marcas' | 'buscar';
   } = $props();
 
   const SELLO: Record<string, string> = {
@@ -51,6 +74,18 @@
     subrayado: 'Subrayado',
     nota: 'Nota'
   };
+
+  // Lo que hay escrito en el campo, que NO es lo que se buscó: se envía al
+  // enviar el formulario, no en cada tecla. Buscar en un libro entero recorre
+  // todas las secciones, y hacerlo por pulsación sería insostenible.
+  //
+  // `untrack` porque es el valor INICIAL: siembra el campo con lo último que se
+  // buscó al reabrir el riel, y a partir de ahí lo manda quien escribe. Sin él
+  // Svelte avisa, con razón, de que leer un prop dentro de un `$state` suele
+  // ser un error.
+  let escrito = $state(untrack(() => consulta));
+
+  const totalResultados = $derived(resultados.reduce((n, g) => n + g.items.length, 0));
 </script>
 
 <aside class="riel" aria-label="Índice y marcas">
@@ -67,16 +102,21 @@
       aria-selected={solapa === 'marcas'}
       class:elegida={solapa === 'marcas'} onclick={() => (solapa = 'marcas')}
     >Marcas{#if marcas.length > 0}<span class="cuenta">{marcas.length}</span>{/if}</button>
+    <button
+      type="button" role="tab" id="solapa-buscar" aria-controls="panel-riel"
+      aria-selected={solapa === 'buscar'}
+      class:elegida={solapa === 'buscar'} onclick={() => (solapa = 'buscar')}
+    >Buscar{#if totalResultados > 0}<span class="cuenta">{totalResultados}</span>{/if}</button>
   </div>
 
-  <!-- UN solo panel para las dos solapas, y por eso `aria-labelledby` cambia
-       con la elegida: no son dos regiones que se muestran y se ocultan, es la
+  <!-- UN solo panel para las tres solapas, y por eso `aria-labelledby` cambia
+       con la elegida: no son tres regiones que se muestran y se ocultan, es la
        misma que cambia de contenido. -->
   <div
     class="cuerpo-riel"
     id="panel-riel"
     role="tabpanel"
-    aria-labelledby={solapa === 'indice' ? 'solapa-indice' : 'solapa-marcas'}
+    aria-labelledby="solapa-{solapa}"
   >
     {#if solapa === 'indice'}
       {#if indice.length === 0}
@@ -98,32 +138,94 @@
           {/each}
         </ul>
       {/if}
-    {:else if marcas.length === 0}
-      <p class="vacio">
-        Todavía no marcaste nada. Seleccioná un texto para subrayarlo o anotarlo, o
-        guardá esta página con «Marcar».
-      </p>
+    <!-- Se ramifica por SOLAPA y no por contenido. Antes decía
+         `{:else if marcas.length === 0}`, que funcionaba mientras hubo dos
+         solapas —«no es índice, luego es marcas»— y con una tercera pasa a ser
+         una trampa: cualquier rama nueva cae donde no debe. -->
+    {:else if solapa === 'marcas'}
+      {#if marcas.length === 0}
+        <p class="vacio">
+          Todavía no marcaste nada. Seleccioná un texto para subrayarlo o anotarlo, o
+          guardá esta página con «Marcar».
+        </p>
+      {:else}
+        <!-- Una sola lista ordenada por posición en el libro, no tres. Se recorre
+             como se lee. El sello dice de qué tipo es cada renglón. -->
+        <ul class="lista-simple">
+          {#each marcas as m (m.id)}
+            <li class="marca">
+              <button type="button" class="renglon" onclick={() => onIr(m.cfi)}>
+                <span class="cabecera-marca">
+                  <span class="sello">{SELLO[m.tipo]}</span>
+                  <span class="pct">{m.fraccion}%</span>
+                </span>
+                {#if m.texto}<span class="texto-marca">{m.texto}</span>{/if}
+                {#if m.extracto}<span class="extracto">{m.extracto}</span>{/if}
+              </button>
+              <button
+                type="button" class="secundario chico borrar"
+                onclick={() => onBorrar(m.id)}
+              >Borrar</button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
     {:else}
-      <!-- Una sola lista ordenada por posición en el libro, no tres. Se recorre
-           como se lee. El sello dice de qué tipo es cada renglón. -->
-      <ul class="lista-simple">
-        {#each marcas as m (m.id)}
-          <li class="marca">
-            <button type="button" class="renglon" onclick={() => onIr(m.cfi)}>
-              <span class="cabecera-marca">
-                <span class="sello">{SELLO[m.tipo]}</span>
-                <span class="pct">{m.fraccion}%</span>
-              </span>
-              {#if m.texto}<span class="texto-marca">{m.texto}</span>{/if}
-              {#if m.extracto}<span class="extracto">{m.extracto}</span>{/if}
-            </button>
-            <button
-              type="button" class="secundario chico borrar"
-              onclick={() => onBorrar(m.id)}
-            >Borrar</button>
-          </li>
+      <!--
+        Un `<form>` de verdad y no un campo suelto: buscar se dispara al enviar,
+        y así «Enter» funciona sin escuchar teclas a mano. No se busca en cada
+        pulsación a propósito — recorre TODAS las secciones del libro, y hacerlo
+        por tecla dejaría al lector inservible.
+      -->
+      <form
+        class="buscador-libro"
+        role="search"
+        onsubmit={(e) => { e.preventDefault(); onBuscar(escrito); }}
+      >
+        <!-- `aria-label` y no un `<label>` oculto: es como etiqueta el buscador
+             del riel de navegación, y un placeholder no es un nombre accesible
+             —desaparece al escribir. -->
+        <input
+          type="search"
+          bind:value={escrito}
+          placeholder="Buscar en el libro"
+          aria-label="Buscar en el libro"
+          autocomplete="off"
+        />
+        {#if consulta}
+          <button
+            type="button" class="secundario chico"
+            onclick={() => { escrito = ''; onLimpiarBusqueda(); }}
+          >Limpiar</button>
+        {/if}
+      </form>
+
+      {#if buscando}
+        <!-- Se dice que sigue buscando Y se muestra lo que ya apareció: los
+             resultados llegan por sección, así que esperar al final para pintar
+             algo sería tirar información que ya está. -->
+        <p class="vacio">Buscando en todo el libro…</p>
+      {/if}
+
+      {#if resultados.length > 0}
+        {#each resultados as grupo (grupo.rotulo + grupo.items[0]?.cfi)}
+          <p class="rotulo-seccion">{grupo.rotulo}</p>
+          <ul class="lista-simple">
+            {#each grupo.items as r (r.cfi)}
+              <li>
+                <button type="button" class="renglon" onclick={() => onIr(r.cfi)}>
+                  <span class="extracto"
+                    >{r.pre}<mark>{r.match}</mark>{r.post}</span>
+                </button>
+              </li>
+            {/each}
+          </ul>
         {/each}
-      </ul>
+      {:else if buscado && !buscando}
+        <p class="vacio">Nada con «{consulta}».</p>
+      {:else if !buscado}
+        <p class="vacio">Escribí algo y apretá Enter.</p>
+      {/if}
     {/if}
   </div>
 </aside>
@@ -142,10 +244,19 @@
     gap: var(--espacio-2);
     padding: var(--espacio-3);
     border-bottom: 1px solid var(--borde);
+    /* Con DOS solapas cabían en el ancho del riel. Con la tercera —y con
+       contadores de hasta cuatro cifras— el segmentado se estiraba y empujaba
+       todo el riel fuera de la pantalla, cortado por la izquierda. Se contiene
+       acá: la fila no puede crecer más que su columna. */
+    min-width: 0;
   }
 
   .segmentado button {
-    flex: 1;
+    flex: 1 1 0;
+    /* Sin esto un botón no baja de su contenido y `flex: 1` no reparte nada:
+       es la mitad que faltaba para que las tres quepan. */
+    min-width: 0;
+    padding-inline: var(--espacio-2);
     min-height: var(--toque-min);
     border: 1px solid var(--accion-secundaria-borde);
     border-radius: var(--radio-pastilla);
@@ -230,5 +341,41 @@
 
   .borrar {
     margin-top: var(--espacio-2);
+  }
+
+  /* BUSCAR EN EL LIBRO -------------------------------------------------------
+     El campo ocupa el ancho del riel y «Limpiar» cae debajo cuando hay algo que
+     limpiar: en 13rem no entran los dos en una fila sin que el campo quede
+     inservible. */
+  .buscador-libro {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espacio-2);
+    margin-bottom: var(--espacio-4);
+  }
+
+  .buscador-libro input {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  /* El capítulo donde cayeron las coincidencias. En la voz del catálogo, como
+     el resto de los rótulos del sistema. */
+  .rotulo-seccion {
+    font-family: var(--fuente-catalogo);
+    font-size: var(--texto-sello);
+    color: var(--texto-apagado);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: var(--espacio-4) 0 var(--espacio-2);
+  }
+
+  /* Lo que casó, dentro del extracto. Sin fondo de resaltado: el sistema no
+     tiene relleno de color para texto, y el subrayado ES su lenguaje —el mismo
+     que usa una marca sobre la página. */
+  .buscador-libro ~ ul mark {
+    background: none;
+    color: var(--texto-base);
+    border-bottom: 1.5px solid var(--acento);
   }
 </style>

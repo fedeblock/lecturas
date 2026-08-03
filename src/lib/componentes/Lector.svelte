@@ -50,6 +50,18 @@
     prev(): Promise<void>;
     goTo(destino: unknown): Promise<unknown>;
     close?(): void;
+    /**
+     * El historial PROPIO de foliate, que no es el del navegador: apila cada
+     * salto interno —una nota al pie, una entrada del índice— para poder
+     * deshacerlo sin salir de la pantalla.
+     */
+    history: EventTarget & { back(): void; readonly canGoBack: boolean };
+    search(opciones: {
+      query: string;
+      draw?: unknown;
+      drawOptions?: Record<string, unknown>;
+    }): AsyncGenerator<ResultadoCrudo | 'done'>;
+    clearSearch(): void;
     getCFI(index: number, range: Range): string;
     addAnnotation(anotacion: { value: string }, borrar?: boolean): Promise<unknown>;
     deleteAnnotation(anotacion: { value: string }): Promise<unknown>;
@@ -69,6 +81,21 @@
 
   /** foliate emite este con `{ doc, index }` cada vez que renderiza una sección. */
   type CargaSeccion = CustomEvent<{ doc: Document; index: number }>;
+
+  /**
+   * Lo que `view.search()` va soltando: un grupo por sección del libro, con el
+   * rótulo del índice y las coincidencias dentro. `excerpt` ya viene partido en
+   * tres por `search.js`, que es lo que permite resaltar solo lo que casó sin
+   * volver a buscar en el texto.
+   */
+  type ResultadoCrudo = {
+    label?: string;
+    subitems?: { cfi: string; excerpt: { pre: string; match: string; post: string } }[];
+  };
+  type GrupoResultados = {
+    rotulo: string;
+    items: { cfi: string; pre: string; match: string; post: string }[];
+  };
 
   /**
    * `addAnnotation` no dibuja: emite esto con un `draw(func, opts)` para que la
@@ -106,6 +133,21 @@
   let solapa = $state<'indice' | 'marcas'>(
     untrack(() => (libro.verMarcas ? 'marcas' : 'indice'))
   );
+
+  // Si hay a dónde volver tras un salto interno. Sale del historial de foliate,
+  // que avisa por `index-change` — así el botón aparece y desaparece solo, sin
+  // que haya que preguntárselo en cada `relocate`.
+  let puedeVolver = $state(false);
+
+  // --- Búsqueda dentro del libro ------------------------------------------
+  let consulta = $state('');
+  let resultados = $state<GrupoResultados[]>([]);
+  let buscando = $state(false);
+  let buscado = $state(false);
+  // Cada búsqueda lleva su número. Si empieza otra mientras la anterior sigue
+  // recorriendo secciones —y recorrer un libro entero tarda—, la vieja se da
+  // cuenta de que ya no es la vigente y deja de escribir resultados.
+  let generacionBusqueda = 0;
 
   let marcas = $state<Marca[]>(untrack(() => libro.marcas));
   let seleccion = $state<{ cfi: string; extracto: string; x: number; y: number } | null>(null);
@@ -249,6 +291,11 @@
 
       vista = document.createElement('foliate-view') as VistaFoliate;
       vista.addEventListener('relocate', alMoverse as EventListener);
+      // El historial de foliate avisa de cada salto y de cada vuelta atrás. Es
+      // lo que enciende y apaga «Al texto» sin preguntar en cada `relocate`.
+      vista.history.addEventListener('index-change', () => {
+        puedeVolver = Boolean(vista?.history.canGoBack);
+      });
       // Cada sección que se renderiza trae su documento: es el único sitio
       // donde engancharle un escucha de selección, porque foliate no emite
       // ningún evento propio para eso.
@@ -321,6 +368,85 @@
       cfiPagina = cfi;
       programarGuardado(posicionActual);
     }
+  }
+
+  /**
+   * Deshace el último salto interno: una nota al pie, un enlace del texto, una
+   * entrada del índice.
+   *
+   * Es el historial de foliate y NO el del navegador: seguir una nota no cambia
+   * la URL, así que el botón «atrás» del navegador se saldría del lector
+   * entero. Hasta ahora, tras una nota al pie no había forma de volver salvo
+   * buscar a ojo por dónde ibas.
+   */
+  function volverAlTexto() {
+    vista?.history.back();
+  }
+
+  /**
+   * Busca en TODO el libro. Va soltando resultados por sección a medida que los
+   * encuentra, así que la lista se llena mientras recorre en vez de esperar al
+   * final — en un libro de mil páginas eso es la diferencia entre útil e
+   * inservible.
+   *
+   * `view.search` además dibuja cada coincidencia sobre el texto por su cuenta:
+   * las mete como anotaciones con un prefijo propio, y `clearSearch` las quita.
+   * Por eso no hay que pintar nada acá.
+   */
+  async function buscar(texto: string) {
+    const query = texto.trim();
+    const mia = ++generacionBusqueda;
+
+    vista?.clearSearch();
+    resultados = [];
+    consulta = query;
+
+    if (!query) {
+      buscando = false;
+      buscado = false;
+      return;
+    }
+
+    buscando = true;
+    buscado = true;
+    try {
+      // El trazo se pide EXPLÍCITO. Por defecto foliate usa `Overlayer.outline`,
+      // que encajona cada coincidencia en un rectángulo ROJO: en este sistema el
+      // rojo es `--alarma` y una coincidencia no es un error. Se usa el mismo
+      // subrayado en acento que llevan los subrayados propios — el filete es el
+      // lenguaje de la casa.
+      const { Overlayer } = await import('$lib/vendor/foliate-js/overlayer.js');
+      for await (const bruto of vista!.search({
+        query,
+        draw: Overlayer.underline,
+        drawOptions: { color: 'var(--acento)' }
+      })) {
+        // Otra búsqueda empezó mientras esta recorría: se abandona sin escribir.
+        if (mia !== generacionBusqueda) return;
+        if (bruto === 'done') break;
+        if (!bruto.subitems?.length) continue;
+        resultados = [
+          ...resultados,
+          {
+            rotulo: bruto.label?.trim() || 'Sin título',
+            items: bruto.subitems.map((s) => ({ cfi: s.cfi, ...s.excerpt }))
+          }
+        ];
+      }
+    } catch {
+      // Una búsqueda que falla no rompe la lectura: la lista queda como esté.
+    } finally {
+      if (mia === generacionBusqueda) buscando = false;
+    }
+  }
+
+  function limpiarBusqueda() {
+    generacionBusqueda++;
+    vista?.clearSearch();
+    resultados = [];
+    consulta = '';
+    buscando = false;
+    buscado = false;
   }
 
   function cambiarEscala(delta: number) {
@@ -623,6 +749,18 @@
     </span>
 
     <span class="controles">
+      <!--
+        Aparece SOLO después de un salto interno, y por eso no se llama
+        «Volver»: al lado está el «← Volver» que sale del lector, y dos
+        controles con el mismo nombre y destinos distintos en la misma barra es
+        una trampa. Al desaparecer cuando no hay a dónde volver, tampoco
+        conviven salvo cuando de verdad hace falta.
+      -->
+      {#if puedeVolver}
+        <button type="button" class="secundario" onclick={volverAlTexto}
+        >↩ Al texto</button>
+      {/if}
+
       <button type="button" class="secundario" onclick={marcarPagina}>Marcar</button>
 
       <button
@@ -750,7 +888,12 @@
       <!-- `bind:solapa` y no un valor inicial: este `{#if}` destruye el riel al
            cerrarlo, así que un estado local suyo se re-sembraría en cada
            reapertura y la elección de quien lee no duraría nada. -->
-      <RielLector {indice} {marcas} onIr={irA} onBorrar={borrarMarca} bind:solapa />
+      <RielLector
+        {indice} {marcas} {resultados} {buscando} {buscado} {consulta}
+        onIr={irA} onBorrar={borrarMarca}
+        onBuscar={buscar} onLimpiarBusqueda={limpiarBusqueda}
+        bind:solapa
+      />
     {/if}
   </div>
 
