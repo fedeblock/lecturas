@@ -56,7 +56,14 @@ describe('registrarEscaneo', () => {
     const desdeGoodreads: ResultadoEnriquecimiento = {
       libro: {
         titulo: 'El libro del día del juicio final',
-        autores: ['Connie Willis'], idioma: 'spa', isbn: '9788466623414',
+        // El ISBN de la ficha es OTRO, distinto del escaneado: el adaptador de
+        // Goodreads en la práctica devuelve el mismo que se buscó, pero eso es una
+        // garantía del adaptador, no de `ingesta.ts`. `registrarEscaneo` recibe
+        // `buscar` inyectado, y la misma función también la llama la cola de
+        // `trabajos.ts` con fuentes que no necesariamente coinciden — así que la
+        // precedencia hay que probarla aquí, donde vive la regla, no confiando en
+        // que el proveedor real nunca la contradiga.
+        autores: ['Connie Willis'], idioma: 'spa', isbn: '9780441172719',
         editorial: null, anio: null, paginas: null, sinopsis: null, fuente: 'goodreads'
       },
       portadaUrl: portada
@@ -74,7 +81,8 @@ describe('registrarEscaneo', () => {
 
     expect(guardada).toMatchObject({
       titulo: 'El libro del día del juicio final',
-      // El ISBN LEÍDO manda, con guiones y todo: es la identidad que se mostró.
+      // El ISBN LEÍDO manda sobre el que trae la ficha (9780441172719 arriba), y
+      // encima se normaliza: entró con guiones y se guarda sin ellos.
       isbn13: '9788466623414',
       fuenteMetadatos: 'goodreads',
       autoresTexto: 'Connie Willis',
