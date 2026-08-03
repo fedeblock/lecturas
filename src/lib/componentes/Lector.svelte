@@ -145,6 +145,49 @@
   let relojCromo: ReturnType<typeof setTimeout> | null = null;
   const ESPERA_CROMO = 4200;
 
+  /** El panel de ajustes de lectura, detrás de «Aa». */
+  let ajustesAbiertos = $state(false);
+
+  /**
+   * Un aviso que se va solo.
+   *
+   * Reemplaza al sello permanente de «Leyendo»: lo que hay que decir es que la
+   * acción se guardó, y eso se dice una vez y se va. Un sello inerte para
+   * siempre ocupa sitio sin responder nada.
+   */
+  let aviso = $state<string | null>(null);
+  let relojAviso: ReturnType<typeof setTimeout> | null = null;
+  function avisar(texto: string) {
+    aviso = texto;
+    if (relojAviso) clearTimeout(relojAviso);
+    relojAviso = setTimeout(() => (aviso = null), 3000);
+  }
+
+  /**
+   * «3 de 11 del capítulo», o null si el paginador todavía no lo sabe.
+   *
+   * `pages` cuenta una página de relleno a cada extremo —se ve en `atStart`,
+   * que compara contra `page <= 1`—, así que el total real son dos menos. Si el
+   * número no da un rango con sentido se devuelve null en vez de enseñar
+   * «0 de -1».
+   */
+  let paginaDelCapitulo = $state<string | null>(null);
+  function medirPaginaDelCapitulo() {
+    const r = vista?.renderer as { page?: number; pages?: number } | undefined;
+    const pag = r?.page;
+    const total = typeof r?.pages === 'number' ? r.pages - 2 : NaN;
+    if (typeof pag !== 'number' || !Number.isFinite(total) || total < 1 || pag < 1 || pag > total) {
+      paginaDelCapitulo = null;
+      return;
+    }
+    paginaDelCapitulo = `${pag} de ${total} del capítulo`;
+  }
+
+  function alternarAjustes() {
+    traerCromo();
+    ajustesAbiertos = !ajustesAbiertos;
+  }
+
   // Si hay a dónde volver tras un salto interno. Sale del historial de foliate,
   // que avisa por `index-change` — así el botón aparece y desaparece solo, sin
   // que haya que preguntárselo en cada `relocate`.
@@ -357,6 +400,7 @@
 
   onDestroy(() => {
     if (temporizador) clearTimeout(temporizador);
+    if (relojAviso) clearTimeout(relojAviso);
     quieto();
     // En una navegación interna no hay `pagehide`: este es el cierre que evita
     // perder los últimos segundos de lectura.
@@ -377,6 +421,9 @@
     // nombre del capítulo ANTERIOR. Decir mal en qué capítulo estás es peor
     // que no decir nada.
     capitulo = tocItem?.label ?? null;
+    // El paginador ya recolocó cuando emite `relocate`, así que es el momento
+    // en que `page`/`pages` valen algo.
+    medirPaginaDelCapitulo();
     if (cfi) {
       posicionActual = { cfi, fraccion: porcentaje };
       // El CFI de `relocate` es de RANGO: `getCFI(index, range)` lo arma con el
@@ -951,55 +998,77 @@
           >↩ Al texto</button>
         {/if}
 
-        <button type="button" class="secundario" onclick={marcarPagina}>Marcar</button>
+        <!-- Dice lo que va a hacer, no lo que hay: sobre una página ya marcada
+             el mismo botón la quita. Antes había que abrir el riel y buscarla
+             en la lista para deshacerlo. -->
+        {#if marcapaginaAqui}
+          <button type="button" class="secundario"
+            onclick={() => borrarMarca(marcapaginaAqui.id)}>Quitar marca</button>
+        {:else}
+          <button type="button" class="secundario" onclick={marcarPagina}>Marcar</button>
+        {/if}
 
+        <!-- «Índice» a secas: el contador de marcas vive en la solapa Marcas del
+             riel, que es donde se actúa sobre ellas. Repetirlo acá gastaba el
+             control más ancho de la barra en un número que no se toca. -->
         <button
           type="button"
           class="secundario"
           aria-expanded={rielAbierto}
           onclick={alternarRiel}
-        >Índice y marcas{#if marcas.length > 0} ({marcas.length}){/if}</button>
+        >Índice</button>
 
-        <span class="escala" role="group" aria-label="Tamaño del texto">
-          <button
-            type="button" class="secundario" onclick={() => cambiarEscala(-PASO)}
-            disabled={escala <= MIN} aria-label="Achicar el texto"
-          >A−</button>
-          <span class="valor-escala">{escala}%</span>
-          <button
-            type="button" class="secundario" onclick={() => cambiarEscala(PASO)}
-            disabled={escala >= MAX} aria-label="Agrandar el texto"
-          >A+</button>
-        </span>
-
-        <!-- Hojear no publica: abrir el lector no marca nada, y guardar la
-             posición tampoco. Empezar a leer sigue siendo un acto deliberado, y
-             este es el botón que lo hace.
-
-             Sobre un libro ya terminado el botón dice «Releer» y va a otra acción,
-             porque son dos cosas distintas: una corrige el estado y la otra empieza
-             una vuelta nueva. Cuando las dos entraban por la misma puerta, abrir un
-             libro terminado bifurcaba la lectura sin que nadie lo pidiera. -->
-        {#if leyendo}
-          <span class="sello">Leyendo</span>
-        {:else}
-          <form
-            method="POST"
-            action={cerrada ? '?/releer' : '?/leyendo'}
-            use:enhance={() => async ({ result, update }) => {
-              // Solo si de verdad se escribió. Antes se daba por hecho, y con una
-              // sola acción infalible daba igual; ahora las dos pueden fallar —las
-              // guardas de `releer` y el choque contra `lectura_abierta_uq`—, y dar
-              // el sello por puesto dejaría dicho «Leyendo» sin nada guardado.
-              if (result.type === 'success') leyendo = true;
-              await update({ reset: false });
-            }}
-          >
-            <button type="submit">{cerrada ? 'Releer' : 'Marcar como leyendo'}</button>
-          </form>
-        {/if}
+        <!-- «Aa» es tipografía, no un pictograma: el sistema no admite iconos en
+             esta barra. El `120%` que estaba acá era un dato de desarrollo
+             —nadie lee en porcentaje de raíz— y se fue adentro, al lado de su
+             propio control. -->
+        <button
+          type="button"
+          class="secundario"
+          aria-expanded={ajustesAbiertos}
+          onclick={alternarAjustes}
+        >Aa</button>
       </span>
     </header>
+
+    <!--
+      Los ajustes de lectura, detrás de «Aa».
+      Por ahora sólo el tamaño, que se mudó de la barra con su `120%` al lado:
+      allá arriba el número era un dato de desarrollo ocupando sitio en la fila
+      más disputada. Las otras cuatro filas —columnas, modo, tipografía y tema
+      del libro— entran en la tanda 4.
+
+      Va anclado bajo la barra y no en el riel: es una preferencia de este rato,
+      no contenido del libro.
+    -->
+    {#if ajustesAbiertos && cromo}
+      <div class="ajustes" role="group" aria-label="Ajustes de lectura">
+        <p class="fila-ajuste">
+          <span class="rotulo-ajuste">Tamaño del texto</span>
+          <span class="control-ajuste">
+            <button
+              type="button" class="secundario chico" onclick={() => cambiarEscala(-PASO)}
+              disabled={escala <= MIN} aria-label="Achicar el texto"
+            >A−</button>
+            <span class="valor-escala">{escala}%</span>
+            <button
+              type="button" class="secundario chico" onclick={() => cambiarEscala(PASO)}
+              disabled={escala >= MAX} aria-label="Agrandar el texto"
+            >A+</button>
+          </span>
+        </p>
+        <p class="ayuda-ajustes">
+          Todo esto vive en el navegador, como el tamaño de letra: es una
+          preferencia de este rato, no un dato del catálogo.
+        </p>
+      </div>
+    {/if}
+
+    <!-- El aviso que reemplaza al sello permanente. `role="status"` y no
+         `alert`: es una confirmación, no una interrupción. -->
+    {#if aviso}
+      <p class="aviso-lector" role="status">{aviso}</p>
+    {/if}
 
     <!--
       La raya de progreso NO se esconde con el resto del pie: es lo único que
@@ -1013,6 +1082,47 @@
       </span>
       <span class="cifras" class:oculto={!cromo} inert={!cromo}>
         {#if capitulo}<span class="capitulo">{capitulo}</span>{/if}
+
+        <!--
+          Hojear no publica: abrir el lector no marca nada y guardar la posición
+          tampoco. Empezar a leer sigue siendo deliberado, y este es el botón.
+
+          Baja de la barra al pie porque allá arriba competía por la fila más
+          disputada de la pantalla. Y cuando la lectura YA está abierta no se
+          dibuja nada: el sello «Leyendo» no hacía nada al tocarlo, y un control
+          inerte en la barra es peor que ningún control. El estado se consulta
+          en la ficha de la obra.
+        -->
+        {#if !leyendo}
+          <form
+            class="empezar"
+            method="POST"
+            action={cerrada ? '?/releer' : '?/leyendo'}
+            use:enhance={() => async ({ result, update }) => {
+              // Solo si de verdad se escribió. Las dos acciones pueden fallar
+              // —las guardas de `releer` y el choque contra `lectura_abierta_uq`—
+              // y darlo por hecho dejaría dicho «Leyendo» sin nada guardado.
+              if (result.type === 'success') {
+                leyendo = true;
+                avisar('Anotado: estás leyendo este libro.');
+              }
+              await update({ reset: false });
+            }}
+          >
+            <button type="submit" class="secundario chico"
+            >{cerrada ? 'Releer' : 'Marcar como leyendo'}</button>
+          </form>
+        {/if}
+
+        <!--
+          De qué es el porcentaje. «2%» solo no decide nada; «3 de 11 del
+          capítulo» decide si se sigue o se apaga la luz. Si el paginador no sabe
+          las páginas de la sección —modo continuo, o una sección que aún no
+          midió— cae a solo el porcentaje en vez de inventar un número.
+        -->
+        {#if paginaDelCapitulo}
+          <span class="paginas">{paginaDelCapitulo}</span>
+        {/if}
         <span class="pct">{porcentaje}%</span>
       </span>
     </footer>
@@ -1149,11 +1259,69 @@
     gap: var(--espacio-3);
   }
 
-  .escala {
+  /* EL PANEL DE «Aa» ---------------------------------------------------------
+     Anclado bajo la barra, del lado del control que lo abre. */
+  .ajustes {
+    position: absolute;
+    z-index: 6;
+    top: 4rem;
+    inset-inline-end: var(--espacio);
+    width: min(22rem, calc(100% - var(--espacio-8)));
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-4);
+    padding: var(--espacio-6);
+    background: var(--superficie-ficha);
+    border: var(--borde-marcado);
+    border-radius: var(--radio);
+  }
+
+  .fila-ajuste {
     display: flex;
     align-items: center;
-    gap: var(--espacio-2);
+    justify-content: space-between;
+    gap: var(--espacio-4);
+    margin: 0;
   }
+
+  .rotulo-ajuste {
+    font-family: var(--fuente-catalogo);
+    font-size: var(--texto-sello);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--texto-apagado);
+  }
+
+  .control-ajuste {
+    display: flex;
+    align-items: center;
+    gap: var(--espacio-3);
+  }
+
+  .ayuda-ajustes {
+    margin: 0;
+    font-size: var(--texto-menor);
+    line-height: 1.5;
+    color: var(--texto-apagado);
+  }
+
+  /* El aviso que se va solo. Centrado sobre el pie, donde está la acción que
+     lo dispara. */
+  .aviso-lector {
+    position: absolute;
+    z-index: 6;
+    bottom: 4.5rem;
+    inset-inline: 0;
+    margin: 0 auto;
+    width: fit-content;
+    max-width: calc(100% - var(--espacio-8));
+    padding: var(--espacio-3) var(--espacio-5);
+    background: var(--superficie-ficha);
+    border: var(--borde-marcado);
+    border-radius: var(--radio);
+    font-size: var(--texto-menor);
+  }
+
 
   .valor-escala {
     font-family: var(--fuente-catalogo);
