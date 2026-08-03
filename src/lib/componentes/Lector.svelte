@@ -10,6 +10,7 @@
   // Estático y no dinámico como `overlayer.js`: hace falta en cada `relocate`,
   // o sea en cada página, y `view.js` ya lo carga igual — no suma nada al peso.
   import * as CFI from '$lib/vendor/foliate-js/epubcfi.js';
+  import { citar, LARGO_CITA } from '$lib/lector/extracto';
 
   /**
    * El lector de libros, dentro de su propia pantalla.
@@ -176,6 +177,7 @@
   function avisar(texto: string) {
     aviso = texto;
     if (relojAviso) clearTimeout(relojAviso);
+    if (relojError) clearTimeout(relojError);
     relojAviso = setTimeout(() => (aviso = null), 3000);
   }
 
@@ -271,10 +273,26 @@
   let generacionBusqueda = 0;
 
   let marcas = $state<Marca[]>(untrack(() => libro.marcas));
-  let seleccion = $state<{ cfi: string; extracto: string; x: number; y: number } | null>(null);
+  /** `abajo`: la acción va DEBAJO del rango, porque el rango está arriba. */
+  let seleccion = $state<
+    { cfi: string; extracto: string; x: number; y: number; abajo: boolean } | null
+  >(null);
   let escribiendoNota = $state(false);
   let textoNota = $state('');
+  /**
+   * El error de una operación de marca.
+   *
+   * Se va solo a los pocos segundos, como el aviso: era un cartel flotante sin
+   * cierre que se ponía y se quedaba hasta la próxima operación, tapando texto
+   * indefinidamente por un fallo de hace un minuto.
+   */
   let errorMarca = $state<string | null>(null);
+  let relojError: ReturnType<typeof setTimeout> | null = null;
+  function fallar(texto: string) {
+    errorMarca = texto;
+    if (relojError) clearTimeout(relojError);
+    relojError = setTimeout(() => (errorMarca = null), 5000);
+  }
 
   // `untrack` porque son el valor INICIAL a propósito: a partir del montaje los
   // mueve el lector, no el servidor. Sin él, Svelte avisa —con razón— de que
@@ -834,16 +852,44 @@
       const cfi = vista?.getCFI(index, rango);
       if (!cfi) return;
 
-      // El rectángulo del texto seleccionado está en coordenadas del iframe;
-      // se le suma la posición del iframe dentro de la página para colocar la
-      // acción flotante donde de verdad está la selección.
+      /*
+        Dónde poner la acción flotante.
+
+        El rectángulo del rango está en coordenadas del IFRAME, así que se le
+        suma la posición del iframe dentro de la página.
+
+        Y va ARRIBA O ABAJO según dónde cayó la selección: si el rango está en
+        la mitad de arriba, la acción sale debajo; si está en la mitad de abajo,
+        encima. Antes salía siempre arriba y tapaba justo lo que se acababa de
+        marcar —en la captura de la revisión cubría el renglón subrayado y los
+        dos siguientes.
+
+        La `x` se acota a los bordes de la zona para que una selección al filo
+        no empuje la acción fuera de la pantalla.
+      */
       const r = rango.getBoundingClientRect();
       const marco = doc.defaultView?.frameElement?.getBoundingClientRect();
+      const caja = contenedor?.getBoundingClientRect();
+      const desplaceX = marco?.left ?? 0;
+      const desplaceY = marco?.top ?? 0;
+
+      const centro = r.left + r.width / 2 + desplaceX;
+      const arriba = r.top + desplaceY;
+      const abajoDelRango = r.bottom + desplaceY;
+
+      // MEDIO_ACCION: la mitad del ancho de la acción flotante. No se mide en
+      // vivo porque todavía no está en el DOM cuando se decide dónde ponerla.
+      const MEDIO_ACCION = 130;
+      const enMitadDeArriba = caja ? arriba - caja.top < caja.height / 2 : true;
+
       seleccion = {
         cfi,
         extracto: texto,
-        x: r.left + r.width / 2 + (marco?.left ?? 0),
-        y: r.top + (marco?.top ?? 0)
+        x: caja
+          ? Math.min(caja.right - MEDIO_ACCION, Math.max(caja.left + MEDIO_ACCION, centro))
+          : centro,
+        y: enMitadDeArriba ? abajoDelRango : arriba,
+        abajo: enMitadDeArriba
       };
     });
   }
@@ -918,7 +964,7 @@
       }
       return creada;
     } catch (e) {
-      errorMarca = e instanceof Error ? e.message : 'No se pudo guardar la marca.';
+      fallar(e instanceof Error ? e.message : 'No se pudo guardar la marca.');
       return null;
     }
   }
@@ -938,14 +984,14 @@
         vista?.deleteAnnotation({ value: m.cfi }).catch(() => {});
       }
     } catch (e) {
-      errorMarca = e instanceof Error ? e.message : 'No se pudo borrar la marca.';
+      fallar(e instanceof Error ? e.message : 'No se pudo borrar la marca.');
     }
   }
 
   async function marcarPagina() {
     // De `posicionActual` y NO de `pendiente`: ver el docblock de aquella.
     if (!posicionActual) {
-      errorMarca = 'Todavía no sé en qué punto del libro estás.';
+      fallar('Todavía no sé en qué punto del libro estás.');
       return;
     }
     await crearMarca({ tipo: 'marcapagina', cfi: posicionActual.cfi });
@@ -954,7 +1000,15 @@
 
   async function subrayar() {
     if (!seleccion) return;
-    await crearMarca({ tipo: 'subrayado', cfi: seleccion.cfi, extracto: seleccion.extracto });
+    // `citar` y no el texto crudo: un subrayado largo se guarda por su principio
+    // Y su final con «…» en medio, que es como se cita. Y 160 caracteres, no 90:
+    // el riel ya recorta a tres renglones, así que lo guardado no manda en el
+    // alto de la lista y es lo que sirve para copiar.
+    await crearMarca({
+      tipo: 'subrayado',
+      cfi: seleccion.cfi,
+      extracto: citar(seleccion.extracto, LARGO_CITA)
+    });
     seleccion = null;
   }
 
@@ -974,7 +1028,7 @@
     await crearMarca({
       tipo: 'nota',
       cfi: seleccion.cfi,
-      extracto: seleccion.extracto,
+      extracto: citar(seleccion.extracto, LARGO_CITA),
       texto: textoNota
     });
     cancelarNota();
@@ -1025,14 +1079,24 @@
       lo que se marca tiene que estar donde se está mirando.
     -->
     {#if seleccion && !escribiendoNota}
-      <div class="accion-seleccion" style="left: {seleccion.x}px; top: {seleccion.y}px">
+      <div
+        class="accion-seleccion"
+        class:debajo={seleccion.abajo}
+        style="left: {seleccion.x}px; top: {seleccion.y}px"
+      >
         <button type="button" onclick={subrayar}>Subrayar</button>
         <button type="button" class="secundario" onclick={empezarNota}>Nota</button>
       </div>
     {/if}
 
     {#if seleccion && escribiendoNota}
-      <div class="caja-nota">
+      <!-- Junto al párrafo anotado, no arriba a la izquierda: se está
+           escribiendo SOBRE ese texto y hay que poder verlo.
+
+           Anclada siempre por ARRIBA y nunca por abajo, aunque el rango esté en
+           la mitad inferior: el teclado de Android sube desde el borde de abajo
+           y se llevaría la caja con él. -->
+      <div class="caja-nota" style="top: {seleccion.abajo ? seleccion.y : Math.max(0, seleccion.y - 260)}px">
         <p class="extracto-nota">{seleccion.extracto}</p>
         <!-- svelte-ignore a11y_autofocus -->
         <textarea
@@ -1537,6 +1601,8 @@
 
   /* La acción que aparece al soltar una selección. `translate` la centra sobre
      el texto y la sube lo justo para no taparlo. */
+  /* Por defecto ENCIMA del rango; con `.debajo`, debajo. La `x` ya viene
+     acotada a los bordes de la zona, así que el `-50%` no la saca de pantalla. */
   .accion-seleccion {
     position: absolute;
     z-index: 3;
@@ -1544,9 +1610,15 @@
     display: flex;
     gap: var(--espacio-2);
     padding: var(--espacio-2);
+    white-space: nowrap;
     background: var(--superficie-ficha);
     border: 1px solid var(--borde-marcado);
     border-radius: var(--radio);
+  }
+
+  /* El rango cayó en la mitad de ARRIBA: la acción baja y no lo tapa. */
+  .accion-seleccion.debajo {
+    transform: translate(-50%, var(--espacio-2));
   }
 
   /*
@@ -1559,7 +1631,7 @@
   .caja-nota {
     position: absolute;
     z-index: 3;
-    inset-block-start: var(--espacio-3);
+    /* `top` lo pone el marcado, junto al párrafo anotado. */
     inset-inline: var(--espacio-5);
     max-width: var(--ancho-lectura);
     margin-inline: auto;
