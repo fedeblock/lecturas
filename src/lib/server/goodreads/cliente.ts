@@ -27,6 +27,8 @@ const CONSULTA_GRAPHQL = `query libro($id: Int!) {
   getBookByLegacyId(legacyId: $id) {
     title
     description
+    imageUrl
+    primaryContributorEdge { node { name } }
     bookGenres { genre { name } }
     bookSeries { userPosition series { title } }
     details { publisher numPages isbn13 language { name } }
@@ -62,6 +64,17 @@ export type DatosGoodreads = {
   legacyId: string;
   workId: string | null;
   titulo: string;
+  /** El ISBN-13 de la edición que Goodreads considera principal, si lo publica. */
+  isbn13: string | null;
+  /** El autor principal. Goodreads solo expone uno por esta vía. */
+  autor: string | null;
+  /**
+   * La portada tal como la publica Goodreads, sin descargar.
+   *
+   * Todavía no está comprobada contra `HOSTS_PORTADA`: acá solo se sabe que es
+   * una dirección http(s). Quien la vaya a usar la valida.
+   */
+  portadaUrl: string | null;
   descripcion: string | null;
   generos: string[];
   serieTitulo: string | null;
@@ -158,6 +171,26 @@ function descripcionDe(valor: unknown): string | null {
 }
 
 /**
+ * La portada, normalizada a https, o null.
+ *
+ * Se acepta http y se fuerza a https —igual que hace el lector de Google
+ * Books— porque el host que responde es el mismo y lo sirve por las dos.
+ * Cualquier otro esquema (`javascript:`, `data:`) se descarta acá.
+ */
+function portadaDe(valor: unknown): string | null {
+  const candidata = texto(valor);
+  if (!candidata) return null;
+  try {
+    const url = new URL(candidata);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    url.protocol = 'https:';
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Convierte un libro ya localizado a `DatosGoodreads`.
  *
  * `resolver` es lo único que distingue a las dos fuentes: en GraphQL los
@@ -184,7 +217,16 @@ function mapearLibro(
   const datosSerie = serie && typeof serie === 'object'
     ? resolver((serie as { series?: unknown }).series)
     : null;
-  const detalles = libro.details as { numPages?: unknown } | undefined;
+  const detalles = libro.details as { numPages?: unknown; isbn13?: unknown } | undefined;
+
+  // En GraphQL el `node` viene incrustado; en `apolloState` viene como
+  // `{ __ref }`. Pasa por el mismo `resolver` que la serie y el work: es
+  // justamente para lo que está el parámetro.
+  const contribuidor = resolver(
+    libro.primaryContributorEdge && typeof libro.primaryContributorEdge === 'object'
+      ? (libro.primaryContributorEdge as { node?: unknown }).node
+      : null
+  );
 
   return {
     estado: 'ok',
@@ -192,6 +234,9 @@ function mapearLibro(
       legacyId: String(legacyId),
       workId: work?.legacyId != null ? String(work.legacyId) : null,
       titulo,
+      isbn13: texto(detalles?.isbn13),
+      autor: texto(contribuidor?.name),
+      portadaUrl: portadaDe(libro.imageUrl),
       // La variante ya sin etiquetas solo existe en `__NEXT_DATA__`; donde no
       // está, `??` cae en la descripción con HTML, que la plantilla escapa.
       descripcion: descripcionDe(libro['description({"stripped":true})'] ?? libro.description),

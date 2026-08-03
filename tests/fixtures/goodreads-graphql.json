@@ -2,6 +2,13 @@
   "data": {
     "getBookByLegacyId": {
       "title": "El libro del día del juicio final",
+      "imageUrl": "https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1311585513i/12134916.jpg",
+      "primaryContributorEdge": {
+        "node": {
+          "name": "Connie Willis"
+        },
+        "role": "Author"
+      },
       "description": "A mediados del siglo XXI, Kivrin decide viajar en el tiempo.<br /><br />Una historia doble.",
       "bookGenres": [
         {

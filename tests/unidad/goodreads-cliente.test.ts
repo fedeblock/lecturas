@@ -120,6 +120,9 @@ describe('porLegacyId por GraphQL', () => {
         legacyId: '12134916',
         workId: '2439628',
         titulo: 'El libro del día del juicio final',
+        isbn13: '9788466623414',
+        autor: 'Connie Willis',
+        portadaUrl: 'https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1311585513i/12134916.jpg',
         descripcion: 'A mediados del siglo XXI, Kivrin decide viajar en el tiempo.<br /><br />Una historia doble.',
         generos: ['Science Fiction', 'Time Travel', 'Historical Fiction'],
         serieTitulo: 'Oxford Time Travel',
@@ -252,6 +255,11 @@ describe('porLegacyId: respaldo por la página', () => {
     expect(datos.serieTitulo).toBe('Oxford Time Travel');
     expect(datos.valoraciones).toBe(66531);
     expect(datos.workId).toBe('2439628');
+    // En apolloState el autor llega por referencia y hay que resolverlo contra
+    // el grafo, igual que la serie. La portada, en cambio, viene literal.
+    expect(datos.autor).toBe('Connie Willis');
+    expect(datos.isbn13).toBe('9788466623414');
+    expect(datos.portadaUrl).toBe('https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1311585513i/12134916.jpg');
   });
 
   it('un 200 con `errors` también cae al respaldo', async () => {
@@ -348,5 +356,29 @@ describe('porLegacyId: respaldo por la página', () => {
     // `vacio` y no `fallo`: un id local malformado no se arregla reintentando.
     expect(await cliente.porLegacyId('12134916/../../etc')).toEqual({ estado: 'vacio' });
     expect(llamadas).toBe(0);
+  });
+
+  it('descarta una portada que no es una dirección web', async () => {
+    const html = `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
+      props: { pageProps: { apolloState: {
+        'Book:kca://book/principal': {
+          legacyId: 12134916,
+          title: 'El libro del día del juicio final',
+          imageUrl: 'javascript:alert(1)',
+          bookGenres: [], bookSeries: [], details: {},
+          work: { __ref: 'Work:kca://work/principal' }
+        },
+        'Work:kca://work/principal': { legacyId: 2439628, stats: { ratingsCount: 0 } }
+      } } }
+    })}</script>`;
+
+    const cliente = crearClienteGoodreads({
+      apiKey: '', urlGraphql: '', fetchExterno: async () => new Response(html)
+    });
+
+    const datos = datosDe(await cliente.porLegacyId('12134916'));
+    expect(datos.portadaUrl).toBeNull();
+    expect(datos.isbn13).toBeNull();
+    expect(datos.autor).toBeNull();
   });
 });
