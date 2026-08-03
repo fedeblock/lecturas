@@ -93,6 +93,16 @@
   // preferencia se recuerda en el navegador, como el tamaño de letra.
   const CLAVE_RIEL = 'blockreads:riel-lector';
   let rielAbierto = $state(false);
+  // La solapa vive acá y no en `RielLector` porque el riel se monta dentro de
+  // un `{#if}` y se destruye al cerrarlo. Su valor inicial sí lo decide la
+  // llegada: quien tocó «3 marcas» en una tarjeta quiere verlas.
+  //
+  // `untrack` porque es el valor INICIAL y nada más: a partir de ahí la solapa
+  // la elige quien lee, y que la llegada se la moviera después sería peor que
+  // no ofrecerla.
+  let solapa = $state<'indice' | 'marcas'>(
+    untrack(() => (libro.verMarcas ? 'marcas' : 'indice'))
+  );
 
   let marcas = $state<Marca[]>(untrack(() => libro.marcas));
   let seleccion = $state<{ cfi: string; extracto: string; x: number; y: number } | null>(null);
@@ -421,6 +431,10 @@
   function alTocarMarca(evento: MostrarMarca) {
     const m = marcas.find((x) => x.cfi === evento.detail.value);
     if (!m) return;
+    // En Marcas, no en Índice: se tocó un subrayado del texto, así que lo que
+    // se fue a ver es esa marca. Abrir la tabla de contenidos obligaba a buscar
+    // la solapa a mano — el riel ya tenía cómo hacerlo y este sitio no lo usaba.
+    solapa = 'marcas';
     rielAbierto = true;
   }
 
@@ -656,10 +670,10 @@
   </div>
 
     {#if rielAbierto}
-      <RielLector
-        {indice} {marcas} onIr={irA} onBorrar={borrarMarca}
-        solapaInicial={libro.verMarcas ? 'marcas' : 'indice'}
-      />
+      <!-- `bind:solapa` y no un valor inicial: este `{#if}` destruye el riel al
+           cerrarlo, así que un estado local suyo se re-sembraría en cada
+           reapertura y la elección de quien lee no duraría nada. -->
+      <RielLector {indice} {marcas} onIr={irA} onBorrar={borrarMarca} bind:solapa />
     {/if}
   </div>
 

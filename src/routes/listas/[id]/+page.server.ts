@@ -42,23 +42,27 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // lo usa: así la pantalla no ofrece controles que la acción va a rechazar.
   const esDuenio = resultado.lista.propietarioId === locals.usuario!.id;
 
+  // Las tres en paralelo y no awaited dentro del objeto que se devuelve: las
+  // propiedades de un literal se evalúan en orden, así que ahí ninguna arranca
+  // hasta que termina la anterior aunque no dependan entre sí. El tiempo hasta
+  // el primer byte era la SUMA de las tres.
+  const [lector, etiquetas, borrado] = await Promise.all([
+    resumenLectorPorEdicion(locals.usuario!.id, resultado.items.map((i) => i.edicionId)),
+    etiquetasDeLista(listaId),
+    // El aviso de borrado necesita saber qué se destruye; si no sos el dueño
+    // no hay aviso que dibujar, así que tampoco se consulta.
+    esDuenio
+      ? resumenBorrado(listaId, resultado.lista.propietarioId)
+      : Promise.resolve({ items: 0, deOtros: 0, nombresDeOtros: [] as string[] })
+  ]);
+
   return {
     ...resultado,
     esDuenio,
-    // Lo mismo que en Lecturas: qué se puede abrir en el lector, y con cuántas
-    // marcas. Un objeto y no un Map, que no sobrevive la serialización.
-    lector: Object.fromEntries(
-      await resumenLectorPorEdicion(
-        locals.usuario!.id,
-        resultado.items.map((i) => i.edicionId)
-      )
-    ),
-    etiquetas: await etiquetasDeLista(listaId),
-    // El aviso de borrado necesita saber qué se destruye; si no sos el dueño
-    // no hay aviso que dibujar, así que tampoco se consulta.
-    borrado: esDuenio
-      ? await resumenBorrado(listaId, resultado.lista.propietarioId)
-      : { items: 0, deOtros: 0, nombresDeOtros: [] as string[] }
+    // Un objeto y no un Map, que no sobrevive la serialización.
+    lector: Object.fromEntries(lector),
+    etiquetas,
+    borrado
   };
 };
 

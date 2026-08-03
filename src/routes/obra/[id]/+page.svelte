@@ -9,6 +9,7 @@
   import { formatearTamano } from '$lib/tamano';
   import { formatoParaLeer } from '$lib/lector/formatos';
   import { nombreDeIdioma } from '$lib/idiomas';
+  import { plural } from '$lib/plural';
   import { porLocalizacion } from '$lib/localizaciones';
   import type { PageProps } from './$types';
 
@@ -93,13 +94,15 @@
     { valor: 'terminado', etiqueta: 'Terminado' }
   ];
 
-  // La contratapa habla de la OBRA, no de una edición: los sellos de arriba
-  // resumen todos los ejemplares de todas sus ediciones, porque quien abre
-  // esto de pie frente al estante pregunta «¿lo tengo y está en casa?», no
-  // «¿qué pasa con la edición inglesa?».
+  // La contratapa habla de la OBRA, no de una edición: lleva la portada, el
+  // título y los autores de la principal, y debajo los ejemplares de todas sus
+  // ediciones, porque quien abre esto de pie frente al estante pregunta «¿lo
+  // tengo y está en casa?», no «¿qué pasa con la edición inglesa?».
+  //
+  // Ya no hay sellos agregados de obra: cada ejemplar trae los suyos. Con ellos
+  // se fueron `todos` y `prestado`, que eran sus únicos consumidores y seguían
+  // recorriendo cada ejemplar de cada edición en cada actualización para nada.
   const principal = $derived(data.ficha.ediciones[0]);
-  const todos = $derived(data.ficha.ediciones.flatMap((e) => e.ejemplares));
-  const prestado = $derived(todos.some((x) => x.estado === 'prestado'));
   const varias = $derived(data.ficha.ediciones.length > 1);
   const autores = $derived(data.ficha.autores.map((a) => a.nombre).join(', '));
 
@@ -205,17 +208,17 @@
                     ejemplar solo-PDF sigue teniendo su descarga y nada más.
                   -->
                   {#if formatoParaLeer(formatos)}
-                    <a href="/leer/{ej.id}"><Icono nombre="libro-abierto" />Leer</a>
+                    <a class="con-icono" href="/leer/{ej.id}"><Icono nombre="libro-abierto" />Leer</a>
                   {/if}
                   <!-- Los 2004 libros de un solo formato son el caso común, y ahí
                        elegir estorba: enlace directo. El renglón de formatos solo
                        aparece cuando hay algo que elegir. -->
                   {#if formatos.length === 1}
-                    <a href="/ebook/{ej.id}/{formatos[0].formato}">
+                    <a class="con-icono" href="/ebook/{ej.id}/{formatos[0].formato}">
                       <Icono nombre="descargar" />Descargar {formatos[0].formato} ({etiquetaTamano(formatos[0].bytes)})
                     </a>
                   {:else if formatos.length > 1}
-                    <button type="button" class="secundario chico"
+                    <button type="button" class="secundario chico con-icono"
                       class:activo={abiertaEj(ej.id, 'descargar')}
                       onclick={() => abrirEj(ej.id, 'descargar')}
                     ><Icono nombre="descargar" />Descargar</button>
@@ -227,14 +230,17 @@
                     «Leer». Una `nota` cuelga de la `lectura` y un libro FÍSICO
                     puede tener notas y jamás marcas: por eso queda aparte.
 
-                    Sólo en el ejemplar que el lector abre para esta edición
-                    —`resumenLectorPorEdicion` elige uno—, o con dos ejemplares
-                    digitales el contador saldría repetido.
+                    El contador es de ESTE ejemplar, por su propio formato. Antes
+                    se pintaba sólo en el que `resumenLectorPorEdicion` elegía
+                    por edición, con la excusa de que si no «saldría repetido»:
+                    era falso —las marcas se guardan por (edición, formato), así
+                    que un segundo ejemplar digital muestra otro número, no el
+                    mismo— y dejaba esas marcas sin contador en ninguna pantalla.
                   -->
-                  {#if data.lector[e.id]?.ejemplarId === ej.id && (data.lector[e.id]?.marcas ?? 0) > 0}
-                    {@const n = data.lector[e.id]!.marcas}
-                    <a class="anotacion" href="/leer/{ej.id}?ver=marcas"
-                      ><Icono nombre="marca" />{n === 1 ? '1 marca' : `${n} marcas`}</a>
+                  {@const cuantasMarcas = data.marcasDeEjemplar[ej.id] ?? 0}
+                  {#if cuantasMarcas > 0}
+                    <a class="anotacion con-icono" href="/leer/{ej.id}?ver=marcas"
+                      ><Icono nombre="marca" />{plural(cuantasMarcas, 'marca', 'marcas')}</a>
                   {/if}
                 {:else if ej.estado === 'prestado'}
                   <button type="button" class="chico"
@@ -469,11 +475,8 @@
       {@const cuantasNotas = data.notas[e.id]?.length ?? 0}
       {#if cuantasNotas > 0}
         <p class="anotaciones">
-          <!-- Singular y plural escritos a mano: nunca «nota(s)». -->
-          <a class="anotacion" href="#notas-{e.id}"
-            ><Icono nombre="nota" />{cuantasNotas === 1
-              ? '1 nota'
-              : `${cuantasNotas} notas`}</a>
+          <a class="anotacion con-icono" href="#notas-{e.id}"
+            ><Icono nombre="nota" />{plural(cuantasNotas, 'nota', 'notas')}</a>
         </p>
       {/if}
     {/each}
@@ -1185,31 +1188,10 @@
     margin-bottom: 0.25rem;
   }
 
-  /* Icono + palabra en un solo control. `inline-flex` y no un `vertical-align`
-     sobre el svg: centra por el alto real de la caja, así que la palabra y el
-     trazo quedan alineados aunque cambie el cuerpo de letra. De paso resuelve
-     el desajuste que tenía «Leer» —un enlace— contra «Descargar» —un botón—,
-     que se alineaban por arriba porque `.op > .acciones` no fija `align-items`. */
-  .acciones :global(a),
-  .acciones :global(button) {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--espacio-2);
-  }
-
-  /* El enlace a lo anotado. Apagado: acompaña a «Leer» y «Descargar», no
-     compite con ellos. Es el tratamiento que ya le da la tarjeta de libro a su
-     contador de marcas. */
+  /* El icono + palabra lo compone `.con-icono` y el contador `.anotacion`, los
+     dos en app.css: son contratos del sistema y estaban copiados acá. */
   .anotaciones {
     margin: var(--espacio-3) 0 0;
-  }
-
-  .anotacion {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--espacio-2);
-    color: var(--texto-apagado);
-    font-size: var(--texto-menor);
   }
 
   /* Los tres controles de «Tu lectura» —progreso, valoración y fecha— son la

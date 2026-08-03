@@ -55,6 +55,22 @@
 {:else}
   <ul class="rejilla">
     {#each data.libros as l (l.edicionId)}
+      {@const resumen = data.lector[l.edicionId]}
+      <!--
+        El snippet se pasa SOLO si hay algo que pintar, y no siempre.
+        `FichaLibro` ramifica sobre la EXISTENCIA de `acciones`, no sobre su
+        salida —no puede: un snippet es una función, y siempre es truthy—, así
+        que con la ficha entera envuelta en `<div>` en vez de `<a>` la tarjeta
+        dejaba de ser un enlace. Un libro solo físico o solo en PDF no tiene
+        resumen de lector: `AccionesLector` no pintaba nada y la portada, los
+        autores y la barra de progreso quedaban muertas al clic, con solo el
+        título enlazado. La rama de `FichaLibro` es correcta —un `<a>` dentro de
+        otro `<a>` es HTML inválido—; lo que estaba mal era pasarle el hueco
+        vacío.
+      -->
+      {#snippet accionesDeLector()}
+        <AccionesLector {resumen} />
+      {/snippet}
       <li>
         <FichaLibro
           libro={l}
@@ -62,11 +78,8 @@
           progreso={l.estado === 'leyendo' ? l.progresoPct : null}
           valoracion={l.estado === 'terminado' ? l.valoracion : null}
           nota={l.estado === 'abandonado' ? `Abandonado al ${l.progresoPct}%` : null}
-        >
-          {#snippet acciones()}
-            <AccionesLector resumen={data.lector[l.edicionId]} />
-          {/snippet}
-        </FichaLibro>
+          acciones={resumen ? accionesDeLector : undefined}
+        />
       </li>
     {/each}
   </ul>

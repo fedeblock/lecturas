@@ -16,7 +16,7 @@ import {
   actualizarProgresoPorPagina, valorar, quitarEstado, fijarFin
 } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
-import { resumenLectorPorEdicion } from '$lib/server/lecturas/marcas';
+import { marcasPorEjemplar } from '$lib/server/lecturas/marcas';
 import { moverEjemplar, sitiosAgrupados } from '$lib/server/ejemplares/sitios';
 import { destinatariosPosibles, recomendar } from '$lib/server/social/recomendaciones';
 import { enriquecerEdicion } from '$lib/server/enriquecimiento/trabajos';
@@ -110,12 +110,19 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   const edicion: Record<number, Awaited<ReturnType<typeof estadoEdicion>>> = {};
   for (const e of ficha.ediciones) edicion[e.id] = await estadoEdicion(e.id);
 
-  // Qué ejemplar abre el lector en cada edición y cuántas marcas tiene, para el
-  // enlace de la tarjeta. La misma consulta que usan las tarjetas de Lecturas y
-  // Listas: el conteo va por (edición, formato), no por edición, porque el riel
-  // muestra las del formato que el lector abre.
-  const lector = Object.fromEntries(
-    await resumenLectorPorEdicion(u.id, ficha.ediciones.map((e) => e.id))
+  // Las marcas de CADA ejemplar, no las de un ejemplar elegido por edición: la
+  // ficha lista todos y cada uno tiene su «Leer». Con `resumenLectorPorEdicion`
+  // —que sirve a una tarjeta, donde hay un libro y un número— las marcas de un
+  // segundo ejemplar digital quedaban sin contador en ninguna pantalla.
+  const marcasDeEjemplar = Object.fromEntries(
+    await marcasPorEjemplar(
+      u.id,
+      ficha.ediciones.flatMap((e) =>
+        e.ejemplares
+          .filter((x) => x.tipo === 'digital')
+          .map((x) => ({ id: x.id, edicionId: e.id, formatos: x.formatos }))
+      )
+    )
   );
 
   // SOLO la caché: una consulta local, sin salir a la red. El refresco lo
@@ -131,7 +138,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     necesitaRefresco,
     edicion,
     lecturas,
-    lector,
+    marcasDeEjemplar,
     notas,
     miembros,
     historial,

@@ -115,6 +115,56 @@ export async function resumenLectorPorEdicion(
   return salida;
 }
 
+/**
+ * Cuántas marcas tiene CADA ejemplar digital, por su propio formato.
+ *
+ * `resumenLectorPorEdicion` sirve a una tarjeta, que muestra un libro y por
+ * tanto un solo número: para eso elige un ejemplar por edición y descarta los
+ * demás. La ficha de obra no es eso — lista todos los ejemplares, y cada uno
+ * tiene su «Leer» — así que necesita el conteo de cada uno.
+ *
+ * Sin esta función las marcas de un segundo ejemplar digital quedaban
+ * INALCANZABLES: se guardan por (edición, formato), y si la edición tenía un
+ * EPUB y un MOBI, quien subrayaba en el MOBI no volvía a ver ese contador en
+ * ninguna pantalla. El comentario que justificaba descartarlos decía que el
+ * contador «saldría repetido», y era falso: al ir por formato, el segundo
+ * ejemplar muestra un número DISTINTO, no el mismo dos veces.
+ */
+export async function marcasPorEjemplar(
+  usuarioId: number,
+  ejemplares: { id: number; edicionId: number; formatos: unknown }[]
+): Promise<Map<number, number>> {
+  const salida = new Map<number, number>();
+
+  // Solo los que el lector abre: un ejemplar solo-PDF no tiene marcas posibles
+  // y preguntarlo sería una fila más en el `in`.
+  const abribles = ejemplares
+    .map((e) => ({ ...e, elegido: formatoParaLeer(e.formatos as never) }))
+    .filter((e) => e.elegido);
+  if (abribles.length === 0) return salida;
+
+  const conteos = await db
+    .select({
+      edicionId: marca.edicionId,
+      formato: marca.formato,
+      cuantas: sql<number>`count(*)::int`
+    })
+    .from(marca)
+    .where(and(
+      eq(marca.usuarioId, usuarioId),
+      inArray(marca.edicionId, [...new Set(abribles.map((e) => e.edicionId))])
+    ))
+    .groupBy(marca.edicionId, marca.formato);
+
+  for (const e of abribles) {
+    const formato = e.elegido!.formato.toUpperCase();
+    const fila = conteos.find((c) => c.edicionId === e.edicionId && c.formato === formato);
+    if (fila) salida.set(e.id, fila.cuantas);
+  }
+
+  return salida;
+}
+
 export async function crearMarca(
   usuarioId: number, edicionId: number, formato: string, nueva: MarcaNueva
 ): Promise<Marca> {

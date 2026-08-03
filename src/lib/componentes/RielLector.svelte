@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   /**
    * El riel del lector: el índice del libro y las marcas de quien lee.
    *
@@ -31,19 +30,21 @@
     marcas,
     onIr,
     onBorrar,
-    solapaInicial = 'indice'
+    solapa = $bindable('indice')
   }: {
     indice: ItemIndice[];
     marcas: MarcaEnRiel[];
     onIr: (destino: string) => void;
     onBorrar: (id: number) => void;
-    /** Con qué solapa abrir. La tarjeta de un libro con marcas llega por acá. */
-    solapaInicial?: 'indice' | 'marcas';
+    /**
+     * Qué solapa se ve. La posee `Lector` y no este componente: el riel se
+     * monta dentro de un `{#if rielAbierto}`, así que se DESTRUYE al cerrarlo y
+     * un estado local se re-sembraba en cada reapertura. Con eso, llegar por
+     * `?ver=marcas` dejaba el riel abriendo en Marcas el resto de la sesión, y
+     * quien quisiera el índice tenía que tocar la solapa cada vez.
+     */
+    solapa?: 'indice' | 'marcas';
   } = $props();
-
-  // El valor INICIAL a propósito: a partir de ahí la solapa la elige quien lee,
-  // y que el servidor se la mueva bajo los pies sería peor que no ofrecerla.
-  let solapa = $state<'indice' | 'marcas'>(untrack(() => solapaInicial));
 
   const SELLO: Record<string, string> = {
     marcapagina: 'Marca',

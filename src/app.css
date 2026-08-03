@@ -2145,6 +2145,39 @@ nav[aria-label='Principal'] .lupa {
   margin-left: auto;
 }
 
+/* CONTROL CON ICONO ----------------------------------------------------------
+   La única forma de componer icono + palabra, y por eso vive acá y no en cada
+   componente. §7 del handoff declara este triplete como EL contrato; estaba
+   copiado en tres bloques locales, y cualquier deriva —otro gap, un
+   `align-items` que falta— reintroduce el desajuste que se acababa de arreglar.
+
+   `inline-flex` y no un `vertical-align` sobre el svg: centra por el alto real
+   de la caja, así que el trazo y la palabra siguen alineados aunque cambie el
+   cuerpo de letra. De paso empareja un enlace con un botón —«Leer» contra
+   «Descargar»—, que se alineaban por arriba porque `.op > .acciones` no fija
+   `align-items`. */
+.con-icono {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-2);
+}
+
+/* El contador de lo anotado —«3 marcas», «1 nota»—, dondequiera que aparezca:
+   la tarjeta de libro y la ficha de obra. Estaba escrito dos veces con dos
+   tratamientos distintos, así que el MISMO número del MISMO libro se veía como
+   dos elementos según la pantalla, que es justo lo que la regla de la ficha
+   única existe para evitar.
+
+   En la voz del catálogo y apagado: acompaña a «Leer», no compite con él.
+   `tabular-nums` para que la cifra no baile entre tarjetas de una rejilla. */
+.anotacion {
+  font-family: var(--fuente-catalogo);
+  font-size: var(--texto-sello);
+  color: var(--texto-apagado);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .op form,
 .op form.en-linea {
   flex: 1 1 14rem;
