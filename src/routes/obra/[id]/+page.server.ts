@@ -213,7 +213,7 @@ export const actions: Actions = {
     if (!encontrado) {
       return fail(404, {
         desde: 'isbn',
-        error: `No encontramos datos para el ISBN ${isbn} en Open Library ni en Inventaire.`
+        error: `No encontramos datos para el ISBN ${isbn} en ninguna de nuestras fuentes.`
       });
     }
 
@@ -491,9 +491,10 @@ export const actions: Actions = {
    * y llama al mismo procesamiento, así que el resultado es idéntico. No hay una
    * segunda implementación que pueda quedarse vieja.
    *
-   * Tarda lo que tarde una consulta a Open Library —del orden de un segundo— así que
-   * va síncrona a propósito: montar un trabajo en segundo plano para un libro sería
-   * más maquinaria que la que hace falta.
+   * Tarda lo que tarde la cascada de fuentes —del orden de un segundo si la
+   * primera contesta, unos pocos más si hace falta caer hasta la última— así que
+   * va síncrona a propósito: montar un trabajo en segundo plano para un libro
+   * sería más maquinaria que la que hace falta.
    */
   enriquecer: async ({ request, locals }) => {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });

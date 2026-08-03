@@ -152,11 +152,11 @@
     {data.sinDatos === 1
       ? 'Un libro se cargó escaneando su ISBN y todavía no tiene datos'
       : `${data.sinDatos} libros se cargaron escaneando su ISBN y todavía no tienen datos`}:
-    su título es el ISBN. Se les vuelve a buscar ficha en Open Library y en Inventaire.
+    su título es el ISBN. Se les vuelve a buscar ficha en las fuentes bibliográficas.
   </p>
   <p class="subtitulo">
-    Este botón busca <strong>de diez en diez</strong> — cada uno es una consulta a un
-    servicio de afuera, y trescientas encadenadas dentro de una petición no terminarían
+    Este botón busca <strong>de diez en diez</strong> — cada uno sale a consultar las
+    fuentes de afuera, y trescientas encadenadas dentro de una petición no terminarían
     nunca. El cron de la noche vacía el resto solo.
   </p>
   <form method="POST" action="?/enriquecer" use:enhance>

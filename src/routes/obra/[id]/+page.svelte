@@ -110,6 +110,17 @@
     idioma === 'spa' ? 'Edición en español'
       : idioma === 'eng' ? 'Edición en inglés'
         : `Edición · ${nombreDeIdioma(idioma)}`;
+
+  // Atribuye la propuesta de `buscarIsbn` a quien contestó. Los cuatro
+  // proveedores del escaneo usan estos códigos; cualquiera nuevo cae a una
+  // redacción neutra en vez de mostrar el slug interno.
+  const NOMBRES_FUENTE: Record<string, string> = {
+    'open-library': 'Open Library',
+    inventaire: 'Inventaire',
+    'google-books': 'Google Books',
+    goodreads: 'Goodreads'
+  };
+  const nombreFuente = (fuente: string) => NOMBRES_FUENTE[fuente] ?? 'La fuente';
 </script>
 
 <svelte:head><title>{data.ficha.titulo} · BlockReads</title></svelte:head>
@@ -720,7 +731,9 @@
           {#if form?.propuesta && form.propuesta.edicionId === e.id}
             <!-- Lo que el proveedor propone, antes de escribir nada. -->
             <div class="propuesta">
-              <p class="subtitulo dato">Open Library dice, para el ISBN {form.propuesta.isbn}:</p>
+              <p class="subtitulo dato">
+                {nombreFuente(form.propuesta.datos.libro.fuente)} dice, para el ISBN {form.propuesta.isbn}:
+              </p>
               <dl>
                 <dt>Título</dt><dd>{form.propuesta.datos.libro.titulo}</dd>
                 <dt>Autores</dt><dd>{form.propuesta.datos.libro.autores.join(', ') || '—'}</dd>

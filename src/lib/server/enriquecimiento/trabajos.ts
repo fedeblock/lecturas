@@ -93,10 +93,9 @@ async function procesarUno(trabajo: Trabajo, buscar: BuscarProveedor): Promise<k
  * Reintenta los ISBN guardados sin ficha.
  *
  * `limite` es cuántos consulta EN ESTA LLAMADA, y sigue siendo bajo por cortesía
- * con los proveedores: son dos servicios públicos y gratuitos —Open Library e
- * Inventaire— y vaciar una cola de trescientos de un tirón es golpearlos
- * trescientas veces seguidas. Quien quiera vaciar la cola llama en tandas: eso es
- * lo que hace `vaciarColaEnriquecimiento`.
+ * con las fuentes que se consultan: vaciar una cola de trescientos de un tirón es
+ * golpearlas trescientas veces seguidas. Quien quiera vaciar la cola llama en
+ * tandas: eso es lo que hace `vaciarColaEnriquecimiento`.
  */
 export async function procesarTrabajosEnriquecimiento(opciones: {
   limite?: number;
@@ -132,9 +131,9 @@ export async function pendientesDeEnriquecer(): Promise<number> {
  * cola de trescientos —lo que deja una sesión de escaneo larga— habría tardado doce
  * noches en vaciarse, y nadie iba a notar por qué.
  *
- * La pausa entre tandas no es paranoia: los proveedores son dos servicios públicos
- * y gratuitos, y el trato razonable con ellos es no encadenar trescientas consultas
- * sin respirar. `pausaMs` a 0 en las pruebas, que no salen a la red.
+ * La pausa entre tandas no es paranoia: entre las fuentes que se consultan hay
+ * una con cuota, y el trato razonable con todas es no encadenar trescientas
+ * consultas sin respirar. `pausaMs` a 0 en las pruebas, que no salen a la red.
  *
  * `tandasMax` es un tope y no una expectativa: si algo hiciera que la cola no
  * bajara nunca —un proveedor devolviendo siempre lo mismo, un trabajo que se
@@ -202,7 +201,7 @@ export async function enriquecerEdicion(
     return { estado: 'no-aplica', motivo: 'Esta ficha ya tiene datos.' };
   }
   if (!fila.isbn13) {
-    // Sin ISBN no hay a qué preguntarle: los dos proveedores buscan por ISBN.
+    // Sin ISBN no hay a qué preguntarle: las fuentes buscan por ISBN.
     return { estado: 'no-aplica', motivo: 'Esta edición no tiene ISBN para buscar.' };
   }
 

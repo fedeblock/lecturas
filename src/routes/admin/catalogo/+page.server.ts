@@ -133,11 +133,12 @@ export const actions: Actions = {
   /**
    * Buscar los datos que faltan, en una tanda.
    *
-   * UNA TANDA y no la cola entera: cada trabajo es una consulta a Open Library o
-   * Inventaire, así que trescientos serían trescientas consultas encadenadas dentro
-   * de una petición HTTP. Diez tardan unos segundos, la pantalla dice cuántos
-   * quedan, y el botón se puede volver a apretar. La cola completa la vacía el cron
-   * de la noche, que sí puede tomarse su tiempo y hace pausas entre tandas.
+   * UNA TANDA y no la cola entera: cada trabajo es una consulta a las fuentes
+   * bibliográficas, así que trescientos serían trescientas consultas encadenadas
+   * dentro de una petición HTTP. Diez tardan unos segundos, la pantalla dice
+   * cuántos quedan, y el botón se puede volver a apretar. La cola completa la
+   * vacía el cron de la noche, que sí puede tomarse su tiempo y hace pausas entre
+   * tandas.
    */
   enriquecer: async ({ locals }) => {
     if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
