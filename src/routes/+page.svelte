@@ -55,47 +55,61 @@
     {#each data.leyendo as l (l.edicionId)}
       <li>
         <!--
-          La tarjeta es un `<div>` y el enlace a la obra va DENTRO, sobre la
-          portada y el título. Es el mismo patrón que las recomendaciones de
-          abajo, y por el mismo motivo: «Leer» es un `<a>`, y un `<a>` dentro de
-          otro es anidamiento inválido. Antes la tarjeta entera era el enlace,
-          que es lo cómodo cuando no hay nada más que hacer con ella.
+          «Leer» va debajo del autor, dentro de la columna de datos, y eso obliga
+          a PARTIR el enlace a la obra en dos: uno sobre la portada y otro sobre
+          título y autor. Un `<a>` que envolviera los tres bloques tendría a
+          «Leer» —que también es `<a>`— dentro, y eso es anidamiento inválido.
 
-          Lo que se pierde —clic en la barra de progreso— no es un destino que
-          nadie busque; lo que se gana es abrir el libro sin pasar por la ficha,
-          que es justo lo que uno quiere de la lista «Leyendo ahora».
+          El de la portada va `aria-hidden` y fuera del tabulador: lleva al mismo
+          sitio que el del título, y sin eso un lector de pantalla anunciaría dos
+          enlaces al mismo destino y el tabulador pararía dos veces en cada
+          libro. El nombre accesible lo pone el del título.
+
+          Se pierde el clic sobre la barra de progreso, que no era un destino
+          que nadie buscara.
         -->
         <div class="tarjeta">
-          <a class="cabecera-leyendo" href="/obra/{l.obraId}">
-            {#if l.tienePortada && !sinPortada.includes(l.edicionId)}
-              <!-- Caja destacada 120×180: es el libro que estás leyendo, se
-                   mira. El fichero servido es el de 288px, que ya cubre esta
-                   caja a 2,4× (ver portadas.ts). -->
-              <img
-                class="portada portada-destacada"
-                src="/portada/{l.edicionId}/288"
-                alt=""
-                width="120"
-                height="180"
-                decoding="async"
-                onerror={() => (sinPortada = [...sinPortada, l.edicionId])}
-              />
-            {:else}
-              <Lomo titulo={l.titulo} autor={l.autores} paginas={l.paginas} alto={180} />
-            {/if}
-            <span class="datos-leyendo">
-              <strong>{l.titulo}</strong>
-              <span class="subtitulo">{[l.autores, l.editorial].filter(Boolean).join(' · ')}</span>
-            </span>
-          </a>
-          <Progreso pct={l.progresoPct} paginas={l.paginas} />
-          <!-- Un libro solo físico no tiene lector: `AccionesLector` no pinta
-               nada y la fila no aparece. -->
-          {#if data.lector[l.edicionId]}
-            <div class="acciones-leyendo">
-              <AccionesLector resumen={data.lector[l.edicionId]} />
+          <div class="cabecera-leyendo">
+            <a
+              class="tapa-leyendo"
+              href="/obra/{l.obraId}"
+              tabindex="-1"
+              aria-hidden="true"
+            >
+              {#if l.tienePortada && !sinPortada.includes(l.edicionId)}
+                <!-- Caja destacada 120×180: es el libro que estás leyendo, se
+                     mira. El fichero servido es el de 288px, que ya cubre esta
+                     caja a 2,4× (ver portadas.ts). -->
+                <img
+                  class="portada portada-destacada"
+                  src="/portada/{l.edicionId}/288"
+                  alt=""
+                  width="120"
+                  height="180"
+                  decoding="async"
+                  onerror={() => (sinPortada = [...sinPortada, l.edicionId])}
+                />
+              {:else}
+                <Lomo titulo={l.titulo} autor={l.autores} paginas={l.paginas} alto={180} />
+              {/if}
+            </a>
+
+            <div class="datos-leyendo">
+              <a class="titulo-leyendo" href="/obra/{l.obraId}">
+                <strong>{l.titulo}</strong>
+                <span class="subtitulo"
+                  >{[l.autores, l.editorial].filter(Boolean).join(' · ')}</span>
+              </a>
+              <!-- Un libro solo físico no tiene lector: `AccionesLector` no
+                   pinta nada y la fila no aparece. -->
+              {#if data.lector[l.edicionId]}
+                <div class="acciones-leyendo">
+                  <AccionesLector resumen={data.lector[l.edicionId]} />
+                </div>
+              {/if}
             </div>
-          {/if}
+          </div>
+          <Progreso pct={l.progresoPct} paginas={l.paginas} />
         </div>
       </li>
     {/each}
@@ -279,9 +293,24 @@
     min-width: 0;
   }
 
+  /* El enlace envuelve título y autor, y nada más: «Leer» va debajo y no puede
+     quedar dentro de otro `<a>`. `block` para que ocupe el ancho de la columna
+     y el clic no se limite al largo del texto. */
+  .titulo-leyendo {
+    display: block;
+  }
+
   .datos-leyendo strong,
   .datos-leyendo .subtitulo {
     display: block;
+  }
+
+  /* La tapa no es un bloque de texto: sin esto, un `<a>` en línea le suma el
+     descenso de la caja de línea y la portada queda con unos píxeles muertos
+     abajo que desalinean la columna de datos. */
+  .tapa-leyendo {
+    display: block;
+    flex: none;
   }
 
   /* La ficha de una recomendación: el libro, el motivo y quién lo mandó.
