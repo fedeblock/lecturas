@@ -34,3 +34,4 @@ playwright-report
 
 # Artefactos de Playwright MCP: capturas y volcados de una sesión de depuración.
 .playwright-mcp/
+.superpowers/
