@@ -4,6 +4,7 @@
   import Progreso from '$lib/componentes/Progreso.svelte';
   import Estante from '$lib/componentes/Estante.svelte';
   import Lomo from '$lib/componentes/Lomo.svelte';
+  import AccionesLector from '$lib/componentes/AccionesLector.svelte';
   import SelectorTema from '$lib/componentes/SelectorTema.svelte';
   import type { PageProps } from './$types';
 
@@ -53,8 +54,19 @@
   <ul class="lista-simple">
     {#each data.leyendo as l (l.edicionId)}
       <li>
-        <a class="tarjeta" href="/obra/{l.obraId}">
-          <span class="cabecera-leyendo">
+        <!--
+          La tarjeta es un `<div>` y el enlace a la obra va DENTRO, sobre la
+          portada y el título. Es el mismo patrón que las recomendaciones de
+          abajo, y por el mismo motivo: «Leer» es un `<a>`, y un `<a>` dentro de
+          otro es anidamiento inválido. Antes la tarjeta entera era el enlace,
+          que es lo cómodo cuando no hay nada más que hacer con ella.
+
+          Lo que se pierde —clic en la barra de progreso— no es un destino que
+          nadie busque; lo que se gana es abrir el libro sin pasar por la ficha,
+          que es justo lo que uno quiere de la lista «Leyendo ahora».
+        -->
+        <div class="tarjeta">
+          <a class="cabecera-leyendo" href="/obra/{l.obraId}">
             {#if l.tienePortada && !sinPortada.includes(l.edicionId)}
               <!-- Caja destacada 120×180: es el libro que estás leyendo, se
                    mira. El fichero servido es el de 288px, que ya cubre esta
@@ -75,9 +87,16 @@
               <strong>{l.titulo}</strong>
               <span class="subtitulo">{[l.autores, l.editorial].filter(Boolean).join(' · ')}</span>
             </span>
-          </span>
+          </a>
           <Progreso pct={l.progresoPct} paginas={l.paginas} />
-        </a>
+          <!-- Un libro solo físico no tiene lector: `AccionesLector` no pinta
+               nada y la fila no aparece. -->
+          {#if data.lector[l.edicionId]}
+            <div class="acciones-leyendo">
+              <AccionesLector resumen={data.lector[l.edicionId]} />
+            </div>
+          {/if}
+        </div>
       </li>
     {/each}
   </ul>
@@ -244,6 +263,15 @@
     gap: 1rem;
     align-items: flex-start;
     margin-bottom: 0.875rem;
+  }
+
+  /* Debajo de la barra de progreso: primero cuánto llevás, después con qué
+     seguir. El mismo hueco que `FichaLibro` le da a sus acciones. */
+  .acciones-leyendo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--espacio-4);
+    margin-top: 0.5rem;
   }
 
   .datos-leyendo {

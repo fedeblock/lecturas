@@ -1,5 +1,6 @@
 import { prestamosAbiertos } from '$lib/server/ejemplares/prestamos';
 import { misLecturas } from '$lib/server/lecturas';
+import { resumenLectorPorEdicion } from '$lib/server/lecturas/marcas';
 import { resumenCatalogo, temasFrecuentes, terminadosEsteAnio } from '$lib/server/inicio';
 import { marcarVista, recomendacionesPara } from '$lib/server/social/recomendaciones';
 import { fail } from '@sveltejs/kit';
@@ -33,8 +34,15 @@ export const load: PageServerLoad = async ({ locals }) => {
     recomendacionesPara(u.id)
   ]);
 
+  // Después del Promise.all y no dentro: esta sí depende de `leyendo`, que es
+  // de donde salen las ediciones que hay que consultar.
+  const lector = Object.fromEntries(
+    await resumenLectorPorEdicion(u.id, leyendo.map((l) => l.edicionId))
+  );
+
   return {
     leyendo,
+    lector,
     resumen,
     temas,
     terminados,
