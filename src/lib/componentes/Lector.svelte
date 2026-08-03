@@ -371,8 +371,13 @@
       if (evento.key === 'Escape') cancelarNota();
       return;
     }
-    if (evento.key === 'ArrowRight') vista?.next();
-    if (evento.key === 'ArrowLeft') vista?.prev();
+    // Con shift, las flechas seleccionan texto — es lo que espera cualquiera que
+    // venga de un procesador de textos, y `paginator.js` ya rastrea esa
+    // selección por teclado con su propio `isKeyboardSelecting`.
+    if (!evento.shiftKey) {
+      if (evento.key === 'ArrowRight') vista?.next();
+      if (evento.key === 'ArrowLeft') vista?.prev();
+    }
     if (evento.key === 'Escape') {
       seleccion = null;
       rielAbierto = false;
@@ -391,6 +396,26 @@
    */
   function alCargarSeccion(evento: CargaSeccion) {
     const { doc, index } = evento.detail;
+
+    /*
+      Las flechas TAMBIÉN acá, y no solo en `window`. Sin esto no se pasa de
+      página en un ordenador, que era el único modo de pasarla.
+
+      El libro se renderiza en un `<iframe>` dentro de un shadow root CERRADO
+      (`paginator.js:214` y `:430`), y un `keydown` dentro de un iframe no
+      propaga a la ventana padre: es una frontera dura del navegador, no una
+      cuestión de burbujeo. Así que `<svelte:window onkeydown>` no se enteraba.
+
+      Y no hace falta ni hacer clic en el texto para caer ahí: el propio
+      paginador devuelve el foco al iframe cada vez que carga una sección
+      —`if (hasFocus) this.focusView()`, `paginator.js:1000`—, así que basta con
+      haberlo tocado una vez para que deje de funcionar el resto de la sesión.
+
+      foliate no trae navegación por teclado propia: su único `keydown`
+      (`paginator.js:601`) es para rastrear la selección. Este es el sitio donde
+      engancharla, el mismo `load` del que ya sale el documento de la sección.
+    */
+    doc.addEventListener('keydown', alTeclado);
 
     doc.addEventListener('pointerup', () => {
       const sel = doc.getSelection();
