@@ -29,8 +29,8 @@ function estaDesactivado(explicito?: boolean): boolean {
  * bloque «En Goodreads» de la ficha, y copiarla acá la convertiría en un dato
  * del catálogo sin decir de dónde salió. El idioma se fija en `spa` sin mirar
  * lo que diga Goodreads, que lo publica como nombre («Spanish; Castilian») y no
- * como el código de tres letras que el catálogo guarda: es el mismo respaldo al
- * que caen Open Library e Inventaire cuando el suyo no se puede traducir.
+ * como el código de tres letras que el catálogo guarda: es el mismo `spa` al
+ * que caen Open Library e Inventaire, la convención del repositorio.
  *
  * Respeta `GOODREADS_DESACTIVADO`, que apaga TODA salida a Goodreads y no solo
  * el refresco del bloque de la ficha. Es el mismo endpoint y el mismo

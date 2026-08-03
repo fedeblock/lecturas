@@ -355,9 +355,9 @@ describe('buscarMetadatosPorIsbn', () => {
     // Rendirse sin preguntarle a nadie sería peor que preguntar una vez.
     it('consulta a la primera fuente aunque el presupuesto ya esté agotado', async () => {
       const consultados: string[] = [];
-      // La fecha límite se fija con la PRIMERA lectura del reloj; a partir de
-      // la segunda ya está vencida, y la segunda ocurre antes de que se
-      // consulte a nadie.
+      // El reloj salta justo después de que se fije la fecha límite, así que
+      // cualquier comprobación posterior la vería vencida. Open Library
+      // contesta igual porque a la primera fuente no se la comprueba.
       const resultado = await buscarMetadatosPorIsbn('9780441172719', {
         ...cascada({ openLibrary: async () => ficha('open-library') }, consultados),
         ahora: (() => {
