@@ -72,7 +72,7 @@
      * `?ver=marcas` dejaba el riel abriendo en Marcas el resto de la sesión, y
      * quien quisiera el índice tenía que tocar la solapa cada vez.
      */
-    solapa?: 'indice' | 'marcas' | 'buscar';
+    solapa?: 'indice' | 'marcas';
   } = $props();
 
   const SELLO: Record<string, string> = {
@@ -112,9 +112,42 @@
 </script>
 
 <aside class="riel" aria-label="Índice y marcas">
+  <!--
+    Buscar es un CAMPO anclado arriba, no una tercera solapa.
+
+    Tres solapas con contador no entran en el ancho del riel —«Buscar 2» quedaba
+    cortado por el borde— y el arreglo de encogerlas era tratar el síntoma. Pero
+    el motivo de fondo es otro: buscar es «ya sé qué quiero» y hojear es «no sé»,
+    así que no son tres opciones del mismo tipo. Mientras el campo tenga texto,
+    los resultados reemplazan el cuerpo y las solapas se ocultan.
+  -->
+  <form
+    class="buscador-libro"
+    role="search"
+    onsubmit={(e) => { e.preventDefault(); onBuscar(escrito); }}
+  >
+    <!-- `aria-label` y no un `<label>` oculto: es como etiqueta el buscador del
+         riel de navegación, y un placeholder no es un nombre accesible. -->
+    <input
+      type="search"
+      bind:value={escrito}
+      placeholder="Buscar en el libro"
+      aria-label="Buscar en el libro"
+      autocomplete="off"
+    />
+    {#if consulta}
+      <button
+        type="button" class="secundario chico"
+        onclick={() => { escrito = ''; onLimpiarBusqueda(); }}
+      >Limpiar</button>
+    {/if}
+  </form>
+
   <!-- El segmentado del sistema: una sola opción elegida, en tinta plena. No
-       dos botones sueltos que dejarían la duda de cuál está activo. -->
-  <div class="segmentado" role="tablist">
+       dos botones sueltos que dejarían la duda de cuál está activo.
+       Se oculta mientras hay una búsqueda en curso: el panel es de los
+       resultados. -->
+  <div class="segmentado" role="tablist" hidden={Boolean(consulta)}>
     <button
       type="button" role="tab" id="solapa-indice" aria-controls="panel-riel"
       aria-selected={solapa === 'indice'}
@@ -125,11 +158,6 @@
       aria-selected={solapa === 'marcas'}
       class:elegida={solapa === 'marcas'} onclick={() => (solapa = 'marcas')}
     >Marcas{#if marcas.length > 0}<span class="cuenta">{marcas.length}</span>{/if}</button>
-    <button
-      type="button" role="tab" id="solapa-buscar" aria-controls="panel-riel"
-      aria-selected={solapa === 'buscar'}
-      class:elegida={solapa === 'buscar'} onclick={() => (solapa = 'buscar')}
-    >Buscar{#if totalResultados > 0}<span class="cuenta">{totalResultados}</span>{/if}</button>
   </div>
 
   <!-- UN solo panel para las tres solapas, y por eso `aria-labelledby` cambia
@@ -138,10 +166,42 @@
   <div
     class="cuerpo-riel"
     id="panel-riel"
-    role="tabpanel"
-    aria-labelledby="solapa-{solapa}"
+    role={consulta ? 'region' : 'tabpanel'}
+    aria-labelledby={consulta ? undefined : `solapa-${solapa}`}
+    aria-label={consulta ? `Resultados de «${consulta}»` : undefined}
   >
-    {#if solapa === 'indice'}
+    {#if consulta}
+      <!-- Cuántos hay y si terminó, los dos a la vez: `search()` es incremental,
+           así que mientras recorre ya hay resultados que mostrar. -->
+      <p class="estado-busqueda">
+        {#if buscando}
+          Buscando en todo el libro…{#if totalResultados > 0}
+            <span class="cuenta-resultados"
+              >{totalResultados === 1 ? '1 resultado' : `${totalResultados} resultados`}</span>
+          {/if}
+        {:else if totalResultados > 0}
+          {totalResultados === 1 ? '1 resultado' : `${totalResultados} resultados`}
+        {/if}
+      </p>
+
+      {#if resultados.length > 0}
+        {#each resultados as grupo (grupo.rotulo + grupo.items[0]?.cfi)}
+          <p class="rotulo-seccion">{grupo.rotulo}</p>
+          <ul class="lista-simple">
+            {#each grupo.items as r (r.cfi)}
+              <li>
+                <button type="button" class="renglon" onclick={() => onIr(r.cfi)}>
+                  <span class="extracto"
+                    >{r.pre}<mark>{r.match}</mark>{r.post}</span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/each}
+      {:else if buscado && !buscando}
+        <p class="vacio">Nada con «{consulta}».</p>
+      {/if}
+    {:else if solapa === 'indice'}
       {#if indice.length === 0}
         <p class="vacio">Este libro no trae índice.</p>
       {:else}
@@ -207,62 +267,6 @@
             </li>
           {/each}
         </ul>
-      {/if}
-    {:else}
-      <!--
-        Un `<form>` de verdad y no un campo suelto: buscar se dispara al enviar,
-        y así «Enter» funciona sin escuchar teclas a mano. No se busca en cada
-        pulsación a propósito — recorre TODAS las secciones del libro, y hacerlo
-        por tecla dejaría al lector inservible.
-      -->
-      <form
-        class="buscador-libro"
-        role="search"
-        onsubmit={(e) => { e.preventDefault(); onBuscar(escrito); }}
-      >
-        <!-- `aria-label` y no un `<label>` oculto: es como etiqueta el buscador
-             del riel de navegación, y un placeholder no es un nombre accesible
-             —desaparece al escribir. -->
-        <input
-          type="search"
-          bind:value={escrito}
-          placeholder="Buscar en el libro"
-          aria-label="Buscar en el libro"
-          autocomplete="off"
-        />
-        {#if consulta}
-          <button
-            type="button" class="secundario chico"
-            onclick={() => { escrito = ''; onLimpiarBusqueda(); }}
-          >Limpiar</button>
-        {/if}
-      </form>
-
-      {#if buscando}
-        <!-- Se dice que sigue buscando Y se muestra lo que ya apareció: los
-             resultados llegan por sección, así que esperar al final para pintar
-             algo sería tirar información que ya está. -->
-        <p class="vacio">Buscando en todo el libro…</p>
-      {/if}
-
-      {#if resultados.length > 0}
-        {#each resultados as grupo (grupo.rotulo + grupo.items[0]?.cfi)}
-          <p class="rotulo-seccion">{grupo.rotulo}</p>
-          <ul class="lista-simple">
-            {#each grupo.items as r (r.cfi)}
-              <li>
-                <button type="button" class="renglon" onclick={() => onIr(r.cfi)}>
-                  <span class="extracto"
-                    >{r.pre}<mark>{r.match}</mark>{r.post}</span>
-                </button>
-              </li>
-            {/each}
-          </ul>
-        {/each}
-      {:else if buscado && !buscando}
-        <p class="vacio">Nada con «{consulta}».</p>
-      {:else if !buscado}
-        <p class="vacio">Escribí algo y apretá Enter.</p>
       {/if}
     {/if}
   </div>
@@ -412,11 +416,27 @@
      El campo ocupa el ancho del riel y «Limpiar» cae debajo cuando hay algo que
      limpiar: en 13rem no entran los dos en una fila sin que el campo quede
      inservible. */
+  /* Anclado arriba del riel, sobre las solapas. Se separa con el mismo filete
+     que usa el segmentado, para que se lea como una franja y no como parte de
+     la lista de abajo. */
   .buscador-libro {
     display: flex;
     flex-wrap: wrap;
     gap: var(--espacio-2);
-    margin-bottom: var(--espacio-4);
+    padding: var(--espacio-3) var(--espacio-3) 0;
+  }
+
+  /* Cuántos resultados y si terminó. En la voz del catálogo, como el resto de
+     las cifras del sistema. */
+  .estado-busqueda:not(:empty) {
+    margin: 0 0 var(--espacio-4);
+    font-family: var(--fuente-catalogo);
+    font-size: var(--texto-sello);
+    color: var(--texto-apagado);
+  }
+
+  .cuenta-resultados {
+    margin-inline-start: var(--espacio-3);
   }
 
   .buscador-libro input {
@@ -438,7 +458,7 @@
   /* Lo que casó, dentro del extracto. Sin fondo de resaltado: el sistema no
      tiene relleno de color para texto, y el subrayado ES su lenguaje —el mismo
      que usa una marca sobre la página. */
-  .buscador-libro ~ ul mark {
+  .cuerpo-riel :global(mark) {
     background: none;
     color: var(--texto-base);
     border-bottom: 1.5px solid var(--acento);

@@ -165,6 +165,60 @@
   /** El panel de ajustes de lectura, detrás de «Aa». */
   let ajustesAbiertos = $state(false);
 
+  /*
+    Los cinco ajustes de lectura. Todos al navegador, como la escala: son
+    preferencias de este rato, no datos del catálogo — nadie quiere que su
+    elección de dos columnas viaje al servidor y aparezca en el teléfono.
+  */
+  const CLAVE_AJUSTES = 'blockreads:ajustes-lector';
+  type TemaLibro = 'sistema' | 'dia' | 'sepia' | 'noche';
+  type Tipografia = 'libro' | 'serif' | 'sans';
+  let columnas = $state<1 | 2>(2);
+  let modo = $state<'paginado' | 'continuo'>('paginado');
+  let tipografia = $state<Tipografia>('libro');
+  let temaLibro = $state<TemaLibro>('sistema');
+
+  function guardarAjustes() {
+    try {
+      localStorage.setItem(
+        CLAVE_AJUSTES,
+        JSON.stringify({ escala, columnas, modo, tipografia, temaLibro })
+      );
+    } catch {
+      // Modo privado con el almacenamiento lleno: la sesión sigue, sin recordar.
+    }
+  }
+
+  function cargarAjustes() {
+    try {
+      const crudo = localStorage.getItem(CLAVE_AJUSTES);
+      if (!crudo) return;
+      const a = JSON.parse(crudo) as Record<string, unknown>;
+      if (typeof a.escala === 'number' && a.escala >= MIN && a.escala <= MAX) escala = a.escala;
+      if (a.columnas === 1 || a.columnas === 2) columnas = a.columnas;
+      if (a.modo === 'paginado' || a.modo === 'continuo') modo = a.modo;
+      if (a.tipografia === 'libro' || a.tipografia === 'serif' || a.tipografia === 'sans') {
+        tipografia = a.tipografia;
+      }
+      if (a.temaLibro === 'sistema' || a.temaLibro === 'dia' || a.temaLibro === 'sepia'
+        || a.temaLibro === 'noche') temaLibro = a.temaLibro;
+    } catch {
+      // Un JSON corrupto no puede impedir abrir un libro.
+    }
+  }
+
+  /** Aplica columnas y modo al paginador, y el resto por hoja de estilos. */
+  function aplicarAjustes() {
+    if (!vista) return;
+    // `max-column-count` es el defecto n.º 1 del monitor ancho: por defecto
+    // salen dos columnas de ~700px, o sea unos 110 caracteres por renglón, el
+    // doble de lo que el sistema fija para prosa.
+    vista.renderer.setAttribute('max-column-count', String(columnas));
+    vista.renderer.setAttribute('flow', modo === 'continuo' ? 'scrolled' : 'paginated');
+    aplicarEstilos();
+    guardarAjustes();
+  }
+
   /**
    * Un aviso que se va solo.
    *
@@ -308,6 +362,9 @@
    * Derivado y no imperativo para que se recalcule también cuando cambia
    * `marcas` — al poner o quitar uno sin pasar de página.
    */
+  /** El fondo resuelto del cuerpo del libro, para que la zona lo acompañe. */
+  let papelDelLibro = $state<string | null>(null);
+
   let cfiPagina = $state<string | null>(null);
   const marcapaginaAqui = $derived.by(() => {
     if (!cfiPagina) return null;
@@ -428,6 +485,10 @@
         type: respuesta.headers.get('content-type') ?? ''
       });
 
+      // Antes de crear la vista: la escala guardada tiene que estar puesta
+      // cuando se apliquen los estilos por primera vez.
+      cargarAjustes();
+
       vista = document.createElement('foliate-view') as VistaFoliate;
       vista.addEventListener('relocate', alMoverse as EventListener);
       // El historial de foliate avisa de cada salto y de cada vuelta atrás. Es
@@ -496,6 +557,9 @@
       // El cromo se va solo. Se arma acá y no al declarar el estado porque
       // hasta que el libro no está abierto no hay nada que mirar: esconder los
       // controles sobre una pantalla en blanco sería esconderlo todo.
+      // Columnas, modo, tipografía y tema del libro, ya con el libro abierto.
+      aplicarAjustes();
+
       relojCromo = setTimeout(() => (cromo = false), ESPERA_CROMO);
 
       // Sin await: es trabajo de fondo y no debe retrasar la primera página.
@@ -685,6 +749,7 @@
   function cambiarEscala(delta: number) {
     escala = Math.min(MAX, Math.max(MIN, escala + delta));
     aplicarEstilos();
+    guardarAjustes();
   }
 
   /**
@@ -706,18 +771,49 @@
   function aplicarEstilos() {
     if (!vista) return;
 
-    const raiz = getComputedStyle(document.documentElement);
+    /*
+      Los colores se RESUELVEN de este lado y viajan como valores.
+      Dentro del iframe `var(--token)` no significa nada: allá no llegó ni una
+      hoja de la aplicación, y no puede llegar.
+
+      Y cuando el tema del libro no es «sistema» se resuelven desde un elemento
+      de mentira con ese `data-tema`, no desde `documentElement`: es lo que
+      permite leer en sepia con la app de noche. El elemento vive lo que dura la
+      lectura de sus variables y se va.
+    */
+    const fuente = document.createElement('div');
+    if (temaLibro !== 'sistema') {
+      fuente.dataset.tema = temaLibro;
+      fuente.style.display = 'none';
+      document.body.appendChild(fuente);
+    }
+    const raiz = getComputedStyle(temaLibro === 'sistema' ? document.documentElement : fuente);
     const token = (n: string) => raiz.getPropertyValue(n).trim();
     const tinta = token('--texto-cuerpo');
     const papel = token('--superficie-pagina');
     const enlace = token('--texto-enlace');
+    if (fuente.isConnected) fuente.remove();
+
+    // La zona de lectura toma el papel del LIBRO, no el de la app. Sin esto el
+    // libro en sepia quedaba como un rectángulo claro flotando sobre el fondo
+    // oscuro de la aplicación, con dos bordes duros a los costados.
+    papelDelLibro = papel;
+
+    // La tipografía del libro: la suya, o una de las dos del sistema.
+    const familia =
+      tipografia === 'serif' ? token('--fuente-titulo')
+        : tipografia === 'sans' ? token('--fuente-interfaz')
+          : null;
+    const forzarFamilia = familia
+      ? `html, body, p, div, span, li, td, th, blockquote { font-family: ${familia} !important; }`
+      : '';
 
     // De noche hay que ir más allá de `html` y `body`. Un EPUB que trae su
     // propio color de texto —negro, o el rojo del Borges de la biblioteca—
     // quedaría ilegible sobre fondo oscuro, y el libro gana porque su regla es
     // más específica. Se neutraliza el color de los elementos de texto, y solo
     // de noche: de día el color del libro no molesta y es suyo.
-    const forzarTinta = esDeNoche()
+    const forzarTinta = libroEsOscuro()
       ? `p, div, span, li, td, th, blockquote, h1, h2, h3, h4, h5, h6 {
            color: ${tinta} !important;
          }`
@@ -732,11 +828,19 @@
       body { color: ${tinta} !important; background: transparent !important; }
       a, a:visited { color: ${enlace} !important; }
       ${forzarTinta}
+      ${forzarFamilia}
     `);
   }
 
-  /** El tema resuelto: el que eligió la persona, o el del sistema si no eligió. */
-  function esDeNoche(): boolean {
+  /**
+   * Si el CUERPO DEL LIBRO queda sobre fondo oscuro.
+   *
+   * No es lo mismo que el tema de la app: con «Aa» se puede leer en sepia con la
+   * interfaz de noche. Sólo «noche» —del libro o heredado— es oscuro.
+   */
+  function libroEsOscuro(): boolean {
+    if (temaLibro === 'noche') return true;
+    if (temaLibro === 'dia' || temaLibro === 'sepia') return false;
     const elegido = document.documentElement.dataset.tema;
     if (elegido === 'noche') return true;
     if (elegido === 'dia') return false;
@@ -1051,7 +1155,13 @@
   -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="pagina" bind:this={contenedor} onclick={(e) => alClicEnPagina(e)}>
+  <div
+    class="pagina"
+    class:una-columna={columnas === 1}
+    style={papelDelLibro ? `background: ${papelDelLibro}` : undefined}
+    bind:this={contenedor}
+    onclick={(e) => alClicEnPagina(e)}
+  >
     {#if errorMarca}<p class="error flotante">{errorMarca}</p>{/if}
 
     <!--
@@ -1223,6 +1333,64 @@
               disabled={escala >= MAX} aria-label="Agrandar el texto"
             >A+</button>
           </span>
+        </p>
+
+        <!-- Dos columnas de 700px son ~110 caracteres por renglón: el doble de
+             lo que el sistema fija para prosa, y hasta ahora no se podía elegir. -->
+        <p class="fila-ajuste">
+          <span class="rotulo-ajuste">Columnas</span>
+          <span class="control-ajuste pastillas">
+            {#each [1, 2] as n (n)}
+              <button
+                type="button" class="pastilla" class:elegida={columnas === n}
+                aria-pressed={columnas === n}
+                onclick={() => { columnas = n as 1 | 2; aplicarAjustes(); }}
+              >{n === 1 ? 'Una' : 'Dos'}</button>
+            {/each}
+          </span>
+        </p>
+
+        <p class="fila-ajuste">
+          <span class="rotulo-ajuste">Modo</span>
+          <span class="control-ajuste pastillas">
+            {#each ['paginado', 'continuo'] as m (m)}
+              <button
+                type="button" class="pastilla" class:elegida={modo === m}
+                aria-pressed={modo === m}
+                onclick={() => { modo = m as 'paginado' | 'continuo'; aplicarAjustes(); }}
+              >{m === 'paginado' ? 'Paginado' : 'Continuo'}</button>
+            {/each}
+          </span>
+        </p>
+
+        <p class="fila-ajuste">
+          <span class="rotulo-ajuste">Tipografía</span>
+          <span class="control-ajuste pastillas">
+            {#each [['serif', 'Serif'], ['sans', 'Sans'], ['libro', 'La del libro']] as [v, t] (v)}
+              <button
+                type="button" class="pastilla" class:elegida={tipografia === v}
+                aria-pressed={tipografia === v}
+                onclick={() => { tipografia = v as Tipografia; aplicarAjustes(); }}
+              >{t}</button>
+            {/each}
+          </span>
+        </p>
+
+        <p class="fila-ajuste">
+          <span class="rotulo-ajuste">Tema del libro</span>
+          <span class="control-ajuste pastillas">
+            {#each [['sistema', 'Como la app'], ['dia', 'Día'], ['sepia', 'Sepia'], ['noche', 'Noche']] as [v, t] (v)}
+              <button
+                type="button" class="pastilla" class:elegida={temaLibro === v}
+                aria-pressed={temaLibro === v}
+                onclick={() => { temaLibro = v as TemaLibro; aplicarAjustes(); }}
+              >{t}</button>
+            {/each}
+          </span>
+        </p>
+        <p class="ayuda-ajustes">
+          Independiente del tema de la app: se puede leer en sepia con la app de
+          noche.
         </p>
         <p class="ayuda-ajustes">
           Todo esto vive en el navegador, como el tamaño de letra: es una
@@ -1432,6 +1600,11 @@
   .ajustes {
     position: absolute;
     z-index: 6;
+    /* Acotado a la columna del texto, igual que la barra y por lo mismo: sin el
+       final EXPLÍCITO, un hijo absoluto de una rejilla se estira hasta el borde
+       del contenedor y el panel caía encima del riel. */
+    grid-row: 1 / 2;
+    grid-column: 1 / 2;
     top: 4rem;
     inset-inline-end: var(--espacio);
     width: min(22rem, calc(100% - var(--espacio-8)));
@@ -1450,6 +1623,7 @@
     justify-content: space-between;
     gap: var(--espacio-4);
     margin: 0;
+    flex-wrap: wrap;
   }
 
   .rotulo-ajuste {
@@ -1464,6 +1638,13 @@
     display: flex;
     align-items: center;
     gap: var(--espacio-3);
+  }
+
+  /* El patrón `.pastilla` del sistema, en fila y envolviendo: «La del libro» y
+     «Como la app» son largas y en 22rem no entran cuatro en un renglón. */
+  .pastillas {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .ayuda-ajustes {
@@ -1552,6 +1733,18 @@
     display: grid;
     grid-area: 1 / 1;
     padding-block: 4.5rem 5rem;
+  }
+
+  /* UNA columna no significa una columna ancha.
+     `max-inline-size` del paginador decide CUÁNTAS columnas caben, no cuánto
+     mide cada una: `columnWidth = size / divisor` (`paginator.js:733`). Con
+     `max-column-count: 1` en un monitor, la columna se comía los 1250px —unos
+     200 caracteres por renglón, cuatro veces la medida de lectura del sistema.
+     Se topa el contenedor, que es lo que el paginador mide. */
+  .pagina.una-columna > :global(foliate-view) {
+    max-width: calc(var(--ancho-lectura) + 6rem);
+    margin-inline: auto;
+    width: 100%;
   }
 
   /* LA ESQUINA DOBLADA -------------------------------------------------------

@@ -77,6 +77,34 @@
   color-scheme: dark;
 }
 
+/* Sepia — SÓLO para el cuerpo del libro
+   -------------------------------------------------------------------------
+   El tercer tema, y el único que no es de la aplicación: se elige en «Aa» y es
+   INDEPENDIENTE del tema de la app, así que se puede leer en sepia con la
+   interfaz de noche. Por eso no aparece en el selector del riel.
+
+   Nace de la revisión del lector: leer de noche en papel blanco cansa, y leer
+   de día en negro también. Los valores salen del prototipo. */
+[data-tema='sepia'] {
+  --lino: #e4dbc4;
+  --papel: #eee5d1;
+  --papel-hundido: #ded4bb;
+  --tinta: #2f271b;
+  --tinta-media: #6a5e4b;
+  --tinta-tenue: #93876f;
+  --linea: #d5cab0;
+  --linea-fuerte: #b3a68a;
+  --acento: #7a5a1e;
+  --acento-activo: #5c4313;
+  --acento-lavado: #e3d8bc;
+  --alarma: #9b3a24;
+  --alarma-activo: #7b2b19;
+  --alarma-lavado: #ebdad0;
+  --elegido: #2f271b;
+  --elegido-texto: #eee5d1;
+  color-scheme: light;
+}
+
 @media (prefers-color-scheme: light) {
   :root {
     --lino: #e9eae2;
