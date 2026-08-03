@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buscarMetadatosPorIsbn } from '../../src/lib/server/enriquecimiento/buscar';
 import { resultadoDeConfirmacion } from '../../src/lib/server/enriquecimiento/confirmacion';
+import { buscarGoogleBooksEscaneoPorIsbn } from '../../src/lib/server/enriquecimiento/google-books';
 import { buscarInventairePorIsbn } from '../../src/lib/server/enriquecimiento/inventaire';
 import { buscarOpenLibraryPorIsbn } from '../../src/lib/server/enriquecimiento/open-library';
 
@@ -98,6 +99,122 @@ describe('buscarInventairePorIsbn', () => {
     })));
 
     expect(resultado).toBeNull();
+  });
+});
+
+describe('buscarGoogleBooksEscaneoPorIsbn', () => {
+  const volumen = (info: Record<string, unknown>) =>
+    new Response(JSON.stringify({ items: [{ id: 'vol-1', volumeInfo: info }] }));
+
+  it('convierte un volumen de Google al contrato de ingreso del catálogo', async () => {
+    const resultado = await buscarGoogleBooksEscaneoPorIsbn('9788499180304', async () => volumen({
+      title: 'El libro del cementerio',
+      authors: ['Neil Gaiman'],
+      publisher: 'Roca Editorial',
+      publishedDate: '2010-05-01',
+      language: 'es',
+      pageCount: 288,
+      description: 'Una historia sobre un niño criado por fantasmas.',
+      categories: ['Juvenil'],
+      imageLinks: { thumbnail: 'http://books.google.com/books/content?id=vol-1&img=1' }
+    }), '');
+
+    expect(resultado).toEqual({
+      libro: {
+        titulo: 'El libro del cementerio',
+        autores: ['Neil Gaiman'],
+        idioma: 'spa',
+        isbn: '9788499180304',
+        editorial: 'Roca Editorial',
+        anio: 2010,
+        paginas: 288,
+        sinopsis: 'Una historia sobre un niño criado por fantasmas.',
+        tags: ['Juvenil'],
+        fuente: 'google-books'
+      },
+      portadaUrl: 'https://books.google.com/books/content?id=vol-1&img=1'
+    });
+  });
+
+  // `confirmacion.ts` rechaza el resultado entero si el idioma no son tres
+  // letras minúsculas. Google devuelve dos. Sin traducir, el libro se vería en
+  // la pantalla de confirmación y al confirmar desaparecería sin explicación.
+  it('traduce el idioma a tres letras y cae a spa si no lo conoce', async () => {
+    const de = await buscarGoogleBooksEscaneoPorIsbn('9788499180304',
+      async () => volumen({ title: 'Der Vorleser', language: 'de' }), '');
+    const raro = await buscarGoogleBooksEscaneoPorIsbn('9788499180304',
+      async () => volumen({ title: 'Sin idioma', language: 'zz' }), '');
+    const ninguno = await buscarGoogleBooksEscaneoPorIsbn('9788499180304',
+      async () => volumen({ title: 'Sin idioma' }), '');
+
+    expect(de?.libro.idioma).toBe('deu');
+    expect(raro?.libro.idioma).toBe('spa');
+    expect(ninguno?.libro.idioma).toBe('spa');
+    for (const r of [de, raro, ninguno]) {
+      expect(/^[a-z]{3}$/.test(r!.libro.idioma), r!.libro.idioma).toBe(true);
+    }
+  });
+
+  it('descarta una portada de un host que el catálogo no descarga', async () => {
+    const resultado = await buscarGoogleBooksEscaneoPorIsbn('9788499180304', async () => volumen({
+      title: 'Con portada ajena',
+      imageLinks: { thumbnail: 'https://cdn.ajeno.test/portada.jpg' }
+    }), '');
+
+    expect(resultado?.libro.titulo).toBe('Con portada ajena');
+    expect(resultado?.portadaUrl).toBeNull();
+  });
+
+  /**
+   * `resultadoDeConfirmacion` devuelve `null` para una sinopsis de más de 2000
+   * caracteres. Las de Google pasan de ahí con normalidad, así que sin acotarla
+   * el mismo libro tendría sinopsis por la cola y no la tendría por el escaneo.
+   */
+  it('acota la sinopsis a lo que la confirmación sabe devolver', async () => {
+    const larga = 'x'.repeat(3_000);
+    const resultado = await buscarGoogleBooksEscaneoPorIsbn('9788499180304',
+      async () => volumen({ title: 'Con sinopsis larga', language: 'es', description: larga }), '');
+
+    expect(resultado?.libro.sinopsis).toHaveLength(2_000);
+    expect(resultadoDeConfirmacion(JSON.stringify(resultado), '9788499180304')?.libro.sinopsis)
+      .toHaveLength(2_000);
+  });
+
+  it('devuelve null sin salir a la red si el ISBN no es válido', async () => {
+    let llamadas = 0;
+    const resultado = await buscarGoogleBooksEscaneoPorIsbn('9788499180305', async () => {
+      llamadas++;
+      return new Response('{}');
+    }, '');
+
+    expect(resultado).toBeNull();
+    expect(llamadas).toBe(0);
+  });
+
+  it('devuelve null cuando Google no tiene un volumen con título', async () => {
+    const sinItems = await buscarGoogleBooksEscaneoPorIsbn('9788499180304',
+      async () => new Response(JSON.stringify({})), '');
+    const sinTitulo = await buscarGoogleBooksEscaneoPorIsbn('9788499180304',
+      async () => volumen({ authors: ['Nadie'] }), '');
+
+    expect(sinItems).toBeNull();
+    expect(sinTitulo).toBeNull();
+  });
+
+  // La clave es opcional y no puede acabar en el navegador ni en un log: lo
+  // único que se comprueba acá es que, cuando está, viaja en la URL de Google.
+  it('usa la clave configurada cuando la hay', async () => {
+    const urls: string[] = [];
+    const pedir = async (entrada: string | URL) => {
+      urls.push(String(entrada));
+      return volumen({ title: 'T' });
+    };
+
+    await buscarGoogleBooksEscaneoPorIsbn('9788499180304', pedir, 'clave-de-prueba');
+    await buscarGoogleBooksEscaneoPorIsbn('9788499180304', pedir, '');
+
+    expect(urls[0]).toContain('key=clave-de-prueba');
+    expect(urls[1]).not.toContain('key=');
   });
 });
 
