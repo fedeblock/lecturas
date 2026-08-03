@@ -48,7 +48,24 @@
       'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
       'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'
     ],
-    luna: ['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z']
+    luna: ['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'],
+
+    // Pantalla completa del lector, en el escritorio. Entra por la misma regla
+    // que la lupa y los tres del tema: «Ver a pantalla completa» es la etiqueta
+    // más larga de una barra que ya lleva cinco controles, y no cabe. El nombre
+    // no desaparece, se muda al `aria-label`.
+    maximizar: [
+      'M8 3H5a2 2 0 0 0-2 2v3',
+      'M21 8V5a2 2 0 0 0-2-2h-3',
+      'M3 16v3a2 2 0 0 0 2 2h3',
+      'M16 21h3a2 2 0 0 0 2-2v-3'
+    ],
+    minimizar: [
+      'M8 3v3a2 2 0 0 1-2 2H3',
+      'M21 8h-3a2 2 0 0 1-2-2V3',
+      'M3 16h3a2 2 0 0 1 2 2v3',
+      'M16 21v-3a2 2 0 0 1 2-2h3'
+    ]
   } as const;
 
   let { nombre, tamano = 18 }: { nombre: keyof typeof TRAZOS; tamano?: number } = $props();

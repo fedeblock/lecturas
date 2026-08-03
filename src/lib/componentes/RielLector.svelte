@@ -260,11 +260,18 @@
     />
   </form>
 
-  <!-- El segmentado del sistema: una sola opción elegida, en tinta plena. No
-       dos botones sueltos que dejarían la duda de cuál está activo.
-       Se oculta mientras hay una búsqueda en curso: el panel es de los
-       resultados. -->
-  <div class="segmentado" role="tablist" hidden={Boolean(consulta)}>
+  <!-- Dos pastillas con hueco, y NO la clase `.segmentado` del sistema.
+
+       Aquella es un control de una pieza: una pastilla exterior con
+       `--borde-marcado` y los botones a hueso dentro, sin hueco. Acá la banda
+       ocupa el ancho del riel y lleva su propio filete abajo, así que la pastilla
+       exterior dibujaba un borde redondeado suelto alrededor de las dos solapas.
+       Tomar prestada la clase y luego apagarle el borde era pelearse con ella.
+
+       Lo que sí se conserva es la regla: una sola opción elegida, en tinta plena,
+       para que no quede duda de cuál está activa. Se ocultan mientras hay una
+       búsqueda: el panel es de los resultados. -->
+  <div class="solapas-riel" role="tablist" hidden={Boolean(consulta)}>
     <button
       type="button" role="tab" id="solapa-indice" aria-controls="panel-riel"
       aria-selected={solapa === 'indice'}
@@ -509,19 +516,19 @@
     color: var(--texto-cuerpo);
   }
 
-  .segmentado {
+  .solapas-riel {
     display: flex;
     gap: var(--espacio-3);
     padding: var(--espacio-6) var(--espacio-7);
     border-bottom: var(--borde);
     /* Con DOS solapas cabían en el ancho del riel. Con la tercera —y con
-       contadores de hasta cuatro cifras— el segmentado se estiraba y empujaba
-       todo el riel fuera de la pantalla, cortado por la izquierda. Se contiene
-       acá: la fila no puede crecer más que su columna. */
+       contadores de hasta cuatro cifras— la fila se estiraba y empujaba todo el
+       riel fuera de la pantalla, cortado por la izquierda. Se contiene acá: no
+       puede crecer más que su columna. */
     min-width: 0;
   }
 
-  .segmentado button {
+  .solapas-riel button {
     flex: 1 1 0;
     /* Sin esto un botón no baja de su contenido y `flex: 1` no reparte nada:
        es la mitad que faltaba para que las tres quepan. */
@@ -536,7 +543,7 @@
     cursor: pointer;
   }
 
-  .segmentado button.elegida {
+  .solapas-riel button.elegida {
     background: var(--accion-elegida-fondo);
     color: var(--accion-elegida-texto);
     border-color: transparent;
@@ -719,7 +726,7 @@
 
   /* BUSCAR EN EL LIBRO -------------------------------------------------------
      Anclado arriba del riel, sobre las solapas, y con su propio filete: es una
-     banda más, como la cabecera y el segmentado, no el primer renglón de la
+     banda más, como la cabecera y las solapas, no el primer renglón de la
      lista. Sin el filete el campo flotaba sobre las solapas sin pertenecer a
      nada.
 

@@ -3,6 +3,7 @@
   import { enhance } from '$app/forms';
   import { formatearTamano } from '$lib/tamano';
   import RielLector from '$lib/componentes/RielLector.svelte';
+  import Icono from '$lib/componentes/Icono.svelte';
   import {
     aplanarIndice, indiceUtil, derivarIndiceDelSpine, rotuloDesdeDocumento,
     type ItemIndice, type NodoToc
@@ -82,6 +83,11 @@
       removeAttribute?(nombre: string): void;
       setStyles?(css: string): void;
       destroy?(): void;
+      addEventListener?(tipo: string, oyente: () => void): void;
+      removeEventListener?(tipo: string, oyente: () => void): void;
+      /** Alto total de la sección montada, y dónde termina lo que se ve. */
+      readonly viewSize?: number;
+      readonly end?: number;
     };
     book?: {
       toc?: NodoToc[];
@@ -222,6 +228,29 @@
     } catch {
       // Un JSON corrupto no puede impedir abrir un libro.
     }
+  }
+
+  /**
+   * En continuo, llegar al final del capítulo trae el siguiente.
+   *
+   * foliate monta UNA sección por vez: en «Continuo» se desplaza dentro del
+   * capítulo y al llegar abajo se acaba, que es justo lo que el modo promete que
+   * no pasa. `next()` sí cruza la frontera —`#scrollNext` devuelve `true` cuando
+   * ya no queda dónde desplazarse y `#turnPage` salta a la sección de al lado—,
+   * pero nadie lo llamaba al desplazarse con la rueda: sólo con la flecha o
+   * tocando el tercio derecho.
+   *
+   * Va sobre el evento `scroll` del propio renderer, que sólo existe si hay algo
+   * que desplazar: un capítulo que entra entero en pantalla no lo dispara, y así
+   * un libro de secciones cortas no se encadena solo hasta el final.
+   */
+  function alDesplazarElLibro() {
+    if (modo !== 'continuo' || !vista) return;
+    const { viewSize, end } = vista.renderer;
+    if (typeof viewSize !== 'number' || typeof end !== 'number') return;
+    // El mismo margen de 2px que usa el paginador para decidir que ya no queda
+    // nada por desplazar.
+    if (viewSize - end <= 2) vista.next();
   }
 
   /**
@@ -433,6 +462,39 @@
   function alternarAjustes() {
     traerCromo();
     ajustesAbiertos = !ajustesAbiertos;
+  }
+
+  /*
+    Pantalla completa, y sólo en el escritorio.
+
+    En un ordenador el navegador se queda con una barra de direcciones, una de
+    pestañas y a veces marcadores: cien píxeles de cromo ajeno sobre una pantalla
+    que se fue a pantalla completa por algo. En un teléfono no hay nada que
+    ganar —la barra del navegador ya se esconde sola al desplazar— y el gesto de
+    salir es distinto en cada uno, así que el control no se dibuja por debajo de
+    60rem.
+
+    `enPantallaCompleta` sale del EVENTO y no de haber pulsado el botón: se sale
+    también con Escape o con F11, y un botón que dijera «salir» sobre una ventana
+    normal sería mentira.
+  */
+  let enPantallaCompleta = $state(false);
+  const hayPantallaCompleta =
+    typeof document !== 'undefined' && Boolean(document.documentElement.requestFullscreen);
+
+  function alCambiarPantallaCompleta() {
+    enPantallaCompleta = Boolean(document.fullscreenElement);
+  }
+
+  async function alternarPantallaCompleta() {
+    quieto();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      // El navegador puede negarse —un permiso, un gesto que no cuenta como
+      // tal— y quedarse en ventana no rompe nada de lo que se estaba haciendo.
+    }
   }
 
   // Si hay a dónde volver tras un salto interno. Sale del historial de foliate,
@@ -679,8 +741,23 @@
 
       await vista.open(fichero);
       vista.renderer.setAttribute('max-inline-size', anchoDeColumna());
-      vista.renderer.setAttribute('gap', '6');
+      /*
+        `gap` es un PORCENTAJE, y el `%` no es opcional.
+
+        El paginador lo usa en dos sitios con reglas distintas: en JavaScript le
+        hace `parseFloat` y divide por 100 —ahí «6» y «6%» dan lo mismo—, pero en
+        CSS lo mete tal cual en `--_half-gap: calc(var(--_gap) / 2)`, que es una
+        MEDIDA de sus cinco columnas. Sin unidad queda `calc(6 / 2)`, que no es
+        una medida, así que la declaración entera de `grid-template-columns` es
+        inválida y la rejilla se cae a columnas implícitas.
+
+        Se veía en continuo: el contenedor quedaba en 566px de los 1168 y el
+        libro salía pegado a la izquierda con medio ancho vacío. En paginado no
+        se notaba porque el ancho de columna se calcula aparte.
+      */
+      vista.renderer.setAttribute('gap', '6%');
       vista.renderer.setAttribute('margin', '48px');
+      vista.renderer.addEventListener?.('scroll', alDesplazarElLibro);
       aplicarEstilos();
 
       // `lastLocation` acepta el CFI tal cual: es lo que devolvió `getCFI` la
@@ -722,6 +799,8 @@
       preferenciaOscura = window.matchMedia('(prefers-color-scheme: dark)');
       preferenciaOscura.addEventListener('change', aplicarEstilos);
 
+      document.addEventListener('fullscreenchange', alCambiarPantallaCompleta);
+
       // El cromo se va solo. Se arma acá y no al declarar el estado porque
       // hasta que el libro no está abierto no hay nada que mirar: esconder los
       // controles sobre una pantalla en blanco sería esconderlo todo.
@@ -746,6 +825,7 @@
     // perder los últimos segundos de lectura.
     guardarAlSalir();
     preferenciaOscura?.removeEventListener('change', aplicarEstilos);
+    document.removeEventListener('fullscreenchange', alCambiarPantallaCompleta);
     // Quitar el elemento del DOM no desarma el renderer: sus observers y su
     // iframe siguen vivos. Sin esto, ir de un libro a otro los va acumulando.
     vista?.close?.();
@@ -1591,6 +1671,24 @@
           aria-expanded={ajustesAbiertos}
           onclick={alternarAjustes}
         >Aa</button>
+
+        <!-- El único icono de esta barra, y por la regla que ya siguen la lupa y
+             el interruptor de paleta: entra donde la palabra no cabe, y su
+             nombre no desaparece — se muda al `aria-label`. -->
+        {#if hayPantallaCompleta}
+          <button
+            type="button"
+            class="secundario solo-escritorio"
+            aria-pressed={enPantallaCompleta}
+            aria-label={enPantallaCompleta
+              ? 'Salir de la pantalla completa'
+              : 'Ver a pantalla completa'}
+            title={enPantallaCompleta
+              ? 'Salir de la pantalla completa'
+              : 'Ver a pantalla completa'}
+            onclick={alternarPantallaCompleta}
+          ><Icono nombre={enPantallaCompleta ? 'minimizar' : 'maximizar'} /></button>
+        {/if}
       </span>
     </header>
 
@@ -1673,14 +1771,11 @@
             {/each}
           </span>
         </p>
-        <p class="ayuda-ajustes">
-          Independiente del tema de la app: se puede leer en sepia con la app de
-          noche.
-        </p>
-        <p class="ayuda-ajustes">
-          Todo esto vive en el navegador, como el tamaño de letra: es una
-          preferencia de este rato, no un dato del catálogo.
-        </p>
+        <!-- Sin glosa debajo. El segmentado ya dice lo que hace —«Como la app ·
+             Día · Sepia · Noche» no necesita que le expliquen que el tema del
+             libro no es el de la app—, y dónde se guarda una preferencia es un
+             detalle de implementación, no algo que quien lee tenga que saber.
+             Los dos textos venían de la lista de copys del handout. -->
       </div>
     {/if}
 
@@ -1884,6 +1979,19 @@
     white-space: nowrap;
   }
 
+  /* Debajo del único punto de quiebre del sistema no se dibuja: en un teléfono
+     la barra del navegador ya se esconde sola y no hay cromo que ganar. */
+  .solo-escritorio {
+    display: none;
+  }
+
+  @media (min-width: 60rem) {
+    .solo-escritorio {
+      display: inline-flex;
+      align-items: center;
+    }
+  }
+
   .obra {
     display: flex;
     flex-direction: column;
@@ -1969,13 +2077,6 @@
   .pastillas {
     flex-wrap: wrap;
     justify-content: flex-end;
-  }
-
-  .ayuda-ajustes {
-    margin: 0;
-    font-size: var(--texto-menor);
-    line-height: 1.5;
-    color: var(--texto-apagado);
   }
 
   /* El aviso que se va solo. Centrado sobre el pie, donde está la acción que
