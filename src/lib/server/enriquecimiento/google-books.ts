@@ -114,7 +114,11 @@ export async function buscarGoogleBooksEscaneoPorIsbn(
       // 2000 es el techo de `resultadoDeConfirmacion`, que devuelve `null` por
       // encima. Cortarla acá hace que el escaneo y la cola guarden lo mismo.
       sinopsis: propuesta.sinopsis?.slice(0, 2_000) ?? null,
-      tags: propuesta.tags,
+      // Las categorías de Google NO viajan como tags por acá. El escaneo pasa
+      // por `resultadoDeConfirmacion`, que reconstruye la ficha campo a campo y
+      // no incluye ese, y `procesarUno` tampoco lo escribe: ponerlas sería un
+      // dato que nadie persiste. Donde sí sobreviven es en la otra cadena, la
+      // de propuestas de `fuentes.ts`, que no pasa por la confirmación.
       fuente: 'google-books'
     },
     // La lista de hosts es de ESTA cadena: que el lector la haya forzado a

@@ -130,7 +130,10 @@ describe('buscarGoogleBooksEscaneoPorIsbn', () => {
         anio: 2010,
         paginas: 288,
         sinopsis: 'Una historia sobre un niño criado por fantasmas.',
-        tags: ['Juvenil'],
+        // Sin `tags`, y el `categories` de arriba está a propósito: `toEqual` es
+        // exacto, así que esto comprueba que las categorías se DESCARTAN. El
+        // escaneo pasa por `resultadoDeConfirmacion`, que no reconstruye ese
+        // campo; las categorías de Google viven en la cadena de propuestas.
         fuente: 'google-books'
       },
       portadaUrl: 'https://books.google.com/books/content?id=vol-1&img=1'
