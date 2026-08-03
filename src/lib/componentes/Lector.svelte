@@ -4,6 +4,9 @@
   import { formatearTamano } from '$lib/tamano';
   import RielLector from '$lib/componentes/RielLector.svelte';
   import { aplanarIndice, type ItemIndice, type NodoToc } from '$lib/lector/indice';
+  // Estático y no dinámico como `overlayer.js`: hace falta en cada `relocate`,
+  // o sea en cada página, y `view.js` ya lo carga igual — no suma nada al peso.
+  import * as CFI from '$lib/vendor/foliate-js/epubcfi.js';
 
   /**
    * El lector de libros, dentro de su propia pantalla.
@@ -113,6 +116,32 @@
   // `untrack` porque son el valor INICIAL a propósito: a partir del montaje los
   // mueve el lector, no el servidor. Sin él, Svelte avisa —con razón— de que
   // leer un `$props()` dentro de un `$state()` suele ser un error.
+  /**
+   * El CFI de rango de la página que se ve, y el marcapáginas que cae en ella.
+   *
+   * `marcapagina` era el ÚNICO tipo de marca que no se dibujaba nunca: los
+   * subrayados y las notas van por `addAnnotation`, y los tres bucles que la
+   * llaman lo saltan a propósito. Existía sólo en la lista del riel, así que
+   * había que abrirla para saber si esta página estaba marcada.
+   *
+   * Derivado y no imperativo para que se recalcule también cuando cambia
+   * `marcas` — al poner o quitar uno sin pasar de página.
+   */
+  let cfiPagina = $state<string | null>(null);
+  const marcapaginaAqui = $derived.by(() => {
+    if (!cfiPagina) return null;
+    const inicio = CFI.collapse(cfiPagina);
+    const fin = CFI.collapse(cfiPagina, true);
+    return (
+      marcas.find(
+        (m) =>
+          m.tipo === 'marcapagina' &&
+          CFI.compare(inicio, m.cfi) <= 0 &&
+          CFI.compare(m.cfi, fin) <= 0
+      ) ?? null
+    );
+  });
+
   let porcentaje = $state(untrack(() => libro.posicion?.fraccion ?? 0));
   let leyendo = $state(untrack(() => libro.estadoLectura === 'leyendo'));
   let capitulo = $state<string | null>(null);
@@ -286,6 +315,10 @@
     capitulo = tocItem?.label ?? null;
     if (cfi) {
       posicionActual = { cfi, fraccion: porcentaje };
+      // El CFI de `relocate` es de RANGO: `getCFI(index, range)` lo arma con el
+      // rango de lo que se ve (`view.js:435`). Guardarlo es lo que permite
+      // saber qué marcas caen en esta página y no en otra.
+      cfiPagina = cfi;
       programarGuardado(posicionActual);
     }
   }
@@ -645,6 +678,25 @@
     {#if errorMarca}<p class="error flotante">{errorMarca}</p>{/if}
 
     <!--
+      La esquina doblada: esta página está marcada.
+      Va en ESTE documento y no dentro del libro — el contenido vive en un
+      iframe con shadow root cerrado, y además inyectarle nada al EPUB sería
+      escribir en algo que no es nuestro.
+
+      Es un botón porque quita el marcador: es donde uno lo busca, y hasta ahora
+      había que abrir el riel y encontrarlo en la lista.
+    -->
+    {#if marcapaginaAqui}
+      <button
+        type="button"
+        class="esquina-marcada"
+        onclick={() => borrarMarca(marcapaginaAqui.id)}
+        aria-label="Quitar el marcador de esta página"
+        title="Quitar el marcador de esta página"
+      ><span class="doblez"></span></button>
+    {/if}
+
+    <!--
       La acción de la selección. Se coloca sobre el texto seleccionado con las
       coordenadas que devolvió el rango, corregidas por la posición del iframe:
       lo que se marca tiene que estar donde se está mirando.
@@ -841,6 +893,51 @@
     min-height: 0;
     display: grid;
     grid-area: 1 / 1;
+  }
+
+  /* LA ESQUINA DOBLADA -------------------------------------------------------
+     Esta página tiene marcapáginas. Un triángulo macizo en la esquina superior
+     derecha, como la punta doblada de una hoja.
+
+     `clip-path` y no el truco de bordes: el truco pide un elemento de 0×0 con
+     cuatro bordes, y entonces la caja que se toca mide cero. Acá la caja mide
+     los 44px de `--toque-min` que el sistema exige en todo control, y el
+     recorte solo decide qué se ve.
+
+     Sin sombra —el sistema no tiene ninguna—: lo que la despega del texto es el
+     color macizo y estar en la esquina, donde no hay renglón que tapar. */
+  /* El botón es una caja transparente y el triángulo lo pinta el `<span>` de
+     dentro. Parece un rodeo y no lo es: `clip-path` recorta TAMBIÉN el anillo
+     de foco, así que un botón recortado se quedaría sin el `outline` que
+     `app.css` le da a todo control. Recortando solo el hijo, el foco funciona
+     sin escribir una regla propia. */
+  .esquina-marcada {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    right: 0;
+    width: var(--toque-min);
+    height: var(--toque-min);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    min-height: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  .esquina-marcada .doblez {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--acento);
+    clip-path: polygon(100% 0, 0 0, 100% 100%);
+  }
+
+  /* Se apaga al pasar por encima en vez de encenderse: ya es lo más saturado de
+     una pantalla que es texto, y lo que ofrece es QUITAR, no insistir. */
+  .esquina-marcada:hover .doblez {
+    background: var(--texto-apagado);
   }
 
   /* La acción que aparece al soltar una selección. `translate` la centra sobre
