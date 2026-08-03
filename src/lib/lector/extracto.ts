@@ -54,3 +54,32 @@ export const LARGO_CITA = 160;
 
 /** Lo que se guarda de un marcapáginas: el arranque de la página visible. */
 export const LARGO_PAGINA = 92;
+
+/**
+ * Una cita copiada, con su procedencia.
+ *
+ * Copiar es media razón de subrayar en digital, y una cita sin de dónde salió
+ * no sirve para nada: lo que se pega en otro sitio tiene que poder devolverte al
+ * libro. La forma es la de una cita corriente —«texto» — Título, Autor ·
+ * Capítulo— y la nota propia va debajo, separada, porque no es del libro.
+ *
+ * Cada pieza puede faltar y ninguna deja rastro cuando falta: media biblioteca
+ * son EPUB sin autor declarado o sin índice, y `— Odisea, · ` sería peor que no
+ * decir nada.
+ */
+export function citaConProcedencia(cita: {
+  extracto: string;
+  titulo: string;
+  autores?: string | null;
+  capitulo?: string | null;
+  nota?: string | null;
+}): string {
+  const obra = [cita.titulo.trim(), cita.autores?.trim()].filter(Boolean).join(', ');
+  const procedencia = [obra, cita.capitulo?.trim()].filter(Boolean).join(' · ');
+
+  const texto = cita.extracto.trim();
+  const primera = texto ? `«${texto}»${procedencia ? ` — ${procedencia}` : ''}` : procedencia;
+
+  const nota = cita.nota?.trim();
+  return nota ? `${primera}\n\n${nota}` : primera;
+}

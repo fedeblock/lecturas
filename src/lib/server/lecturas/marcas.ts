@@ -35,8 +35,15 @@ export type MarcaNueva = {
   fraccion: number;
   extracto?: string | null;
   texto?: string | null;
+  /** De qué capítulo salió. El lector lo tiene en cada `relocate`. */
+  capitulo?: string | null;
+  /** Lo que se veía al guardar la página. Solo para el marcapáginas. */
+  extractoPagina?: string | null;
   visibilidad?: Visibilidad;
 };
+
+/** El rótulo de un capítulo es corto por naturaleza; el tope es contra un cuerpo hostil. */
+const MAX_CAPITULO = 300;
 
 export async function marcasDe(
   usuarioId: number, edicionId: number, formato: string
@@ -178,6 +185,14 @@ export async function crearMarca(
 
   const texto = nueva.texto?.trim() || null;
   const extracto = nueva.extracto?.trim().slice(0, MAX_EXTRACTO) || null;
+  const capitulo = nueva.capitulo?.trim().slice(0, MAX_CAPITULO) || null;
+  // Solo el marcapáginas lo lleva, y se descarta en silencio en los demás en vez
+  // de fallar: es la misma decisión que la visibilidad de más abajo. Un
+  // subrayado ya tiene lo que se seleccionó, que es más preciso que la página.
+  const extractoPagina =
+    tipo === 'marcapagina'
+      ? nueva.extractoPagina?.trim().slice(0, MAX_EXTRACTO) || null
+      : null;
 
   if (tipo === 'nota' && !texto) throw new Error('Una nota necesita texto.');
   if (tipo === 'marcapagina' && (texto || extracto)) {
@@ -194,10 +209,16 @@ export async function crearMarca(
   // Marcar dos veces el mismo sitio es marcarlo una vez. Se actualiza en vez
   // de fallar: quien subraya algo que ya tenía subrayado no cometió un error.
   const [creada] = await db.insert(marca)
-    .values({ usuarioId, edicionId, formato, tipo, cfi, fraccion, extracto, texto, visibilidad })
+    .values({
+      usuarioId, edicionId, formato, tipo, cfi, fraccion,
+      extracto, texto, capitulo, extractoPagina, visibilidad
+    })
     .onConflictDoUpdate({
       target: [marca.usuarioId, marca.edicionId, marca.formato, marca.cfi],
-      set: { tipo, fraccion, extracto, texto, visibilidad }
+      // Las dos columnas nuevas van también acá: sin ellas, volver a marcar el
+      // mismo sitio dejaría el capítulo de la vez anterior sobre una marca que
+      // acaba de decir otra cosa.
+      set: { tipo, fraccion, extracto, texto, capitulo, extractoPagina, visibilidad }
     })
     .returning();
 
@@ -231,6 +252,43 @@ async function asumirLeyendo(usuarioId: number, edicionId: number, tipo: TipoMar
   if (!ultima || (ultima.fin === null && ultima.estado === 'pendiente')) {
     await marcarEstado(usuarioId, edicionId, 'leyendo');
   }
+}
+
+/**
+ * Corrige el texto de una nota ya escrita.
+ *
+ * Hasta ahora era imposible: un error de tipeo obligaba a borrar la nota y
+ * volver a acertarle al mismo rango del libro, que es lo más difícil de repetir
+ * de toda la pantalla. Es la mitad que faltaba de subrayar en digital, junto con
+ * copiar la cita.
+ *
+ * **Solo el texto.** El CFI, el extracto y el capítulo son dónde y qué se
+ * anotó: eso no se edita, se vuelve a marcar.
+ *
+ * El `usuarioId` y el `tipo` van en el WHERE y no en una comprobación previa,
+ * por lo mismo que en `borrarMarca`: así no hay ventana entre leer y escribir, y
+ * una nota ajena —o un marcapáginas, que no puede llevar texto— simplemente no
+ * coincide. Sin el `tipo` en el WHERE, escribirle texto a un marcapáginas
+ * chocaría contra `marca_marcapagina_ck` y saldría un error crudo de Postgres.
+ *
+ * No llama a `asumirLeyendo`: la lectura ya se abrió cuando se creó la nota.
+ */
+export async function editarNota(
+  id: number, usuarioId: number, texto: string
+): Promise<Marca> {
+  const limpio = texto.trim();
+  // Antes que el motor, para que la negativa esté redactada: `marca_nota_ck`
+  // diría lo mismo en el idioma de Postgres.
+  if (!limpio) throw new Error('Una nota necesita texto.');
+  if (limpio.length > MAX_TEXTO) throw new Error('La nota es demasiado larga.');
+
+  const [editada] = await db.update(marca)
+    .set({ texto: limpio })
+    .where(and(eq(marca.id, id), eq(marca.usuarioId, usuarioId), eq(marca.tipo, 'nota')))
+    .returning();
+
+  if (!editada) throw new Error('Esa nota no es tuya.');
+  return editada;
 }
 
 export async function borrarMarca(id: number, usuarioId: number): Promise<void> {

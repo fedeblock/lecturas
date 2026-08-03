@@ -115,6 +115,20 @@ export const marca = pgTable('marca', {
   // dos. `extracto` es lo que se seleccionó; `texto`, lo que se escribió.
   extracto: text('extracto'),
   texto: text('texto'),
+  // De qué capítulo salió. Sale de `tocItem.label`, que ya llega en cada
+  // `relocate` del lector y hasta ahora se tiraba. Sin él, una cita copiada no
+  // tiene procedencia y la lista del riel es una fila de porcentajes sueltos.
+  capitulo: text('capitulo'),
+  /*
+    El arranque de la página, y SOLO para el marcapáginas.
+
+    No cabe en `extracto` porque `marca_marcapagina_ck` lo prohíbe ahí, y el
+    CHECK tiene razón: `extracto` es lo que alguien SELECCIONÓ y un marcapáginas
+    no selecciona nada. Esto es otra cosa —lo que se veía en pantalla al
+    guardar— y por eso es otra columna. «MARCA · 2%» no es un marcapáginas:
+    dentro de un mes nadie recuerda un libro por su fracción.
+  */
+  extractoPagina: text('extracto_pagina'),
   visibilidad: visibilidad('visibilidad').notNull().default('privada'),
   creada: timestamp('creada', { withTimezone: true }).notNull().defaultNow()
 }, (t) => [

@@ -2,7 +2,7 @@ import { error, json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { ejemplar } from '$lib/server/db/schema';
-import { crearMarca, borrarMarca } from '$lib/server/lecturas/marcas';
+import { crearMarca, editarNota, borrarMarca } from '$lib/server/lecturas/marcas';
 import { formatoParaLeer } from '$lib/lector/formatos';
 import type { TipoMarca } from '$lib/server/db/schema';
 import type { RequestHandler } from './$types';
@@ -72,12 +72,41 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
       fraccion: Math.round(datos.fraccion),
       extracto: typeof datos.extracto === 'string' ? datos.extracto : null,
       texto: typeof datos.texto === 'string' ? datos.texto : null,
+      capitulo: typeof datos.capitulo === 'string' ? datos.capitulo : null,
+      extractoPagina:
+        typeof datos.extractoPagina === 'string' ? datos.extractoPagina : null,
       visibilidad: datos.visibilidad === 'familia' ? 'familia' : 'privada'
     });
     return json(creada);
   } catch (e) {
     // Las negativas de `crearMarca` ya vienen redactadas en español.
     error(400, e instanceof Error ? e.message : 'No se pudo guardar la marca.');
+  }
+};
+
+/**
+ * Corregir el texto de una nota.
+ *
+ * PATCH y no POST: la marca ya existe y solo cambia uno de sus campos. El POST
+ * de acá arriba hace upsert por CFI, así que reutilizarlo obligaría a volver a
+ * mandar el rango entero para cambiar una palabra.
+ *
+ * Como en el DELETE, la autorización no vive en esta función: sale del
+ * `usuarioId` que `editarNota` mete en el WHERE.
+ */
+export const PATCH: RequestHandler = async ({ params, request, locals }) => {
+  if (!locals.usuario) error(401, 'Necesitás iniciar sesión.');
+  idDeRuta(params.ejemplarId);
+
+  const datos = await cuerpo(request);
+  const marcaId = Number(datos.id);
+  if (!Number.isInteger(marcaId) || marcaId <= 0) error(400, 'Marca inválida.');
+  if (typeof datos.texto !== 'string') error(400, 'Falta el texto de la nota.');
+
+  try {
+    return json(await editarNota(marcaId, locals.usuario.id, datos.texto));
+  } catch (e) {
+    error(400, e instanceof Error ? e.message : 'No se pudo guardar la nota.');
   }
 };
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cortar, citar } from '../../src/lib/lector/extracto';
+import { cortar, citar, citaConProcedencia } from '../../src/lib/lector/extracto';
 
 describe('cortar', () => {
   it('deja el texto intacto si entra', () => {
@@ -60,5 +60,54 @@ describe('citar', () => {
     const [a, b] = salida.split('… ');
     expect(t.startsWith(a)).toBe(true);
     expect(t.endsWith(b)).toBe(true);
+  });
+});
+
+describe('citaConProcedencia', () => {
+  it('escribe la cita como se cita: texto, obra y capítulo', () => {
+    expect(citaConProcedencia({
+      extracto: 'conoció su modo de pensar',
+      titulo: 'Odisea',
+      autores: 'Homero',
+      capitulo: 'Canto I · Proemio'
+    })).toBe('«conoció su modo de pensar» — Odisea, Homero · Canto I · Proemio');
+  });
+
+  it('la nota propia va debajo, separada: no es del libro', () => {
+    const salida = citaConProcedencia({
+      extracto: 'la especia debe fluir',
+      titulo: 'Dune',
+      autores: 'Frank Herbert',
+      capitulo: 'Arrakis',
+      nota: 'ojo con esto'
+    });
+    expect(salida).toBe('«la especia debe fluir» — Dune, Frank Herbert · Arrakis\n\nojo con esto');
+  });
+
+  /*
+    Media biblioteca son EPUB sin autor declarado o sin índice. Una coma o un
+    punto medio sueltos delatarían el hueco, que es peor que no decirlo.
+  */
+  it('sin autor no deja la coma colgando', () => {
+    expect(citaConProcedencia({ extracto: 'algo', titulo: 'Odisea', capitulo: 'Canto I' }))
+      .toBe('«algo» — Odisea · Canto I');
+  });
+
+  it('sin capítulo no deja el punto medio colgando', () => {
+    expect(citaConProcedencia({ extracto: 'algo', titulo: 'Odisea', autores: 'Homero' }))
+      .toBe('«algo» — Odisea, Homero');
+  });
+
+  it('sin capítulo ni autor queda la obra a secas', () => {
+    expect(citaConProcedencia({ extracto: 'algo', titulo: 'Odisea', autores: null, capitulo: null }))
+      .toBe('«algo» — Odisea');
+  });
+
+  // Un marcapáginas viejo —de antes de que se guardara el arranque de la
+  // página— no tiene nada que entrecomillar, y unas comillas vacías serían
+  // basura en el portapapeles.
+  it('sin extracto copia solo la procedencia, sin comillas vacías', () => {
+    expect(citaConProcedencia({ extracto: '', titulo: 'Odisea', capitulo: 'Canto I' }))
+      .toBe('Odisea · Canto I');
   });
 });

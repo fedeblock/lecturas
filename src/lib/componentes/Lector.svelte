@@ -10,7 +10,9 @@
   // Estático y no dinámico como `overlayer.js`: hace falta en cada `relocate`,
   // o sea en cada página, y `view.js` ya lo carga igual — no suma nada al peso.
   import * as CFI from '$lib/vendor/foliate-js/epubcfi.js';
-  import { citar, LARGO_CITA } from '$lib/lector/extracto';
+  import {
+    citar, cortar, citaConProcedencia, LARGO_CITA, LARGO_PAGINA
+  } from '$lib/lector/extracto';
 
   /**
    * El lector de libros, dentro de su propia pantalla.
@@ -28,6 +30,10 @@
     fraccion: number;
     extracto: string | null;
     texto: string | null;
+    /** De qué capítulo salió. Puede faltar en las marcas de antes de tenerlo. */
+    capitulo: string | null;
+    /** El arranque de la página, solo en los marcapáginas. */
+    extractoPagina: string | null;
   };
 
   type Libro = {
@@ -95,6 +101,12 @@
     tocItem?: { label?: string } | null;
     /** Qué sección del spine se está viendo. Lo calcula `progress.js`. */
     section?: { current?: number; total?: number };
+    /**
+     * El rango de lo que se VE. `view.js:338` lo pasa tal cual: es el mismo con
+     * el que arma el CFI de la página. Es un rango VIVO del documento del libro,
+     * así que se lee en el acto y no se guarda — ver `textoPagina`.
+     */
+    range?: Range;
   }>;
 
   /** foliate emite este con `{ doc, index }` cada vez que renderiza una sección. */
@@ -210,6 +222,26 @@
     } catch {
       // Un JSON corrupto no puede impedir abrir un libro.
     }
+  }
+
+  /**
+   * El ancho de una columna de texto, EN PÍXELES.
+   *
+   * `--ancho-lectura` son 38rem, pero acá no se puede mandar «38rem»: el
+   * paginador hace `parseFloat` sobre el valor (`paginator.js:692`), así que
+   * «38rem» le llega como el número 38.
+   *
+   * En paginado el estropicio no se ve —el divisor satura en el número de
+   * columnas, así que el ancho sale de dividir la pantalla— pero en CONTINUO el
+   * valor se usa tal cual como `max-width` del cuerpo: el libro quedaba en una
+   * columna de 38 píxeles, una letra por renglón. Su propio valor por defecto es
+   * `720px`, en píxeles y por lo mismo.
+   */
+  function anchoDeColumna(): string {
+    const raiz = getComputedStyle(document.documentElement);
+    const rem = parseFloat(raiz.fontSize) || 16;
+    const anchos = parseFloat(raiz.getPropertyValue('--ancho-lectura')) || 38;
+    return `${Math.round(anchos * rem)}px`;
   }
 
   /** Aplica columnas y modo al paginador, y el resto por hoja de estilos. */
@@ -458,6 +490,39 @@
   let papelDelLibro = $state<string | null>(null);
 
   let cfiPagina = $state<string | null>(null);
+  /**
+   * Las primeras palabras de lo que se ve, ya recortadas.
+   *
+   * Es lo que vuelve reconocible a un marcapáginas: «MARCA · 2 %» es una entrada
+   * de registro, y dentro de un mes nadie recuerda un libro por su fracción.
+   *
+   * Se lee y se recorta AQUÍ, en el `relocate`, y no al apretar «Marcar». El
+   * `range` es un rango vivo del documento del libro: para cuando alguien toque
+   * el botón, la sección puede haberse vuelto a renderizar y un rango huérfano
+   * devuelve la cadena vacía — un marcapáginas sin texto otra vez, y en
+   * silencio.
+   */
+  let textoPagina: string | null = null;
+
+  /**
+   * El texto de un rango del libro, con los bloques separados.
+   *
+   * `range.toString()` concatena sin nada en medio, y un salto de bloque no es
+   * un espacio: la primera página de un capítulo salía como
+   * «Canto I · ProemioCuéntame, Musa…», con el encabezado pegado al párrafo.
+   * Comprobado en pantalla, no deducido.
+   *
+   * Se clona el trozo y se le mete un espacio delante de cada bloque. `cortar`
+   * colapsa después los espacios de más, así que sobrar no cuesta nada y faltar
+   * sí. No se toca el documento del libro: `cloneContents` devuelve una copia
+   * suelta.
+   */
+  const BLOQUES = 'p, div, h1, h2, h3, h4, h5, h6, li, blockquote, tr, td, th, br, section, article';
+  function textoDelRango(rango: Range): string {
+    const trozo = rango.cloneContents();
+    for (const bloque of trozo.querySelectorAll(BLOQUES)) bloque.before(' ');
+    return trozo.textContent ?? '';
+  }
   const marcapaginaAqui = $derived.by(() => {
     if (!cfiPagina) return null;
     const inicio = CFI.collapse(cfiPagina);
@@ -613,7 +678,7 @@
       contenedor.append(vista);
 
       await vista.open(fichero);
-      vista.renderer.setAttribute('max-inline-size', '38rem');
+      vista.renderer.setAttribute('max-inline-size', anchoDeColumna());
       vista.renderer.setAttribute('gap', '6');
       vista.renderer.setAttribute('margin', '48px');
       aplicarEstilos();
@@ -687,8 +752,13 @@
   });
 
   function alMoverse(evento: Relocate) {
-    const { fraction, cfi, tocItem, section } = evento.detail;
+    const { fraction, cfi, tocItem, section, range } = evento.detail;
     if (typeof section?.current === 'number') seccionActual = section.current;
+    // Lo que se ve, recortado en el acto: ver el docblock de `textoPagina`. El
+    // `?.` no es adorno — `relocate` también se emite sin rango, y en modo
+    // continuo el rango puede quedar vacío entre secciones.
+    const visible = range && textoDelRango(range).trim();
+    if (visible) textoPagina = cortar(visible, LARGO_PAGINA);
     // `fraction` es del LIBRO ENTERO, no de la sección: lo calcula
     // SectionProgress pesando cada sección por su tamaño.
     if (typeof fraction === 'number') porcentaje = Math.round(fraction * 100);
@@ -748,8 +818,13 @@
     if (sel && !sel.isCollapsed && sel.toString().trim()) return;
 
     // Y no le roba el clic a un enlace o una nota al pie del propio EPUB.
+    //
+    // Los dos flotantes van enteros y no sólo sus botones: entre «Subrayar» y
+    // «Nota» hay un hueco de 4px, y alrededor de los tres hay relleno. Con sólo
+    // los botones en la lista, un dedo que cae ahí —o un clic un píxel corto—
+    // pasaba de página con la selección viva delante. Comprobado en pantalla.
     const destino = e.target as Element | null;
-    if (destino?.closest?.('button, a, textarea, input')) return;
+    if (destino?.closest?.('button, a, textarea, input, .accion-seleccion, .caja-nota')) return;
 
     if (!contenedor) return;
     const caja = contenedor.getBoundingClientRect();
@@ -950,10 +1025,17 @@
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   }
 
-  function irA(destino: string) {
-    // En el teléfono el riel tapa el texto, así que elegir algo tiene que
-    // cerrarlo: si no, se salta a un sitio que no se ve.
-    if (!hayEspacioParaRiel()) rielAbierto = false;
+  /**
+   * Salta a un sitio elegido en el riel.
+   *
+   * En el teléfono el riel tapa el texto, así que elegir algo tiene que
+   * cerrarlo: si no, se salta a un sitio que no se ve. La excepción son las
+   * marcas: ahí el panel no es un menú de destinos sino el sitio donde se copia
+   * la cita, se corrige la nota y se borra, y tocar el renglón además destapa
+   * esas tres acciones. Por eso el riel decide.
+   */
+  function irA(destino: string, cerrar = true) {
+    if (cerrar && !hayEspacioParaRiel()) rielAbierto = false;
     vista?.goTo(destino);
   }
 
@@ -1086,6 +1168,9 @@
 
       // MEDIO_ACCION: la mitad del ancho de la acción flotante. No se mide en
       // vivo porque todavía no está en el DOM cuando se decide dónde ponerla.
+      // Con los tres botones —Subrayar · Nota · Copiar, en una fila `nowrap`—
+      // mide 250px, o sea 125 de medio: medido con `getBoundingClientRect` en
+      // una selección al filo derecho. 130 deja el margen justo.
       const MEDIO_ACCION = 130;
       const enMitadDeArriba = caja ? arriba - caja.top < caja.height / 2 : true;
 
@@ -1143,13 +1228,16 @@
     cfi: string;
     extracto?: string | null;
     texto?: string | null;
+    extractoPagina?: string | null;
   }) {
     errorMarca = null;
     try {
       const r = await fetch(urlMarcas, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...datos, fraccion: porcentaje })
+        // El capítulo sale de acá y no de cada llamada: es de dónde está el
+        // libro AHORA, igual que la fracción, y las tres marcas lo quieren.
+        body: JSON.stringify({ ...datos, fraccion: porcentaje, capitulo })
       });
       if (!r.ok) throw new Error((await r.json()).message ?? 'No se pudo guardar.');
 
@@ -1189,10 +1277,84 @@
       marcas = marcas.filter((x) => x.id !== id);
       if (m && m.tipo !== 'marcapagina') {
         vista?.deleteAnnotation({ value: m.cfi }).catch(() => {});
+      } else if (m) {
+        // Quitar el marcador se hace desde tres sitios —la barra, la esquina
+        // doblada y el riel— y en dos de ellos lo único que cambia es que
+        // desaparece un dibujo pequeño. Conviene decirlo.
+        avisar('Marcador quitado.');
       }
     } catch (e) {
       fallar(e instanceof Error ? e.message : 'No se pudo borrar la marca.');
     }
+  }
+
+  /**
+   * Corrige el texto de una nota ya escrita, desde el riel.
+   *
+   * PATCH y no POST: el POST hace upsert por CFI, así que cambiar una palabra
+   * obligaría a volver a mandar el rango entero.
+   */
+  async function editarNota(id: number, texto: string) {
+    errorMarca = null;
+    try {
+      const r = await fetch(urlMarcas, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id, texto })
+      });
+      if (!r.ok) throw new Error((await r.json()).message ?? 'No se pudo guardar.');
+
+      const editada: Marca = await r.json();
+      marcas = marcas.map((m) => (m.id === editada.id ? editada : m));
+      avisar('Nota corregida.');
+      return true;
+    } catch (e) {
+      fallar(e instanceof Error ? e.message : 'No se pudo guardar la nota.');
+      return false;
+    }
+  }
+
+  /**
+   * Deja una cita en el portapapeles, con su procedencia.
+   *
+   * Es la otra mitad de subrayar en digital —junto con poder corregir la nota— y
+   * hasta ahora el panel era de sólo lectura salvo para borrar.
+   *
+   * `writeText` sólo existe en contexto seguro y puede negarse sin más: si falla
+   * se dice, porque quien copió se va a ir a pegar la cita a otra parte y ahí no
+   * hay forma de enterarse.
+   */
+  async function copiar(texto: string) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      avisar('Cita copiada.');
+    } catch {
+      fallar('No se pudo copiar la cita al portapapeles.');
+    }
+  }
+
+  function copiarMarca(id: number) {
+    const m = marcas.find((x) => x.id === id);
+    if (!m) return;
+    copiar(citaConProcedencia({
+      // Un marcapáginas no seleccionó nada: lo suyo es el arranque de la página.
+      extracto: (m.tipo === 'marcapagina' ? m.extractoPagina : m.extracto) ?? '',
+      titulo: libro.titulo,
+      autores: libro.autores,
+      capitulo: m.capitulo,
+      nota: m.texto
+    }));
+  }
+
+  function copiarSeleccion() {
+    if (!seleccion) return;
+    copiar(citaConProcedencia({
+      extracto: seleccion.extracto,
+      titulo: libro.titulo,
+      autores: libro.autores,
+      capitulo
+    }));
+    seleccion = null;
   }
 
   async function marcarPagina() {
@@ -1201,7 +1363,14 @@
       fallar('Todavía no sé en qué punto del libro estás.');
       return;
     }
-    await crearMarca({ tipo: 'marcapagina', cfi: posicionActual.cfi });
+    // Con el arranque de la página: un marcapáginas sin texto no es un
+    // marcapáginas, es una entrada de registro.
+    const creada = await crearMarca({
+      tipo: 'marcapagina',
+      cfi: posicionActual.cfi,
+      extractoPagina: textoPagina
+    });
+    if (creada) avisar('Página marcada.');
     rielAbierto = true;
   }
 
@@ -1211,11 +1380,12 @@
     // Y su final con «…» en medio, que es como se cita. Y 160 caracteres, no 90:
     // el riel ya recorta a tres renglones, así que lo guardado no manda en el
     // alto de la lista y es lo que sirve para copiar.
-    await crearMarca({
+    const creada = await crearMarca({
       tipo: 'subrayado',
       cfi: seleccion.cfi,
       extracto: citar(seleccion.extracto, LARGO_CITA)
     });
+    if (creada) avisar('Subrayado guardado.');
     seleccion = null;
   }
 
@@ -1232,12 +1402,13 @@
 
   async function guardarNota() {
     if (!seleccion || !textoNota.trim()) return;
-    await crearMarca({
+    const creada = await crearMarca({
       tipo: 'nota',
       cfi: seleccion.cfi,
       extracto: citar(seleccion.extracto, LARGO_CITA),
       texto: textoNota
     });
+    if (creada) avisar('Nota guardada.');
     cancelarNota();
   }
 </script>
@@ -1307,6 +1478,10 @@
       >
         <button type="button" onclick={subrayar}>Subrayar</button>
         <button type="button" class="secundario" onclick={empezarNota}>Nota</button>
+        <!-- «Copiar» a secas y no «Copiar la cita» como en el riel: acá el texto
+             está a la vista y el botón cae al lado de otros dos igual de
+             cortos. Copia lo mismo, con procedencia. -->
+        <button type="button" class="secundario" onclick={copiarSeleccion}>Copiar</button>
       </div>
     {/if}
 
@@ -1421,10 +1596,9 @@
 
     <!--
       Los ajustes de lectura, detrás de «Aa».
-      Por ahora sólo el tamaño, que se mudó de la barra con su `120%` al lado:
-      allá arriba el número era un dato de desarrollo ocupando sitio en la fila
-      más disputada. Las otras cuatro filas —columnas, modo, tipografía y tema
-      del libro— entran en la tanda 4.
+      Cinco: tamaño, columnas, modo, tipografía y tema del libro. El tamaño se
+      mudó acá desde la barra con su `120%` al lado, que allá arriba era un dato
+      de desarrollo ocupando sitio en la fila más disputada.
 
       Va anclado bajo la barra y no en el riel: es una preferencia de este rato,
       no contenido del libro.
@@ -1619,8 +1793,8 @@
       <RielLector
         {indice} {indiceDerivado} {seccionActual}
         {marcas} {resultados} {buscando} {buscado} {consulta}
-        onIr={irA} onBorrar={borrarMarca}
-        onBuscar={buscar} onLimpiarBusqueda={limpiarBusqueda}
+        onIr={irA} onBorrar={borrarMarca} onCopiar={copiarMarca} onEditar={editarNota}
+        onBuscar={buscar} onLimpiarBusqueda={limpiarBusqueda} onCerrar={alternarRiel}
         bind:solapa
       />
     {/if}
@@ -1661,7 +1835,7 @@
     align-items: center;
     gap: var(--espacio-3);
     padding: var(--espacio-3) var(--espacio);
-    border-bottom: 1px solid var(--borde);
+    border-bottom: var(--borde);
     background: var(--superficie-nav);
     /* `grid-column: 1` NO es decorativo: la barra y el riel son hijos de la
        misma rejilla, y sin esto la barra se estira por encima del riel y le
@@ -2008,7 +2182,7 @@
     padding: var(--espacio-2);
     white-space: nowrap;
     background: var(--superficie-ficha);
-    border: 1px solid var(--borde-marcado);
+    border: var(--borde-marcado);
     border-radius: var(--radio);
   }
 
@@ -2033,7 +2207,7 @@
     margin-inline: auto;
     padding: var(--espacio-3);
     background: var(--superficie-ficha);
-    border: 1px solid var(--borde-marcado);
+    border: var(--borde-marcado);
     border-radius: var(--radio-grande);
   }
 
@@ -2086,7 +2260,7 @@
     align-items: center;
     gap: var(--espacio-3);
     padding: var(--espacio-3) var(--espacio);
-    border-top: 1px solid var(--borde);
+    border-top: var(--borde);
     background: var(--superficie-nav);
     /* Misma columna que la barra y por el mismo motivo: sin esto se estira
        sobre el riel y le solapa el borde inferior. */

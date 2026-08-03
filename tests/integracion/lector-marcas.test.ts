@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, obra, edicion, lectura, marca } from '../../src/lib/server/db/schema';
-import { crearMarca, marcasDe, borrarMarca, MAX_EXTRACTO } from '../../src/lib/server/lecturas/marcas';
+import {
+  crearMarca, marcasDe, editarNota, borrarMarca, MAX_EXTRACTO
+} from '../../src/lib/server/lecturas/marcas';
 import { marcarEstado, ultimaLectura } from '../../src/lib/server/lecturas';
 import { limpiarTablas } from '../ayudas/db';
 
@@ -245,6 +247,141 @@ describe('marcas del lector', () => {
         tipo: 'subrayado', cfi: 'x', fraccion: 1, extracto: 'algo', visibilidad: 'familia'
       });
       expect(m.visibilidad).toBe('familia');
+    });
+  });
+
+  /**
+   * «MARCA · 2%» no es un marcapáginas: dentro de un mes nadie recuerda un
+   * libro por su fracción. El capítulo y el arranque de la página son lo que lo
+   * vuelve reconocible.
+   */
+  describe('de dónde salió cada marca', () => {
+    it('un marcapáginas guarda su capítulo y el arranque de la página', async () => {
+      const { fede, ed } = await contexto();
+      const m = await crearMarca(fede.id, ed.id, 'EPUB', {
+        tipo: 'marcapagina', cfi: 'x', fraccion: 2,
+        capitulo: 'Canto I · Asamblea de los dioses',
+        extractoPagina: 'Pero Poseidón había acudido entonces junto a los Etíopes…'
+      });
+
+      expect(m).toMatchObject({
+        capitulo: 'Canto I · Asamblea de los dioses',
+        extractoPagina: 'Pero Poseidón había acudido entonces junto a los Etíopes…',
+        // El CHECK del motor los sigue prohibiendo, y por eso son columnas aparte.
+        extracto: null,
+        texto: null
+      });
+    });
+
+    it('un subrayado guarda su capítulo, pero no el arranque de la página', async () => {
+      const { fede, ed } = await contexto();
+      // Lo que se seleccionó es más preciso que lo que se veía: si llegara un
+      // `extractoPagina` en un subrayado se descarta, no se guarda al lado.
+      const m = await crearMarca(fede.id, ed.id, 'EPUB', {
+        tipo: 'subrayado', cfi: 'x', fraccion: 5,
+        extracto: 'conoció su modo de pensar',
+        capitulo: 'Canto I · Proemio',
+        extractoPagina: 'la página entera'
+      });
+
+      expect(m).toMatchObject({ capitulo: 'Canto I · Proemio', extractoPagina: null });
+    });
+
+    it('recorta el arranque de la página como recorta el extracto', async () => {
+      const { fede, ed } = await contexto();
+      const m = await crearMarca(fede.id, ed.id, 'EPUB', {
+        tipo: 'marcapagina', cfi: 'x', fraccion: 1,
+        extractoPagina: 'a'.repeat(MAX_EXTRACTO + 500)
+      });
+
+      expect(m.extractoPagina!.length).toBeLessThanOrEqual(MAX_EXTRACTO);
+    });
+
+    // Volver a marcar el mismo sitio es marcarlo una vez, pero con lo que dice
+    // AHORA: un capítulo viejo sobre una marca recién guardada sería mentira.
+    it('re-marcar el mismo sitio actualiza el capítulo, no lo deja viejo', async () => {
+      const { fede, ed } = await contexto();
+      await crearMarca(fede.id, ed.id, 'EPUB', {
+        tipo: 'marcapagina', cfi: 'mismo', fraccion: 2, capitulo: 'Canto I'
+      });
+      await crearMarca(fede.id, ed.id, 'EPUB', {
+        tipo: 'marcapagina', cfi: 'mismo', fraccion: 2, capitulo: 'Canto II',
+        extractoPagina: 'otra página'
+      });
+
+      const marcas = await marcasDe(fede.id, ed.id, 'EPUB');
+      expect(marcas).toHaveLength(1);
+      expect(marcas[0]).toMatchObject({ capitulo: 'Canto II', extractoPagina: 'otra página' });
+    });
+  });
+
+  /**
+   * Un error de tipeo obligaba a borrar la nota y volver a acertarle al mismo
+   * rango del libro, que es lo más difícil de repetir de toda la pantalla.
+   */
+  describe('corregir una nota', () => {
+    it('cambia el texto y deja quieto dónde y qué se anotó', async () => {
+      const { fede, ed } = await contexto();
+      const m = await crearMarca(fede.id, ed.id, 'EPUB', {
+        tipo: 'nota', cfi: 'x', fraccion: 9,
+        extracto: 'la especia debe fluir', texto: 'ojo con esot', capitulo: 'Arrakis'
+      });
+
+      const editada = await editarNota(m.id, fede.id, '  ojo con esto  ');
+      expect(editada).toMatchObject({
+        texto: 'ojo con esto',
+        cfi: 'x',
+        extracto: 'la especia debe fluir',
+        capitulo: 'Arrakis'
+      });
+    });
+
+    it('no deja corregir la nota de otra persona', async () => {
+      const { fede, ana, ed } = await contexto();
+      const suya = await crearMarca(ana.id, ed.id, 'EPUB', {
+        tipo: 'nota', cfi: 'x', fraccion: 1, texto: 'de ana'
+      });
+
+      await expect(editarNota(suya.id, fede.id, 'mío')).rejects.toThrow();
+      expect((await marcasDe(ana.id, ed.id, 'EPUB'))[0].texto).toBe('de ana');
+    });
+
+    // Sin el `tipo` en el WHERE esto chocaría contra `marca_marcapagina_ck` y
+    // saldría un error crudo del motor en vez de una negativa redactada.
+    it('no le escribe texto a un marcapáginas', async () => {
+      const { fede, ed } = await contexto();
+      const m = await crearMarca(fede.id, ed.id, 'EPUB', {
+        tipo: 'marcapagina', cfi: 'x', fraccion: 1
+      });
+
+      await expect(editarNota(m.id, fede.id, 'algo')).rejects.toThrow();
+      expect((await marcasDe(fede.id, ed.id, 'EPUB'))[0].texto).toBeNull();
+    });
+
+    it('rechaza dejar una nota vacía', async () => {
+      const { fede, ed } = await contexto();
+      const m = await crearMarca(fede.id, ed.id, 'EPUB', {
+        tipo: 'nota', cfi: 'x', fraccion: 1, texto: 'algo'
+      });
+
+      await expect(editarNota(m.id, fede.id, '   ')).rejects.toThrow();
+      expect((await marcasDe(fede.id, ed.id, 'EPUB'))[0].texto).toBe('algo');
+    });
+
+    // La lectura se abrió al crear la nota. Corregir un tipeo no es un hecho de
+    // lectura nuevo, y sobre todo no puede reabrir una lectura terminada — es la
+    // lección que ya está escrita en `asumirLeyendo`.
+    it('no toca la lectura', async () => {
+      const { fede, ed } = await contexto();
+      const m = await crearMarca(fede.id, ed.id, 'EPUB', {
+        tipo: 'nota', cfi: 'x', fraccion: 1, texto: 'algo'
+      });
+      await marcarEstado(fede.id, ed.id, 'terminado');
+
+      await editarNota(m.id, fede.id, 'algo corregido');
+      const l = await ultimaLectura(fede.id, ed.id);
+      expect(l?.estado).toBe('terminado');
+      expect(l?.fin).not.toBeNull();
     });
   });
 

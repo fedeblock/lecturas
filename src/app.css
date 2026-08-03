@@ -320,7 +320,18 @@
   --foco-ancho: 1.5px;
   --foco-separacion: 1px;
   --opacidad-desactivado: 0.45;
-  --transicion-props: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  /* 120 ms, y nada más. Es la única duración del sistema: lo que no entra en
+     ese tiempo no es retroalimentación, es una animación.
+
+     `--transicion` es la duración suelta, para componer una transición sobre
+     una propiedad que no está en la lista de abajo —el desvanecido del cromo
+     del lector usa `opacity` y `visibility`, que no son ninguna de las tres—.
+     Faltaba, y el lector ya la usaba: `transition: opacity var(--transicion)`
+     con el token sin declarar es una declaración inválida, así que el cromo
+     aparecía y desaparecía de golpe en vez de fundirse. */
+  --transicion: 0.12s ease;
+  --transicion-props: background-color var(--transicion), border-color var(--transicion),
+    color var(--transicion);
 }
 
 /* Semántica: qué es cada color al maquetar.

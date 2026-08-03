@@ -24,6 +24,10 @@
     fraccion: number;
     extracto: string | null;
     texto: string | null;
+    /** El capítulo de donde salió. Falta en las marcas anteriores a guardarlo. */
+    capitulo: string | null;
+    /** El arranque de la página, sólo en los marcapáginas. */
+    extractoPagina: string | null;
   };
 
   /** Un grupo de coincidencias por sección. `pre`/`match`/`post` ya vienen
@@ -44,8 +48,11 @@
     consulta,
     onIr,
     onBorrar,
+    onCopiar,
+    onEditar,
     onBuscar,
     onLimpiarBusqueda,
+    onCerrar,
     solapa = $bindable('indice')
   }: {
     indice: ItemIndice[];
@@ -61,10 +68,29 @@
         no buscaste» — un «Nada» de entrada sería mentira. */
     buscado: boolean;
     consulta: string;
-    onIr: (destino: string) => void;
+    /**
+     * `cerrar` es si en el teléfono hay que retirar el riel al saltar. Con una
+     * entrada del índice, sí: se eligió un destino y se acabó. Con una marca,
+     * no —ver el comentario de la lista de marcas—, porque el panel es donde se
+     * la copia, se la corrige y se la borra.
+     */
+    onIr: (destino: string, cerrar?: boolean) => void;
     onBorrar: (id: number) => void;
+    /** Deja la cita con su procedencia en el portapapeles. */
+    onCopiar: (id: number) => void;
+    /** Corrige el texto de una nota. Devuelve si el servidor lo aceptó. */
+    onEditar: (id: number, texto: string) => Promise<boolean>;
     onBuscar: (texto: string) => void;
     onLimpiarBusqueda: () => void;
+    /**
+     * Retira el riel.
+     *
+     * El panel tiene su propio cierre y no sólo el botón «Índice» de la barra:
+     * en el teléfono el riel es una lámina a pantalla completa y la barra queda
+     * DEBAJO, así que sin esto no hay forma de salir salvo Escape. Es además el
+     * `✕` del que habla el criterio de aceptación del riel.
+     */
+    onCerrar: () => void;
     /**
      * Qué solapa se ve. La posee `Lector` y no este componente: el riel se
      * monta dentro de un `{#if rielAbierto}`, así que se DESTRUYE al cerrarlo y
@@ -93,6 +119,73 @@
 
   const totalResultados = $derived(resultados.reduce((n, g) => n + g.items.length, 0));
 
+  /*
+    Todo · Subrayados · Notas.
+
+    Con veinte marcas la lista mezcla tres cosas distintas: «volvé acá», «esto lo
+    subrayé» y «acá dije algo». Tres pastillas sobre la MISMA lista y no tres
+    listas: sigue ordenada por posición en el libro, que es como se recorre.
+
+    Vive acá y no en `Lector` —al revés que `solapa`— a propósito: la solapa se
+    hoistó porque llegar por `?ver=marcas` la dejaba pegada el resto de la
+    sesión, y esto no llega de ninguna parte. Es una lente de este rato, y abrir
+    el panel en «Todo» es lo que uno espera.
+  */
+  type Filtro = 'todo' | 'subrayados' | 'notas';
+  const FILTROS: [Filtro, string][] = [
+    ['todo', 'Todo'], ['subrayados', 'Subrayados'], ['notas', 'Notas']
+  ];
+  let filtro = $state<Filtro>('todo');
+
+  const marcasVisibles = $derived(
+    marcas.filter((m) =>
+      filtro === 'todo'
+      || (filtro === 'subrayados' && m.tipo === 'subrayado')
+      || (filtro === 'notas' && m.tipo === 'nota')
+    )
+  );
+
+  /**
+   * Qué marca tiene sus acciones a la vista, y cuál se está corrigiendo.
+   *
+   * «Borrar» no puede estar siempre a la vista: tres marcas eran tres botones
+   * «Borrar», y el renglón se toca para IR, no para borrar. Con ratón y con
+   * teclado las acciones salen al pasar por encima o al enfocar —eso lo hace el
+   * CSS—; en táctil no hay ninguna de las dos cosas, y por eso además se abren
+   * al tocar la marca.
+   */
+  let abierta = $state<number | null>(null);
+  let editando = $state<number | null>(null);
+  let textoEdit = $state('');
+  // Cambiar de filtro cierra lo que estuviera abierto: si no, al volver a
+  // «Todo» la marca reaparece con sus tres botones desplegados sin que nadie la
+  // haya tocado, y con la caja de corregir a medio escribir en el peor caso.
+
+  function tocarMarca(m: MarcaEnRiel) {
+    // Se va al sitio Y se abren las acciones. Sin cerrar el riel en el teléfono:
+    // si se cerrara, «en táctil al abrir la marca» no ocurriría nunca y copiar
+    // o corregir una nota sería imposible sin un ratón.
+    onIr(m.cfi, false);
+    abierta = abierta === m.id ? null : m.id;
+    if (editando !== m.id) cancelarEdicion();
+  }
+
+  function empezarEdicion(m: MarcaEnRiel) {
+    editando = m.id;
+    textoEdit = m.texto ?? '';
+  }
+
+  function cancelarEdicion() {
+    editando = null;
+    textoEdit = '';
+  }
+
+  async function guardarEdicion(id: number) {
+    // El servidor manda: si se niega —una nota vacía, una sesión caída— la caja
+    // se queda abierta con lo escrito dentro en vez de tragarse la corrección.
+    if (await onEditar(id, textoEdit)) cancelarEdicion();
+  }
+
   /**
    * Al abrir el panel, la lista se coloca en la entrada actual.
    *
@@ -113,6 +206,20 @@
 
 <aside class="riel" aria-label="Índice y marcas">
   <!--
+    La cabecera del panel: de qué es y cómo se cierra.
+
+    «EL LIBRO» en la voz del catálogo, como todo rótulo de sección del sistema.
+    El `✕` no es decorativo: en el teléfono el riel se pone ENCIMA de la barra,
+    así que el botón «Índice» con el que se abrió queda tapado y sin esto no hay
+    salida más que `Escape` — que no existe en un teléfono.
+  -->
+  <div class="cabecera-riel">
+    <span class="titulo-riel">El libro</span>
+    <button type="button" class="cerrar-riel" onclick={onCerrar} aria-label="Cerrar el panel"
+    >✕</button>
+  </div>
+
+  <!--
     Buscar es un CAMPO anclado arriba, no una tercera solapa.
 
     Tres solapas con contador no entran en el ancho del riel —«Buscar 2» quedaba
@@ -121,26 +228,36 @@
     así que no son tres opciones del mismo tipo. Mientras el campo tenga texto,
     los resultados reemplazan el cuerpo y las solapas se ocultan.
   -->
+  <!-- `en-linea` es el modificador del sistema para un formulario en fila: el
+       `form` de `app.css` es `flex-direction: column` por defecto, y sin él la
+       base de 8rem del campo se aplicaba al ALTO y salía un óvalo de 128px. -->
   <form
-    class="buscador-libro"
+    class="buscador-libro en-linea"
     role="search"
     onsubmit={(e) => { e.preventDefault(); onBuscar(escrito); }}
   >
     <!-- `aria-label` y no un `<label>` oculto: es como etiqueta el buscador del
-         riel de navegación, y un placeholder no es un nombre accesible. -->
+         riel de navegación, y un placeholder no es un nombre accesible.
+
+         Sin botón «Limpiar» al lado: un `type="search"` ya trae su propia aspa
+         en cuanto hay texto, y dos formas de hacer lo mismo en una franja de
+         13rem es una de más. Pero el aspa nativa sólo vacía el CAMPO —los
+         resultados los manda `consulta`, que sólo cambia al enviar—, así que
+         vaciar el campo limpia también la lista: sin esto, borrar con el aspa
+         dejaba los resultados puestos y sin forma de quitarlos.
+
+         Se mira `e.currentTarget.value` y no `escrito` porque el orden entre el
+         escucha de `bind:value` y este no está garantizado. Y va en `oninput` y
+         no en el evento `search`, que Firefox no dispara porque ni siquiera
+         dibuja el aspa: ahí se vacía a mano y funciona igual. -->
     <input
       type="search"
       bind:value={escrito}
+      oninput={(e) => { if (!e.currentTarget.value.trim()) onLimpiarBusqueda(); }}
       placeholder="Buscar en el libro"
       aria-label="Buscar en el libro"
       autocomplete="off"
     />
-    {#if consulta}
-      <button
-        type="button" class="secundario chico"
-        onclick={() => { escrito = ''; onLimpiarBusqueda(); }}
-      >Limpiar</button>
-    {/if}
   </form>
 
   <!-- El segmentado del sistema: una sola opción elegida, en tinta plena. No
@@ -218,7 +335,12 @@
              Y el índice dice DÓNDE ESTÁS: 31 entradas del mismo color y ninguna
              señal es un muro. La actual va en tinta plena con el filete de la
              nav; lo leído, un paso más apagado; lo que falta, en color de
-             enlace. -->
+             enlace.
+
+             El sangrado de los hijos SUMA al relleno de la clase, no lo
+             sustituye: un `padding-inline-start` en línea gana a la hoja y, con
+             `nivel` 0, lo dejaba en cero — todas las entradas de primer nivel
+             quedaban pegadas al filete. -->
         <ul class="lista-simple" bind:this={listaIndice}>
           {#each indice as item, i (item.clave)}
             {@const esActual = indiceDerivado && i === seccionActual}
@@ -229,7 +351,7 @@
                 class:actual={esActual}
                 class:leida={indiceDerivado && i < seccionActual}
                 aria-current={esActual ? 'true' : undefined}
-                style="padding-inline-start: {item.nivel * 0.9}rem"
+                style="padding-inline-start: calc(var(--espacio-5) + {item.nivel} * 0.9rem)"
                 onclick={() => onIr(item.href)}
               >{item.label}</button>
             </li>
@@ -247,26 +369,88 @@
           guardá esta página con «Marcar».
         </p>
       {:else}
-        <!-- Una sola lista ordenada por posición en el libro, no tres. Se recorre
-             como se lee. El sello dice de qué tipo es cada renglón. -->
-        <ul class="lista-simple">
-          {#each marcas as m (m.id)}
-            <li class="marca">
-              <button type="button" class="renglon" onclick={() => onIr(m.cfi)}>
-                <span class="cabecera-marca">
-                  <span class="sello">{SELLO[m.tipo]}</span>
-                  <span class="pct">{m.fraccion}%</span>
-                </span>
-                {#if m.texto}<span class="texto-marca">{m.texto}</span>{/if}
-                {#if m.extracto}<span class="extracto">{m.extracto}</span>{/if}
-              </button>
-              <button
-                type="button" class="secundario chico borrar"
-                onclick={() => onBorrar(m.id)}
-              >Borrar</button>
-            </li>
+        <!-- Tres pastillas sobre UNA lista, no tres listas. Es el patrón
+             `.pastilla` del sistema, el mismo de los ajustes de «Aa». -->
+        <div class="filtros" role="group" aria-label="Qué marcas ver">
+          {#each FILTROS as [valor, rotulo] (valor)}
+            <!-- La elegida la pinta `aria-pressed`, que es como el sistema
+                 marca una pastilla activa: el estado accesible y el visual son
+                 el mismo atributo y no se pueden separar. -->
+            <button
+              type="button" class="pastilla"
+              aria-pressed={filtro === valor}
+              onclick={() => { filtro = valor; abierta = null; cancelarEdicion(); }}
+            >{rotulo}</button>
           {/each}
-        </ul>
+        </div>
+
+        {#if marcasVisibles.length === 0}
+          <p class="vacio">Ninguna marca de este tipo.</p>
+        {:else}
+          <!-- Una sola lista ordenada por posición en el libro. Se recorre como
+               se lee. El sello dice de qué tipo es cada renglón. -->
+          <ul class="lista-simple">
+            {#each marcasVisibles as m (m.id)}
+              {@const cita = m.tipo === 'marcapagina' ? m.extractoPagina : m.extracto}
+              <li class="marca" class:abierta={abierta === m.id || editando === m.id}>
+                <button
+                  type="button" class="renglon"
+                  aria-expanded={abierta === m.id || editando === m.id}
+                  onclick={() => tocarMarca(m)}
+                >
+                  <span class="cabecera-marca">
+                    <span class="sello">{SELLO[m.tipo]}</span>
+                    <span class="pct">{m.fraccion}%</span>
+                  </span>
+                  <!-- Todo esto puede faltar: las marcas de antes de que se
+                       guardara el capítulo, y los marcapáginas de antes de que se
+                       guardara el arranque de la página. Un rótulo vacío o unas
+                       comillas con nada dentro serían peores que la ausencia. -->
+                  {#if m.capitulo}<span class="capitulo-marca">{m.capitulo}</span>{/if}
+                  {#if m.texto}<span class="texto-marca">{m.texto}</span>{/if}
+                  {#if cita}<span class="extracto">«{cita}»</span>{/if}
+                </button>
+
+                {#if editando === m.id}
+                  <div class="edicion-nota">
+                    <!-- svelte-ignore a11y_autofocus -->
+                    <textarea
+                      bind:value={textoEdit} rows="3" autofocus
+                      aria-label="Corregir la nota"
+                      placeholder="Lo que quieras dejar anotado"
+                    ></textarea>
+                    <div class="acciones-marca">
+                      <button
+                        type="button" class="chico"
+                        disabled={!textoEdit.trim()}
+                        onclick={() => guardarEdicion(m.id)}
+                      >Guardar la nota</button>
+                      <button
+                        type="button" class="secundario chico" onclick={cancelarEdicion}
+                      >Cancelar</button>
+                    </div>
+                  </div>
+                {:else}
+                  <!-- Las dos operaciones que justifican subrayar en digital y
+                       que no existían, más el borrar que estaba de más. -->
+                  <div class="acciones-marca">
+                    <button
+                      type="button" class="secundario chico" onclick={() => onCopiar(m.id)}
+                    >Copiar la cita</button>
+                    {#if m.tipo === 'nota'}
+                      <button
+                        type="button" class="secundario chico" onclick={() => empezarEdicion(m)}
+                      >Editar</button>
+                    {/if}
+                    <button
+                      type="button" class="secundario chico" onclick={() => onBorrar(m.id)}
+                    >Borrar</button>
+                  </div>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
       {/if}
     {/if}
   </div>
@@ -278,14 +462,58 @@
     flex-direction: column;
     min-height: 0;
     background: var(--superficie-ficha);
-    border-inline-start: 1px solid var(--borde);
+    border-inline-start: var(--borde);
+  }
+
+  /* El riel se lee como BANDAS separadas por un filete, no como una lista
+     continua: cabecera, buscador, solapas y cuerpo. Todas comparten el mismo
+     relleno —vertical `--espacio-6`, horizontal `--espacio-7`— que es lo que le
+     da el aire del prototipo. Con `--espacio-3` en todo, el panel quedaba
+     apretado contra sus bordes. */
+  .cabecera-riel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espacio-5);
+    padding: var(--espacio-6) var(--espacio-7);
+    border-bottom: var(--borde);
+  }
+
+  .titulo-riel {
+    font-family: var(--fuente-catalogo);
+    font-size: var(--texto-sello);
+    letter-spacing: var(--letra-sello);
+    text-transform: uppercase;
+    color: var(--texto-apagado);
+  }
+
+  .cerrar-riel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* 44px de blanco, aunque el aspa mida ocho: es el `--toque-min` de todo
+       control, y este vive en la esquina, que es donde peor se acierta. */
+    min-width: var(--toque-min);
+    min-height: var(--toque-min);
+    /* El relleno negativo lo devuelve al filo de la banda: sin esto el aspa
+       queda flotando a media pulgada del borde por su propia zona de toque. */
+    margin: calc(var(--espacio-6) * -1) calc(var(--espacio-7) * -1);
+    border: 0;
+    background: none;
+    color: var(--texto-apagado);
+    font-size: var(--texto-base);
+    cursor: pointer;
+  }
+
+  .cerrar-riel:hover {
+    color: var(--texto-cuerpo);
   }
 
   .segmentado {
     display: flex;
-    gap: var(--espacio-2);
-    padding: var(--espacio-3);
-    border-bottom: 1px solid var(--borde);
+    gap: var(--espacio-3);
+    padding: var(--espacio-6) var(--espacio-7);
+    border-bottom: var(--borde);
     /* Con DOS solapas cabían en el ancho del riel. Con la tercera —y con
        contadores de hasta cuatro cifras— el segmentado se estiraba y empujaba
        todo el riel fuera de la pantalla, cortado por la izquierda. Se contiene
@@ -298,7 +526,7 @@
     /* Sin esto un botón no baja de su contenido y `flex: 1` no reparte nada:
        es la mitad que faltaba para que las tres quepan. */
     min-width: 0;
-    padding-inline: var(--espacio-2);
+    padding-inline: var(--espacio-4);
     min-height: var(--toque-min);
     border: 1px solid var(--accion-secundaria-borde);
     border-radius: var(--radio-pastilla);
@@ -326,7 +554,7 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    padding: var(--espacio-3);
+    padding: var(--espacio-6) var(--espacio-7);
   }
 
   .renglon {
@@ -347,7 +575,7 @@
 
   .marca {
     padding-block: var(--espacio-2);
-    border-bottom: 1px solid var(--borde);
+    border-bottom: var(--borde);
   }
 
   .cabecera-marca {
@@ -368,6 +596,75 @@
     color: var(--texto-cuerpo);
   }
 
+  /* De dónde salió. En la voz del catálogo, como el rótulo de sección de los
+     resultados de búsqueda: es un dato del libro, no algo que se toque. */
+  .capitulo-marca {
+    font-family: var(--fuente-catalogo);
+    font-size: var(--texto-sello);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--texto-tenue);
+  }
+
+  /* Todo · Subrayados · Notas. En 13rem las tres tienen que repartirse el
+     ancho: la pastilla del sistema es `inline-flex` con relleno propio, y
+     sueltas se irían de la columna. */
+  .filtros {
+    display: flex;
+    gap: var(--espacio-2);
+    margin-bottom: var(--espacio-4);
+  }
+
+  .filtros .pastilla {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding-inline: var(--espacio-2);
+    font-size: var(--texto-sello);
+  }
+
+  /*
+    Las acciones de una marca no están siempre a la vista.
+
+    Tres marcas eran tres botones «Borrar» compitiendo con el contenido, y el
+    renglón se toca para IR. Salen al pasar por encima y al enfocar —esto último
+    es lo que las hace alcanzables con el tabulador— y, en táctil, al abrir la
+    marca, que es el estado `.abierta`: sin ratón no hay hover y el foco se va
+    con el primer toque.
+  */
+  .acciones-marca {
+    display: none;
+    flex-wrap: wrap;
+    gap: var(--espacio-2);
+    margin-top: var(--espacio-2);
+  }
+
+  .marca:hover .acciones-marca,
+  .marca:focus-within .acciones-marca,
+  .marca.abierta .acciones-marca {
+    display: flex;
+  }
+
+  /* La caja de corregir, en cambio, se queda: se está escribiendo dentro y
+     perderla porque el puntero se fue a otro renglón sería tirar el texto. */
+  .edicion-nota {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-2);
+    margin-top: var(--espacio-3);
+  }
+
+  .edicion-nota textarea {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+  }
+
+  .edicion-nota .acciones-marca {
+    display: flex;
+    margin-top: 0;
+  }
+
   /* El extracto es la cita del libro, no interfaz: va en la voz del contenido
      y apagado, para que la nota propia pese más que el párrafo que la motivó. */
   .extracto {
@@ -381,21 +678,29 @@
     overflow: hidden;
   }
 
-  .borrar {
-    margin-top: var(--espacio-2);
-  }
-
   /* El aviso de índice derivado. Se dice una vez, arriba de la lista. */
   .aviso-derivado {
-    margin: 0 0 var(--espacio-4);
+    margin: 0 0 var(--espacio-6);
     font-size: var(--texto-menor);
     line-height: 1.5;
     color: var(--texto-apagado);
     font-style: italic;
   }
 
-  /* Lo que falta por leer, en color de enlace: es a donde se puede ir. */
+  /* Lo que falta por leer, en color de enlace: es a donde se puede ir.
+
+     El filete de 2px lo llevan TODAS, transparente salvo en la actual. Sin él,
+     poner el borde sólo en la actual la empujaba 2px a la derecha y la columna
+     de rótulos quedaba desalineada justo en el renglón que hay que encontrar de
+     un vistazo.
+
+     El relleno vertical y el `min-height` son los del prototipo: una entrada del
+     índice es un destino, y un destino se toca. Con `--espacio-2` arriba y abajo
+     las 31 entradas de un libro se leían como un muro. */
   .entrada-indice {
+    padding-block: var(--espacio-4);
+    padding-inline-end: var(--espacio-4);
+    border-inline-start: 2px solid transparent;
     color: var(--texto-enlace);
   }
 
@@ -413,17 +718,18 @@
   }
 
   /* BUSCAR EN EL LIBRO -------------------------------------------------------
-     El campo ocupa el ancho del riel y «Limpiar» cae debajo cuando hay algo que
-     limpiar: en 13rem no entran los dos en una fila sin que el campo quede
-     inservible. */
-  /* Anclado arriba del riel, sobre las solapas. Se separa con el mismo filete
-     que usa el segmentado, para que se lea como una franja y no como parte de
-     la lista de abajo. */
+     Anclado arriba del riel, sobre las solapas, y con su propio filete: es una
+     banda más, como la cabecera y el segmentado, no el primer renglón de la
+     lista. Sin el filete el campo flotaba sobre las solapas sin pertenecer a
+     nada.
+
+     `flex-wrap` con una base de 8rem y no `1 1 100%`: mientras «Limpiar» quepa
+     al lado va en la misma fila —que es lo que hace el prototipo—, y cuando el
+     riel se estrecha cae debajo solo, sin dejar el campo inservible. */
   .buscador-libro {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--espacio-2);
-    padding: var(--espacio-3) var(--espacio-3) 0;
+    gap: var(--espacio-4);
+    padding: var(--espacio-6) var(--espacio-7);
+    border-bottom: var(--borde);
   }
 
   /* Cuántos resultados y si terminó. En la voz del catálogo, como el resto de
@@ -440,8 +746,9 @@
   }
 
   .buscador-libro input {
-    flex: 1 1 100%;
+    flex: 1 1 8rem;
     min-width: 0;
+    min-height: var(--toque-min);
   }
 
   /* El capítulo donde cayeron las coincidencias. En la voz del catálogo, como
