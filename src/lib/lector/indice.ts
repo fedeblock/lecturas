@@ -44,3 +44,84 @@ export function aplanarIndice(nodos: NodoToc[] | null | undefined): ItemIndice[]
   recorrer(nodos, 0);
   return salida;
 }
+
+/**
+ * Si el índice que trae el EPUB sirve de algo.
+ *
+ * Menos de dos entradas no es un índice: es un enlace. «Odisea» devuelve una
+ * sola —«Inicio»— y con eso el botón «Índice» abre un panel inútil. Pasa a
+ * menudo: los libros de dominio público suelen venir sin `toc` de verdad.
+ */
+export function indiceUtil(items: ItemIndice[]): boolean {
+  return items.length >= 2;
+}
+
+/**
+ * Un rótulo legible a partir de la ruta de una sección del spine.
+ *
+ * Es el último recurso, para cuando la sección todavía no se cargó o no tiene
+ * ningún encabezado. Vale más «Capitulo 07» que «OEBPS/Text/ch07.xhtml», y vale
+ * mucho más que un número de orden a secas.
+ */
+export function rotuloDesdeRuta(href: string, posicion: number): string {
+  const archivo = (href.split('/').pop() ?? '').split(/[?#]/)[0];
+  const sinExtension = archivo.replace(/\.[a-z0-9]+$/i, '');
+  const limpio = sinExtension
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!limpio) return `Sección ${posicion + 1}`;
+  // Mayúscula inicial y nada más: no se toca el resto por si el nombre del
+  // fichero YA es el título («La Odisea» en vez de «la-odisea»).
+  return limpio.charAt(0).toUpperCase() + limpio.slice(1);
+}
+
+/**
+ * El primer encabezado de un documento de sección, o null.
+ *
+ * Recibe el documento y no el HTML porque es lo que foliate entrega en su
+ * evento `load`, que es el único sitio donde se puede mirar dentro de una
+ * sección sin volver a parsearla.
+ *
+ * El parámetro se tipa por lo ÚNICO que se le pide y no como `Document`: así
+ * este módulo no arrastra el DOM y se puede probar en Node, que es la mitad del
+ * motivo de que la lógica del índice viva fuera del componente.
+ */
+export function rotuloDesdeDocumento(
+  doc: { querySelector(selector: string): { textContent?: string | null } | null }
+): string | null {
+  const h = doc.querySelector('h1, h2, h3, h4, h5, h6');
+  const texto = h?.textContent?.replace(/\s+/g, ' ').trim();
+  return texto ? texto : null;
+}
+
+/**
+ * El índice de respaldo: una entrada por sección del spine.
+ *
+ * Se usa cuando el EPUB no trae uno aprovechable. Los rótulos arrancan
+ * derivados de la ruta y se van mejorando con el primer encabezado real de cada
+ * sección a medida que el lector las abre — cargar las treinta de golpe para
+ * poner un título sería parsear el libro entero antes de la primera página.
+ *
+ * `href` es la ruta de la sección tal cual: `view.goTo` la resuelve igual que
+ * las del `toc`.
+ */
+export function derivarIndiceDelSpine(
+  secciones: { id?: string | null; href?: string | null }[] | null | undefined
+): ItemIndice[] {
+  const salida: ItemIndice[] = [];
+  for (const s of secciones ?? []) {
+    // `id` primero: en `epub.js:988` una sección del spine se construye con
+    // `id: item.href`, o sea que su identificador ES la ruta. `href` queda como
+    // alternativa por si otro formato —MOBI, FB2— la expone con ese nombre.
+    const href = s?.id ?? s?.href;
+    if (!href) continue;
+    salida.push({
+      clave: String(salida.length),
+      label: rotuloDesdeRuta(href, salida.length),
+      href,
+      nivel: 0
+    });
+  }
+  return salida;
+}

@@ -35,6 +35,8 @@
 
   let {
     indice,
+    indiceDerivado,
+    seccionActual,
     marcas,
     resultados,
     buscando,
@@ -47,6 +49,10 @@
     solapa = $bindable('indice')
   }: {
     indice: ItemIndice[];
+    /** El EPUB no traía índice: éste se dedujo de sus secciones, y se avisa. */
+    indiceDerivado: boolean;
+    /** Sección del spine que se está leyendo, para ubicar la entrada actual. */
+    seccionActual: number;
     marcas: MarcaEnRiel[];
     resultados: GrupoResultados[];
     /** Sigue recorriendo el libro: la lista se llena mientras tanto. */
@@ -86,6 +92,23 @@
   let escrito = $state(untrack(() => consulta));
 
   const totalResultados = $derived(resultados.reduce((n, g) => n + g.items.length, 0));
+
+  /**
+   * Al abrir el panel, la lista se coloca en la entrada actual.
+   *
+   * `offsetTop` sobre el contenedor con scroll y NO `scrollIntoView`: éste
+   * desplaza a TODOS los antepasados con scroll, así que en el teléfono —donde
+   * el riel es una lámina sobre el texto— arrastraría también la página de
+   * debajo.
+   */
+  let listaIndice = $state<HTMLUListElement | null>(null);
+  $effect(() => {
+    if (solapa !== 'indice' || !listaIndice) return;
+    const actual = listaIndice.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!actual) return;
+    const caja = listaIndice.parentElement;
+    if (caja) caja.scrollTop = Math.max(0, actual.offsetTop - caja.clientHeight / 3);
+  });
 </script>
 
 <aside class="riel" aria-label="Índice y marcas">
@@ -122,15 +145,30 @@
       {#if indice.length === 0}
         <p class="vacio">Este libro no trae índice.</p>
       {:else}
+        {#if indiceDerivado}
+          <p class="aviso-derivado">
+            Este EPUB no trae índice: el que sigue está derivado de sus secciones.
+          </p>
+        {/if}
+
         <!-- La clave es la posición y no el `href`: dos entradas del índice
              pueden apuntar al mismo fichero —el encabezado de una parte y su
-             primer capítulo, muy común— y eso rompía la lista. -->
-        <ul class="lista-simple">
-          {#each indice as item (item.clave)}
+             primer capítulo, muy común— y eso rompía la lista.
+
+             Y el índice dice DÓNDE ESTÁS: 31 entradas del mismo color y ninguna
+             señal es un muro. La actual va en tinta plena con el filete de la
+             nav; lo leído, un paso más apagado; lo que falta, en color de
+             enlace. -->
+        <ul class="lista-simple" bind:this={listaIndice}>
+          {#each indice as item, i (item.clave)}
+            {@const esActual = indiceDerivado && i === seccionActual}
             <li>
               <button
                 type="button"
-                class="renglon"
+                class="renglon entrada-indice"
+                class:actual={esActual}
+                class:leida={indiceDerivado && i < seccionActual}
+                aria-current={esActual ? 'true' : undefined}
                 style="padding-inline-start: {item.nivel * 0.9}rem"
                 onclick={() => onIr(item.href)}
               >{item.label}</button>
@@ -341,6 +379,33 @@
 
   .borrar {
     margin-top: var(--espacio-2);
+  }
+
+  /* El aviso de índice derivado. Se dice una vez, arriba de la lista. */
+  .aviso-derivado {
+    margin: 0 0 var(--espacio-4);
+    font-size: var(--texto-menor);
+    line-height: 1.5;
+    color: var(--texto-apagado);
+    font-style: italic;
+  }
+
+  /* Lo que falta por leer, en color de enlace: es a donde se puede ir. */
+  .entrada-indice {
+    color: var(--texto-enlace);
+  }
+
+  /* Lo ya leído, un paso más apagado. */
+  .entrada-indice.leida {
+    color: var(--texto-tenue);
+  }
+
+  /* Donde estás: tinta plena y el filete de 2px del riel de navegación, que es
+     la misma señal que marca la pestaña activa. */
+  .entrada-indice.actual {
+    color: var(--texto-cuerpo);
+    font-weight: 600;
+    border-inline-start: 2px solid var(--acento);
   }
 
   /* BUSCAR EN EL LIBRO -------------------------------------------------------

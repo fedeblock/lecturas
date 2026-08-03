@@ -3,7 +3,10 @@
   import { enhance } from '$app/forms';
   import { formatearTamano } from '$lib/tamano';
   import RielLector from '$lib/componentes/RielLector.svelte';
-  import { aplanarIndice, type ItemIndice, type NodoToc } from '$lib/lector/indice';
+  import {
+    aplanarIndice, indiceUtil, derivarIndiceDelSpine, rotuloDesdeDocumento,
+    type ItemIndice, type NodoToc
+  } from '$lib/lector/indice';
   // Estático y no dinámico como `overlayer.js`: hace falta en cada `relocate`,
   // o sea en cada página, y `view.js` ya lo carga igual — no suma nada al peso.
   import * as CFI from '$lib/vendor/foliate-js/epubcfi.js';
@@ -70,13 +73,15 @@
       setStyles?(css: string): void;
       destroy?(): void;
     };
-    book?: { toc?: NodoToc[] };
+    book?: { toc?: NodoToc[]; sections?: { id?: string | null; href?: string | null }[] };
   };
 
   type Relocate = CustomEvent<{
     fraction?: number;
     cfi?: string;
     tocItem?: { label?: string } | null;
+    /** Qué sección del spine se está viendo. Lo calcula `progress.js`. */
+    section?: { current?: number; total?: number };
   }>;
 
   /** foliate emite este con `{ doc, index }` cada vez que renderiza una sección. */
@@ -118,6 +123,10 @@
   // `$lib/lector/indice.ts`, con sus pruebas: es lógica pura, y es la que
   // estaba mal.
   let indice = $state<ItemIndice[]>([]);
+  /** El índice no lo trae el EPUB: se dedujo de sus secciones. El panel lo dice. */
+  let indiceDerivado = $state(false);
+  /** En qué sección del spine estamos. Es la llave al índice derivado. */
+  let seccionActual = $state(-1);
 
   // El riel arranca cerrado: el lector se fue a pantalla completa por algo. La
   // preferencia se recuerda en el navegador, como el tamaño de letra.
@@ -374,7 +383,27 @@
       // (MOBI, FB2).
       await vista.init({ lastLocation: libro.posicion?.cfi ?? null });
 
-      indice = aplanarIndice(vista.book?.toc);
+      /*
+        El índice del EPUB si sirve; si no, uno derivado de sus secciones.
+
+        Menos de dos entradas no es un índice: «Odisea» devuelve una sola
+        —«Inicio»— y con eso el botón abre un panel inútil. Pasa a menudo, porque
+        los libros de dominio público suelen venir sin `toc` de verdad. Y con
+        `tocItem` nulo el pie se quedaba en «2%» sin decir el capítulo.
+
+        Los rótulos derivados arrancan desde la ruta del fichero y se mejoran con
+        el primer encabezado real de cada sección según se abren: cargar las
+        treinta de golpe para ponerles título sería parsear el libro entero antes
+        de la primera página.
+      */
+      const delToc = aplanarIndice(vista.book?.toc);
+      if (indiceUtil(delToc)) {
+        indice = delToc;
+        indiceDerivado = false;
+      } else {
+        indice = derivarIndiceDelSpine(vista.book?.sections);
+        indiceDerivado = indice.length > 0;
+      }
       cargando = false;
       redibujarMarcas();
 
@@ -412,7 +441,8 @@
   });
 
   function alMoverse(evento: Relocate) {
-    const { fraction, cfi, tocItem } = evento.detail;
+    const { fraction, cfi, tocItem, section } = evento.detail;
+    if (typeof section?.current === 'number') seccionActual = section.current;
     // `fraction` es del LIBRO ENTERO, no de la sección: lo calcula
     // SectionProgress pesando cada sección por su tamaño.
     if (typeof fraction === 'number') porcentaje = Math.round(fraction * 100);
@@ -420,7 +450,9 @@
     // que al saltar a un sitio sin entrada en el índice quedaba en el pie el
     // nombre del capítulo ANTERIOR. Decir mal en qué capítulo estás es peor
     // que no decir nada.
-    capitulo = tocItem?.label ?? null;
+    // Con `tocItem` nulo —un EPUB sin `toc`— el capítulo salía en null y el pie
+    // se reducía a «2%». El índice derivado tiene el rótulo de la sección.
+    capitulo = tocItem?.label ?? indice[seccionActual]?.label ?? null;
     // El paginador ya recolocó cuando emite `relocate`, así que es el momento
     // en que `page`/`pages` valen algo.
     medirPaginaDelCapitulo();
@@ -683,6 +715,16 @@
    */
   function alCargarSeccion(evento: CargaSeccion) {
     const { doc, index } = evento.detail;
+
+    // Con el índice derivado, la sección que se acaba de abrir puede decir su
+    // título de verdad. Se mejora sólo ésa: las demás siguen con el nombre del
+    // fichero hasta que les toque.
+    if (indiceDerivado && indice[index]) {
+      const rotulo = rotuloDesdeDocumento(doc);
+      if (rotulo && rotulo !== indice[index].label) {
+        indice = indice.map((it, i) => (i === index ? { ...it, label: rotulo } : it));
+      }
+    }
 
     /*
       Las flechas TAMBIÉN acá, y no solo en `window`. Sin esto no se pasa de
@@ -1132,7 +1174,8 @@
            cerrarlo, así que un estado local suyo se re-sembraría en cada
            reapertura y la elección de quien lee no duraría nada. -->
       <RielLector
-        {indice} {marcas} {resultados} {buscando} {buscado} {consulta}
+        {indice} {indiceDerivado} {seccionActual}
+        {marcas} {resultados} {buscando} {buscado} {consulta}
         onIr={irA} onBorrar={borrarMarca}
         onBuscar={buscar} onLimpiarBusqueda={limpiarBusqueda}
         bind:solapa
