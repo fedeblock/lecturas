@@ -17,7 +17,7 @@ const identidad: IdentidadGoodreads = {
 const detalle: DatosGoodreads = {
   legacyId: '12134916', workId: '2439628',
   titulo: 'El libro del día del juicio final',
-  isbn13: ISBN, autor: 'Connie Willis', portadaUrl: PORTADA,
+  isbn13: ISBN, autor: 'Connie Willis', idiomaNombre: 'Spanish; Castilian', portadaUrl: PORTADA,
   descripcion: 'A mediados del siglo XXI, Kivrin decide viajar en el tiempo.',
   generos: ['Science Fiction'], serieTitulo: 'Oxford Time Travel', seriePosicion: '1',
   paginas: 784, valoracion: 4.03, valoraciones: 66531, resenas: 7565, distribucion: null
@@ -56,6 +56,45 @@ describe('buscarGoodreadsPorIsbn', () => {
       },
       portadaUrl: PORTADA
     });
+  });
+
+  /**
+   * El idioma sale de lo que dice Goodreads, no de una constante.
+   *
+   * Antes se fijaba `spa` para todo libro. Como `resolver` empareja ediciones
+   * por (título, autor, IDIOMA) y `normalizarTitulo` pliega los acentos,
+   * escanear un «Dracula» inglés con un «Drácula» español ya en el catálogo
+   * coincidía en los tres campos: el ejemplar inglés se archivaba como copia de
+   * la edición española y `altaLibro` descartaba su ISBN en silencio. El nombre
+   * del idioma ya venía en la respuesta y se tiraba.
+   */
+  it('lee el idioma que publica Goodreads en vez de suponer español', async () => {
+    const enIngles = await buscarGoodreadsPorIsbn(ISBN, clienteCon(
+      { estado: 'ok', datos: identidad },
+      { estado: 'ok', datos: { ...detalle, idiomaNombre: 'English' } }
+    ));
+    const enEspanol = await buscarGoodreadsPorIsbn(ISBN,
+      clienteCon({ estado: 'ok', datos: identidad }, { estado: 'ok', datos: detalle }));
+
+    expect(enIngles?.libro.idioma).toBe('eng');
+    expect(enEspanol?.libro.idioma).toBe('spa');
+  });
+
+  it('declara «und» cuando Goodreads no dice el idioma o no lo conocemos', async () => {
+    const sinIdioma = await buscarGoodreadsPorIsbn(ISBN, clienteCon(
+      { estado: 'ok', datos: identidad },
+      { estado: 'ok', datos: { ...detalle, idiomaNombre: null } }
+    ));
+    const raro = await buscarGoodreadsPorIsbn(ISBN, clienteCon(
+      { estado: 'ok', datos: identidad },
+      { estado: 'ok', datos: { ...detalle, idiomaNombre: 'Klingon' } }
+    ));
+
+    // `und` es un código ISO 639-2 de verdad y pasa la validación de la
+    // confirmación; inventar `spa` es lo que fundía ediciones ajenas.
+    expect(sinIdioma?.libro.idioma).toBe('und');
+    expect(raro?.libro.idioma).toBe('und');
+    expect(/^[a-z]{3}$/.test(sinIdioma!.libro.idioma)).toBe(true);
   });
 
   it('busca por el ISBN normalizado y pide el detalle del legacyId que le contestan', async () => {

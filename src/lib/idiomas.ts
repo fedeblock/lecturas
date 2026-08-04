@@ -23,7 +23,11 @@ const NOMBRES: Record<string, string> = {
   rus: 'Ruso',
   jpn: 'Japonés',
   lat: 'Latín',
-  grc: 'Griego antiguo'
+  grc: 'Griego antiguo',
+  // Lo declara un adaptador que consultó al proveedor y no obtuvo idioma. Es
+  // preferible a inventar español: de `edicion.idioma` depende el emparejamiento
+  // de ediciones en `resolver`.
+  und: 'Sin determinar'
 };
 
 /** El nombre del idioma, o el código tal cual si no está mapeado. */

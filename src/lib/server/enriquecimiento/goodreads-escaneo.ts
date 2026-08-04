@@ -1,3 +1,4 @@
+import { codigoDeNombreDeIdioma } from '../catalogo/idiomas';
 import { normalizarIsbn } from '../catalogo/normalizar';
 import { crearClienteGoodreads, type ClienteGoodreads } from '../goodreads/cliente';
 import { esUrlPortadaExternaPermitida } from './portadas';
@@ -27,10 +28,18 @@ function estaDesactivado(explicito?: boolean): boolean {
  * De lo que Goodreads devuelve se usa solo título, autor y portada. La
  * descripción NO se copia a `edicion.sinopsis`: sigue estando, atribuida, en el
  * bloque «En Goodreads» de la ficha, y copiarla acá la convertiría en un dato
- * del catálogo sin decir de dónde salió. El idioma se fija en `spa` sin mirar
- * lo que diga Goodreads, que lo publica como nombre («Spanish; Castilian») y no
- * como el código de tres letras que el catálogo guarda: es el mismo `spa` al
- * que caen Open Library e Inventaire, la convención del repositorio.
+ * del catálogo sin decir de dónde salió.
+ *
+ * El idioma SÍ se lee. Antes se fijaba en `spa` para todo libro, con la excusa
+ * de que Goodreads lo publica como nombre («Spanish; Castilian») y no como el
+ * código de tres letras que guarda el catálogo. Eso no era una convención sino
+ * una mentira con consecuencias: `resolver` empareja ediciones por (título,
+ * autor, IDIOMA), y `normalizarTitulo` pliega los acentos, así que escanear un
+ * «Dracula» inglés con un «Drácula» español ya en el catálogo coincidía en los
+ * tres campos, se archivaba como copia de la edición española y `altaLibro`
+ * descartaba el ISBN escaneado en silencio, para siempre. El nombre ya venía
+ * en la respuesta y se tiraba; ahora se traduce, y lo que no se reconoce se
+ * declara `und` en vez de inventar español.
  *
  * Respeta `GOODREADS_DESACTIVADO`, que apaga TODA salida a Goodreads y no solo
  * el refresco del bloque de la ficha. Es el mismo endpoint y el mismo
@@ -72,7 +81,7 @@ export async function buscarGoodreadsPorIsbn(
     libro: {
       titulo,
       autores: autor ? [autor] : [],
-      idioma: 'spa',
+      idioma: codigoDeNombreDeIdioma(detalle.datos.idiomaNombre),
       isbn,
       editorial: null,
       anio: null,

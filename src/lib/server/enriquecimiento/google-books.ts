@@ -1,3 +1,4 @@
+import { codigoDeIdioma } from '../catalogo/idiomas';
 import { normalizarIsbn } from '../catalogo/normalizar';
 import { esUrlPortadaExternaPermitida } from './portadas';
 import type { FetchExterno, ResultadoEnriquecimiento, ResultadoFuenteBibliografica } from './tipos';
@@ -64,17 +65,6 @@ export async function buscarGoogleBooksPorIsbn(
   };
 }
 
-/**
- * Los códigos de Google traducidos a los tres del catálogo.
- *
- * Se aceptan también los de tres letras por si Google los devuelve ya así. Los
- * idiomas son los que hay en la biblioteca; cualquier otro cae a `spa`, que es
- * lo mismo que hacen Open Library e Inventaire.
- */
-const IDIOMAS_ESCANEO: Record<string, string> = {
-  es: 'spa', en: 'eng', fr: 'fra', pt: 'por', it: 'ita', de: 'deu',
-  spa: 'spa', eng: 'eng', fra: 'fra', por: 'por', ita: 'ita', deu: 'deu'
-};
 
 /**
  * El mismo volumen de Google, pero convertido a lo que el escaneo da de alta.
@@ -84,9 +74,13 @@ const IDIOMAS_ESCANEO: Record<string, string> = {
  * revisa una persona y admite huecos; `ResultadoEnriquecimiento` es una ficha
  * que entra al catálogo y no los admite.
  *
- * El idioma se traduce a tres letras SIEMPRE: `resultadoDeConfirmacion`
- * rechaza el resultado entero si no lo son, y ese rechazo ocurre después de
- * que la pantalla de confirmación ya se haya visto.
+ * El idioma se traduce a tres letras SIEMPRE, porque
+ * `resultadoDeConfirmacion` rechaza el resultado entero si no lo son y ese
+ * rechazo ocurre después de que la pantalla de confirmación ya se haya visto.
+ * La traducción vive en `catalogo/idiomas` y no acá: antes era un mapa de seis
+ * idiomas propio de este fichero que colapsaba a `spa` todo lo demás —incluidos
+ * códigos de tres letras válidos que `open-library.ts` deja pasar—, con lo que
+ * la identidad de una edición dependía de qué proveedor contestara primero.
  */
 export async function buscarGoogleBooksEscaneoPorIsbn(
   bruto: string,
@@ -106,7 +100,7 @@ export async function buscarGoogleBooksEscaneoPorIsbn(
     libro: {
       titulo,
       autores: propuesta.autores ?? [],
-      idioma: IDIOMAS_ESCANEO[propuesta.idioma ?? ''] ?? 'spa',
+      idioma: codigoDeIdioma(propuesta.idioma),
       isbn,
       editorial: propuesta.editorial ?? null,
       anio: propuesta.anio ?? null,

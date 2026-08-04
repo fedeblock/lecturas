@@ -4,7 +4,7 @@ import { db } from '$lib/server/db';
 import { usuario, type EstadoLectura, type Visibilidad } from '$lib/server/db/schema';
 import { obtenerFicha } from '$lib/server/catalogo/ficha';
 import {
-  estadoEdicion, editarEdicion, ponerPortadaExterna, isbnDe
+  estadoEdicion, editarEdicion, aplicarPropuestaAEdicion, ponerPortadaExterna, isbnDe
 } from '$lib/server/catalogo/editar';
 import { buscarMetadatosPorIsbn, guardarPortadaExterna } from '$lib/server/enriquecimiento';
 import { recepcionParaFicha } from '$lib/server/goodreads';
@@ -239,7 +239,7 @@ export const actions: Actions = {
     if (!propuesta) return fail(400, { error: 'La propuesta caducó. Buscá de nuevo.' });
 
     try {
-      await editarEdicion(edicionId, {
+      await aplicarPropuestaAEdicion(edicionId, {
         titulo: propuesta.libro.titulo,
         autores: propuesta.libro.autores,
         editorial: propuesta.libro.editorial,

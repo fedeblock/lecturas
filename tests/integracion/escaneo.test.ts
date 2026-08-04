@@ -236,6 +236,53 @@ describe('las tres puertas del enriquecimiento', () => {
     }
   });
 
+  /**
+   * El presupuesto de la TANDA, que es el hermano del de la cascada.
+   *
+   * `buscar.ts` acota UN ISBN a 25 s porque el POST de /escanear vive detrás de
+   * un proxy que corta a los 60. La acción «Buscar los datos» del administrador
+   * hace diez de esos dentro de una petición igual de síncrona, o sea que
+   * multiplicaba por diez el mismo techo contra el mismo corte: el
+   * administrador recibía un 504 por trabajo que del lado del servidor había
+   * salido bien. Lo que no entra en la tanda no se pierde, queda pendiente.
+   */
+  it('la tanda para cuando se le acaba el presupuesto y deja el resto pendiente', async () => {
+    const propietarioId = (await crearPropietario()).id;
+    for (const isbn of ['9788499180304', '9780441172719', '9788478884452']) {
+      await registrarEscaneo({ isbn, propietarioId, buscar: async () => null });
+    }
+
+    // El reloj avanza 30 s por consulta: con 40 s de presupuesto entra el
+    // primero (siempre) y el segundo, y el tercero ya no.
+    let reloj = 0;
+    const r = await procesarTrabajosEnriquecimiento({
+      limite: 10,
+      presupuestoMs: 40_000,
+      ahora: () => reloj,
+      buscar: async (isbn: string) => { reloj += 30_000; return fichaDe(isbn, `Título de ${isbn}`); }
+    });
+
+    expect(r.completados).toBe(2);
+    expect(await pendientesDeEnriquecer()).toBe(1);
+  });
+
+  it('sin presupuesto procesa la tanda entera, que es lo que hace el cron', async () => {
+    const propietarioId = (await crearPropietario()).id;
+    for (const isbn of ['9788499180304', '9780441172719', '9788478884452']) {
+      await registrarEscaneo({ isbn, propietarioId, buscar: async () => null });
+    }
+
+    let reloj = 0;
+    const r = await procesarTrabajosEnriquecimiento({
+      limite: 10,
+      ahora: () => reloj,
+      buscar: async (isbn: string) => { reloj += 600_000; return fichaDe(isbn, `Título de ${isbn}`); }
+    });
+
+    expect(r.completados).toBe(3);
+    expect(await pendientesDeEnriquecer()).toBe(0);
+  });
+
   it('vaciar la cola la vacía DE VERDAD, no de a 25', async () => {
     // Era el defecto: `procesarTrabajosEnriquecimiento` hace 25 y para, así que una
     // sesión de escaneo de trescientos tardaba doce noches en resolverse. Con un

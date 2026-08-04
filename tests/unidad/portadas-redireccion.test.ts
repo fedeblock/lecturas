@@ -63,6 +63,40 @@ describe('portadas externas y redirecciones', () => {
     }
   });
 
+  /**
+   * Descargar de un host no lo convierte en destino de salto ajeno.
+   *
+   * `esRedireccionPermitida` hacía OR con la lista de descarga, así que sumar
+   * Google Books y Goodreads como proveedores triplicó en silencio el radio de
+   * una lista blanca anti-SSRF. Los dos responden 200 directo —comprobado en
+   * vivo—, o sea que nunca necesitaron ser destino de una redirección.
+   */
+  it('no sigue una redirección hacia un host que solo es de descarga', async () => {
+    for (const destino of [
+      'https://books.google.com/books/content?id=x&img=1',
+      'https://m.media-amazon.com/images/S/otro-libro.jpg'
+    ]) {
+      const nombre = await guardarPortadaExterna({
+        url: 'https://covers.openlibrary.org/b/id/1-L.jpg',
+        directorio: dir(),
+        fetchExterno: async () => redireccion(destino)
+      });
+      expect(nombre, `no debería seguir a ${destino}`).toBeNull();
+    }
+  });
+
+  it('sigue admitiendo la descarga directa desde esos mismos hosts', async () => {
+    // El punto del cambio es separar las dos listas, no cerrar la de descarga.
+    for (const url of [
+      'https://books.google.com/books/content?id=x&img=1',
+      'https://m.media-amazon.com/images/S/portada.jpg'
+    ]) {
+      const d = dir();
+      const nombre = await guardarPortadaExterna({ url, directorio: d, fetchExterno: async () => imagen() });
+      expect(nombre, url).toMatch(/^[a-f0-9]{64}\.webp$/);
+    }
+  });
+
   it('corta una cadena de redirecciones interminable', async () => {
     const d = dir();
     const nombre = await guardarPortadaExterna({

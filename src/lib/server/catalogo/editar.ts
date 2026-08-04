@@ -181,3 +181,58 @@ export async function isbnDe(edicionId: number): Promise<string | null> {
     .from(edicion).where(and(eq(edicion.id, edicionId))).limit(1);
   return fila?.isbn ?? null;
 }
+
+/**
+ * Aplica una propuesta de un proveedor SIN borrar lo que la propuesta no trae.
+ *
+ * `editarEdicion` es sobrescritura total, y tiene que serlo: es la misma
+ * función que usa el formulario de «Editar ficha», donde vaciar el año
+ * significa vaciar el año. Pero una propuesta no es un formulario. Cuando
+ * Goodreads —que por diseño solo aporta título, autor y portada— contesta
+ * sobre una edición que ya tenía año 1998 y 512 páginas, el panel muestra
+ * «Año —» y «Páginas —», el botón dice «Reemplazar con estos datos», y
+ * confirmarlo dejaba las dos columnas en cero. El usuario apretó un botón para
+ * GANAR datos y perdía los que tenía.
+ *
+ * Acá un nulo de la propuesta significa «esta fuente no lo sabe», no «borralo»:
+ * se conserva lo que hubiera. Un `und` de idioma es el mismo caso, por eso
+ * tampoco pisa. Lo que la propuesta SÍ trae reemplaza, que es lo que el botón
+ * promete.
+ *
+ * El título no lleva respaldo a propósito: `resultadoDeConfirmacion` ya rechaza
+ * una propuesta sin título, así que si llegó hasta acá trae uno.
+ */
+export async function aplicarPropuestaAEdicion(
+  edicionId: number,
+  propuesta: CamposEdicion
+): Promise<void> {
+  const [actual] = await db
+    .select({
+      editorial: edicion.editorial,
+      anio: edicion.anio,
+      paginas: edicion.paginas,
+      sinopsis: edicion.sinopsis,
+      idioma: edicion.idioma,
+      autoresTexto: edicion.autoresTexto
+    })
+    .from(edicion).where(eq(edicion.id, edicionId)).limit(1);
+  if (!actual) throw new Error('Esa edición no existe.');
+
+  await editarEdicion(edicionId, {
+    ...propuesta,
+    editorial: propuesta.editorial ?? actual.editorial,
+    anio: propuesta.anio ?? actual.anio,
+    paginas: propuesta.paginas ?? actual.paginas,
+    sinopsis: propuesta.sinopsis ?? actual.sinopsis,
+    // `editarEdicion` ya ignora un idioma vacío; `und` es «no lo sé» dicho por
+    // un adaptador que sí preguntó, y merece el mismo trato.
+    idioma: propuesta.idioma && propuesta.idioma !== 'und' ? propuesta.idioma : undefined,
+    // `reemplazarAutores` borra todas las filas de `obra_autor` antes de
+    // reinsertar, así que una propuesta sin autores —Inventaire nunca los trae—
+    // dejaba la obra sin ninguno. Los autores cuelgan de la OBRA y afectan a
+    // sus traducciones: es el borrado más caro de los cinco.
+    autores: propuesta.autores.length > 0
+      ? propuesta.autores
+      : (actual.autoresTexto?.split(',').map((a) => a.trim()).filter(Boolean) ?? [])
+  });
+}

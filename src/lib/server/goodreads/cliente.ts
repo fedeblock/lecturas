@@ -69,6 +69,12 @@ export type DatosGoodreads = {
   /** El autor principal. Goodreads solo expone uno por esta vía. */
   autor: string | null;
   /**
+   * El idioma tal como lo publica Goodreads: un NOMBRE en inglés («Spanish;
+   * Castilian»), no un código. La traducción a ISO 639-2 la hace quien lo use;
+   * acá se expone crudo porque el cliente no conoce el catálogo.
+   */
+  idiomaNombre: string | null;
+  /**
    * La portada tal como la publica Goodreads, sin descargar.
    *
    * Todavía no está comprobada contra `HOSTS_PORTADA`: acá solo se sabe que es
@@ -217,7 +223,9 @@ function mapearLibro(
   const datosSerie = serie && typeof serie === 'object'
     ? resolver((serie as { series?: unknown }).series)
     : null;
-  const detalles = libro.details as { numPages?: unknown; isbn13?: unknown } | undefined;
+  const detalles = libro.details as {
+    numPages?: unknown; isbn13?: unknown; language?: unknown;
+  } | undefined;
 
   // En GraphQL el `node` viene incrustado; en `apolloState` viene como
   // `{ __ref }`. Pasa por el mismo `resolver` que la serie y el work: es
@@ -236,6 +244,11 @@ function mapearLibro(
       titulo,
       isbn13: texto(detalles?.isbn13),
       autor: texto(contribuidor?.name),
+      // En `apolloState` el objeto viene incrustado, no por referencia: no pasa
+      // por `resolver` como el autor.
+      idiomaNombre: detalles?.language && typeof detalles.language === 'object'
+        ? texto((detalles.language as { name?: unknown }).name)
+        : null,
       portadaUrl: portadaDe(libro.imageUrl),
       // La variante ya sin etiquetas solo existe en `__NEXT_DATA__`; donde no
       // está, `??` cae en la descripción con HTML, que la plantilla escapa.

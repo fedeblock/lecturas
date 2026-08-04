@@ -3,7 +3,9 @@ import { sql, eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, edicion, ejemplar } from '../../src/lib/server/db/schema';
 import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
-import { estadoEdicion, editarEdicion, ponerPortadaExterna } from '../../src/lib/server/catalogo/editar';
+import {
+  estadoEdicion, editarEdicion, aplicarPropuestaAEdicion, ponerPortadaExterna
+} from '../../src/lib/server/catalogo/editar';
 import { buscarTexto } from '../../src/lib/server/busqueda/texto';
 import { analizarConsulta } from '../../src/lib/server/busqueda/consulta';
 import { limpiarTablas } from '../ayudas/db';
@@ -147,5 +149,90 @@ describe('editar la ficha de un libro físico', () => {
     expect(e.portadaExternaRuta).toBe('abc123.webp');
     // `portadaRuta` pertenece a la biblioteca de Calibre y se queda como estaba.
     expect(e.portadaRuta).toBeNull();
+  });
+});
+
+describe('aplicar una propuesta de un proveedor', () => {
+  beforeEach(limpiarTablas);
+
+  const completa: LibroEntrante = {
+    titulo: 'Drácula', autores: ['Bram Stoker'], idioma: 'spa', fuente: 'calibre',
+    editorial: 'Valdemar', anio: 1998, paginas: 512, sinopsis: 'Un conde de los Cárpatos.'
+  };
+
+  /**
+   * El defecto que esto fija: `editarEdicion` es sobrescritura total —y tiene
+   * que serlo, porque es la misma función del formulario de «Editar ficha»,
+   * donde vaciar el año significa vaciarlo—. Aplicando una PROPUESTA eso era
+   * destructivo: Goodreads solo aporta título, autor y portada por diseño, así
+   * que confirmar su propuesta sobre una ficha completa dejaba año, páginas,
+   * editorial y sinopsis en cero. El usuario apretaba un botón para ganar datos
+   * y perdía los que tenía.
+   */
+  it('no borra lo que la propuesta no trae', async () => {
+    const alta = await libro(completa, 'fisico');
+
+    await aplicarPropuestaAEdicion(alta.edicionId, {
+      titulo: 'Drácula (edición anotada)',
+      autores: ['Bram Stoker'],
+      editorial: null, anio: null, paginas: null, sinopsis: null,
+      idioma: 'spa', isbn: null
+    });
+
+    const [despues] = await db.select().from(edicion).where(eq(edicion.id, alta.edicionId));
+    expect(despues).toMatchObject({
+      titulo: 'Drácula (edición anotada)',
+      editorial: 'Valdemar',
+      anio: 1998,
+      paginas: 512,
+      sinopsis: 'Un conde de los Cárpatos.'
+    });
+  });
+
+  it('reemplaza lo que la propuesta sí trae', async () => {
+    const alta = await libro(completa, 'fisico');
+
+    await aplicarPropuestaAEdicion(alta.edicionId, {
+      titulo: 'Drácula', autores: ['Bram Stoker'],
+      editorial: 'Cátedra', anio: 2005, paginas: 600, sinopsis: 'Otra sinopsis.',
+      idioma: 'spa', isbn: null
+    });
+
+    const [despues] = await db.select().from(edicion).where(eq(edicion.id, alta.edicionId));
+    expect(despues).toMatchObject({
+      editorial: 'Cátedra', anio: 2005, paginas: 600, sinopsis: 'Otra sinopsis.'
+    });
+  });
+
+  /**
+   * `reemplazarAutores` borra todas las filas de `obra_autor` antes de
+   * reinsertar, y los autores cuelgan de la OBRA: una propuesta sin autores
+   * —Inventaire nunca los trae— dejaba sin autor también a sus traducciones.
+   */
+  it('conserva los autores si la propuesta no trae ninguno', async () => {
+    const alta = await libro(completa, 'fisico');
+
+    await aplicarPropuestaAEdicion(alta.edicionId, {
+      titulo: 'Drácula', autores: [], idioma: 'spa', isbn: null
+    });
+
+    const [despues] = await db.select().from(edicion).where(eq(edicion.id, alta.edicionId));
+    expect(despues.autoresTexto).toBe('Bram Stoker');
+  });
+
+  /**
+   * `und` es «pregunté y no me lo dijeron», no un idioma. Pisar con eso el
+   * `eng` de una edición importada de Calibre sería perder un dato bueno por
+   * uno que no lo es.
+   */
+  it('no pisa el idioma con «sin determinar»', async () => {
+    const alta = await libro({ ...completa, idioma: 'eng', titulo: 'Dracula' }, 'fisico');
+
+    await aplicarPropuestaAEdicion(alta.edicionId, {
+      titulo: 'Dracula', autores: ['Bram Stoker'], idioma: 'und', isbn: null
+    });
+
+    const [despues] = await db.select().from(edicion).where(eq(edicion.id, alta.edicionId));
+    expect(despues.idioma).toBe('eng');
   });
 });

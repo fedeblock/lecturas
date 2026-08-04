@@ -149,7 +149,10 @@ export const actions: Actions = {
     if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
 
     try {
-      const tanda = await procesarTrabajosEnriquecimiento({ limite: 10 });
+      // 40 s deja margen bajo el corte de 60 s del proxy para el trabajo que
+      // ya esté en vuelo cuando se agote: el presupuesto se comprueba antes de
+      // empezar cada uno, no corta ninguno a la mitad.
+      const tanda = await procesarTrabajosEnriquecimiento({ limite: 10, presupuestoMs: 40_000 });
       return { enriquecimiento: { ...tanda, quedan: await pendientesDeEnriquecer() } };
     } catch (e) {
       return fail(500, {

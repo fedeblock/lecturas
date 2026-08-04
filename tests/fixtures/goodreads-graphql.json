@@ -1,63 +1,63 @@
 {
-  "data": {
-    "getBookByLegacyId": {
-      "title": "El libro del día del juicio final",
-      "imageUrl": "https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1311585513i/12134916.jpg",
-      "primaryContributorEdge": {
-        "node": {
-          "name": "Connie Willis"
-        },
-        "role": "Author"
-      },
-      "description": "A mediados del siglo XXI, Kivrin decide viajar en el tiempo.<br /><br />Una historia doble.",
-      "bookGenres": [
-        {
-          "genre": {
-            "name": "Science Fiction"
-          }
-        },
-        {
-          "genre": {
-            "name": "Time Travel"
-          }
-        },
-        {
-          "genre": {
-            "name": "Historical Fiction"
-          }
-        }
-      ],
-      "bookSeries": [
-        {
-          "userPosition": "1",
-          "series": {
-            "title": "Oxford Time Travel"
-          }
-        }
-      ],
-      "details": {
-        "publisher": "Ediciones B",
-        "numPages": 784,
-        "isbn13": "9788466623414",
-        "language": {
-          "name": "Spanish; Castilian"
-        }
-      },
-      "work": {
-        "legacyId": 2439628,
-        "stats": {
-          "averageRating": 4.03,
-          "ratingsCount": 66531,
-          "textReviewsCount": 7565,
-          "ratingsCountDist": [
-            1331,
-            3327,
-            13306,
-            22950,
-            25617
-          ]
-        }
-      }
+ "data": {
+  "getBookByLegacyId": {
+   "title": "El libro del día del juicio final",
+   "imageUrl": "https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1311585513i/12134916.jpg",
+   "primaryContributorEdge": {
+    "node": {
+     "name": "Connie Willis"
+    },
+    "role": "Author"
+   },
+   "description": "A mediados del siglo XXI, Kivrin decide viajar en el tiempo.<br /><br />Una historia doble.",
+   "bookGenres": [
+    {
+     "genre": {
+      "name": "Science Fiction"
+     }
+    },
+    {
+     "genre": {
+      "name": "Time Travel"
+     }
+    },
+    {
+     "genre": {
+      "name": "Historical Fiction"
+     }
     }
+   ],
+   "bookSeries": [
+    {
+     "userPosition": "1",
+     "series": {
+      "title": "Oxford Time Travel"
+     }
+    }
+   ],
+   "details": {
+    "publisher": "Ediciones B",
+    "numPages": 784,
+    "isbn13": "9788466623414",
+    "language": {
+     "name": "Spanish; Castilian"
+    }
+   },
+   "work": {
+    "legacyId": 2439628,
+    "stats": {
+     "averageRating": 4.03,
+     "ratingsCount": 66531,
+     "textReviewsCount": 7565,
+     "ratingsCountDist": [
+      1331,
+      3327,
+      13306,
+      22950,
+      25617
+     ]
+    }
+   }
   }
+ }
 }

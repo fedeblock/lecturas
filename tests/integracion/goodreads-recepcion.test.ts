@@ -17,7 +17,7 @@ const IDENTIDAD: IdentidadGoodreads = {
 
 const DATOS: DatosGoodreads = {
   legacyId: '634003', workId: '1000030', titulo: 'Conde cero',
-  isbn13: '9788445074707', autor: 'William Gibson',
+  isbn13: '9788445074707', autor: 'William Gibson', idiomaNombre: 'Spanish; Castilian',
   portadaUrl: 'https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1.jpg',
   descripcion: 'Una novela del Sprawl.',
   generos: ['Science Fiction', 'Cyberpunk'],

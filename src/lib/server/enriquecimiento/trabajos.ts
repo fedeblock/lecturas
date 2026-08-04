@@ -120,18 +120,37 @@ async function procesarUno(trabajo: Trabajo, buscar: BuscarProveedor): Promise<k
  * con las fuentes que se consultan: vaciar una cola de trescientos de un tirón es
  * golpearlas trescientas veces seguidas. Quien quiera vaciar la cola llama en
  * tandas: eso es lo que hace `vaciarColaEnriquecimiento`.
+ *
+ * `presupuestoMs` es el techo de la TANDA, y existe por lo mismo que el de la
+ * cascada en `buscar.ts`: quien la llama desde una petición HTTP tiene detrás
+ * un proxy que corta. El de la cascada acota UN ISBN; sin este, diez ISBN lo
+ * multiplicaban por diez contra el mismo corte, y el administrador recibía un
+ * 504 por un trabajo que del lado del servidor había salido bien. Se comprueba
+ * ANTES de empezar cada trabajo y nunca corta uno a la mitad: lo que no entró
+ * sigue pendiente y lo agarra la tanda siguiente o el cron. Sin presupuesto
+ * —el cron, que no tiene proxy delante— se procesan todos.
  */
 export async function procesarTrabajosEnriquecimiento(opciones: {
   limite?: number;
   buscar?: BuscarProveedor;
+  presupuestoMs?: number;
+  ahora?: () => number;
 } = {}): Promise<ResultadoProceso> {
   const trabajos = await db.select().from(trabajoEnriquecimiento)
     .where(and(eq(trabajoEnriquecimiento.estado, 'pendiente'), lte(trabajoEnriquecimiento.proximoIntento, AHORA)))
     .limit(opciones.limite ?? 25);
 
   const buscar = opciones.buscar ?? buscarMetadatosPorIsbn;
+  const ahora = opciones.ahora ?? Date.now;
+  const limite = opciones.presupuestoMs === undefined ? null : ahora() + opciones.presupuestoMs;
+
   const resultado: ResultadoProceso = { completados: 0, reintentados: 0, errores: 0 };
-  for (const trabajo of trabajos) resultado[await procesarUno(trabajo, buscar)]++;
+  for (const [posicion, trabajo] of trabajos.entries()) {
+    // El primero se intenta siempre: una tanda que no hace ni un trabajo no es
+    // una tanda, es una petición al aire que además deja la cola igual.
+    if (limite !== null && posicion > 0 && ahora() >= limite) break;
+    resultado[await procesarUno(trabajo, buscar)]++;
+  }
   return resultado;
 }
 

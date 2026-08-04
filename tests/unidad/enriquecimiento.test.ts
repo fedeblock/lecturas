@@ -143,19 +143,34 @@ describe('buscarGoogleBooksEscaneoPorIsbn', () => {
   // `confirmacion.ts` rechaza el resultado entero si el idioma no son tres
   // letras minúsculas. Google devuelve dos. Sin traducir, el libro se vería en
   // la pantalla de confirmación y al confirmar desaparecería sin explicación.
-  it('traduce el idioma a tres letras y cae a spa si no lo conoce', async () => {
-    const de = await buscarGoogleBooksEscaneoPorIsbn('9788499180304',
-      async () => volumen({ title: 'Der Vorleser', language: 'de' }), '');
-    const raro = await buscarGoogleBooksEscaneoPorIsbn('9788499180304',
-      async () => volumen({ title: 'Sin idioma', language: 'zz' }), '');
-    const ninguno = await buscarGoogleBooksEscaneoPorIsbn('9788499180304',
-      async () => volumen({ title: 'Sin idioma' }), '');
+  /**
+   * Ni inventa español ni colapsa lo que sí sabe.
+   *
+   * El mapa que había cubría seis idiomas y mandaba a `spa` todo lo demás,
+   * incluidos códigos de tres letras válidos. Como `resolver` empareja
+   * ediciones por (título, autor, IDIOMA), decir `spa` de un libro neerlandés
+   * lo funde con la edición española del mismo título y hace que `altaLibro`
+   * descarte el ISBN escaneado.
+   */
+  it('traduce el idioma y declara «und» en vez de inventar español', async () => {
+    const idiomaDe = async (language?: string) => (await buscarGoogleBooksEscaneoPorIsbn(
+      '9788499180304',
+      async () => volumen({ title: 'T', ...(language ? { language } : {}) }),
+      ''
+    ))!.libro.idioma;
 
-    expect(de?.libro.idioma).toBe('deu');
-    expect(raro?.libro.idioma).toBe('spa');
-    expect(ninguno?.libro.idioma).toBe('spa');
-    for (const r of [de, raro, ninguno]) {
-      expect(/^[a-z]{3}$/.test(r!.libro.idioma), r!.libro.idioma).toBe(true);
+    expect(await idiomaDe('de')).toBe('deu');
+    expect(await idiomaDe('nl')).toBe('nld');
+    expect(await idiomaDe('ja')).toBe('jpn');
+    // Un código de tres letras pasa tal cual, igual que en Open Library.
+    expect(await idiomaDe('nld')).toBe('nld');
+    // Lo que no se sabe se dice.
+    expect(await idiomaDe('zz')).toBe('und');
+    expect(await idiomaDe()).toBe('und');
+
+    for (const codigo of ['de', 'nl', 'ja', 'nld', 'zz', undefined]) {
+      const idioma = await idiomaDe(codigo);
+      expect(/^[a-z]{3}$/.test(idioma), `${codigo} -> ${idioma}`).toBe(true);
     }
   });
 

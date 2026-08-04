@@ -13,9 +13,11 @@ const NOMBRE_PORTADA = /^[a-f0-9]{64}\.webp$/;
  * Es una lista, no un dominio: `esUrlPortadaExternaPermitida` compara el
  * hostname entero, así que `books.google.com.malo.test` no entra.
  *
- * Los dos últimos se comprobaron en vivo antes de añadirlos: ninguno redirige
- * —responden 200 con `image/*` directamente—, por lo que no hacen falta en
- * HOSTS_REDIRECCION.
+ * DESCARGAR no es lo mismo que SEGUIR UNA REDIRECCIÓN HASTA ACÁ, y esta lista
+ * solo concede lo primero. Los dos últimos se comprobaron en vivo antes de
+ * añadirlos: ninguno redirige —responden 200 con `image/*` directamente—, así
+ * que no tienen por qué ser destino de un salto ajeno y no están en
+ * `HOSTS_SALTO`.
  */
 const HOSTS_PORTADA = new Set([
   'covers.openlibrary.org',
@@ -41,6 +43,23 @@ const HOSTS_PORTADA = new Set([
  */
 const HOSTS_REDIRECCION = /^(archive\.org|ia\d+\.us\.archive\.org)$/;
 
+/**
+ * Los hosts de proveedor que además pueden ser DESTINO de un salto.
+ *
+ * Se enumeran a mano en vez de reusar `HOSTS_PORTADA`, que es lo que se hacía
+ * antes. Con el OR, cada host que se sumaba a la lista de descarga se sumaba en
+ * silencio a la de redirecciones: ampliar de dos a cuatro proveedores triplicó
+ * el radio de una lista blanca anti-SSRF sin que nadie lo decidiera, y el
+ * comentario de arriba afirmaba lo contrario. En una defensa contra SSRF, un
+ * comentario que miente sobre el radio es el defecto: el próximo que la edite
+ * razona desde él.
+ *
+ * Están estos dos y no los otros porque son los únicos que se vieron redirigir:
+ * Open Library manda a archive.org, e Inventaire sirve las suyas por rutas
+ * relativas que se resuelven contra su propio host.
+ */
+const HOSTS_SALTO = new Set(['covers.openlibrary.org', 'inventaire.io']);
+
 /** Cuántos saltos se admiten. Open Library usa dos; tres deja margen. */
 const MAX_SALTOS = 3;
 
@@ -48,7 +67,7 @@ function esRedireccionPermitida(valor: string): boolean {
   try {
     const url = new URL(valor);
     return url.protocol === 'https:' && !url.port &&
-      (HOSTS_PORTADA.has(url.hostname) || HOSTS_REDIRECCION.test(url.hostname));
+      (HOSTS_SALTO.has(url.hostname) || HOSTS_REDIRECCION.test(url.hostname));
   } catch {
     return false;
   }

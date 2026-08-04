@@ -122,6 +122,7 @@ describe('porLegacyId por GraphQL', () => {
         titulo: 'El libro del día del juicio final',
         isbn13: '9788466623414',
         autor: 'Connie Willis',
+        idiomaNombre: 'Spanish; Castilian',
         portadaUrl: 'https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1311585513i/12134916.jpg',
         descripcion: 'A mediados del siglo XXI, Kivrin decide viajar en el tiempo.<br /><br />Una historia doble.',
         generos: ['Science Fiction', 'Time Travel', 'Historical Fiction'],
