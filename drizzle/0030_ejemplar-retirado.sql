@@ -1,0 +1,2 @@
+ALTER TABLE "ejemplar" ADD COLUMN "retirado_en" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "ejemplar" ADD CONSTRAINT "ejemplar_retirado_ck" CHECK ("ejemplar"."retirado_en" is null or ("ejemplar"."estado" <> 'prestado' and "ejemplar"."sitio_id" is null));

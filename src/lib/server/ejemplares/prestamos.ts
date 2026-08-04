@@ -23,6 +23,10 @@ export async function prestar(
   // estante ni que vuelva, así que no hay nada que trackear.
   if (actual.tipo !== 'fisico') throw new Error('Los ebooks no se prestan.');
   if (actual.estado === 'prestado') throw new Error('Ese ejemplar ya está prestado.');
+  // No se presta lo que ya no se tiene. La ficha no ofrece el botón sobre un
+  // ejemplar retirado, pero la guarda vive acá: la pantalla decide qué dibuja,
+  // no qué se puede hacer.
+  if (actual.retiradoEn) throw new Error('Ese ejemplar está dado de baja.');
 
   // El préstamo y el cambio de estado son un solo hecho: si uno se escribe
   // sin el otro, el ejemplar queda incoherente. La transacción los ata.

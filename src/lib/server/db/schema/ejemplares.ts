@@ -41,12 +41,33 @@ export const ejemplar = pgTable('ejemplar', {
   // ofrece la ficha.
   formatos: jsonb('formatos').$type<FormatoEjemplar[]>(),
   estado: estadoEjemplar('estado').notNull().default('disponible'),
+  /*
+    Cuándo se dio de baja esta copia, o null si sigue en casa.
+
+    Una MARCA DE TIEMPO y no un tercer valor de `estado_ejemplar`, por dos
+    motivos. Primero, porque son cosas ortogonales: `estado` dice si está
+    prestado ahora, y esto dice si el libro sigue siendo tuyo — un valor más en
+    el enum obligaría a elegir entre las dos y a repasar cada consulta que
+    compara contra 'prestado'. Y segundo, porque es el patrón de la casa para
+    «esto se terminó»: `prestamo.hasta` y `lectura.fin` son exactamente esto, y
+    de paso queda registrado CUÁNDO, que un enum no guarda.
+
+    Se retira en vez de borrar sólo cuando el ejemplar tiene préstamos: ahí un
+    DELETE se llevaría por delante quién lo tuvo, que es un hecho de otras
+    personas y no sólo del libro. Sin historia, se borra de verdad.
+  */
+  retiradoEn: timestamp('retirado_en', { withTimezone: true }),
   notaEjemplar: text('nota_ejemplar'),
   loteId: integer('lote_id').references(() => loteImport.id),
   creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow()
 }, (t) => [
   check('ejemplar_fisico_ck', sql`${t.tipo} <> 'fisico' or (${t.calibreBookId} is null)`),
   check('ejemplar_digital_ck', sql`${t.tipo} <> 'digital' or (${t.sitioId} is null and ${t.calibreBookId} is not null)`),
+  // Un libro que ya no tenés no puede estar prestado ni en un estante. Las dos
+  // cosas las hace `darDeBajaEjemplar`, y el motor es la última red: una ruta
+  // futura que olvide una de las dos debe fallar acá, no dejar un ejemplar
+  // retirado ocupando sitio en «Living, estante 3» o contando como prestado.
+  check('ejemplar_retirado_ck', sql`${t.retiradoEn} is null or (${t.estado} <> 'prestado' and ${t.sitioId} is null)`),
   uniqueIndex('ejemplar_calibre_uq').on(t.calibreBookId),
   index('ejemplar_edicion_idx').on(t.edicionId),
   index('ejemplar_sitio_idx').on(t.sitioId),

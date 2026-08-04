@@ -57,7 +57,11 @@ export async function dondeEstaElIsbn(isbn13: string): Promise<Paradero | null> 
       coalesce(u.nombre, p.a_texto) as "prestadoA",
       p.desde                     as desde
     from edicion e
-    join ejemplar ej on ej.edicion_id = e.id
+    -- Las copias dadas de baja no están en ninguna parte, que es justo lo que
+    -- esta consulta contesta. Va en el JOIN y no en el WHERE para que siga
+    -- siendo un inner join: una edición cuyas copias están todas retiradas se
+    -- comporta como una edición sin copias, que ya devolvía null.
+    join ejemplar ej on ej.edicion_id = e.id and ej.retirado_en is null
     left join sitio s on s.id = ej.sitio_id
     left join prestamo p on p.ejemplar_id = ej.id and p.hasta is null
     left join usuario u on u.id = p.a_usuario_id

@@ -211,6 +211,13 @@
       "when": 1785776303710,
       "tag": "0029_marca-contexto",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1785865247802,
+      "tag": "0030_ejemplar-retirado",
+      "breakpoints": true
     }
   ]
 }

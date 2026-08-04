@@ -30,7 +30,7 @@
      Se lo pasó, Quién lo tuvo— que podían estar abiertos todos a la vez, cada
      uno con su título, su párrafo y su formulario de tres campos: dos ejemplares
      y la ficha era un formulario. Ninguna operación se saca; se saca el alto. */
-  type OpEj = 'prestar' | 'mover' | 'devolver' | 'pasar' | 'historial' | 'descargar';
+  type OpEj = 'prestar' | 'mover' | 'devolver' | 'pasar' | 'historial' | 'descargar' | 'baja';
   let opEj = $state<{ id: number; tipo: OpEj } | null>(null);
   const abrirEj = (id: number, tipo: OpEj) => {
     opEj = opEj && opEj.id === id && opEj.tipo === tipo ? null : { id, tipo };
@@ -182,7 +182,11 @@
     -->
     {#each data.ficha.ediciones as e (e.id)}
       {#if varias}<Rotulo>{rotuloEdicion(e.idioma)}</Rotulo>{/if}
-      <Rotulo contador={e.ejemplares.length}>Ejemplares</Rotulo>
+      <!-- El contador cuenta los que TENÉS. Los dados de baja siguen en la
+           lista, apagados y por su historial, pero decir «Ejemplares 2» cuando
+           uno se regaló es contar un libro que no está en casa. -->
+      {@const vivos = e.ejemplares.filter((x) => !x.retiradoEn)}
+      <Rotulo contador={vivos.length}>Ejemplares</Rotulo>
       {#if e.ejemplares.length === 0}
         <p class="vacio">No hay ejemplares de esta edición.</p>
       {:else}
@@ -198,14 +202,35 @@
               <span class="cuerpo">
                 <span class="sellos-ejemplar">
                   <span class="sello">{ej.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
-                  <span class="sello" class:prestado={ej.estado === 'prestado'}
-                    class:disponible={ej.estado !== 'prestado'}
-                  >{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
+                  <!-- Un ejemplar dado de baja no está «disponible» ni «prestado»:
+                       ya no está. Y se sigue mostrando, apagado y sin acciones,
+                       porque es el que tiene préstamos — esconderlo dejaría
+                       «Quién lo tuvo» sin ninguna puerta. -->
+                  {#if ej.retiradoEn}
+                    <span class="sello">Dado de baja</span>
+                  {:else}
+                    <span class="sello" class:prestado={ej.estado === 'prestado'}
+                      class:disponible={ej.estado !== 'prestado'}
+                    >{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
+                  {/if}
                 </span>
+                <!--
+                  La nota del ejemplar va acá, y es lo que faltaba.
+
+                  Escanear un ISBN repetido la EXIGE —«Para agregar otra copia,
+                  explicá por qué»— así que en una obra con dos copias es
+                  justamente el dato que las distingue, y la ficha no lo traía:
+                  dos renglones «FÍSICO · DISPONIBLE» idénticos, y prestar uno u
+                  otro era cara o cruz.
+
+                  Última de las tres porque es la más larga y la menos repetida:
+                  «A Ana» y el estante son de una ojeada, la nota se lee.
+                -->
                 <span class="subtitulo">
                   {[
                     ej.estado === 'prestado' && ej.prestadoA ? `A ${ej.prestadoA}` : null,
-                    ej.sitioNombre
+                    ej.sitioNombre,
+                    ej.notaEjemplar
                   ].filter(Boolean).join(' · ')}
                 </span>
               </span>
@@ -260,13 +285,25 @@
                   <button type="button" class="secundario chico"
                     class:activo={abiertaEj(ej.id, 'pasar')}
                     onclick={() => abrirEj(ej.id, 'pasar')}>Se lo pasó a…</button>
-                {:else}
+                {:else if !ej.retiradoEn}
                   <button type="button" class="secundario chico"
                     class:activo={abiertaEj(ej.id, 'prestar')}
                     onclick={() => abrirEj(ej.id, 'prestar')}>Prestar</button>
                   <button type="button" class="secundario chico"
                     class:activo={abiertaEj(ej.id, 'mover')}
                     onclick={() => abrirEj(ej.id, 'mover')}>Mover</button>
+                  <!--
+                    Dar de baja: el libro que se regaló, se perdió o se rompió.
+                    Sólo para físicos —un ebook vuelve en el próximo sync de
+                    Calibre— y nunca sobre uno prestado ni ya retirado.
+
+                    Abre un panel en vez de borrar de un toque, como el resto de
+                    las operaciones de este renglón: es la única irreversible que
+                    hay acá.
+                  -->
+                  <button type="button" class="secundario chico"
+                    class:activo={abiertaEj(ej.id, 'baja')}
+                    onclick={() => abrirEj(ej.id, 'baja')}>Dar de baja</button>
                 {/if}
 
                 <!--
@@ -431,6 +468,39 @@
                   El libro no vuelve a casa: cambia de manos. Se cierra el préstamo
                   actual y se abre uno nuevo, y las dos etapas quedan en el registro.
                 </p>
+              </li>
+            {/if}
+
+            <!--
+              La baja dice ANTES qué va a pasar, porque no siempre es lo mismo y
+              no lo elige quien aprieta: sin préstamos la fila se borra, y con
+              préstamos se retira para no llevarse por delante quién lo tuvo, que
+              es un hecho de otras personas. Decirlo después sería una sorpresa.
+            -->
+            {#if abiertaEj(ej.id, 'baja')}
+              <li class="op">
+                <span class="rotulo-op">Dar de baja</span>
+                <span class="cuerpo">
+                  <p class="ayuda">
+                    {#if historial.length > 0}
+                      Este ejemplar se prestó {historial.length === 1
+                        ? 'una vez'
+                        : `${historial.length} veces`}, así que no se borra: queda
+                      dado de baja y su registro de quién lo tuvo sigue acá. Deja de
+                      contar como ejemplar, sale de su sitio y no se puede prestar.
+                    {:else}
+                      Nunca se prestó, así que se borra del todo. No se puede deshacer.
+                    {/if}
+                  </p>
+                  <form method="POST" action="?/darDeBaja" class="en-linea" use:enhance>
+                    <input type="hidden" name="ejemplarId" value={ej.id} />
+                    <button type="submit" class="chico peligro">
+                      {historial.length > 0 ? 'Darlo de baja' : 'Borrarlo'}
+                    </button>
+                    <button type="button" class="secundario chico"
+                      onclick={() => abrirEj(ej.id, 'baja')}>Cancelar</button>
+                  </form>
+                </span>
               </li>
             {/if}
 

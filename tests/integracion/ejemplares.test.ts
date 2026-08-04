@@ -11,6 +11,7 @@ import {
   prestamosAbiertos, prestamosDevueltos, historialDeEjemplar
 } from '../../src/lib/server/ejemplares/prestamos';
 import type { Usuario } from '../../src/lib/server/auth/session';
+import { darDeBajaEjemplar } from '../../src/lib/server/ejemplares/bajas';
 import { limpiarTablas } from '../ayudas/db';
 
 async function contexto() {
@@ -659,5 +660,104 @@ describe('cualquier cuenta puede crear una localización y sus estantes', () => 
     const { ana, living } = await contexto();
     await expect(borrarSitio(ana as Usuario, living.id, { dejarSinSitio: true }))
       .rejects.toThrow(/de otra persona/);
+  });
+});
+
+/**
+ * Dar de baja es DOS operaciones, y cuál corre no lo elige quien aprieta el
+ * botón sino lo que hay guardado. Un libro que nunca salió de casa no dejó
+ * rastro que valga la pena conservar; uno que se prestó seis veces, sí — y ese
+ * rastro es de otras personas, no sólo del libro.
+ */
+describe('dar de baja un ejemplar', () => {
+  beforeEach(limpiarTablas);
+
+  it('sin préstamos lo borra de verdad', async () => {
+    const { fede, ej } = await contexto();
+
+    expect(await darDeBajaEjemplar(fede as Usuario, ej.id))
+      .toEqual({ accion: 'borrado', prestamos: 0 });
+    expect(await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id))).toHaveLength(0);
+  });
+
+  it('con préstamos lo retira y conserva quién lo tuvo', async () => {
+    const { fede, ej } = await contexto();
+    const p = await prestar(fede as Usuario, ej.id, { texto: 'Marta' });
+    await devolver(fede as Usuario, ej.id);
+
+    expect(await darDeBajaEjemplar(fede as Usuario, ej.id))
+      .toEqual({ accion: 'retirado', prestamos: 1 });
+
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.retiradoEn).not.toBeNull();
+    // Y el registro sigue en pie: es la razón de retirar en vez de borrar.
+    expect(await db.select().from(prestamo).where(eq(prestamo.id, p.id))).toHaveLength(1);
+    expect(await historialDeEjemplar(ej.id)).toHaveLength(1);
+  });
+
+  // Un libro que ya no tenés no está en «Living, estante 3». Dejarlo ahí ensucia
+  // el recuento del estante y bloquea su borrado.
+  it('al retirarlo lo saca de su sitio', async () => {
+    const { fede, ej, living } = await contexto();
+    await devolver(fede as Usuario, (await prestar(fede as Usuario, ej.id, { texto: 'Marta' })).ejemplarId);
+
+    await darDeBajaEjemplar(fede as Usuario, ej.id);
+
+    const [tras] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id));
+    expect(tras.sitioId).toBeNull();
+    const [{ cuantos }] = await db
+      .select({ cuantos: sql<number>`count(*)::int` })
+      .from(ejemplar).where(eq(ejemplar.sitioId, living.id));
+    expect(cuantos).toBe(0);
+  });
+
+  it('no se presta lo que ya no se tiene', async () => {
+    const { fede, ej } = await contexto();
+    await devolver(fede as Usuario, (await prestar(fede as Usuario, ej.id, { texto: 'Marta' })).ejemplarId);
+    await darDeBajaEjemplar(fede as Usuario, ej.id);
+
+    await expect(prestar(fede as Usuario, ej.id, { texto: 'Otro' })).rejects.toThrow(/de baja/);
+  });
+
+  it('no se da de baja a espaldas de quien lo tiene', async () => {
+    const { fede, ej } = await contexto();
+    await prestar(fede as Usuario, ej.id, { texto: 'Marta' });
+
+    await expect(darDeBajaEjemplar(fede as Usuario, ej.id)).rejects.toThrow(/prestado/);
+    expect(await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id))).toHaveLength(1);
+  });
+
+  it('no se da de baja el ejemplar de otra persona', async () => {
+    const { ana, ej } = await contexto();
+    await expect(darDeBajaEjemplar(ana as Usuario, ej.id)).rejects.toThrow(/no es tuyo/);
+    expect(await db.select().from(ejemplar).where(eq(ejemplar.id, ej.id))).toHaveLength(1);
+  });
+
+  // Un ebook es un fichero de Calibre: darlo de baja acá lo devolvería el
+  // próximo sync, así que la baja de un ebook es borrarlo de Calibre.
+  it('no se da de baja un ebook', async () => {
+    const { fede, ed } = await contexto();
+    const [digital] = await db.insert(ejemplar).values({
+      edicionId: ed.id, propietarioId: fede.id, tipo: 'digital', calibreBookId: 4242
+    }).returning();
+
+    await expect(darDeBajaEjemplar(fede as Usuario, digital.id)).rejects.toThrow(/Calibre/);
+  });
+
+  it('no se da de baja dos veces', async () => {
+    const { fede, ej } = await contexto();
+    await devolver(fede as Usuario, (await prestar(fede as Usuario, ej.id, { texto: 'Marta' })).ejemplarId);
+    await darDeBajaEjemplar(fede as Usuario, ej.id);
+
+    await expect(darDeBajaEjemplar(fede as Usuario, ej.id)).rejects.toThrow(/ya estaba/);
+  });
+
+  // El CHECK del motor es la última red, como en el resto del esquema: una ruta
+  // futura que retire sin soltar el sitio debe fallar acá.
+  it('el motor no admite un retirado con sitio', async () => {
+    const { ej } = await contexto();
+    await expect(
+      db.update(ejemplar).set({ retiradoEn: new Date() }).where(eq(ejemplar.id, ej.id))
+    ).rejects.toThrow();
   });
 });

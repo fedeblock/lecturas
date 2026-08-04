@@ -18,6 +18,7 @@ import {
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
 import { marcasPorEjemplar } from '$lib/server/lecturas/marcas';
 import { moverEjemplar, sitiosAgrupados } from '$lib/server/ejemplares/sitios';
+import { darDeBajaEjemplar } from '$lib/server/ejemplares/bajas';
 import { destinatariosPosibles, recomendar } from '$lib/server/social/recomendaciones';
 import { enriquecerEdicion } from '$lib/server/enriquecimiento/trabajos';
 import { miembrosDeLocalizacion } from '$lib/server/social/miembros';
@@ -451,6 +452,28 @@ export const actions: Actions = {
       await moverEjemplar(locals.usuario, ejemplarId, sitioId);
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo mover el ejemplar.' });
+    }
+  },
+
+  /**
+   * Dar de baja un ejemplar físico: el que se regaló, se perdió o se rompió.
+   *
+   * Qué pasa exactamente lo decide `darDeBajaEjemplar` mirando los préstamos, no
+   * el formulario: sin historia se borra, con historia se retira. La pantalla no
+   * ofrece elegir porque no es una preferencia.
+   *
+   * Devuelve `baja` para que la ficha pueda decir cuál de las dos ocurrió: «lo
+   * borramos» y «lo retiramos, y su registro sigue» no son la misma noticia.
+   */
+  darDeBaja: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const ejemplarId = idPositivo((await request.formData()).get('ejemplarId'));
+    if (ejemplarId === null) return fail(400, { error: 'Ejemplar inválido.' });
+
+    try {
+      return { baja: await darDeBajaEjemplar(locals.usuario, ejemplarId) };
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo dar de baja.' });
     }
   },
 

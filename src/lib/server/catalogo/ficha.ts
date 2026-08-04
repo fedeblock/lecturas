@@ -12,6 +12,21 @@ export type EjemplarFicha = {
   estado: 'disponible' | 'prestado';
   propietarioId: number;
   sitioNombre: string | null;
+  /**
+   * Por qué existe ESTA copia y no la de al lado.
+   *
+   * Escanear un ISBN repetido la EXIGE —«Para agregar otra copia, explicá por
+   * qué», con el campo `required`— y hasta ahora la ficha no la traía, así que
+   * el sistema pedía justo el dato que distingue una copia de otra y después lo
+   * escondía: dos renglones «FÍSICO · DISPONIBLE» idénticos y a elegir a ciegas.
+   */
+  notaEjemplar: string | null;
+  /**
+   * Dado de baja, y cuándo. La ficha SÍ los muestra —apagados y sin acciones—
+   * porque son los que tienen préstamos: esconderlos dejaría «Quién lo tuvo»
+   * sin ninguna puerta, que es la razón de retirarlos en vez de borrarlos.
+   */
+  retiradoEn: Date | null;
   formatos: FormatoEjemplar[] | null;
   // A quién está prestado ahora mismo, o null si está disponible. La ficha es
   // la pantalla donde se confirma un préstamo recién hecho, así que necesita
@@ -106,6 +121,8 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
           estado: ejemplar.estado,
           propietarioId: ejemplar.propietarioId,
           sitioNombre: sitio.nombre,
+          notaEjemplar: ejemplar.notaEjemplar,
+          retiradoEn: ejemplar.retiradoEn,
           formatos: ejemplar.formatos,
           // prestamo_destinatario_ck exige a_usuario_id IS NOT NULL OR
           // a_texto IS NOT NULL — un "o" inclusivo, no una exclusión: un
