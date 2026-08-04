@@ -64,9 +64,12 @@ services:
       # se reinicia, sin reconstruir la imagen.
       GOODREADS_GRAPHQL_URL: ${GOODREADS_GRAPHQL_URL:-}
       GOODREADS_API_KEY: ${GOODREADS_API_KEY:-}
-      # Puesto a 1, la ficha sirve solo lo que ya está en caché y no consulta
-      # nunca. Es la escotilla para el día que rote la clave: lo ya cacheado se
-      # sigue mostrando en vez de desaparecer.
+      # Puesto a 1 se corta TODA la salida a Goodreads, que hoy son dos cosas
+      # distintas: la ficha sirve solo lo que ya está en caché, y el escaneo
+      # deja de usar Goodreads como fuente —los libros que solo conoce él
+      # quedan sin ficha y encolados, igual que antes de que fuera una fuente.
+      # Es la escotilla para el día que rote la clave: lo ya cacheado se sigue
+      # mostrando en vez de desaparecer.
       GOODREADS_DESACTIVADO: ${GOODREADS_DESACTIVADO:-}
       GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}

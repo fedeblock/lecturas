@@ -135,13 +135,15 @@ export const actions: Actions = {
    *
    * UNA TANDA y no la cola entera: cada trabajo recorre la cascada de fuentes
    * bibliográficas, así que trescientos serían trescientas cascadas encadenadas
-   * dentro de una petición HTTP. Diez tardan lo que tarden las fuentes: en el
-   * caso normal —alguna contesta enseguida— unos segundos, pero un ISBN que no
-   * conoce nadie agota el presupuesto de la cascada, que `buscar.ts` fija en 25
-   * segundos, así que una tanda entera de ISBN raros puede irse a minutos. La
-   * pantalla dice cuántos quedan y el botón se puede volver a apretar. La cola
-   * completa la vacía el cron de la noche, que sí puede tomarse su tiempo y
-   * hace pausas entre tandas.
+   * dentro de una petición HTTP. Diez tardan lo que tarden las fuentes, y lo
+   * que las hace tardar NO es que el libro sea raro: un ISBN que no conoce
+   * nadie cuesta lo mismo que uno conocido si las cuatro contestan «no lo
+   * tengo» enseguida. Lo que cuesta es una fuente LENTA —caída, estrangulada,
+   * respondiendo al límite—, y ahí cada trabajo puede irse hasta el presupuesto
+   * que `buscar.ts` fija en 25 segundos, con lo que una tanda entera se va a
+   * minutos. La pantalla dice cuántos quedan y el botón se puede volver a
+   * apretar. La cola completa la vacía el cron de la noche, que sí puede
+   * tomarse su tiempo y hace pausas entre tandas.
    */
   enriquecer: async ({ locals }) => {
     if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
