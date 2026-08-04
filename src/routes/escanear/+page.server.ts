@@ -5,6 +5,7 @@ import { resultadoDeConfirmacion } from '$lib/server/enriquecimiento/confirmacio
 import { registrarEscaneo } from '$lib/server/enriquecimiento/ingesta';
 import { actualizarEjemplarEscaneado, borrarEjemplarEscaneado } from '$lib/server/ejemplares/escaneo';
 import { crearSitio, sitiosDeLocalizacion } from '$lib/server/ejemplares/sitios';
+import { localizacionesConUso, crearLocalizacion } from '$lib/server/admin/usuarios';
 import { dondeEstaElIsbn } from '$lib/server/ejemplares/paradero';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -27,6 +28,21 @@ import type { Actions, PageServerLoad } from './$types';
  */
 const COOKIE_SITIO = 'escanear_sitio';
 
+/**
+ * Y la LOCALIZACIÓN, que antes no se elegía.
+ *
+ * La lista de sitios salía de `usuario.localizacionId` —la localización a la que
+ * la cuenta pertenece— y eso dejaba fuera un caso real: quien crea una
+ * localización nueva no se muda a ella, así que al escanear seguía viendo los
+ * estantes de la vieja y no tenía cómo cargar libros en la nueva. Peor todavía,
+ * «Crear nuevo sitio…» creaba SIN localización, o sea en la suya: el estante
+ * nuevo caía en el sitio equivocado y sin avisar.
+ *
+ * Ahora se elige, y la elección manda sobre la pertenencia: se escanea donde uno
+ * está de pie, que no siempre es donde vive su cuenta.
+ */
+const COOKIE_LOCALIZACION = 'escanear_localizacion';
+
 // Un año: es una preferencia, no una sesión. No lleva `httpOnly` a propósito —no hay
 // nada que proteger en un id de estante— pero sí `sameSite: 'lax'`, como el resto.
 const COOKIE_SITIO_OPCIONES = {
@@ -34,22 +50,50 @@ const COOKIE_SITIO_OPCIONES = {
 };
 
 export const load: PageServerLoad = async ({ locals, cookies }) => {
-  const sitios = locals.usuario
-    ? await sitiosDeLocalizacion(locals.usuario.localizacionId)
-    : [];
+  if (!locals.usuario) return { localizaciones: [], sitios: [], localizacionElegida: '', sitioElegido: '' };
 
-  // Se valida contra la lista real: un sitio borrado —o de otra localización, si la
-  // cuenta se mudó— dejaría el selector apuntando a algo que ya no existe, y el
-  // primer escaneo fallaría con un mensaje que no explica nada.
+  const localizaciones = await localizacionesConUso();
+
+  /*
+    Las dos elecciones duran hasta que se cambien, y las dos se validan contra lo
+    que existe de verdad: una localización borrada o un sitio que se fue dejarían
+    el selector apuntando a algo que ya no está, y el primer escaneo fallaría con
+    un mensaje que no explica nada.
+
+    Sin cookie se cae a la localización de la cuenta, que es lo que acierta la
+    primera vez para todo el mundo salvo quien acaba de crear otra.
+  */
+  const guardadaLoc = cookies.get(COOKIE_LOCALIZACION) ?? '';
+  const localizacionId = localizaciones.some((l) => String(l.id) === guardadaLoc)
+    ? Number(guardadaLoc)
+    : locals.usuario.localizacionId;
+
+  const sitios = await sitiosDeLocalizacion(localizacionId);
+
   const guardado = cookies.get(COOKIE_SITIO) ?? '';
   const sitioElegido = sitios.some((s) => String(s.id) === guardado) ? guardado : '';
 
-  return { sitios, sitioElegido };
+  return {
+    localizaciones,
+    sitios,
+    localizacionElegida: String(localizacionId),
+    sitioElegido
+  };
 };
 
 /** Recuerda el sitio en cuanto llega uno válido por formulario. */
 function recordarSitio(cookies: import('@sveltejs/kit').Cookies, sitioId: number | null) {
   if (sitioId !== null) cookies.set(COOKIE_SITIO, String(sitioId), COOKIE_SITIO_OPCIONES);
+}
+
+function recordarLocalizacion(
+  cookies: import('@sveltejs/kit').Cookies, localizacionId: number
+) {
+  cookies.set(COOKIE_LOCALIZACION, String(localizacionId), COOKIE_SITIO_OPCIONES);
+  // El sitio guardado era de la localización anterior: dejarlo puesto haría que
+  // el próximo escaneo cayera en un estante de otra casa. Se suelta y se vuelve
+  // a elegir, que es lo que el `load` ya valida.
+  cookies.delete(COOKIE_SITIO, COOKIE_SITIO_OPCIONES);
 }
 
 function isbnDe(datos: FormData) {
@@ -160,10 +204,54 @@ export const actions: Actions = {
       return fail(400, { error: error instanceof Error ? error.message : 'No se pudo borrar el ejemplar.' });
     }
   },
+  /**
+   * Cambiar de localización: dónde estoy escaneando.
+   *
+   * Es una acción de servidor y no un `$state` del navegador porque la lista de
+   * sitios la manda el servidor ya pintada —lo mismo que justifica la cookie del
+   * sitio— y porque tiene que sobrevivir a cerrar la pestaña.
+   */
+  elegirLocalizacion: async ({ request, locals, cookies }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const localizacionId = idDe(await request.formData(), 'localizacionId');
+    if (!localizacionId) return fail(400, { error: 'Localización inválida.' });
+    recordarLocalizacion(cookies, localizacionId);
+  },
+
+  /**
+   * Crear una localización sin salir de acá.
+   *
+   * `crearLocalizacion` nunca comprobó el rol por dentro —la guarda estaba en la
+   * pantalla de administración—, y `/sitios` ya la ofrece a cualquier cuenta por
+   * el mismo motivo que vale acá: quien está cargando libros descubre que
+   * necesita «Londres» justo cuando va a poner el primer estante ahí.
+   *
+   * Queda ELEGIDA al crearla, como pasa con el sitio: quien la acaba de crear es
+   * porque va a escanear en ella.
+   */
+  crearLocalizacion: async ({ request, locals, cookies }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    try {
+      const creada = await crearLocalizacion(String((await request.formData()).get('nombre') ?? ''));
+      recordarLocalizacion(cookies, creada.id);
+      return { localizacionCreada: creada };
+    } catch (e) {
+      return fail(400, {
+        error: e instanceof Error ? e.message : 'No se pudo crear la localización.'
+      });
+    }
+  },
+
   crearSitio: async ({ request, locals, cookies }) => {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
     try {
-      const creada = await crearSitio(locals.usuario, String((await request.formData()).get('nombre') ?? ''));
+      const datos = await request.formData();
+      // En la localización ELEGIDA, no en la de la cuenta. Sin esto, quien
+      // escanea en otra casa creaba el estante en la suya y sin enterarse.
+      const localizacionId = idDe(datos, 'localizacionId') ?? locals.usuario.localizacionId;
+      const creada = await crearSitio(
+        locals.usuario, String(datos.get('nombre') ?? ''), localizacionId
+      );
       // Queda elegido: quien acaba de crear «Living, estante 3» es porque va a
       // escanear ahí. Obligarlo a elegirlo después es un paso de más.
       recordarSitio(cookies, creada.id);

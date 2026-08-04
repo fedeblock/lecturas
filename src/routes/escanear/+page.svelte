@@ -92,7 +92,78 @@
   }
 
   function cambiarSitio(evento: Event) {
-    seleccionarSitio((evento.currentTarget as HTMLSelectElement).value);
+    const elegida = (evento.currentTarget as HTMLSelectElement).value;
+    if (elegida === 'nueva') {
+      creando = 'sitio';
+      nombreNuevo = '';
+      return;
+    }
+    creando = null;
+    seleccionarSitio(elegida);
+  }
+
+  /*
+    Crear se pide desde el propio desplegable, y el campo se abre DEBAJO.
+
+    Los dos —«Dónde» y «Sitio»— funcionan igual: la última opción de la lista es
+    «Crear…», elegirla despliega un campo con su «OK» pegado al renglón que lo
+    pidió, y perder el foco cancela. Sin diálogo, sin botón «Cancelar» y sin un
+    formulario suelto al final de la pantalla, que era donde caía el de sitio: a
+    cuatro renglones de distancia del selector que lo había abierto.
+
+    `creando` es cuál de los dos está abierto, nunca los dos: abrir uno cierra el
+    otro por construcción.
+  */
+  let creando = $state<'localizacion' | 'sitio' | null>(null);
+  let nombreNuevo = $state('');
+
+  /**
+   * Cancelar al perder el foco.
+   *
+   * `focusout` y no `blur` porque hace falta que burbujee: el foco se mueve del
+   * campo a su propio botón «OK» al tocarlo, y eso NO es salir. Se mira
+   * `relatedTarget` contra el contenedor; cuando es null —tocar fuera en un
+   * teléfono— también se cancela.
+   */
+  function alSalirDelCampo(evento: FocusEvent) {
+    const caja = evento.currentTarget as HTMLElement;
+    const destino = evento.relatedTarget as Node | null;
+    if (destino && caja.contains(destino)) return;
+    cancelarCreacion();
+  }
+
+  /**
+   * Enfoca el campo en cuanto aparece.
+   *
+   * Una acción y no el atributo `autofocus`: el navegador sólo lo honra de forma
+   * fiable en la primera pintada del documento, y estos campos nacen mucho
+   * después, al elegir «Crear…». Medido: con `autofocus` uno de los dos entraba
+   * enfocado y el otro no.
+   */
+  function enfocar(el: HTMLInputElement) {
+    el.focus();
+  }
+
+  function cancelarCreacion() {
+    // El desplegable vuelve a lo que había: dejarlo en «Crear…» diría que se está
+    // creando algo que ya no se está creando.
+    if (creando === 'sitio') sitioId = data.sitioElegido;
+    creando = null;
+    nombreNuevo = '';
+  }
+
+  function alElegirDonde(evento: Event) {
+    const select = evento.currentTarget as HTMLSelectElement;
+    if (select.value === 'nueva') {
+      // Se devuelve a la elegida en el acto: «Crear localización…» es una orden,
+      // no un valor, y dejarla puesta rompería el `value` del formulario.
+      select.value = data.localizacionElegida;
+      creando = 'localizacion';
+      nombreNuevo = '';
+      return;
+    }
+    creando = null;
+    select.form?.requestSubmit();
   }
 
   $effect(() => {
@@ -116,6 +187,21 @@
     // porque `use:enhance` invalidó y `load` corrió otra vez.
     const creada = form?.sitioCreado;
     if (creada && String(creada.id) !== sitioId) seleccionarSitio(String(creada.id));
+  });
+
+  /**
+   * Al cambiar de localización, el sitio elegido deja de existir en la lista.
+   *
+   * El servidor ya suelta la cookie, pero `sitioId` es estado del navegador
+   * sembrado una sola vez: se quedaba apuntando a un estante de la localización
+   * anterior y el `<select>` salía EN BLANCO —un valor que ya no está entre sus
+   * opciones no dibuja ninguna—. Se vuelve a «Elegí un sitio», que es la verdad.
+   *
+   * Converge solo: en cuanto vale `''` la condición deja de cumplirse.
+   */
+  $effect(() => {
+    const disponibles = sitios.map((s) => String(s.id));
+    if (sitioId && sitioId !== 'nueva' && !disponibles.includes(sitioId)) sitioId = '';
   });
 
   $effect(() => {
@@ -241,6 +327,56 @@
   <div class="sesion">
     <Rotulo contador={sesion.length}>Esta sesión</Rotulo>
 
+    <!--
+      DÓNDE estoy escaneando, antes de en qué estante.
+
+      Se elige y se recuerda, igual que el sitio. Antes no se elegía: la lista de
+      estantes salía de la localización a la que PERTENECE la cuenta, así que
+      quien creaba una localización nueva no tenía cómo cargar libros en ella
+      —seguía viendo los estantes de la vieja— y el «Crear nuevo sitio…» le
+      dejaba el estante nuevo en la localización equivocada, sin avisar.
+
+      Formulario propio y no un `$state`: la lista de sitios la pinta el
+      servidor, que es lo mismo que justifica la cookie del sitio.
+    -->
+    <form method="POST" action="?/elegirLocalizacion" use:enhance>
+      <ul class="ops">
+        <li class="op">
+          <span class="rotulo-op">Dónde</span>
+          <select
+            name="localizacionId"
+            aria-label="Localización en la que estás escaneando"
+            value={data.localizacionElegida}
+            onchange={alElegirDonde}
+          >
+            {#each data.localizaciones as l (l.id)}
+              <option value={String(l.id)}>{l.nombre}</option>
+            {/each}
+            <option value="nueva">Crear localización…</option>
+          </select>
+        </li>
+      </ul>
+    </form>
+
+    {#if creando === 'localizacion'}
+      <ul class="ops">
+        <li class="op">
+          <label class="rotulo-op" for="nueva-localizacion">Nueva</label>
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <form
+            method="POST" action="?/crearLocalizacion" class="en-linea" use:enhance
+            onfocusout={alSalirDelCampo}
+          >
+            <input
+              id="nueva-localizacion" name="nombre" bind:value={nombreNuevo}
+              placeholder="Londres" required use:enfocar
+            />
+            <button type="submit" class="chico">OK</button>
+          </form>
+        </li>
+      </ul>
+    {/if}
+
     <form bind:this={formularioConsulta} method="POST" action="?/consultar" use:enhance>
       <ul class="ops">
         <li class="op">
@@ -256,10 +392,38 @@
           >
             <option value="">Elegí un sitio</option>
             {#each sitios as sitio (sitio.id)}<option value={String(sitio.id)}>{sitio.nombre}</option>{/each}
-            <option value="nueva">Crear nuevo sitio…</option>
+            <option value="nueva">Crear sitio…</option>
           </select>
-          <p class="ayuda">Todo lo que se escanee entra ahí. Se puede cambiar después, libro por libro.</p>
+          <!-- Una localización recién creada no tiene estantes, y ahí el selector
+               vacío no explica nada: dice qué falta y por qué. El formulario de
+               crear está justo debajo, ya abierto. -->
+          {#if sitios.length === 0}
+            <p class="ayuda">
+              Esta localización todavía no tiene ningún sitio. Elegí «Crear sitio…»
+              para agregar el primero.
+            </p>
+          {:else}
+            <p class="ayuda">Todo lo que se escanee entra ahí. Se puede cambiar después, libro por libro.</p>
+          {/if}
         </li>
+
+        <!-- El campo va DENTRO de la misma lista y pegado al renglón que lo pidió.
+             Antes colgaba al final de la pantalla, cuatro renglones más abajo del
+             selector que lo abría. -->
+        {#if creando === 'sitio'}
+          <li class="op">
+            <label class="rotulo-op" for="nueva-sitio">Nuevo sitio</label>
+            <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+            <span class="cuerpo" onfocusout={alSalirDelCampo}>
+              <input
+                id="nueva-sitio" form="alta-sitio" name="nombre" bind:value={nombreNuevo}
+                placeholder="Living, estante 3" required use:enfocar
+              />
+              <button type="submit" form="alta-sitio" class="chico">OK</button>
+            </span>
+          </li>
+        {/if}
+
         <li class="op">
           <label class="rotulo-op" for="isbn">ISBN</label>
           <input id="isbn" name="isbn" bind:value={isbn} inputmode="numeric" placeholder="9788499180304" required />
@@ -269,17 +433,20 @@
       </ul>
     </form>
 
-    {#if sitioId === 'nueva'}
-      <ul class="ops">
-        <li class="op">
-          <label class="rotulo-op" for="nueva-sitio">Nuevo sitio</label>
-          <form method="POST" action="?/crearSitio" use:enhance class="en-linea">
-            <input id="nueva-sitio" name="nombre" placeholder="Living, estante 3" required />
-            <button type="submit" class="chico">Crear sitio</button>
-          </form>
-        </li>
-      </ul>
-    {/if}
+    <!--
+      El formulario de alta de sitio vive ACÁ, vacío, y sus controles están
+      arriba pegados al selector, atados por `form="alta-sitio"`.
+
+      No se puede anidar: el campo tiene que salir debajo del renglón «Sitio», y
+      ese renglón está dentro del formulario de consulta —que necesita el
+      `sitioId` en su propio cuerpo—. Un `<form>` dentro de otro no es HTML
+      válido, y el atributo `form` es exactamente para esto.
+    -->
+    <form id="alta-sitio" method="POST" action="?/crearSitio" use:enhance>
+      <!-- En la localización ELEGIDA. Sin esto el estante nuevo cae en la de la
+           cuenta, que es el defecto que trajo todo esto. -->
+      <input type="hidden" name="localizacionId" value={data.localizacionElegida} />
+    </form>
 
     {#if sesion.length === 0}
       <p class="vacio">Todavía no entró ninguno.</p>
