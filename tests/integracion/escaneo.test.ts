@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { edicion, ejemplar, localizacion, trabajoEnriquecimiento, sitio, usuario } from '../../src/lib/server/db/schema';
@@ -202,6 +202,38 @@ describe('las tres puertas del enriquecimiento', () => {
     expect(await pendientesDeEnriquecer()).toBe(0);
     await escanearSinDatos('9788499180304');
     expect(await pendientesDeEnriquecer()).toBe(1);
+  });
+
+  /**
+   * La cola se lee con UN SOLO reloj: el de la base.
+   *
+   * `proximo_intento` lo escribe Postgres —columna `timestamptz` con
+   * `default now()`— y durante un tiempo se leía comparándolo contra un `Date`
+   * de JavaScript. Son dos relojes, y en esta instalación dos MÁQUINAS: Postgres
+   * corre dentro de la VM de Docker Desktop, que lleva su propia hora y se
+   * separa de la del host hasta que alguien la corrige de un salto.
+   *
+   * Mientras la VM va adelantada, todo trabajo recién encolado queda invisible:
+   * su `proximo_intento` es mayor que el «ahora» del host y la cola contesta que
+   * no hay nada pendiente aunque la fila esté ahí. Se manifestaba como una suite
+   * que fallaba una vez cada muchas corridas, siempre en las mismas cinco
+   * pruebas —las cinco que leen la cola filtrando por tiempo— y siempre juntas.
+   *
+   * Acá el desvío se provoca a propósito, atrasando el reloj de Node: es la
+   * misma situación que una VM adelantada, y es determinista. Con la
+   * comparación hecha contra `now()` no cambia nada, que es justamente lo que
+   * se quiere fijar.
+   */
+  it('la cola no depende de la hora que crea que es el proceso', async () => {
+    await db.insert(trabajoEnriquecimiento).values({ isbn13: '9788499180304' });
+
+    vi.setSystemTime(new Date(Date.now() - 60_000));
+    try {
+      expect(await pendientesDeEnriquecer()).toBe(1);
+      expect((await procesarTrabajosEnriquecimiento({ buscar: async () => null })).reintentados).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('vaciar la cola la vacía DE VERDAD, no de a 25', async () => {

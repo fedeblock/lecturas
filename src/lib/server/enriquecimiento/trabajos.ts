@@ -7,13 +7,37 @@ import { guardarPortadaExterna } from './portadas';
 
 type ResultadoProceso = { completados: number; reintentados: number; errores: number };
 
+/**
+ * «Ahora», según la ÚNICA autoridad que vale para esta cola: la base.
+ *
+ * `proximo_intento` lo escribe Postgres —la columna es `timestamptz` con
+ * `default now()`— y durante un tiempo se leía con un `Date` de JavaScript. Son
+ * dos relojes distintos, y acá literalmente dos MÁQUINAS distintas: Postgres
+ * corre dentro de la VM de Docker Desktop, que lleva su propia hora y se separa
+ * de la del host —sobre todo después de suspender— hasta que alguien la corrige
+ * de un salto.
+ *
+ * Mientras la VM va adelantada, TODO trabajo recién encolado queda invisible:
+ * su `proximo_intento` es mayor que el «ahora» del host, así que la cola
+ * contesta que no hay nada pendiente aunque la fila esté ahí. Se manifestó como
+ * una suite que fallaba una vez cada muchas corridas, siempre en las mismas
+ * cinco pruebas —las cinco que leen la cola filtrando por tiempo— y siempre
+ * juntas, que es la forma de un reloj torcido y no la de una prueba frágil.
+ *
+ * Comparar `now()` contra la columna deja las dos puntas en el mismo reloj, y
+ * la pregunta pasa a ser respondible: da igual qué hora crea que es el host.
+ */
+const AHORA = sql`now()`;
+
 async function reintentar(id: number, intentos: number, ultimoError: string | null) {
-  const esperaMs = Math.min(24 * 60 * 60 * 1000, 60 * 60 * 1000 * Math.max(1, intentos + 1));
+  const esperaHoras = Math.min(24, Math.max(1, intentos + 1));
   await db.update(trabajoEnriquecimiento).set({
     intentos: intentos + 1,
-    proximoIntento: new Date(Date.now() + esperaMs),
+    // La espera también se cuenta desde el reloj de la base, para que el
+    // backoff no dependa de lo desviado que ande el host.
+    proximoIntento: sql`now() + ${esperaHoras} * interval '1 hour'`,
     ultimoError,
-    actualizado: new Date()
+    actualizado: AHORA
   }).where(eq(trabajoEnriquecimiento.id, id));
 }
 
@@ -101,9 +125,8 @@ export async function procesarTrabajosEnriquecimiento(opciones: {
   limite?: number;
   buscar?: BuscarProveedor;
 } = {}): Promise<ResultadoProceso> {
-  const ahora = new Date();
   const trabajos = await db.select().from(trabajoEnriquecimiento)
-    .where(and(eq(trabajoEnriquecimiento.estado, 'pendiente'), lte(trabajoEnriquecimiento.proximoIntento, ahora)))
+    .where(and(eq(trabajoEnriquecimiento.estado, 'pendiente'), lte(trabajoEnriquecimiento.proximoIntento, AHORA)))
     .limit(opciones.limite ?? 25);
 
   const buscar = opciones.buscar ?? buscarMetadatosPorIsbn;
@@ -119,7 +142,7 @@ export async function pendientesDeEnriquecer(): Promise<number> {
     .from(trabajoEnriquecimiento)
     .where(and(
       eq(trabajoEnriquecimiento.estado, 'pendiente'),
-      lte(trabajoEnriquecimiento.proximoIntento, new Date())
+      lte(trabajoEnriquecimiento.proximoIntento, AHORA)
     ));
   return fila?.n ?? 0;
 }
@@ -211,7 +234,7 @@ export async function enriquecerEdicion(
     // AHORA, así que un `proximo_intento` a dos horas no debe bloquearlo.
     .onConflictDoUpdate({
       target: trabajoEnriquecimiento.isbn13,
-      set: { estado: 'pendiente', proximoIntento: new Date(), actualizado: new Date() }
+      set: { estado: 'pendiente', proximoIntento: AHORA, actualizado: AHORA }
     })
     .returning();
 
