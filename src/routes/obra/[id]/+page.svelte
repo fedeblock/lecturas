@@ -1738,6 +1738,7 @@
   .vuelta {
     display: flex;
     align-items: flex-start;
+    flex-wrap: wrap;
     gap: 0.5rem;
   }
 
@@ -1759,6 +1760,15 @@
   .borrar-vuelta {
     flex: none;
     margin-top: 0.125rem;
+  }
+
+  /* Confirmando, el botón baja a su propio renglón. Al costado —donde vive la
+     cruz— una etiqueta de cinco palabras en una columna de 21rem comprimía la
+     fecha a tres líneas, y lo que hay que leer antes de apretar es justamente
+     cuántas notas se lleva. */
+  .borrar-vuelta:has(.peligro) {
+    flex-basis: 100%;
+    margin: 0.25rem 0 0 2rem;
   }
 
   /* Esta cruz NO es la diminuta del sello: es la única acción de su renglón y se
