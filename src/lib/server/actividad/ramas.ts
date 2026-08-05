@@ -138,9 +138,126 @@ export function ramaAbandono(filtro: Filtro): SQL {
   return ramaLectura('abandono', sql`l.fin`, sql`l.estado = 'abandonado' and l.fin is not null`, filtro);
 }
 
+/**
+ * Cuánto silencio separa una ráfaga de altas de la siguiente.
+ *
+ * NO sale de ninguna medición: es una convención, como `DIAS_LARGO` en
+ * `Antiguedad.svelte`. Con los datos que había al escribirlo, cualquier valor
+ * entre 2 minutos y 12 horas da el mismo resultado —la ráfaga del espejo de
+ * Calibre duró 56 segundos y lo demás está a días—, así que no hay evidencia
+ * para afinarlo. Cambiarlo es cambiar este número y nada más.
+ */
+export const RAFAGA_MINUTOS = 10;
+
+/** Cuántos títulos lleva una ráfaga para que se la pueda reconocer al abrirla. */
+export const RAFAGA_MUESTRA = 12;
+
+/**
+ * «Agregó libros»: las altas seguidas de una misma cuenta, colapsadas.
+ *
+ * **No se agrupa por `lote_id`, y se intentó.** `lote_import` está vacía —los
+ * lotes son para importaciones de CSV/Goodreads, que nunca se usaron— y el
+ * espejo de Calibre deja `lote_id` en `null` en sus 1854 filas. Agrupar por lote
+ * no habría agrupado nada.
+ *
+ * Se agrupa por CERCANÍA en el tiempo, con el patrón de huecos e islas:
+ * `lag(creado)` marca dónde empieza una isla —cuando el hueco supera el
+ * umbral— y un `sum()` acumulado le da identificador a cada una. Con una sola
+ * regla quedan cubiertos el espejo de Calibre, una futura importación de CSV y
+ * «escaneé cinco libros esta tarde».
+ *
+ * En SQL y no en JavaScript: agrupar en memoria obligaría a traer las 1857 filas
+ * para poder pedir cinco.
+ *
+ * Va con subconsultas anidadas y no con `with`: esta rama se pega dentro del
+ * `with ev as (…)` que arma `actividad()`, y Postgres no admite un `with` dentro
+ * de una rama de ese `union all`.
+ *
+ * `fecha` es la PRIMERA alta de la isla y `ref_id` el menor id, porque una
+ * ráfaga no tiene fila de origen y el orden necesita una terna estable.
+ * Consecuencia aceptada: agregar un libro dentro de una ventana abierta mueve la
+ * fecha y la cifra de esa ráfaga, así que un cursor emitido a mitad de ventana
+ * puede saltearla. Son diez minutos de exposición en una pantalla que nadie está
+ * paginando justo entonces.
+ */
+export function ramaAlta(filtro: Filtro): SQL {
+  return sql`
+    select
+      a.fecha          as fecha,
+      'alta'           as tipo,
+      a.propietario_id as actor_id,
+      -- El título y la obra SOLO cuando la ráfaga es de una: así el componente
+      -- dibuja «Fede agregó Dune» en vez de «Fede agregó 1 libro».
+      case when a.cuantos = 1 then a.obra_sola   end as obra_id,
+      null::int        as edicion_id,
+      case when a.cuantos = 1 then a.titulo_solo end as titulo,
+      a.ref_id::text   as ref_id,
+      jsonb_build_object('cuantos', a.cuantos, 'muestra', a.muestra) as extra
+    from (
+      select
+        i.propietario_id,
+        min(i.creado) as fecha,
+        min(i.id)     as ref_id,
+        count(*)      as cuantos,
+        (array_agg(e.titulo  order by i.id))[1] as titulo_solo,
+        (array_agg(e.obra_id order by i.id))[1] as obra_sola,
+        to_jsonb(
+          (array_agg(jsonb_build_object('obraId', e.obra_id, 'titulo', e.titulo)
+                     order by i.id))[1:${RAFAGA_MUESTRA}]
+        ) as muestra
+      from (
+        select
+          propietario_id, edicion_id, creado, id,
+          sum(nueva) over (partition by propietario_id order by creado, id) as isla
+        from (
+          select
+            propietario_id, edicion_id, creado, id,
+            case
+              when lag(creado) over (partition by propietario_id order by creado, id) is null
+                or creado - lag(creado) over (partition by propietario_id order by creado, id)
+                   > make_interval(mins => ${RAFAGA_MINUTOS})
+              then 1 else 0
+            end as nueva
+          from ejemplar
+          where ${porActor(sql`propietario_id`, filtro)}
+        ) t
+      ) i
+      join edicion e on e.id = i.edicion_id
+      group by i.propietario_id, i.isla
+    ) a
+  `;
+}
+
+/**
+ * «Dio de baja un libro».
+ *
+ * Aparece POCO a propósito, y no es un fallo: `ejemplar.retirado_en` solo se
+ * escribe «cuando el ejemplar tiene préstamos… Sin historia, se borra de verdad»
+ * (comentario de la columna). La mayoría de las bajas no dejan fila, y una fila
+ * borrada no deja nada que derivar. Es la consecuencia directa de derivar el
+ * muro en vez de registrarlo.
+ */
+export function ramaBaja(filtro: Filtro): SQL {
+  return sql`
+    select
+      ej.retirado_en    as fecha,
+      'baja'            as tipo,
+      ej.propietario_id as actor_id,
+      e.obra_id         as obra_id,
+      e.id              as edicion_id,
+      e.titulo          as titulo,
+      ej.id::text       as ref_id,
+      '{}'::jsonb       as extra
+    from ejemplar ej
+    join edicion e on e.id = ej.edicion_id
+    where ej.retirado_en is not null and ${porActor(sql`ej.propietario_id`, filtro)}
+  `;
+}
+
 /** Todas las ramas del muro, en el orden en que se leen mejor. */
 export function todasLasRamas(filtro: Filtro): SQL[] {
   return [
+    ramaAlta(filtro), ramaBaja(filtro),
     ramaResena(filtro),
     ramaPendiente(filtro), ramaEmpezo(filtro), ramaTermino(filtro), ramaAbandono(filtro)
   ];

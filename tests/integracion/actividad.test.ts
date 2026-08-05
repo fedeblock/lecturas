@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
-  localizacion, usuario, obra, edicion, resena, lectura
+  localizacion, usuario, obra, edicion, resena, lectura, ejemplar
 } from '../../src/lib/server/db/schema';
 import { actividad } from '../../src/lib/server/actividad';
+import { RAFAGA_MUESTRA } from '../../src/lib/server/actividad/ramas';
 import { marcarEstado } from '../../src/lib/server/lecturas';
 import { limpiarTablas } from '../ayudas/db';
 
@@ -181,5 +183,104 @@ describe('actividad — lecturas', () => {
     const { eventos } = await actividad({ limite: 5 });
     expect(eventos.map((e) => e.tipo)).toEqual(['termino', 'empezo']);
     expect(eventos[0]!.fecha.toISOString()).toBe('2026-02-01T00:00:00.000Z');
+  });
+});
+
+describe('actividad — altas y bajas', () => {
+  beforeEach(limpiarTablas);
+
+  /*
+    `creado` va SIEMPRE explícito en estas pruebas.
+
+    `ejemplar.creado` es `defaultNow()` pero no generada, así que se puede
+    escribir. Separar dos altas con un `sleep` mediría el reloj de la máquina y
+    no la regla: sería una prueba que falla en una máquina cargada y pasa en la
+    de al lado.
+  */
+  const alta = (propietarioId: number, edicionId: number, creado: string) =>
+    db.insert(ejemplar).values({
+      edicionId, propietarioId, tipo: 'fisico', creado: new Date(creado)
+    }).returning();
+
+  it('dos altas dentro del umbral son un solo evento', async () => {
+    const { fede, edDune, edSolaris } = await contexto();
+    await alta(fede.id, edDune.id, '2026-03-01T10:00:00Z');
+    await alta(fede.id, edSolaris.id, '2026-03-01T10:05:00Z');
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]).toMatchObject({ tipo: 'alta', actorId: fede.id, extra: { cuantos: 2 } });
+    // La fecha de la ráfaga es la de la PRIMERA alta de la isla.
+    expect(eventos[0]!.fecha.toISOString()).toBe('2026-03-01T10:00:00.000Z');
+  });
+
+  it('dos altas separadas por más del umbral son dos eventos', async () => {
+    const { fede, edDune, edSolaris } = await contexto();
+    await alta(fede.id, edDune.id, '2026-03-01T10:00:00Z');
+    await alta(fede.id, edSolaris.id, '2026-03-01T10:11:00Z');
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos).toHaveLength(2);
+  });
+
+  it('dos personas no comparten ráfaga aunque carguen a la vez', async () => {
+    const { fede, ana, edDune, edSolaris } = await contexto();
+    await alta(fede.id, edDune.id, '2026-03-01T10:00:00Z');
+    await alta(ana.id, edSolaris.id, '2026-03-01T10:01:00Z');
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos).toHaveLength(2);
+    expect(new Set(eventos.map((e) => e.actorId))).toEqual(new Set([fede.id, ana.id]));
+  });
+
+  it('una ráfaga de una sola alta lleva el título, para dibujarse como alta normal', async () => {
+    const { fede, edDune, dune } = await contexto();
+    await alta(fede.id, edDune.id, '2026-03-01T10:00:00Z');
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos[0]).toMatchObject({
+      tipo: 'alta', titulo: 'Dune', obraId: dune.id, extra: { cuantos: 1 }
+    });
+  });
+
+  it('una ráfaga de varias no tiene título propio, pero trae la muestra', async () => {
+    const { fede, edDune, edSolaris } = await contexto();
+    await alta(fede.id, edDune.id, '2026-03-01T10:00:00Z');
+    await alta(fede.id, edSolaris.id, '2026-03-01T10:01:00Z');
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos[0]!.titulo).toBeNull();
+    expect(eventos[0]!.obraId).toBeNull();
+    const muestra = eventos[0]!.extra.muestra as { titulo: string }[];
+    expect(muestra.map((m) => m.titulo).sort()).toEqual(['Dune', 'Solaris']);
+  });
+
+  it('la muestra se corta en RAFAGA_MUESTRA aunque la ráfaga sea enorme', async () => {
+    // Sin esta prueba, el corte `[1:12]` nunca se ejercita: las demás ráfagas de
+    // este fichero son de dos libros. Y es lo que impide que el inicio mande
+    // 1.846 títulos al HTML dentro de un `jsonb`.
+    const { fede } = await contexto();
+    for (let i = 0; i < RAFAGA_MUESTRA + 3; i++) {
+      const [o] = await db.insert(obra)
+        .values({ tituloCanonico: `Libro ${i}`, tituloNorm: `libro ${i}` }).returning();
+      const [ed] = await db.insert(edicion)
+        .values({ obraId: o!.id, titulo: `Libro ${i}`, tituloNorm: `libro ${i}` }).returning();
+      await alta(fede.id, ed!.id, `2026-03-01T10:0${i % 6}:00Z`);
+    }
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos[0]!.extra.cuantos).toBe(RAFAGA_MUESTRA + 3);
+    expect(eventos[0]!.extra.muestra).toHaveLength(RAFAGA_MUESTRA);
+  });
+
+  it('un ejemplar retirado emite una baja, además de su alta', async () => {
+    const { fede, edDune } = await contexto();
+    const [ej] = await alta(fede.id, edDune.id, '2026-03-01T10:00:00Z');
+    await db.update(ejemplar)
+      .set({ retiradoEn: new Date('2026-06-01T10:00:00Z'), sitioId: null })
+      .where(eq(ejemplar.id, ej!.id));
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos.map((e) => e.tipo)).toEqual(['baja', 'alta']);
   });
 });
