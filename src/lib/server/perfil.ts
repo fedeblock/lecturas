@@ -94,6 +94,74 @@ export async function verPerfil(usuarioId: number): Promise<Perfil | null> {
   };
 }
 
+/**
+ * Lo que se puede enseñar de una cuenta AJENA.
+ *
+ * Es `verPerfil` menos `email`, `rol`, `tema` y la localización, y existe como
+ * función aparte y no como un parámetro de aquella por dos motivos.
+ *
+ * Uno: `verPerfil` alimenta `/perfil`, que es «mi cuenta», y devuelve el email y
+ * el rol porque esa pantalla los muestra. Todo lo que un `load` devuelve termina
+ * serializado en el HTML, así que reutilizarla para `/perfil/[id]` publicaría el
+ * email de cualquiera a cualquiera. Las columnas van enumeradas de a una, igual
+ * que allá y que en `miembrosDeLocalizacion`: lo que no está en el `select` no se
+ * puede filtrar por descuido.
+ *
+ * Dos: el comentario de cabecera de este módulo dice que todas sus funciones
+ * reciben el id de quien pide y actúan solo sobre esa fila. Eso vale para las
+ * ESCRITURAS, que es lo que impide que esta pantalla escale privilegios. Leer
+ * sobre OTRA persona es una operación distinta y merece decirlo en voz alta.
+ *
+ * `tema` no sale porque es una preferencia de pantalla de quien mira, no un dato
+ * de quien es mirado.
+ */
+export type PerfilPublico = {
+  id: number;
+  nombre: string;
+  avatar: string | null;
+  bio: string | null;
+  creado: Date;
+  terminados: number;
+  leyendo: number;
+  notas: number;
+  listas: number;
+};
+
+export async function verPerfilPublico(usuarioId: number): Promise<PerfilPublico | null> {
+  const filas = await db.execute(sql`
+    select
+      u.id, u.nombre, u.avatar, u.bio, u.creado,
+      (select count(*) from lectura l
+        where l.usuario_id = u.id and l.estado = 'terminado') as terminados,
+      (select count(*) from lectura l
+        where l.usuario_id = u.id and l.estado = 'leyendo')   as leyendo,
+      -- Las cifras cuentan solo lo VISIBLE, al revés que en verPerfil: aquellas
+      -- son tuyas y las ves enteras; estas las mira otra persona, y decir «tiene
+      -- 40 notas» de las que 38 son privadas es contarle algo que no puede ver.
+      (select count(*) from nota n join lectura l on l.id = n.lectura_id
+        where l.usuario_id = u.id and n.visibilidad = 'familia') as notas,
+      (select count(*) from lista li
+        where li.propietario_id = u.id and li.visibilidad = 'familia') as listas
+    from usuario u
+    where u.id = ${usuarioId}
+    limit 1
+  `);
+
+  const f = filas[0];
+  if (!f) return null;
+  return {
+    id: Number(f.id),
+    nombre: String(f.nombre),
+    avatar: f.avatar === null ? null : String(f.avatar),
+    bio: f.bio === null ? null : String(f.bio),
+    creado: new Date(f.creado as string),
+    terminados: Number(f.terminados),
+    leyendo: Number(f.leyendo),
+    notas: Number(f.notas),
+    listas: Number(f.listas)
+  };
+}
+
 /** Cambia el nombre visible y la bio. */
 export async function actualizarPerfil(
   usuarioId: number, datos: { nombre: string; bio: string }

@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { localizacion, usuario, lectura, obra, edicion } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, lectura, obra, edicion, lista } from '../../src/lib/server/db/schema';
 import { crearUsuario } from '../../src/lib/server/admin/usuarios';
 import {
-  verPerfil, actualizarPerfil, cambiarPasswordPropia, ponerAvatar, avatarDe,
+  verPerfil, verPerfilPublico, actualizarPerfil, cambiarPasswordPropia, ponerAvatar, avatarDe,
   ErrorPerfil, MAXIMO_BIO
 } from '../../src/lib/server/perfil';
 import { verificarPassword } from '../../src/lib/server/auth/password';
@@ -167,5 +167,40 @@ describe('avatar', () => {
 
   it('avatarDe de una cuenta inexistente es null, no un error', async () => {
     expect(await avatarDe(999999)).toBeNull();
+  });
+});
+
+describe('verPerfilPublico', () => {
+  beforeEach(limpiarTablas);
+
+  it('no devuelve email ni rol', async () => {
+    const u = await cuenta('privado@ejemplo.com');
+    await actualizarPerfil(u.id, { nombre: 'Fede Block', bio: 'Dos líneas.' });
+
+    const p = (await verPerfilPublico(u.id))!;
+
+    expect(p).toMatchObject({ id: u.id, nombre: 'Fede Block', bio: 'Dos líneas.' });
+    // La comprobación que importa: lo que no está no se puede filtrar.
+    expect(Object.keys(p)).not.toContain('email');
+    expect(Object.keys(p)).not.toContain('rol');
+    expect(JSON.stringify(p)).not.toContain('privado@ejemplo.com');
+  });
+
+  it('las cifras cuentan solo lo visible', async () => {
+    // Al revés que `verPerfil`, que es tuyo y te lo muestra entero: decirle a
+    // otra persona «tiene 3 listas» de las que 2 son privadas es contarle algo
+    // que no puede ver.
+    const u = await cuenta('otro@e.com');
+    await db.insert(lista).values([
+      { propietarioId: u.id, nombre: 'Familiar', visibilidad: 'familia' },
+      { propietarioId: u.id, nombre: 'Privada', visibilidad: 'privada' }
+    ]);
+
+    expect((await verPerfilPublico(u.id))!.listas).toBe(1);
+    expect((await verPerfil(u.id))!.listas).toBe(2);
+  });
+
+  it('una cuenta que no existe da null', async () => {
+    expect(await verPerfilPublico(9999)).toBeNull();
   });
 });
