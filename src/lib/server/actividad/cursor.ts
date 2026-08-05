@@ -12,6 +12,19 @@ export type Cursor = { fecha: Date; tipo: TipoEvento; refId: string };
  */
 const SEP = '\u0000';
 
+/**
+ * La forma EXACTA que produce `Date.prototype.toISOString()` para un año normal.
+ *
+ * No alcanza con que `new Date(iso)` no sea NaN, que era la única comprobación
+ * que había: JavaScript acepta años extendidos —`new Date('+010000-01-01T…')` es
+ * válida y `toISOString()` la devuelve con el `+` delante— y esa cadena viaja
+ * entera hasta el `::timestamptz` de `index.ts`, donde Postgres la rechaza con
+ * `time zone displacement out of range`. El resultado era un 500 en
+ * `/perfil/N?cursor=…`, que es exactamente lo que el comentario de abajo promete
+ * que no puede pasar.
+ */
+const ISO_EXACTO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
 export function codificarCursor(e: Evento): string {
   return Buffer.from(
     [e.fecha.toISOString(), e.tipo, e.refId].join(SEP), 'utf8'
@@ -33,8 +46,9 @@ export function descifrarCursor(crudo: string | null | undefined): Cursor | null
     const partes = Buffer.from(crudo, 'base64url').toString('utf8').split(SEP);
     if (partes.length !== 3) return null;
     const [iso, tipo, refId] = partes;
-    const fecha = new Date(iso!);
-    if (Number.isNaN(fecha.getTime()) || !tipo || !refId) return null;
+    if (!iso || !ISO_EXACTO.test(iso) || !tipo || !refId) return null;
+    const fecha = new Date(iso);
+    if (Number.isNaN(fecha.getTime())) return null;
     return { fecha, tipo: tipo as TipoEvento, refId };
   } catch {
     return null;

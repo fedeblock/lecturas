@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
   localizacion, usuario, obra, edicion, resena, lectura, ejemplar, lista, listaItem, nota,
@@ -7,7 +7,7 @@ import {
 } from '../../src/lib/server/db/schema';
 import { actividad } from '../../src/lib/server/actividad';
 import { RAFAGA_MUESTRA } from '../../src/lib/server/actividad/ramas';
-import { marcarEstado } from '../../src/lib/server/lecturas';
+import { fijarFin, marcarEstado } from '../../src/lib/server/lecturas';
 import { limpiarTablas } from '../ayudas/db';
 
 /**
@@ -145,6 +145,50 @@ describe('actividad — reseñas', () => {
       .toEqual(entero.map((e) => `${e.tipo}:${e.refId}`));
   });
 
+  it('pagina eventos que comparten marca de tiempo al microsegundo', async () => {
+    /*
+      El corte del cursor viaja como un `Date` de JavaScript, que llega al
+      MILISEGUNDO, mientras Postgres guarda `timestamptz` con microsegundos. Sin
+      truncar, la fecha del cursor quedaba por DEBAJO de la del evento real y la
+      comparación de fila se comía todo lo que compartía ese milisegundo: la
+      página siguiente volvía vacía, `cursor` venía null, «Cargar más»
+      desaparecía y el resto del muro quedaba inalcanzable.
+
+      Seis filas insertadas en UNA sentencia comparten `creada` exacta, con
+      microsegundos no nulos: es lo que hace `now()` y es lo que dejó la
+      migración `0032` en las filas viejas de `lista_item`. Las demás pruebas de
+      cursor de este fichero no lo ven porque fijan la fecha a mano con los
+      dígitos submilisegundo en cero.
+    */
+    const { fede } = await contexto();
+    const obras = [];
+    for (let i = 0; i < 6; i++) {
+      const [o] = await db.insert(obra)
+        .values({ tituloCanonico: `Libro ${i}`, tituloNorm: `libro ${i}` }).returning();
+      obras.push(o!);
+    }
+    await db.insert(resena).values(
+      obras.map((o, i) => ({ usuarioId: fede.id, obraId: o.id, puntaje: (i % 5) + 1 }))
+    );
+
+    const [{ distintas }] = await db.execute(sql`
+      select count(distinct creada) as distintas from resena
+    `) as unknown as [{ distintas: string }];
+    expect(Number(distintas), 'las seis deben compartir marca de tiempo').toBe(1);
+
+    const vistos: string[] = [];
+    let cursor: string | null = null;
+    for (let vuelta = 0; vuelta < 10; vuelta++) {
+      const p: Awaited<ReturnType<typeof actividad>> = await actividad({ limite: 2, cursor });
+      vistos.push(...p.eventos.map((e) => e.refId));
+      cursor = p.cursor;
+      if (cursor === null) break;
+    }
+
+    expect(vistos).toHaveLength(6);
+    expect(new Set(vistos).size, 'sin repetidos').toBe(6);
+  });
+
   it('un cursor con forma inválida sirve la primera página en vez de fallar', async () => {
     const { fede, dune } = await contexto();
     await db.insert(resena).values({ usuarioId: fede.id, obraId: dune.id, puntaje: 4 });
@@ -214,6 +258,31 @@ describe('actividad — lecturas', () => {
     const { fede, edDune } = await contexto();
     await marcarEstado(fede.id, edDune.id, 'leyendo');
     await marcarEstado(fede.id, edDune.id, 'terminado');
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos.map((e) => e.tipo).sort()).toEqual(['empezo', 'termino']);
+  });
+
+  it('corregir la fecha de fin NO borra el «empezó a leer»', async () => {
+    /*
+      `fijarFin` asigna `inicio := fin` cuando la fecha nueva es anterior al
+      inicio —«una lectura que empieza después de terminar es un dato
+      incoherente»— y ese es el camino normal para cargar un libro leído hace
+      años. El primer filtro de `ramaEmpezo` suprimía todo `inicio == fin`
+      afirmando que solo podía salir de una misma llamada; era falso, y esto
+      borraba en silencio un evento real y sin forma de recuperarlo.
+    */
+    const { fede, edDune } = await contexto();
+    await marcarEstado(fede.id, edDune.id, 'leyendo');
+    await marcarEstado(fede.id, edDune.id, 'terminado');
+    expect((await actividad({ limite: 5 })).eventos.map((e) => e.tipo).sort())
+      .toEqual(['empezo', 'termino']);
+
+    await fijarFin(fede.id, edDune.id, new Date('2025-11-20T12:00:00'));
+
+    const [fila] = await db.select().from(lectura);
+    expect(fila!.inicio?.getTime(), 'fijarFin igualó las dos fechas')
+      .toBe(fila!.fin?.getTime());
 
     const { eventos } = await actividad({ limite: 5 });
     expect(eventos.map((e) => e.tipo).sort()).toEqual(['empezo', 'termino']);
@@ -317,6 +386,36 @@ describe('actividad — altas y bajas', () => {
     const { eventos } = await actividad({ limite: 5 });
     expect(eventos[0]!.extra.cuantos).toBe(RAFAGA_MUESTRA + 3);
     expect(eventos[0]!.extra.muestra).toHaveLength(RAFAGA_MUESTRA);
+  });
+
+  it('dos ejemplares de la MISMA obra en una ráfaga llevan claves distintas', async () => {
+    /*
+      La muestra se agrega sobre filas de `ejemplar`, así que agregar el físico y
+      el epub del mismo libro dentro de la misma ventana mete el mismo `obraId`
+      dos veces. La plantilla la recorre con un `each` CLAVEADO: con la clave en
+      `obraId`, Svelte lanza `each_key_duplicate` —también en producción— y se
+      cae la página entera, no el renglón. Por eso cada elemento lleva el id del
+      ejemplar.
+
+      El sembrador no puede exponerlo: usa `distinct on (o.id)` y le da a cada
+      persona una tajada disjunta, así que sus ráfagas nunca repiten obra.
+    */
+    const { fede, dune, edDune } = await contexto();
+    const [otraEdicion] = await db.insert(edicion)
+      .values({ obraId: dune.id, titulo: 'Dune (bolsillo)', tituloNorm: 'dune bolsillo' })
+      .returning();
+
+    await alta(fede.id, edDune.id, '2026-03-01T10:00:00Z');
+    await alta(fede.id, otraEdicion!.id, '2026-03-01T10:02:00Z');
+
+    const { eventos } = await actividad({ limite: 5 });
+    const muestra = eventos[0]!.extra.muestra as { id: number; obraId: number }[];
+
+    expect(eventos[0]!.extra.cuantos).toBe(2);
+    expect(muestra.map((m) => m.obraId), 'la obra SÍ se repite, y está bien')
+      .toEqual([dune.id, dune.id]);
+    expect(new Set(muestra.map((m) => m.id)).size, 'la clave del each no puede repetirse')
+      .toBe(2);
   });
 
   it('un ejemplar retirado emite una baja, además de su alta', async () => {

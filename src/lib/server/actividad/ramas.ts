@@ -104,16 +104,43 @@ export function ramaPendiente(filtro: Filtro): SQL {
  * leer Dune» y «Fede abandonó Dune» en el mismo segundo. El primero no es un
  * hecho: es una consecuencia de cómo `marcarEstado` rellena la fila.
  *
- * `fin is null or fin > inicio` es un discriminante EXACTO y no una heurística:
- * `inicio == fin` solo puede ocurrir cuando las dos las escribió la misma
- * llamada, porque cualquier cambio posterior conserva el `inicio` viejo
- * (`ultima.inicio ?? ahora`) y estrena un `fin` nuevo. Marcar «leyendo» y al rato
- * «terminado» son dos llamadas, dos `ahora`, y siguen saliendo los dos eventos.
+ * **Este filtro es una HEURÍSTICA, y la primera versión afirmaba que no lo era.**
+ * Decía que `inicio == fin` solo puede pasar si las dos las escribió la misma
+ * llamada. Es falso: `fijarFin` (`lecturas/index.ts:459`) corre
+ * `ultima.inicio && ultima.inicio > fin ? fin : ultima.inicio`, es decir asigna
+ * `inicio := fin` cuando se corrige la fecha de fin hacia atrás — que es
+ * exactamente para lo que existe ese campo en la ficha. Con el filtro de antes,
+ * corregir a mano la fecha de un libro terminado BORRABA su «empezó a leer» del
+ * muro para siempre, en silencio y sin forma de recuperarlo.
+ *
+ * Lo que distingue de verdad los dos casos es `creada`:
+ *
+ *   - Nació cerrada: `marcarEstado` escribe `inicio` y `fin` con el mismo `ahora`,
+ *     y la fila se crea en ese momento, así que las tres fechas caen juntas.
+ *   - Corregida con `fijarFin`: `inicio` y `fin` pasan a una fecha VIEJA, meses o
+ *     años anterior a `creada`.
+ *
+ * De ahí el margen. No es cero porque `creada` la pone el motor con `now()` y
+ * `inicio` es un `new Date()` de Node: son dos relojes, y comparar por igualdad
+ * exacta fallaría con cualquier desfase de milisegundos. Cinco minutos está tres
+ * órdenes de magnitud por encima de ese desfase y tres por debajo de la
+ * separación —días— del caso que hay que preservar.
  */
+const MARGEN_NACIDA_CERRADA = sql`interval '5 minutes'`;
+
 export function ramaEmpezo(filtro: Filtro): SQL {
   return ramaLectura(
     'empezo', sql`l.inicio`,
-    sql`l.inicio is not null and (l.fin is null or l.fin > l.inicio)`, filtro
+    sql`
+      l.inicio is not null
+      and not coalesce(
+        l.fin = l.inicio
+        and l.inicio between l.creada - ${MARGEN_NACIDA_CERRADA}
+                         and l.creada + ${MARGEN_NACIDA_CERRADA},
+        false
+      )
+    `,
+    filtro
   );
 }
 
@@ -201,8 +228,15 @@ export function ramaAlta(filtro: Filtro): SQL {
         count(*)      as cuantos,
         (array_agg(e.titulo  order by i.id))[1] as titulo_solo,
         (array_agg(e.obra_id order by i.id))[1] as obra_sola,
+        -- Cada elemento lleva el id del EJEMPLAR, y no solo el de la obra.
+        --
+        -- Es lo que le da al each de la plantilla una clave única: la muestra se
+        -- agrega sobre filas de ejemplar, así que agregar el físico y el epub del
+        -- mismo libro dentro de la misma ventana mete el mismo obraId dos veces.
+        -- Con la clave en obraId, Svelte lanza each_key_duplicate —también en
+        -- producción— y se cae la página entera, no el renglón.
         to_jsonb(
-          (array_agg(jsonb_build_object('obraId', e.obra_id, 'titulo', e.titulo)
+          (array_agg(jsonb_build_object('id', i.id, 'obraId', e.obra_id, 'titulo', e.titulo)
                      order by i.id))[1:${RAFAGA_MUESTRA}]
         ) as muestra
       from (

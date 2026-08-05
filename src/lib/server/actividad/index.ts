@@ -38,8 +38,34 @@ export async function actividad(
     ? sql`true`
     : sql`(ev.fecha, ev.tipo, ev.ref_id) < (${c.fecha.toISOString()}::timestamptz, ${c.tipo}, ${c.refId})`;
 
+  /*
+    `ev` trunca la fecha a MILISEGUNDOS, y no es cosmético.
+
+    Postgres guarda `timestamptz` con microsegundos y un `Date` de JavaScript
+    solo llega al milisegundo, así que `codificarCursor` emitía una fecha de
+    corte MENOR que la del evento real. La comparación de fila dejaba entonces
+    fuera todo lo que compartía ese milisegundo —incluidos eventos que todavía no
+    se habían mostrado—, y como la página siguiente volvía vacía, `cursor` venía
+    null, «Cargar más» desaparecía y el resto del muro quedaba inalcanzable. Pasa
+    con cualquier grupo de filas escritas en la misma sentencia: las que rellenó
+    la migración `0032`, por ejemplo, comparten marca de tiempo exacta.
+
+    Truncando acá, la fecha que ordena, la que compara el cursor y la que viaja
+    en él son la MISMA, y el viaje de ida y vuelta por `Date` es exacto.
+
+    No cuesta ningún índice: el orden y el corte se aplican después del `union
+    all`, sobre un resultado que el motor ya tuvo que materializar. Los índices
+    de la migración 0033 sirven al filtro por actor de cada rama, que sigue
+    tocando la columna cruda.
+  */
   const filas = await db.execute(sql`
-    with ev as (${union})
+    with crudo as (${union}),
+    ev as (
+      select
+        date_trunc('milliseconds', fecha) as fecha,
+        tipo, actor_id, obra_id, edicion_id, titulo, ref_id, extra
+      from crudo
+    )
     select
       ev.fecha, ev.tipo, ev.actor_id as "actorId", ev.obra_id as "obraId",
       ev.edicion_id as "edicionId", ev.titulo, ev.ref_id as "refId", ev.extra,

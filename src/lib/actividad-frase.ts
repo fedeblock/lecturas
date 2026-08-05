@@ -30,7 +30,10 @@ export type Frase = {
 const PREPOSICIONES: Partial<Record<TipoEvento, 'a' | 'de'>> = {
   presto: 'a',
   recomendo: 'a',
-  devolvio: 'de'
+  devolvio: 'de',
+  // La lista es el DESTINO del ítem, igual que la persona lo es de un préstamo:
+  // el mismo hueco de la plantilla sirve para las dos cosas.
+  lista_item: 'a'
 };
 
 const VERBOS: Record<TipoEvento, string> = {
@@ -43,14 +46,29 @@ const VERBOS: Record<TipoEvento, string> = {
   resena: 'reseñó',
   nota: 'anotó',
   lista: 'armó la lista',
-  lista_item: 'agregó a una lista',
+  /*
+    «agregó» a secas, y NO «agregó a una lista».
+
+    El nombre de la lista lo pone la plantilla después del objeto, así que con el
+    verbo largo la frase salía «Fede agregó a una lista Dune a Para el verano»:
+    la lista anunciada dos veces y el título partiendo la frase preposicional por
+    la mitad. Con este verbo queda «Fede agregó Dune a Para el verano».
+  */
+  lista_item: 'agregó',
   presto: 'le prestó',
   devolvio: 'recuperó',
   recomendo: 'recomendó'
 };
 
-/** «1.846», con el punto de miles del castellano rioplatense. */
-function cifra(n: number): string {
+/**
+ * «1.846», con el punto de miles del castellano rioplatense.
+ *
+ * Exportada porque el componente dibuja la otra mitad de la misma frase —«y 1.834
+ * más»— y la formateaba por su cuenta. Dos mitades de un renglón sacando el
+ * formato de dos sitios es una que se puede quedar vieja cuando se cambie la
+ * otra, y solo una de las dos está bajo prueba.
+ */
+export function cifra(n: number): string {
   return n.toLocaleString('es-AR');
 }
 

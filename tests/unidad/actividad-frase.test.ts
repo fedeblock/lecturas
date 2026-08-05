@@ -49,6 +49,26 @@ describe('fraseDe', () => {
     });
   });
 
+  it('un ítem de lista dice el libro una vez y la lista una vez', () => {
+    /*
+      El verbo era «agregó a una lista» y la plantilla añadía además «a <lista>»,
+      así que salía «Fede agregó a una lista Dune a Para el verano»: la lista
+      anunciada dos veces y el título partiendo la frase por la mitad. Se veía en
+      el inicio y en cada perfil, y el bucle de los trece tipos de más abajo no lo
+      atrapaba porque solo comprueba que el verbo no esté vacío.
+
+      La plantilla dibuja «{verbo} {objeto} {preposicion} {lista}», así que lo que
+      esto fija es que el verbo NO lleve la lista dentro.
+    */
+    const f = fraseDe(ev({
+      tipo: 'lista_item', extra: { lista: 'Para el verano', listaId: 3 }
+    }));
+    expect(f).toEqual({
+      verbo: 'agregó', objeto: 'Dune', href: '/obra/5', preposicion: 'a'
+    });
+    expect(f.verbo).not.toContain('lista');
+  });
+
   it('se presta y se recomienda A alguien, pero se recupera DE alguien', () => {
     // Con un «a» fijo, el muro decía «Marina recuperó El círculo oscuro a Tomás
     // Rey». La preposición la decide el verbo, no la plantilla.
@@ -59,7 +79,7 @@ describe('fraseDe', () => {
 
   it('los eventos sin otra persona no llevan preposición', () => {
     // Si la llevaran, la plantilla dibujaría un «a» suelto al final de la frase.
-    for (const tipo of ['alta', 'baja', 'termino', 'resena', 'nota'] as const) {
+    for (const tipo of ['alta', 'baja', 'termino', 'resena', 'nota', 'pendiente'] as const) {
       expect(fraseDe(ev({ tipo })).preposicion, tipo).toBeNull();
     }
   });

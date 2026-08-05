@@ -153,14 +153,35 @@ async function localizacionPorNombre(nombre: string): Promise<number> {
   return nueva!.id;
 }
 
+/** Cuántas obras usa cada persona para su historia. */
+const POR_PERSONA = 30;
+
+/** Dos recomendaciones por cuenta, sobre obras que no usa nadie más. */
+const PARA_RECOMENDAR = PERSONAS.length * 2;
+
 async function sembrar() {
-  const libros = await catalogo(PERSONAS.length * 30);
-  if (libros.length < PERSONAS.length * 20) {
+  /*
+    UNA sola lectura del catálogo, y la guarda mira exactamente lo que se va a
+    indexar después.
+
+    Antes eran dos consultas —`catalogo(180)` acá y `catalogo(400)` para las
+    recomendaciones— y la guarda comprobaba 120 obras mientras el bucle de
+    recomendaciones indexaba `librosRec[200 + n]`. Con un catálogo de entre 120 y
+    211 obras el script pasaba la guarda, sembraba las seis cuentas enteras y
+    recién entonces reventaba con `undefined`, dejando la base a medio sembrar —y
+    `sembrar` se niega a correr dos veces, así que había que limpiar y empezar de
+    nuevo. Con un solo array, la guarda y el indexado no pueden desincronizarse.
+  */
+  const NECESARIAS = PERSONAS.length * POR_PERSONA + PARA_RECOMENDAR;
+  const todos = await catalogo(NECESARIAS);
+  if (todos.length < NECESARIAS) {
     throw new Error(
-      `Hacen falta al menos ${PERSONAS.length * 20} obras con edición y hay ${libros.length}. ` +
+      `Hacen falta ${NECESARIAS} obras con edición y hay ${todos.length}. ` +
       'Corré un sync de Calibre primero.'
     );
   }
+  const libros = todos.slice(0, PERSONAS.length * POR_PERSONA);
+  const paraRecomendar = todos.slice(PERSONAS.length * POR_PERSONA);
 
   /*
     Si ya hay algo sembrado, para y no toca nada.
@@ -197,7 +218,7 @@ async function sembrar() {
   // Cada persona trabaja sobre SU tajada de libros, sin solaparse con nadie.
   // Es lo que evita chocar contra `lectura_abierta_uq` y `resena_usuario_obra_uq`
   // sin tener que leer antes de escribir.
-  const porPersona = Math.floor(libros.length / PERSONAS.length);
+  const porPersona = POR_PERSONA;
 
   for (const [i, cuenta] of cuentas.entries()) {
     const persona = PERSONAS[i]!;
@@ -369,13 +390,12 @@ async function sembrar() {
     muro: el inicio dice qué falta atender y el muro dice qué pasó.
   */
   console.log('\n  recomendaciones cruzadas:');
-  const librosRec = await catalogo(400);
   let n = 0;
   for (const [i, de] of cuentas.entries()) {
     for (const salto of [1, 3]) {
       const a = cuentas[(i + salto) % cuentas.length]!;
       if (a.id === de.id) continue;
-      const libro = librosRec[200 + n]!;
+      const libro = paraRecomendar[n]!;
       const vista = n % 3 === 0;
       await db.insert(recomendacion).values({
         obraId: libro.obraId, deUsuarioId: de.id, aUsuarioId: a.id,

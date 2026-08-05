@@ -35,15 +35,27 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
   const id = idPositivo(params.id);
   if (id === null) error(400, 'Cuenta inválida.');
 
-  const perfil = await verPerfilPublico(id);
-  if (!perfil) error(404, 'No existe esa cuenta.');
+  /*
+    Las dos a la vez y no una detrás de la otra: `actividad` solo necesita el id
+    de la URL, no la fila del perfil. En serie, el tiempo hasta el primer byte
+    era la SUMA de los dos viajes en vez del máximo, con el UNION de trece ramas
+    encolado detrás de una búsqueda de una sola fila. Es la convención que el
+    inicio ya usa (`src/routes/+page.server.ts`).
 
-  // El cursor viene de la URL, así que es entrada del cliente. `actividad` lo
-  // valida y sirve la primera página si no cuadra: un enlace pegado a medias no
-  // debe dar un 500.
-  const { eventos, cursor } = await actividad({
-    usuarioId: id, limite: POR_PAGINA, cursor: url.searchParams.get('cursor')
-  });
+    Lo único que cuesta es una consulta de muro desperdiciada cuando la cuenta no
+    existe, que es el camino raro.
+
+    El cursor viene de la URL, así que es entrada del cliente. `actividad` lo
+    valida y sirve la primera página si no cuadra: un enlace pegado a medias no
+    debe dar un 500.
+  */
+  const [perfil, muro] = await Promise.all([
+    verPerfilPublico(id),
+    actividad({ usuarioId: id, limite: POR_PAGINA, cursor: url.searchParams.get('cursor') })
+  ]);
+
+  if (!perfil) error(404, 'No existe esa cuenta.');
+  const { eventos, cursor } = muro;
 
   return { perfil, eventos, cursor };
 };

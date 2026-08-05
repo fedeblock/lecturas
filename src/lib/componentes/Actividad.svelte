@@ -9,7 +9,7 @@
    */
   import Avatar from './Avatar.svelte';
   import { diasEntre, haceCuanto } from '$lib/tiempo';
-  import { fraseDe } from '$lib/actividad-frase';
+  import { cifra, fraseDe } from '$lib/actividad-frase';
   import type { Evento } from '$lib/actividad-tipos';
 
   let {
@@ -32,7 +32,7 @@
   {#each eventos as e (e.tipo + e.refId)}
     {@const f = fraseDe(e)}
     {@const a = destinatario(e)}
-    {@const muestra = (e.extra.muestra ?? []) as { obraId: number; titulo: string }[]}
+    {@const muestra = (e.extra.muestra ?? []) as { id: number; obraId: number; titulo: string }[]}
     {@const cuantos = Number(e.extra.cuantos ?? 0)}
     <li class:sin-cara={!mostrarActor}>
       {#if mostrarActor}
@@ -43,20 +43,22 @@
         {#if mostrarActor}<a href="/perfil/{e.actorId}">{e.actorNombre}</a>{/if}
         {f.verbo}{#if f.objeto}
           {#if f.href}<a href={f.href}>{f.objeto}</a>{:else}<strong>{f.objeto}</strong>{/if}
-        {/if}{#if e.tipo === 'presto' || e.tipo === 'devolvio' || e.tipo === 'recomendo'}
+        {/if}{#if f.preposicion}
           <!--
-            Las DOS ramas del destinatario. `prestamo_destinatario_ck` solo exige
-            una de las dos, así que dibujar solo la de cuenta dejaría los
-            préstamos a gente de fuera de casa con el nombre en blanco.
+            El DESTINO del evento, con la preposición que decide `fraseDe` y no
+            esta plantilla: se presta y se recomienda A alguien, se recupera DE
+            alguien, y un ítem va A una lista. Con un «a» fijo el muro decía
+            «recuperó Dune a Tomás».
 
-            La preposición la pone `fraseDe` y no esta plantilla: depende del
-            verbo. Se presta y se recomienda A alguien, pero se recupera DE
-            alguien, y con un «a» fijo el muro decía «recuperó Dune a Tomás».
+            Un préstamo tiene DOS formas de destinatario y las dos se dibujan:
+            `prestamo_destinatario_ck` solo exige una, así que atender solo la de
+            cuenta dejaría los préstamos a gente de fuera con el nombre en blanco.
           -->
-          {#if a.id && a.nombre}{f.preposicion} <a href="/perfil/{a.id}">{a.nombre}</a>
+          {#if e.tipo === 'lista_item'}{f.preposicion}
+            <a href="/listas/{e.extra.listaId}">{e.extra.lista}</a>
+          {:else if a.id && a.nombre}{f.preposicion}
+            <a href="/perfil/{a.id}">{a.nombre}</a>
           {:else if a.texto}{f.preposicion} {a.texto}{/if}
-        {/if}{#if e.tipo === 'lista_item'}
-          a <a href="/listas/{e.extra.listaId}">{e.extra.lista}</a>
         {/if}
       </p>
 
@@ -71,11 +73,11 @@
         <details>
           <summary>Ver cuáles</summary>
           <ul class="muestra">
-            {#each muestra as m (m.obraId)}
+            {#each muestra as m (m.id)}
               <li><a href="/obra/{m.obraId}">{m.titulo}</a></li>
             {/each}
             {#if cuantos > muestra.length}
-              <li class="resto">y {(cuantos - muestra.length).toLocaleString('es-AR')} más</li>
+              <li class="resto">y {cifra(cuantos - muestra.length)} más</li>
             {/if}
           </ul>
         </details>
@@ -113,6 +115,20 @@
   */
   .muro > li.sin-cara {
     grid-template-columns: 1fr auto;
+  }
+
+  /*
+    Sin sujeto delante, el renglón empieza por el verbo —«agregó Dune»— y en
+    minúscula, porque `VERBOS` los escribe para ir DETRÁS de un nombre. En el
+    inicio se lee bien; en un perfil eran treinta fragmentos empezando a mitad de
+    frase.
+
+    Con `::first-letter` y no capitalizando en el texto: la plantilla no tiene por
+    qué saber si va a ir con sujeto o sin él, y `text-transform` no toca el
+    contenido, solo cómo se dibuja. Se salta los espacios de sangrado solo.
+  */
+  .muro > li.sin-cara p::first-letter {
+    text-transform: uppercase;
   }
 
   .muro > li:last-child {
