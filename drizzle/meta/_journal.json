@@ -225,6 +225,13 @@
       "when": 1785921264448,
       "tag": "0031_resenas",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1785933600878,
+      "tag": "0032_fechas-de-actividad",
+      "breakpoints": true
     }
   ]
 }

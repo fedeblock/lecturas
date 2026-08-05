@@ -15,11 +15,30 @@ export const lectura = pgTable('lectura', {
   estado: estadoLectura('estado').notNull().default('pendiente'),
   inicio: timestamp('inicio', { withTimezone: true }),
   fin: timestamp('fin', { withTimezone: true }),
-  progresoPct: integer('progreso_pct').notNull().default(0)
+  progresoPct: integer('progreso_pct').notNull().default(0),
   // `valoracion` vivía acá y se fue a `resena` (ver `schema/social.ts`). Era por
   // lectura y por EDICIÓN, así que releer un libro daba dos puntajes y una obra
   // con tres ediciones podía tener tres — y la ficha, que es de obra, no tenía
   // forma de elegir cuál mostrar. La migración `0031` volcó lo que había.
+
+  /**
+   * Cuándo se REGISTRÓ esta lectura, y cuándo se tocó por última vez.
+   *
+   * No son `inicio` y `fin`, y la diferencia es la que hacía falta: esas dos son
+   * del LIBRO —cuándo lo empezaste, cuándo lo terminaste— y las dos son `null` en
+   * una lectura marcada «Pendiente». Una fila así no tenía NINGUNA fecha, así que
+   * «Fede puso Dune en pendientes» no se podía fechar nunca.
+   *
+   * `actualizada` la mueve `marcarEstado` en cada cambio: es lo que convierte
+   * «cambió de estado» en un hecho fechado en vez de una columna que se
+   * sobreescribe en silencio. Mismo par y mismo motivo que en `resena`.
+   *
+   * Existen para el muro de actividad por usuario, que todavía no está
+   * construido. Van igual: una fecha que no se escribe cuando el hecho ocurre no
+   * se recupera después.
+   */
+  creada: timestamp('creada', { withTimezone: true }).notNull().defaultNow(),
+  actualizada: timestamp('actualizada', { withTimezone: true }).notNull().defaultNow()
 }, (t) => [
   check('lectura_progreso_ck', sql`${t.progresoPct} between 0 and 100`),
   index('lectura_usuario_idx').on(t.usuarioId),

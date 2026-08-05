@@ -38,6 +38,15 @@ export const listaItem = pgTable('lista_item', {
   // querer borrar sus ítems.
   obraId: integer('obra_id').notNull().references(() => obra.id, { onDelete: 'restrict' }),
   agregadoPor: integer('agregado_por').notNull().references(() => usuario.id),
+  /**
+   * Cuándo se agregó. Sabía QUIÉN desde el principio y no cuándo, que es la
+   * mitad que le falta a un hecho para poder contarse en un muro de actividad.
+   *
+   * Las filas anteriores a la migración `0032` llevan la fecha de esa migración
+   * y no la real: no hay de dónde sacarla. Si en un muro aparecen muchos ítems
+   * apilados el mismo día, es esto y no una tarde de mucho ordenar.
+   */
+  agregado: timestamp('agregado', { withTimezone: true }).notNull().defaultNow(),
   orden: integer('orden').notNull().default(0),
   comentario: text('comentario')
 }, (t) => [primaryKey({ columns: [t.listaId, t.obraId] })]);

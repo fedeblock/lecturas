@@ -50,6 +50,27 @@ export async function ultimaLectura(usuarioId: number, edicionId: number): Promi
  * La idempotencia que antes era una guarda aparte es ahora un caso particular
  * de «actualizá la última»: `fin: ultima.fin ?? ahora` no mueve la fecha de una
  * lectura ya cerrada, lo que además protege la que se corrigió con `fijarFin`.
+ *
+ * **NO TOCA `progresoPct` NI BORRA `inicio`.** Los tocaba, y los tres caminos
+ * destruían dato que nadie podía reponer: a «pendiente» ponía el progreso en 0 y
+ * el inicio en `null`; a «terminado» pisaba el progreso con 100; y volver de
+ * «terminado» a «leyendo» bajaba ese 100 a 0. Apretar «Terminado» sin querer y
+ * corregirse dejaba la lectura en cero, no en el 42 % en que iba.
+ *
+ * La regla que reemplaza a las tres: el progreso lo mueven quienes lo MIDEN
+ * —`actualizarProgreso`, `actualizarProgresoPorPagina`, `guardarPosicion` del
+ * lector— y el estado dice en qué estado está. Dos hechos, dos columnas, y
+ * ninguna función escribe la del otro.
+ *
+ * Un libro terminado se MUESTRA al 100 %; no se guarda al 100 %. Hoy ninguna
+ * pantalla dibuja el progreso de un terminado —las cuatro apariciones están
+ * acotadas a `leyendo` o a `abandonado`—, así que la regla no cuesta una línea;
+ * queda escrita por si mañana alguna las suelta.
+ *
+ * Y `inicio` se conserva al volver a «Pendiente». Una lectura pendiente con
+ * inicio no es incoherente: dice «lo empecé y lo dejé para después», que es
+ * cierto. Borrarlo hacía que volver a «Leyendo» estrenara la fecha de hoy, que
+ * es una mentira sobre cuándo empezaste el libro.
  */
 export async function marcarEstado(
   usuarioId: number, edicionId: number, estado: EstadoLectura
@@ -61,49 +82,25 @@ export async function marcarEstado(
   if (ultima) {
     const [actualizada] = await db.update(lectura).set({
       estado,
-      // «Pendiente» es no haber empezado: se limpia el rastro. Los otros tres
-      // conservan el inicio real, o lo estrenan si la lectura venía de pendiente.
-      inicio: estado === 'pendiente' ? null : (ultima.inicio ?? ahora),
+      // Se estrena si la lectura venía sin él; nunca se borra.
+      inicio: ultima.inicio ?? (estado === 'pendiente' ? null : ahora),
       fin: cierra ? (ultima.fin ?? ahora) : null,
-      progresoPct: progresoAlCorregir(ultima, estado)
+      // `actualizada` es la fecha del HECHO «cambió de estado», y es lo que le
+      // da un renglón al muro de actividad. `creada` no se toca.
+      actualizada: ahora
     }).where(and(eq(lectura.id, ultima.id), eq(lectura.usuarioId, usuarioId))).returning();
     return actualizada;
   }
 
+  // Una lectura nueva sí arranca con progreso 0 — es el default de la columna y
+  // no hay nada que conservar. Lo que ya no hace es nacer con 100 por marcarse
+  // «terminado»: el 100 de un terminado se muestra, no se guarda.
   const [nueva] = await traducirChoque(() => db.insert(lectura).values({
     usuarioId, edicionId, estado,
     inicio: estado === 'pendiente' ? null : ahora,
-    fin: cierra ? ahora : null,
-    progresoPct: estado === 'terminado' ? 100 : 0
+    fin: cierra ? ahora : null
   }).returning());
   return nueva;
-}
-
-/**
- * El progreso que queda al corregir el estado de una lectura que ya existía.
- *
- * Un 100 se suelta SOLO si venía de una lectura cerrada. Ahí lo escribió
- * `marcarEstado` al cerrarla y no lo leyó nadie, así que al reabrirla sobra: si
- * sobreviviera, la ficha pediría el progreso en «voy en la página 350 de 350»,
- * `guardarPosicion` —que solo mueve el de una lectura abierta— pelearía contra
- * un 100 no ganado, y en «Abandonados» quedaría un libro abandonado al 100 %,
- * que es una contradicción: quien llegó al final lo terminó.
- *
- * En una lectura ABIERTA el 100 puede ser de una persona: lo ponen
- * `actualizarProgresoPorPagina` cuando la página iguala al total y
- * `guardarPosicion` al llegar al fin del EPUB. Ese no se toca — volver a
- * apretar «Leyendo» sobre un libro que se venía leyendo no puede borrar cuánto
- * se leyó.
- *
- * Un progreso MENOR se conserva siempre: ese lo puso una persona, y sigue siendo
- * cierto tanto si se abandona el libro como si se vuelve a él. «Pendiente» es la
- * excepción, porque es no haber empezado.
- */
-function progresoAlCorregir(ultima: Lectura, estado: EstadoLectura): number {
-  if (estado === 'terminado') return 100;
-  if (estado === 'pendiente') return 0;
-  const automatico = ultima.progresoPct === 100 && ultima.fin !== null;
-  return automatico ? 0 : ultima.progresoPct;
 }
 
 /**
@@ -263,6 +260,90 @@ export async function conteoPorEstado(usuarioId: number): Promise<Record<EstadoL
   };
   for (const f of filas) conteo[f.estado as EstadoLectura] = Number(f.n);
   return conteo;
+}
+
+/** Una vuelta de alguien sobre un libro, para la sección «Quién lo leyó». */
+export type VueltaDeObra = {
+  lecturaId: number;
+  usuarioId: number;
+  nombre: string;
+  avatar: string | null;
+  edicionId: number;
+  edicionTitulo: string;
+  idioma: string;
+  estado: EstadoLectura;
+  inicio: Date | null;
+  fin: Date | null;
+  progresoPct: number;
+  /** El puntaje de SU reseña de la obra, o null si no reseñó. */
+  puntaje: number | null;
+};
+
+/**
+ * Quién leyó esta obra, y cuántas vueltas le dio cada uno.
+ *
+ * **Una línea por VUELTA y no por persona.** Releer es una lectura nueva —por eso
+ * `lectura` no tiene unicidad sobre (usuario, edición)— y esa es justamente la
+ * información que no aparecía en ninguna pantalla: hasta ahora la ficha mostraba
+ * el último estado de UNA persona y nada más.
+ *
+ * Junta TODAS LAS EDICIONES de la obra, y por eso el join pasa por `edicion` en
+ * vez de recibir un `edicionId`. La página es de la obra y la pregunta que se
+ * hace en una casa es «¿alguien lo leyó?», no «¿alguien leyó la de Alianza?». La
+ * edición viaja igual, para que la pantalla pueda nombrarla cuando la obra tiene
+ * más de una.
+ *
+ * El puntaje sale de `resena`, que es por OBRA, así que una persona con dos
+ * vueltas muestra el mismo en las dos. Es correcto y además es lo que enseña que
+ * la reseña es del libro y no de la vuelta.
+ *
+ * `pendiente` queda fuera: no es haber leído nada, y la sección se llama «Quién
+ * lo leyó».
+ *
+ * Las columnas de `usuario` van proyectadas de a una y nunca la fila entera, por
+ * el motivo de siempre — esa trae el hash de la contraseña, y lo que devuelve un
+ * `load` termina serializado en el HTML.
+ */
+export async function lecturasDeObra(obraId: number): Promise<VueltaDeObra[]> {
+  const filas = await db.execute(sql`
+    select
+      l.id           as "lecturaId",
+      l.usuario_id   as "usuarioId",
+      u.nombre       as nombre,
+      u.avatar       as avatar,
+      e.id           as "edicionId",
+      e.titulo       as "edicionTitulo",
+      e.idioma       as idioma,
+      l.estado       as estado,
+      l.inicio       as inicio,
+      l.fin          as fin,
+      l.progreso_pct as "progresoPct",
+      r.puntaje      as puntaje
+    from lectura l
+    join edicion e on e.id = l.edicion_id
+    join usuario u on u.id = l.usuario_id
+    left join resena r on r.obra_id = e.obra_id and r.usuario_id = l.usuario_id
+    where e.obra_id = ${obraId}
+      and l.estado <> 'pendiente'
+    -- Las abiertas primero: quién lo está leyendo AHORA es lo más vivo de la
+    -- lista. Dentro de cada grupo, por la fecha más reciente que tenga la fila.
+    order by (l.fin is null) desc, coalesce(l.fin, l.inicio) desc nulls last, l.id desc
+  `);
+
+  return filas.map((f) => ({
+    lecturaId: Number(f.lecturaId),
+    usuarioId: Number(f.usuarioId),
+    nombre: String(f.nombre),
+    avatar: f.avatar === null ? null : String(f.avatar),
+    edicionId: Number(f.edicionId),
+    edicionTitulo: String(f.edicionTitulo),
+    idioma: String(f.idioma),
+    estado: f.estado as EstadoLectura,
+    inicio: f.inicio === null ? null : new Date(f.inicio as string),
+    fin: f.fin === null ? null : new Date(f.fin as string),
+    progresoPct: Number(f.progresoPct ?? 0),
+    puntaje: f.puntaje === null ? null : Number(f.puntaje)
+  }));
 }
 
 /**

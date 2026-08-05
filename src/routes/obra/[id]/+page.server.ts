@@ -13,7 +13,7 @@ import { guardarImagenSubida } from '$lib/server/imagenes';
 import { normalizarIsbn } from '$lib/server/catalogo/normalizar';
 import {
   lecturaAbierta, ultimaLectura, marcarEstado, releer, actualizarProgreso,
-  actualizarProgresoPorPagina, quitarEstado, fijarFin
+  actualizarProgresoPorPagina, quitarEstado, fijarFin, lecturasDeObra
 } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
 import { marcasPorEjemplar } from '$lib/server/lecturas/marcas';
@@ -138,10 +138,13 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // `miResena` es la misma fila leída aparte: la sección la necesita suelta para
   // cargar el diálogo, y buscarla en la lista desde la plantilla obligaría a
   // repetir el `usuarioId === u.id` en tres sitios.
-  const [resenas, resenaPropia, promedio] = await Promise.all([
+  const [resenas, resenaPropia, promedio, vueltas] = await Promise.all([
     resenasDeObra(obraId, u.id),
     miResena(u, obraId),
-    promedioDeObra(obraId)
+    promedioDeObra(obraId),
+    // Quién leyó esta obra y cuántas vueltas le dio cada uno. Es de la OBRA y no
+    // de una edición, así que se pide una vez y no dentro del bucle de arriba.
+    lecturasDeObra(obraId)
   ]);
 
   return {
@@ -151,6 +154,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     resenas,
     resenaPropia,
     promedio,
+    vueltas,
     edicion,
     lecturas,
     marcasDeEjemplar,

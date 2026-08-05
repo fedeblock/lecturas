@@ -14,6 +14,34 @@ async function entrar(page: Page) {
   await expect(page).toHaveURL('/', { timeout: 15_000 });
 }
 
+/**
+ * Cierra el diálogo de reseña, si se abrió.
+ *
+ * Terminar un libro que todavía no reseñaste lo abre SOLO: es deliberado —es
+ * cuando se opina— y es modal, así que hasta cerrarlo no se puede tocar nada más
+ * de la página. Estas pruebas no vienen a reseñar; cierran y siguen.
+ *
+ * Es condicional a propósito: sobre un libro YA reseñado no se abre nada, y una
+ * espera incondicional colgaría treinta segundos.
+ */
+async function cerrarResenaSiSeAbrio(page: Page) {
+  const dialogo = page.getByRole('dialog');
+  // Se ESPERA a que aparezca en vez de preguntar si ya está: el diálogo lo abre
+  // el callback de `use:enhance`, o sea después de que vuelva el POST, y un
+  // `isVisible()` inmediato contesta que no y deja la prueba clickeando debajo
+  // de un modal que llega un instante más tarde.
+  //
+  // El `catch` es el caso legítimo: sobre un libro YA reseñado no se abre nada.
+  const aparecio = await dialogo
+    .waitFor({ state: 'visible', timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!aparecio) return;
+
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(dialogo).toBeHidden();
+}
+
 test('redirige a entrar sin sesión', async ({ page }) => {
   await page.goto('/buscar');
   await expect(page).toHaveURL('/entrar');
@@ -94,6 +122,7 @@ test('marcar como leído y escribir una nota privada', async ({ page }) => {
   // exactamente eso.
   const terminado = page.getByRole('button', { name: 'Terminado' });
   await terminado.click();
+  await cerrarResenaSiSeAbrio(page);
   await expect(terminado).toHaveClass(/\bactivo\b/);
 
   // El alta de notas vive dentro de un <details>: leer las notas es lo
@@ -1393,6 +1422,7 @@ test('apretar el estado activo lo quita, y no deja una lectura duplicada', async
 
   const terminado = page.getByRole('button', { name: 'Terminado' });
   await terminado.click();
+  await cerrarResenaSiSeAbrio(page);
   await expect(terminado).toHaveClass(/\bactivo\b/);
   await expect(terminado).toHaveAttribute('aria-pressed', 'true');
 
@@ -1420,6 +1450,7 @@ test('con una nota de por medio, quitar el estado avisa de lo que se pierde', as
   await crearLibroPropio(page, 'Un libro con nota que se pierde');
 
   await page.getByRole('button', { name: 'Terminado' }).click();
+  await cerrarResenaSiSeAbrio(page);
 
   // El formulario vive detrás de «Anotar algo», que está cerrado por defecto.
   await page.locator('summary').filter({ hasText: 'Anotar algo' }).click();
@@ -1432,6 +1463,9 @@ test('con una nota de por medio, quitar el estado avisa de lo que se pierde', as
   // Ya no se apaga de un clic: el botón sigue marcando el estado.
   const terminado = page.getByRole('button', { name: 'Terminado' });
   await terminado.click();
+  // Segundo «Terminado» de esta prueba, y el diálogo vuelve a abrirse: sigue sin
+  // haber reseña, así que la sugerencia es correcta las dos veces.
+  await cerrarResenaSiSeAbrio(page);
   await expect(terminado).toHaveClass(/\bactivo\b/);
 
   // El camino explícito, con lo que se pierde dicho antes.
@@ -1457,6 +1491,7 @@ test('corregirse el estado no duplica el libro en «Terminado este año»', asyn
   const leyendo = page.getByRole('button', { name: 'Leyendo' });
 
   await terminado.click();
+  await cerrarResenaSiSeAbrio(page);
   await expect(terminado).toHaveClass(/\bactivo\b/);
 
   // Corregirse: los tres botones son un selector, así que esto CAMBIA la lectura.
@@ -1482,6 +1517,7 @@ test('«Releer» sí empieza otra vuelta, y la anterior queda guardada', async (
   await crearLibroPropio(page, titulo);
 
   await page.getByRole('button', { name: 'Terminado' }).click();
+  await cerrarResenaSiSeAbrio(page);
   await page.getByRole('button', { name: 'Releer' }).click();
 
   await expect(page.getByText('Otra vuelta. La anterior queda guardada.')).toBeVisible();

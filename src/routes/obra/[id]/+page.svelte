@@ -66,7 +66,11 @@
    * de una reseña escrita no borre lo escrito: el formulario manda las dos cosas
    * siempre, así que un textarea vacío sería un borrado silencioso.
    */
-  const abrirDialogo = (n: number) => {
+  const abrirDialogo = (n = 0) => {
+    // Sin argumento se abre SIN puntaje, que es como lo abre «Terminado». El
+    // botón de guardar queda inhabilitado hasta que se elija una estrella: el
+    // puntaje es NOT NULL con CHECK de 1 a 5, y un guardar que falla es peor que
+    // uno apagado.
     puntaje = n;
     texto = data.resenaPropia?.texto ?? '';
     borrando = false;
@@ -103,6 +107,54 @@
   // reseñas de hace tres años y «12 de marzo» a secas mentiría por omisión.
   const fechaResena = (d: Date | string) =>
     new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  /**
+   * Terminar un libro abre el diálogo de reseña, SOLO si todavía no reseñaste.
+   *
+   * Con reseña puesta no se abre nada: corregir un estado no puede convertirse en
+   * que te pregunten de nuevo lo que ya contestaste, y terminar una relectura es
+   * justo cuando eso pasaría.
+   *
+   * Las dos condiciones se leen ANTES de enviar, porque `data.resenaPropia`
+   * cambia con el `update()`.
+   *
+   * Y el diálogo se abre ANTES del `update()`, no después: `update()` es otra
+   * vuelta al servidor, y abrir al final dejaba un hueco de varios cientos de
+   * milisegundos entre el clic y el modal — tiempo de sobra para que la mano ya
+   * estuviera yendo a otro sitio y el diálogo le robara el clic. `result` ya se
+   * conoce en ese punto, así que la guarda de «salió bien» no se pierde. La
+   * recarga sigue corriendo detrás y la lista de reseñas está al día para cuando
+   * el diálogo se cierre.
+   *
+   * Vive en la pantalla y no en el servidor porque no es un dato, es una
+   * cortesía: desde `/lecturas` o desde el lector no hay diálogo que abrir.
+   */
+  const alMarcarEstado = ({ formData }: { formData: FormData }) => {
+    const termina = formData.get('estado') === 'terminado';
+    const sinResena = data.resenaPropia === null;
+
+    return async ({ result, update }: { result: { type: string }; update: () => Promise<void> }) => {
+      if (result.type === 'success' && termina && sinResena) abrirDialogo();
+      await update();
+    };
+  };
+
+  /**
+   * Una vuelta, en palabras: «terminado el 3 de marzo de 2025».
+   *
+   * El porcentaje solo acompaña cuando dice algo — en una lectura abierta o en
+   * una abandonada, y solo si alguien lo movió. Un «· 0 %» no informa de nada y
+   * en una columna estrecha ocupa el mismo renglón que la fecha.
+   */
+  const vueltaEnPalabras = (v: (typeof data.vueltas)[number]) => {
+    const cuando = v.fin ?? v.inicio;
+    const fecha = cuando ? fechaResena(cuando) : null;
+    const pct = v.progresoPct > 0 && v.estado !== 'terminado' ? ` · ${v.progresoPct} %` : '';
+
+    if (v.estado === 'terminado') return `terminado${fecha ? ` el ${fecha}` : ''}`;
+    if (v.estado === 'abandonado') return `abandonado${fecha ? ` el ${fecha}` : ''}${pct}`;
+    return `leyendo${fecha ? ` desde el ${fecha}` : ''}${pct}`;
+  };
 
   // Cuando el servidor contesta, la operación ya pasó: el renglón se cierra.
   $effect(() => {
@@ -894,9 +946,13 @@
         {/if}
       {/if}
 
-      <button type="submit" class="icono" aria-label="Guardar" title="Guardar">
-        <Icono nombre="check" />
-      </button>
+      <button
+        type="submit"
+        class="icono"
+        aria-label="Guardar"
+        title={puntaje === 0 ? 'Elegí una estrella para poder guardar' : 'Guardar'}
+        disabled={puntaje === 0}
+      ><Icono nombre="check" /></button>
     </div>
   </form>
 </dialog>
@@ -1170,7 +1226,7 @@
           más abajo, con su aviso. No se destruye trabajo humano de un clic sin
           decirlo.
         -->
-        <form method="POST" action="?/marcarLectura" class="estado-lectura" use:enhance>
+        <form method="POST" action="?/marcarLectura" class="estado-lectura" use:enhance={alMarcarEstado}>
           <input type="hidden" name="edicionId" value={e.id} />
           {#each ESTADOS as opcion (opcion.valor)}
             {@const activa = mia?.estado === opcion.valor}
@@ -1309,6 +1365,47 @@
         {/if}
       </div>
     {/each}
+
+    <!--
+      Quién lo leyó, y cuántas vueltas le dio cada uno.
+
+      Va DEBAJO de «Tu lectura» y en su propia sección porque «Tu lectura» es tu
+      relación con el libro —los botones, el progreso, releer— y esto es la de la
+      casa. Mezclarlas dejaba un rótulo que dice «tu» encima de lecturas ajenas.
+
+      Una línea por VUELTA y no por persona: releer es una lectura nueva, y hasta
+      ahora eso no se veía en ninguna pantalla. Las estrellas son la reseña de esa
+      persona sobre la OBRA, así que quien tiene dos vueltas muestra el mismo
+      puntaje en las dos — es una sola reseña, la del libro y no la de la vuelta.
+    -->
+    <Rotulo contador={data.vueltas.length}>Quién lo leyó</Rotulo>
+    {#if data.vueltas.length === 0}
+      <p class="vacio">Todavía no lo leyó nadie de la casa.</p>
+    {:else}
+      <ul class="lista-simple vueltas">
+        {#each data.vueltas as v (v.lecturaId)}
+          <li class="vuelta">
+            <Avatar nombre={v.nombre} usuarioId={v.usuarioId} avatar={v.avatar} tamano="fila" />
+            <div class="cuerpo-vuelta">
+              <p class="firma-vuelta">
+                <strong>{v.nombre}</strong>
+                <!-- Sin reseña no van estrellas apagadas: no va nada, igual que
+                     `Avatar` no dibuja una silueta genérica sin foto. -->
+                {#if v.puntaje !== null}
+                  <Estrellas valor={v.puntaje} etiqueta="{v.puntaje} de 5" />
+                {/if}
+              </p>
+              <p class="dato">
+                {vueltaEnPalabras(v)}
+                <!-- La edición solo cuando la obra tiene más de una: si no, es
+                     repetir el título del libro que ya está arriba. -->
+                {#if varias}· {rotuloEdicion(v.idioma).toLowerCase()}{/if}
+              </p>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
 
     <!-- Se podía agregar un libro a una lista y después, desde el libro, no
          había forma de saberlo. -->
@@ -1580,6 +1677,33 @@
     margin: 0 0 0.25rem;
     font-family: var(--fuente-titulo);
     font-size: 0.9375rem;
+  }
+
+  /* ── Quién lo leyó ───────────────────────────────────────────────────── */
+
+  /* Más juntas que las reseñas: acá cada renglón son dos líneas de dato, no un
+     párrafo de prosa, y viven en la columna estrecha. */
+  .vueltas {
+    margin-bottom: 1.5rem;
+  }
+
+  .vuelta {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .cuerpo-vuelta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .firma-vuelta {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin: 0;
   }
 
   /* ── Reseñas ─────────────────────────────────────────────────────────── */

@@ -4,8 +4,10 @@ import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, obra, edicion, lectura, nota } from '../../src/lib/server/db/schema';
 import {
   marcarEstado, releer, actualizarProgreso, ultimaLectura, misLecturas, conteoPorEstado,
-  quitarEstado, fijarFin, actualizarProgresoPorPagina
+  quitarEstado, fijarFin, actualizarProgresoPorPagina, lecturasDeObra
 } from '../../src/lib/server/lecturas';
+import { puntuar } from '../../src/lib/server/social/resenas';
+import type { Usuario } from '../../src/lib/server/auth/session';
 import { escribirNota, notasVisibles } from '../../src/lib/server/lecturas/notas';
 import { limpiarTablas } from '../ayudas/db';
 
@@ -63,54 +65,93 @@ describe('lecturas', () => {
   it('corregir terminado pasando por leyendo no duplica la lectura', async () => {
     const { fede, ed } = await contexto();
     const primera = await marcarEstado(fede.id, ed.id, 'terminado');
-    expect(primera.progresoPct).toBe(100);
 
-    // El progreso se suelta al reabrir: el 100 lo escribió `marcarEstado` al
-    // cerrar, no lo leyó nadie. Si sobreviviera, la ficha diría «voy en la
-    // página 350 de 350» y el lector pelearía contra un progreso no ganado.
     const corregida = await marcarEstado(fede.id, ed.id, 'leyendo');
     expect(corregida.id).toBe(primera.id);
     expect(corregida.fin).toBeNull();
-    expect(corregida.progresoPct).toBe(0);
 
     const otraVez = await marcarEstado(fede.id, ed.id, 'terminado');
     expect(otraVez.id).toBe(primera.id);
-    expect(otraVez.progresoPct).toBe(100);
     expect(await db.select().from(lectura)).toHaveLength(1);
+
+    // Este test comprobaba además que el progreso valía 100 al cerrar y 0 al
+    // reabrir. Las dos cifras las escribía `marcarEstado`, y ya no las escribe:
+    // el progreso lo mueven quienes lo miden. Lo que queda acá es lo que el
+    // nombre promete —que no se duplica la fila— y el progreso tiene sus
+    // propios casos abajo.
+    expect(otraVez.progresoPct).toBe(0);
   });
 
-  it('un progreso ganado sobrevive a la corrección, el 100 automático no', async () => {
+  /**
+   * El progreso NO lo escribe el estado, por ninguno de los tres caminos.
+   *
+   * Los tres destruían: a «pendiente» ponía 0 y borraba el inicio, a «terminado»
+   * pisaba con 100, y volver de «terminado» a «leyendo» bajaba ese 100 a 0. El
+   * viaje de ida y vuelta —apretar «Terminado» sin querer y corregirse— dejaba la
+   * lectura en cero en vez de en el 42 % en que iba.
+   */
+  it('el progreso sobrevive a los tres cambios de estado', async () => {
     const { fede, ed } = await contexto();
     const l = await marcarEstado(fede.id, ed.id, 'leyendo');
     await actualizarProgreso(l.id, fede.id, 42);
-    await marcarEstado(fede.id, ed.id, 'abandonado');
 
-    const abandonada = await ultimaLectura(fede.id, ed.id);
-    expect(abandonada!.progresoPct).toBe(42);
-
-    const reabierta = await marcarEstado(fede.id, ed.id, 'leyendo');
-    expect(reabierta.progresoPct).toBe(42);
+    for (const estado of ['abandonado', 'leyendo', 'terminado', 'pendiente'] as const) {
+      const tras = await marcarEstado(fede.id, ed.id, estado);
+      expect(tras.progresoPct, `pasar a ${estado} pisó el progreso`).toBe(42);
+    }
   });
 
-  it('abandonar un libro terminado no lo deja abandonado al 100 %', async () => {
-    // Quien llegó al final lo terminó: un abandono al 100 % es una contradicción,
-    // y el 100 venía de `marcarEstado`, no de nadie.
+  it('el viaje de ida y vuelta por terminado no borra el progreso', async () => {
     const { fede, ed } = await contexto();
+    const l = await marcarEstado(fede.id, ed.id, 'leyendo');
+    await actualizarProgreso(l.id, fede.id, 42);
+
     await marcarEstado(fede.id, ed.id, 'terminado');
-    const abandonada = await marcarEstado(fede.id, ed.id, 'abandonado');
-    expect(abandonada.progresoPct).toBe(0);
+    const vuelta = await marcarEstado(fede.id, ed.id, 'leyendo');
+    expect(vuelta.progresoPct).toBe(42);
   });
 
-  it('corregir a pendiente deja el libro como si no se hubiera empezado', async () => {
+  it('un libro terminado no se guarda al 100 %: eso lo dice la pantalla', async () => {
     const { fede, ed } = await contexto();
-    const primera = await marcarEstado(fede.id, ed.id, 'terminado');
-    const corregida = await marcarEstado(fede.id, ed.id, 'pendiente');
+    const terminada = await marcarEstado(fede.id, ed.id, 'terminado');
+    expect(terminada.progresoPct).toBe(0);
+  });
 
+  it('corregir a pendiente conserva el inicio y el progreso', async () => {
+    // Borraba los dos. El inicio hacía más daño que el progreso: volver a
+    // «Leyendo» lo estrenaba con la fecha de hoy, que es una mentira sobre
+    // cuándo empezaste el libro.
+    const { fede, ed } = await contexto();
+    const primera = await marcarEstado(fede.id, ed.id, 'leyendo');
+    await actualizarProgreso(primera.id, fede.id, 42);
+
+    const corregida = await marcarEstado(fede.id, ed.id, 'pendiente');
     expect(corregida.id).toBe(primera.id);
-    expect(corregida.inicio).toBeNull();
+    expect(corregida.inicio).not.toBeNull();
+    expect(corregida.inicio!.getTime()).toBe(primera.inicio!.getTime());
     expect(corregida.fin).toBeNull();
-    expect(corregida.progresoPct).toBe(0);
+    expect(corregida.progresoPct).toBe(42);
     expect(await db.select().from(lectura)).toHaveLength(1);
+  });
+
+  it('una lectura NUEVA marcada pendiente sí nace sin inicio', async () => {
+    // No hay nada que conservar: nunca se empezó.
+    const { fede, ed } = await contexto();
+    const nueva = await marcarEstado(fede.id, ed.id, 'pendiente');
+    expect(nueva.inicio).toBeNull();
+    expect(nueva.progresoPct).toBe(0);
+  });
+
+  it('cada cambio de estado mueve `actualizada` y deja `creada` quieta', async () => {
+    // Es lo que le da un renglón fechado al muro de actividad: sin esto, marcar
+    // un libro como pendiente es un hecho sin ninguna fecha —`inicio` y `fin`
+    // son las dos null— y no se puede contar.
+    const { fede, ed } = await contexto();
+    const primera = await marcarEstado(fede.id, ed.id, 'pendiente');
+
+    const despues = await marcarEstado(fede.id, ed.id, 'leyendo');
+    expect(despues.creada.getTime()).toBe(primera.creada.getTime());
+    expect(despues.actualizada.getTime()).toBeGreaterThanOrEqual(primera.actualizada.getTime());
   });
 
   it('volver a marcar terminado no pisa la fecha corregida con fijarFin', async () => {
@@ -533,5 +574,81 @@ describe('el progreso por página', () => {
     const abierta = (await ultimaLectura(u.id, ed.id))!;
     await expect(actualizarProgresoPorPagina(abierta.id, u.id, 500, 400))
       .rejects.toThrow(/400 páginas/);
+  });
+});
+
+describe('lecturasDeObra', () => {
+  beforeEach(limpiarTablas);
+
+  /** La obra de `contexto()` con una SEGUNDA edición: es lo que hay que juntar. */
+  async function dosEdiciones() {
+    const c = await contexto();
+    const [o] = await db.select().from(obra).limit(1);
+    const [ing] = await db.insert(edicion).values({
+      obraId: o.id, titulo: 'Dune', tituloNorm: 'dune', idioma: 'eng'
+    }).returning();
+    return { ...c, obraId: o.id, ing };
+  }
+
+  it('junta las vueltas de todas las ediciones de la obra', async () => {
+    // La página es de la OBRA: que Ana lo leyera en inglés no la saca de la lista.
+    const { fede, ana, ed, ing, obraId } = await dosEdiciones();
+    await marcarEstado(fede.id, ed.id, 'terminado');
+    await marcarEstado(ana.id, ing.id, 'terminado');
+
+    const vueltas = await lecturasDeObra(obraId);
+    expect(vueltas.map((v) => v.nombre).sort()).toEqual(['Ana', 'Fede']);
+    expect(vueltas.find((v) => v.nombre === 'Ana')?.idioma).toBe('eng');
+  });
+
+  it('una línea por VUELTA: releer suma otra', async () => {
+    const { fede, ed, obraId } = await dosEdiciones();
+    await marcarEstado(fede.id, ed.id, 'terminado');
+    await releer(fede.id, ed.id);
+
+    const vueltas = await lecturasDeObra(obraId);
+    expect(vueltas).toHaveLength(2);
+    // La abierta primero: quién lo está leyendo AHORA es lo más vivo.
+    expect(vueltas[0].fin).toBeNull();
+    expect(vueltas[0].estado).toBe('leyendo');
+    expect(vueltas[1].estado).toBe('terminado');
+  });
+
+  it('deja fuera las pendientes: no es haber leído nada', async () => {
+    const { fede, ana, ed, obraId } = await dosEdiciones();
+    await marcarEstado(fede.id, ed.id, 'pendiente');
+    await marcarEstado(ana.id, ed.id, 'terminado');
+
+    const vueltas = await lecturasDeObra(obraId);
+    expect(vueltas.map((v) => v.nombre)).toEqual(['Ana']);
+  });
+
+  it('trae el puntaje de la reseña, y null cuando no reseñó', async () => {
+    const { fede, ana, ed, obraId } = await dosEdiciones();
+    await marcarEstado(fede.id, ed.id, 'terminado');
+    await marcarEstado(ana.id, ed.id, 'terminado');
+    await puntuar(fede as Usuario, { obraId, puntaje: 4 });
+
+    const vueltas = await lecturasDeObra(obraId);
+    expect(vueltas.find((v) => v.nombre === 'Fede')?.puntaje).toBe(4);
+    expect(vueltas.find((v) => v.nombre === 'Ana')?.puntaje).toBeNull();
+  });
+
+  it('la reseña es de la OBRA: las dos vueltas de una persona muestran la misma', async () => {
+    const { fede, ed, obraId } = await dosEdiciones();
+    await marcarEstado(fede.id, ed.id, 'terminado');
+    await releer(fede.id, ed.id);
+    await puntuar(fede as Usuario, { obraId, puntaje: 5 });
+
+    const vueltas = await lecturasDeObra(obraId);
+    expect(vueltas.map((v) => v.puntaje)).toEqual([5, 5]);
+  });
+
+  it('no trae la contraseña de nadie', async () => {
+    const { fede, ed, obraId } = await dosEdiciones();
+    await marcarEstado(fede.id, ed.id, 'terminado');
+
+    const [v] = await lecturasDeObra(obraId);
+    expect(v).not.toHaveProperty('hashPassword');
   });
 });

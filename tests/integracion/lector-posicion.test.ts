@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, obra, edicion, lectura, posicionLectura } from '../../src/lib/server/db/schema';
 import { posicionDe, guardarPosicion } from '../../src/lib/server/lecturas/posicion';
-import { marcarEstado, ultimaLectura } from '../../src/lib/server/lecturas';
+import { marcarEstado, ultimaLectura, actualizarProgreso } from '../../src/lib/server/lecturas';
 import { limpiarTablas } from '../ayudas/db';
 
 async function contexto() {
@@ -79,11 +79,19 @@ describe('posición de lectura', () => {
     });
 
     it('no toca el progreso de una lectura ya terminada', async () => {
+      // El progreso se pone A MANO antes de cerrar, y no se apoya en que
+      // `marcarEstado` escriba un 100 al terminar: ya no lo escribe, porque el
+      // estado dejó de tocar el progreso. Lo que se comprueba sigue siendo lo
+      // mismo —hojear un libro cerrado no le mueve el progreso— pero ahora con
+      // una cifra que puso una persona, que es la que de verdad hay que proteger.
       const { fede, ed } = await contexto();
+      const l = await marcarEstado(fede.id, ed.id, 'leyendo');
+      await actualizarProgreso(l.id, fede.id, 88);
       await marcarEstado(fede.id, ed.id, 'terminado');
+
       await guardarPosicion(fede.id, ed.id, 'EPUB', { cfi: 'a', fraccion: 12 });
 
-      expect((await ultimaLectura(fede.id, ed.id))?.progresoPct).toBe(100);
+      expect((await ultimaLectura(fede.id, ed.id))?.progresoPct).toBe(88);
     });
 
     // 'pendiente' es "quiero leerlo", no "lo estoy leyendo".
