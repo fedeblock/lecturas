@@ -329,12 +329,88 @@ export function ramaNota(filtro: Filtro): SQL {
   `;
 }
 
-/** Todas las ramas del muro, en el orden en que se leen mejor. */
+/**
+ * El tronco de «prestó» y «devolvió»: dos eventos de la misma fila, uno por
+ * `desde` y otro por `hasta`. Misma forma que `inicio`/`fin` en `lectura`.
+ *
+ * **`prestamo` no tiene columna de prestamista.** `a_usuario_id` es quien
+ * RECIBE; quien presta es el dueño del ejemplar, así que el actor sale del join a
+ * `ejemplar`. Es el motivo por el que `prestamo_desde_idx` es el único índice
+ * suelto de la migración 0033: no hay columna propia por la que componer.
+ *
+ * El destinatario va por LEFT JOIN. `prestamo_destinatario_ck` solo exige uno de
+ * los dos —`a_usuario_id` o `a_texto`—, y un join a secas haría desaparecer del
+ * muro los préstamos a gente de fuera de casa, que son préstamos igual.
+ */
+function ramaPrestamo(tipo: TipoEvento, fecha: SQL, condicion: SQL, filtro: Filtro): SQL {
+  return sql`
+    select
+      ${fecha}          as fecha,
+      ${tipo}           as tipo,
+      ej.propietario_id as actor_id,
+      e.obra_id         as obra_id,
+      e.id              as edicion_id,
+      e.titulo          as titulo,
+      p.id::text        as ref_id,
+      jsonb_build_object(
+        'aUsuarioId', p.a_usuario_id,
+        'aNombre',    u.nombre,
+        'aTexto',     p.a_texto
+      ) as extra
+    from prestamo p
+    join ejemplar ej on ej.id = p.ejemplar_id
+    join edicion e on e.id = ej.edicion_id
+    left join usuario u on u.id = p.a_usuario_id
+    where ${condicion} and ${porActor(sql`ej.propietario_id`, filtro)}
+  `;
+}
+
+export function ramaPresto(filtro: Filtro): SQL {
+  return ramaPrestamo('presto', sql`p.desde`, sql`true`, filtro);
+}
+
+export function ramaDevolvio(filtro: Filtro): SQL {
+  return ramaPrestamo('devolvio', sql`p.hasta`, sql`p.hasta is not null`, filtro);
+}
+
+/**
+ * «Recomendó»: el hecho, y JAMÁS el mensaje.
+ *
+ * `recomendacion.mensaje` es `NOT NULL` y se escribió PARA UNA PERSONA —el kit
+ * lo dibuja «entre comillas, como una cita» en el inicio de quien lo recibe—.
+ * Ponerlo en un muro convertiría un envío dirigido en una publicación, que es
+ * otra postura de privacidad. La columna no se selecciona: no está en el
+ * `select`, así que no puede filtrarse por descuido a una plantilla.
+ *
+ * `vista_en` NO filtra. En el inicio de quien la recibe, marcarla como vista la
+ * hace desaparecer; acá se queda. El inicio dice qué falta atender, el muro dice
+ * qué pasó.
+ */
+export function ramaRecomendo(filtro: Filtro): SQL {
+  return sql`
+    select
+      rc.creado         as fecha,
+      'recomendo'       as tipo,
+      rc.de_usuario_id  as actor_id,
+      rc.obra_id        as obra_id,
+      null::int         as edicion_id,
+      o.titulo_canonico as titulo,
+      rc.id::text       as ref_id,
+      jsonb_build_object('aUsuarioId', rc.a_usuario_id, 'aNombre', u.nombre) as extra
+    from recomendacion rc
+    join obra o on o.id = rc.obra_id
+    join usuario u on u.id = rc.a_usuario_id
+    where ${porActor(sql`rc.de_usuario_id`, filtro)}
+  `;
+}
+
+/** Los trece eventos del muro, en el orden en que se leen mejor. */
 export function todasLasRamas(filtro: Filtro): SQL[] {
   return [
     ramaAlta(filtro), ramaBaja(filtro),
     ramaResena(filtro), ramaNota(filtro),
     ramaPendiente(filtro), ramaEmpezo(filtro), ramaTermino(filtro), ramaAbandono(filtro),
-    ramaLista(filtro), ramaListaItem(filtro)
+    ramaLista(filtro), ramaListaItem(filtro),
+    ramaPresto(filtro), ramaDevolvio(filtro), ramaRecomendo(filtro)
   ];
 }

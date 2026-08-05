@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
-  localizacion, usuario, obra, edicion, resena, lectura, ejemplar, lista, listaItem, nota
+  localizacion, usuario, obra, edicion, resena, lectura, ejemplar, lista, listaItem, nota,
+  prestamo, recomendacion
 } from '../../src/lib/server/db/schema';
 import { actividad } from '../../src/lib/server/actividad';
 import { RAFAGA_MUESTRA } from '../../src/lib/server/actividad/ramas';
@@ -353,5 +354,92 @@ describe('actividad — listas y notas', () => {
     const notas = eventos.filter((e) => e.tipo === 'nota');
     expect(notas).toHaveLength(1);
     expect(notas[0]).toMatchObject({ actorId: fede.id, obraId: dune.id, titulo: 'Dune' });
+  });
+});
+
+describe('actividad — préstamos y recomendaciones', () => {
+  beforeEach(limpiarTablas);
+
+  it('el actor de un préstamo es el DUEÑO del ejemplar, no quien lo recibe', async () => {
+    const { fede, ana, edDune, dune } = await contexto();
+    const [ej] = await db.insert(ejemplar).values({
+      edicionId: edDune.id, propietarioId: fede.id, tipo: 'fisico',
+      creado: new Date('2026-01-01T00:00:00Z')
+    }).returning();
+    await db.insert(prestamo).values({
+      ejemplarId: ej!.id, aUsuarioId: ana.id, desde: new Date('2026-03-01T00:00:00Z')
+    });
+
+    const { eventos } = await actividad({ limite: 10 });
+    const p = eventos.find((e) => e.tipo === 'presto')!;
+    expect(p.actorId).toBe(fede.id);
+    expect(p.obraId).toBe(dune.id);
+    expect(p.extra).toMatchObject({ aUsuarioId: ana.id, aNombre: 'Ana', aTexto: null });
+  });
+
+  it('un préstamo a texto libre no desaparece del muro', async () => {
+    // `prestamo_destinatario_ck` solo exige UNO de los dos. Un join a secas
+    // contra `usuario` borraría del muro los préstamos a gente de fuera de casa.
+    const { fede, edDune } = await contexto();
+    const [ej] = await db.insert(ejemplar).values({
+      edicionId: edDune.id, propietarioId: fede.id, tipo: 'fisico',
+      creado: new Date('2026-01-01T00:00:00Z')
+    }).returning();
+    await db.insert(prestamo).values({
+      ejemplarId: ej!.id, aTexto: 'La vecina del 4º', desde: new Date('2026-03-01T00:00:00Z')
+    });
+
+    const { eventos } = await actividad({ limite: 10 });
+    const p = eventos.find((e) => e.tipo === 'presto')!;
+    expect(p.extra).toMatchObject({ aUsuarioId: null, aNombre: null, aTexto: 'La vecina del 4º' });
+  });
+
+  it('devolver emite un segundo evento, y un préstamo abierto no lo emite', async () => {
+    const { fede, ana, edDune, edSolaris } = await contexto();
+    const [uno] = await db.insert(ejemplar).values({
+      edicionId: edDune.id, propietarioId: fede.id, tipo: 'fisico',
+      creado: new Date('2026-01-01T00:00:00Z')
+    }).returning();
+    const [otro] = await db.insert(ejemplar).values({
+      edicionId: edSolaris.id, propietarioId: fede.id, tipo: 'fisico',
+      creado: new Date('2026-01-01T00:00:00Z')
+    }).returning();
+    await db.insert(prestamo).values([
+      { ejemplarId: uno!.id, aUsuarioId: ana.id,
+        desde: new Date('2026-03-01T00:00:00Z'), hasta: new Date('2026-04-01T00:00:00Z') },
+      { ejemplarId: otro!.id, aUsuarioId: ana.id, desde: new Date('2026-03-01T00:00:00Z') }
+    ]);
+
+    const { eventos } = await actividad({ limite: 10 });
+    expect(eventos.filter((e) => e.tipo === 'presto')).toHaveLength(2);
+    expect(eventos.filter((e) => e.tipo === 'devolvio')).toHaveLength(1);
+  });
+
+  it('una recomendación cuenta el hecho y NUNCA el mensaje', async () => {
+    const { fede, ana, dune } = await contexto();
+    await db.insert(recomendacion).values({
+      obraId: dune.id, deUsuarioId: fede.id, aUsuarioId: ana.id,
+      mensaje: 'Leelo antes de que te lo cuenten.'
+    });
+
+    const { eventos } = await actividad({ limite: 5 });
+    const r = eventos.find((e) => e.tipo === 'recomendo')!;
+    expect(r.actorId).toBe(fede.id);
+    expect(r.extra).toMatchObject({ aUsuarioId: ana.id, aNombre: 'Ana' });
+    // El mensaje se escribió PARA UNA PERSONA. No sale en ningún campo.
+    expect(JSON.stringify(r)).not.toContain('antes de que te lo cuenten');
+  });
+
+  it('marcarla como vista no la saca del muro', async () => {
+    // En el inicio de quien la recibe, «visto» la hace desaparecer. El muro
+    // cuenta lo que pasó, no lo que falta atender.
+    const { fede, ana, dune } = await contexto();
+    await db.insert(recomendacion).values({
+      obraId: dune.id, deUsuarioId: fede.id, aUsuarioId: ana.id,
+      mensaje: 'Insisto.', vistaEn: new Date('2026-04-01T00:00:00Z')
+    });
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos.filter((e) => e.tipo === 'recomendo')).toHaveLength(1);
   });
 });
