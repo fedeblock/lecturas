@@ -1,0 +1,61 @@
+import { describe, it, expect } from 'vitest';
+import { fraseDe } from '../../src/lib/actividad-frase';
+import type { Evento, TipoEvento } from '../../src/lib/actividad-tipos';
+
+const base: Evento = {
+  fecha: new Date('2026-03-01T10:00:00Z'), tipo: 'resena',
+  actorId: 1, actorNombre: 'Fede', actorAvatar: null,
+  obraId: 5, edicionId: null, titulo: 'Dune', refId: '7', extra: {}
+};
+const ev = (over: Partial<Evento>): Evento => ({ ...base, ...over });
+
+describe('fraseDe', () => {
+  it('una reseña dice el verbo y enlaza a la obra', () => {
+    expect(fraseDe(ev({ tipo: 'resena' })))
+      .toEqual({ verbo: 'reseñó', objeto: 'Dune', href: '/obra/5' });
+  });
+
+  it('una lista enlaza a la lista, no a una obra', () => {
+    expect(fraseDe(ev({
+      tipo: 'lista', obraId: null, titulo: null, extra: { lista: 'Para el verano', listaId: 3 }
+    }))).toEqual({ verbo: 'armó la lista', objeto: 'Para el verano', href: '/listas/3' });
+  });
+
+  it('una ráfaga de una se dibuja como alta normal', () => {
+    expect(fraseDe(ev({ tipo: 'alta', extra: { cuantos: 1, muestra: [] } })))
+      .toEqual({ verbo: 'agregó', objeto: 'Dune', href: '/obra/5' });
+  });
+
+  it('una ráfaga de varias dice la cifra y no enlaza', () => {
+    expect(fraseDe(ev({
+      tipo: 'alta', obraId: null, titulo: null, extra: { cuantos: 1846, muestra: [] }
+    }))).toEqual({ verbo: 'agregó', objeto: '1.846 libros', href: null });
+  });
+
+  it('nunca dice «1 libros»', () => {
+    // La ráfaga de una lleva el título puesto justo para esto: la consulta la
+    // deja distinguible, y acá se aprovecha.
+    const dos = fraseDe(ev({
+      tipo: 'alta', obraId: null, titulo: null, extra: { cuantos: 2, muestra: [] }
+    }));
+    expect(dos.objeto).toBe('2 libros');
+  });
+
+  it('un evento sin obra ni título no inventa un enlace', () => {
+    expect(fraseDe(ev({ tipo: 'termino', obraId: null, titulo: null }))).toEqual({
+      verbo: 'terminó', objeto: null, href: null
+    });
+  });
+
+  it('los trece tipos tienen verbo', () => {
+    const tipos: TipoEvento[] = [
+      'alta', 'baja', 'pendiente', 'empezo', 'termino', 'abandono',
+      'resena', 'nota', 'lista', 'lista_item', 'presto', 'devolvio', 'recomendo'
+    ];
+    expect(tipos).toHaveLength(13);
+    for (const tipo of tipos) {
+      const f = fraseDe(ev({ tipo, extra: { cuantos: 1, muestra: [], lista: 'X', listaId: 1 } }));
+      expect(f.verbo, `falta el verbo de «${tipo}»`).toBeTruthy();
+    }
+  });
+});
