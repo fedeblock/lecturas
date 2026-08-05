@@ -1,0 +1,106 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { db } from '../../src/lib/server/db';
+import {
+  localizacion, usuario, obra, edicion, resena
+} from '../../src/lib/server/db/schema';
+import { actividad } from '../../src/lib/server/actividad';
+import { limpiarTablas } from '../ayudas/db';
+
+/**
+ * Dos personas y dos libros. Crece con las tareas siguientes; lo que se agregue
+ * acá lo ve todo el fichero, así que va lo COMÚN y nada más.
+ */
+export async function contexto() {
+  const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
+  const [fede] = await db.insert(usuario).values({
+    nombre: 'Fede', email: 'f@e.com', hashPassword: 'x', localizacionId: casa!.id
+  }).returning();
+  const [ana] = await db.insert(usuario).values({
+    nombre: 'Ana', email: 'a@e.com', hashPassword: 'x', localizacionId: casa!.id
+  }).returning();
+
+  const [dune] = await db.insert(obra)
+    .values({ tituloCanonico: 'Dune', tituloNorm: 'dune' }).returning();
+  const [edDune] = await db.insert(edicion)
+    .values({ obraId: dune!.id, titulo: 'Dune', tituloNorm: 'dune' }).returning();
+
+  const [solaris] = await db.insert(obra)
+    .values({ tituloCanonico: 'Solaris', tituloNorm: 'solaris' }).returning();
+  const [edSolaris] = await db.insert(edicion)
+    .values({ obraId: solaris!.id, titulo: 'Solaris', tituloNorm: 'solaris' }).returning();
+
+  return {
+    casa: casa!, fede: fede!, ana: ana!,
+    dune: dune!, edDune: edDune!, solaris: solaris!, edSolaris: edSolaris!
+  };
+}
+
+describe('actividad — reseñas', () => {
+  beforeEach(limpiarTablas);
+
+  it('una reseña es un evento, con su actor y su puntaje', async () => {
+    const { fede, dune } = await contexto();
+    await db.insert(resena).values({ usuarioId: fede.id, obraId: dune.id, puntaje: 4 });
+
+    const { eventos } = await actividad({ limite: 5 });
+
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]).toMatchObject({
+      tipo: 'resena', actorId: fede.id, actorNombre: 'Fede',
+      obraId: dune.id, titulo: 'Dune', extra: { puntaje: 4 }
+    });
+  });
+
+  it('el muro trae a todas las cuentas, y `usuarioId` lo acota a una', async () => {
+    const { fede, ana, dune, solaris } = await contexto();
+    await db.insert(resena).values([
+      { usuarioId: fede.id, obraId: dune.id, puntaje: 4 },
+      { usuarioId: ana.id, obraId: solaris.id, puntaje: 5 }
+    ]);
+
+    // Sin filtro: la casa entera, y la propia cuenta incluida. `visibilidad =
+    // 'familia'` ya significa hoy «cualquier cuenta con sesión» —ver
+    // `listasVisibles`—, así que el muro no filtra por localización.
+    expect((await actividad({ limite: 5 })).eventos).toHaveLength(2);
+    expect((await actividad({ usuarioId: ana.id, limite: 5 })).eventos)
+      .toMatchObject([{ actorId: ana.id, titulo: 'Solaris' }]);
+  });
+
+  it('ordena de lo más nuevo a lo más viejo y respeta el límite', async () => {
+    const { fede, dune, solaris } = await contexto();
+    await db.insert(resena).values([
+      { usuarioId: fede.id, obraId: dune.id, puntaje: 4, creada: new Date('2026-01-01T00:00:00Z') },
+      { usuarioId: fede.id, obraId: solaris.id, puntaje: 5, creada: new Date('2026-05-01T00:00:00Z') }
+    ]);
+
+    const { eventos } = await actividad({ limite: 1 });
+    expect(eventos.map((e) => e.titulo)).toEqual(['Solaris']);
+  });
+
+  it('el cursor recorre el muro sin repetir ni saltear', async () => {
+    const { fede, dune, solaris } = await contexto();
+    await db.insert(resena).values([
+      { usuarioId: fede.id, obraId: dune.id, puntaje: 4, creada: new Date('2026-01-01T00:00:00Z') },
+      { usuarioId: fede.id, obraId: solaris.id, puntaje: 5, creada: new Date('2026-05-01T00:00:00Z') }
+    ]);
+
+    const p1 = await actividad({ limite: 1 });
+    const p2 = await actividad({ limite: 1, cursor: p1.cursor });
+    const p3 = await actividad({ limite: 1, cursor: p2.cursor });
+
+    expect(p1.eventos.map((e) => e.titulo)).toEqual(['Solaris']);
+    expect(p2.eventos.map((e) => e.titulo)).toEqual(['Dune']);
+    expect(p3.eventos).toEqual([]);
+    // Se acabó: sin más filas no hay cursor que ofrecer, y la pantalla usa eso
+    // para esconder «Cargar más».
+    expect(p3.cursor).toBeNull();
+  });
+
+  it('un cursor con forma inválida sirve la primera página en vez de fallar', async () => {
+    const { fede, dune } = await contexto();
+    await db.insert(resena).values({ usuarioId: fede.id, obraId: dune.id, puntaje: 4 });
+
+    const { eventos } = await actividad({ limite: 5, cursor: 'basura-pegada-en-la-url' });
+    expect(eventos).toHaveLength(1);
+  });
+});
