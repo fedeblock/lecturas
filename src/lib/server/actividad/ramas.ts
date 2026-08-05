@@ -254,11 +254,87 @@ export function ramaBaja(filtro: Filtro): SQL {
   `;
 }
 
+/** «Creó una lista». Solo las familiares: una privada no es un hecho público. */
+export function ramaLista(filtro: Filtro): SQL {
+  return sql`
+    select
+      li.creada          as fecha,
+      'lista'            as tipo,
+      li.propietario_id  as actor_id,
+      null::int          as obra_id,
+      null::int          as edicion_id,
+      null::text         as titulo,
+      li.id::text        as ref_id,
+      jsonb_build_object('lista', li.nombre, 'listaId', li.id) as extra
+    from lista li
+    where li.visibilidad = 'familia' and ${porActor(sql`li.propietario_id`, filtro)}
+  `;
+}
+
+/**
+ * «Agregó un libro a una lista».
+ *
+ * **El actor es `agregado_por`, NO `lista.propietario_id`.** Las listas
+ * colaborativas existen: en una lista de Ana puede haber ítems que puso Fede, y
+ * atribuírselos a Ana sería contar mal un hecho de otra persona.
+ *
+ * `ref_id` es `'listaId:obraId'` porque `lista_item` tiene clave compuesta y
+ * ningún `id`. Es el motivo por el que `ref_id` es texto en todo el muro.
+ */
+export function ramaListaItem(filtro: Filtro): SQL {
+  return sql`
+    select
+      it.agregado                                      as fecha,
+      'lista_item'                                     as tipo,
+      it.agregado_por                                  as actor_id,
+      it.obra_id                                       as obra_id,
+      null::int                                        as edicion_id,
+      o.titulo_canonico                                as titulo,
+      it.lista_id || ':' || it.obra_id                 as ref_id,
+      jsonb_build_object('lista', li.nombre, 'listaId', li.id) as extra
+    from lista_item it
+    join lista li on li.id = it.lista_id
+    join obra o on o.id = it.obra_id
+    where li.visibilidad = 'familia' and ${porActor(sql`it.agregado_por`, filtro)}
+  `;
+}
+
+/**
+ * «Escribió una nota».
+ *
+ * **NO copiar `notasVisibles`.** Esa función es `or(eq(lectura.usuarioId,
+ * paraUsuarioId), eq(nota.visibilidad, 'familia'))`: te muestra a propósito tus
+ * PROPIAS notas privadas, porque estás mirando tu ficha de un libro tuyo. Acá el
+ * filtro es `visibilidad = 'familia'` a secas, sin el `or` — un muro es para los
+ * demás por definición, y copiar la función de al lado publicaría tus notas
+ * privadas en tu propia página.
+ *
+ * `nota` no tiene columna de autor: cuelga de `lectura`, y el actor sale de ahí.
+ */
+export function ramaNota(filtro: Filtro): SQL {
+  return sql`
+    select
+      n.creada       as fecha,
+      'nota'         as tipo,
+      l.usuario_id   as actor_id,
+      e.obra_id      as obra_id,
+      e.id           as edicion_id,
+      e.titulo       as titulo,
+      n.id::text     as ref_id,
+      '{}'::jsonb    as extra
+    from nota n
+    join lectura l on l.id = n.lectura_id
+    join edicion e on e.id = l.edicion_id
+    where n.visibilidad = 'familia' and ${porActor(sql`l.usuario_id`, filtro)}
+  `;
+}
+
 /** Todas las ramas del muro, en el orden en que se leen mejor. */
 export function todasLasRamas(filtro: Filtro): SQL[] {
   return [
     ramaAlta(filtro), ramaBaja(filtro),
-    ramaResena(filtro),
-    ramaPendiente(filtro), ramaEmpezo(filtro), ramaTermino(filtro), ramaAbandono(filtro)
+    ramaResena(filtro), ramaNota(filtro),
+    ramaPendiente(filtro), ramaEmpezo(filtro), ramaTermino(filtro), ramaAbandono(filtro),
+    ramaLista(filtro), ramaListaItem(filtro)
   ];
 }

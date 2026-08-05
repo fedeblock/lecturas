@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
-  localizacion, usuario, obra, edicion, resena, lectura, ejemplar
+  localizacion, usuario, obra, edicion, resena, lectura, ejemplar, lista, listaItem, nota
 } from '../../src/lib/server/db/schema';
 import { actividad } from '../../src/lib/server/actividad';
 import { RAFAGA_MUESTRA } from '../../src/lib/server/actividad/ramas';
@@ -282,5 +282,76 @@ describe('actividad — altas y bajas', () => {
 
     const { eventos } = await actividad({ limite: 5 });
     expect(eventos.map((e) => e.tipo)).toEqual(['baja', 'alta']);
+  });
+});
+
+describe('actividad — listas y notas', () => {
+  beforeEach(limpiarTablas);
+
+  it('una lista familiar es un evento; una privada no aparece nunca', async () => {
+    const { fede } = await contexto();
+    await db.insert(lista).values([
+      { propietarioId: fede.id, nombre: 'Para el verano', visibilidad: 'familia' },
+      { propietarioId: fede.id, nombre: 'Regalos', visibilidad: 'privada' }
+    ]);
+
+    // Ni en el muro de la casa...
+    const casa = await actividad({ limite: 5 });
+    expect(casa.eventos).toMatchObject([{ tipo: 'lista', extra: { lista: 'Para el verano' } }]);
+
+    // ...ni en la página de su PROPIO dueño. Un muro es para los demás.
+    const propia = await actividad({ usuarioId: fede.id, limite: 5 });
+    expect(propia.eventos).toHaveLength(1);
+  });
+
+  it('el actor de un ítem es quien lo agregó, no el dueño de la lista', async () => {
+    const { fede, ana, dune } = await contexto();
+    const [colaborativa] = await db.insert(lista).values({
+      propietarioId: ana.id, nombre: 'Entre las dos',
+      visibilidad: 'familia', colaborativa: true
+    }).returning();
+    await db.insert(listaItem).values({
+      listaId: colaborativa!.id, obraId: dune.id, agregadoPor: fede.id
+    });
+
+    const { eventos } = await actividad({ limite: 5 });
+    const item = eventos.find((e) => e.tipo === 'lista_item')!;
+    expect(item.actorId).toBe(fede.id);
+    expect(item.actorNombre).toBe('Fede');
+    expect(item.extra).toMatchObject({ lista: 'Entre las dos', listaId: colaborativa!.id });
+    // Clave compuesta: la referencia es 'listaId:obraId'.
+    expect(item.refId).toBe(`${colaborativa!.id}:${dune.id}`);
+  });
+
+  it('los ítems de una lista privada tampoco salen', async () => {
+    const { fede, dune } = await contexto();
+    const [privada] = await db.insert(lista).values({
+      propietarioId: fede.id, nombre: 'Regalos', visibilidad: 'privada'
+    }).returning();
+    await db.insert(listaItem).values({
+      listaId: privada!.id, obraId: dune.id, agregadoPor: fede.id
+    });
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos.filter((e) => e.tipo === 'lista_item')).toEqual([]);
+  });
+
+  it('una nota familiar sale con el autor de SU LECTURA; la privada no sale', async () => {
+    const { fede, edDune, dune } = await contexto();
+    const [l] = await db.insert(lectura).values({
+      usuarioId: fede.id, edicionId: edDune.id, estado: 'leyendo',
+      inicio: new Date('2026-01-01T00:00:00Z')
+    }).returning();
+    await db.insert(nota).values([
+      { lecturaId: l!.id, texto: 'Para comentar', visibilidad: 'familia' },
+      { lecturaId: l!.id, texto: 'Para mí', visibilidad: 'privada' }
+    ]);
+
+    // Ojo con `notasVisibles`: esa función SÍ muestra tus notas privadas cuando
+    // sos vos quien mira. El muro no.
+    const { eventos } = await actividad({ usuarioId: fede.id, limite: 10 });
+    const notas = eventos.filter((e) => e.tipo === 'nota');
+    expect(notas).toHaveLength(1);
+    expect(notas[0]).toMatchObject({ actorId: fede.id, obraId: dune.id, titulo: 'Dune' });
   });
 });
