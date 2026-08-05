@@ -3,6 +3,7 @@ import { misLecturas } from '$lib/server/lecturas';
 import { resumenLectorPorEdicion } from '$lib/server/lecturas/marcas';
 import { resumenCatalogo, temasFrecuentes, terminadosEsteAnio } from '$lib/server/inicio';
 import { marcarVista, recomendacionesPara } from '$lib/server/social/recomendaciones';
+import { conPromedio } from '$lib/server/social/resenas';
 import { fail } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
@@ -41,7 +42,9 @@ export const load: PageServerLoad = async ({ locals }) => {
   );
 
   return {
-    leyendo,
+    // Con el promedio de reseñas de la casa: las estrellas van en toda ficha de
+    // libro, y «Leyendo ahora» es una.
+    leyendo: await conPromedio(leyendo),
     lector,
     resumen,
     temas,

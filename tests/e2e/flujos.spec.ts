@@ -551,7 +551,10 @@ test('no hay scroll horizontal a 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
 
   await page.goto('/buscar?q=Macondo');
-  const ficha = await page.locator('.tarjeta').first().getAttribute('href');
+  // El href vive en el TÍTULO y ya no en `.tarjeta`: la ficha pasó a ser un
+  // `<div>` con el enlace del título estirado por encima, porque las estrellas
+  // de reseña llevan a otro sitio y un `<a>` dentro de otro es inválido.
+  const ficha = await page.locator('.tarjeta a.titulo').first().getAttribute('href');
 
   for (const ruta of [
     '/', '/explorar', '/explorar/autor', '/explorar/etiqueta', '/explorar/anio',
@@ -1404,24 +1407,24 @@ test('apretar el estado activo lo quita, y no deja una lectura duplicada', async
   }
 });
 
-test('con valoración de por medio, quitar el estado avisa de lo que se pierde', async ({ page }) => {
-  // Un clic no puede destruir una valoración ni las notas: `nota.lectura_id` es
-  // `cascade`, así que se van con la lectura. Ahí el apagado va detrás de un aviso, que
-  // es el patrón del producto para todo lo destructivo.
+test('con una nota de por medio, quitar el estado avisa de lo que se pierde', async ({ page }) => {
+  // Un clic no puede destruir una nota: `nota.lectura_id` es `cascade`, así que se
+  // van con la lectura. Ahí el apagado va detrás de un aviso, que es el patrón del
+  // producto para todo lo destructivo.
+  //
+  // Antes este caso se montaba sobre una VALORACIÓN, que también se perdía. Desde la
+  // migración 0031 el puntaje vive en `resena`, colgado del usuario y de la obra, así
+  // que quitar el estado de lectura ya no se lo lleva y lo único que queda en juego
+  // son las notas.
   await entrar(page);
-  await crearLibroPropio(page, 'Un libro con valoración que se pierde');
+  await crearLibroPropio(page, 'Un libro con nota que se pierde');
 
   await page.getByRole('button', { name: 'Terminado' }).click();
 
-  // El formulario de la valoración, acotado: hay tres botones «Guardar» en esta
-  // columna —progreso, valoración y fecha de fin— y `.first()` no siempre es el que
-  // se busca. Sin acotarlo, la valoración no se guardaba, el estado seguía siendo
-  // apagable de un clic, y el clic siguiente lo apagaba en vez de dejarlo puesto.
-  const formValorar = page.locator('form[action="?/valorar"]').first();
-  await formValorar.getByLabel('Valoración').selectOption('4');
-  await formValorar.getByRole('button', { name: 'Guardar' }).click();
-  // Que se GUARDÓ, no que el select tenga el valor: `selectOption` cambia el DOM sin
-  // enviar nada. La prueba de que persistió es que aparezca el camino con aviso.
+  // El formulario vive detrás de «Anotar algo», que está cerrado por defecto.
+  await page.locator('summary').filter({ hasText: 'Anotar algo' }).click();
+  await page.getByLabel('Nueva nota').fill('Algo que no quiero perder de un clic.');
+  await page.getByRole('button', { name: 'Guardar nota' }).click();
   await expect(page.locator('.error')).toHaveCount(0);
   await expect(page.locator('summary').filter({ hasText: 'Quitar mi estado' }))
     .toBeVisible();
@@ -1435,7 +1438,7 @@ test('con valoración de por medio, quitar el estado avisa de lo que se pierde',
   // El `summary` y el botón de dentro se llaman igual, así que hay que acotar al
   // elemento: `getByText` encuentra los dos.
   await page.locator('summary').filter({ hasText: 'Quitar mi estado' }).click();
-  await expect(page.getByText(/se pierde tu valoración de 4/)).toBeVisible();
+  await expect(page.getByText(/se pierde tu nota/)).toBeVisible();
   await page.getByRole('button', { name: 'Quitar mi estado' }).click();
   await expect(page.getByText('Estado quitado.')).toBeVisible();
 });

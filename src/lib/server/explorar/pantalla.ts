@@ -4,6 +4,7 @@ import {
   acotar, contarFiltradas, edicionesFiltradas, type OrdenResultados,
   type EntradaIndice, type Filtro
 } from './consultas';
+import { conPromedio, type Promedio } from '../social/resenas';
 import type { ResultadoBusqueda } from '../busqueda/texto';
 
 /**
@@ -69,7 +70,7 @@ export type DatosExplorar = {
   valor: string | null;
   nombre: string | null;
   filtros: FiltroVisible[];
-  libros: ResultadoBusqueda[];
+  libros: (ResultadoBusqueda & { resena: Promedio | null })[];
   total: number;
   pagina: number;
   totalPaginas: number;
@@ -367,7 +368,10 @@ export async function pantallaExplorar(
       href: urlExplorar(f.clave, alternar(activos, o.f.clave, o.valor))
     })),
 
-    libros,
+    // El promedio de reseñas de cada obra, en una consulta para la página
+    // entera. Va acá y no dentro de `edicionesFiltradas` porque esa consulta la
+    // comparten el índice y los contadores, y ninguno de los dos lo necesita.
+    libros: await conPromedio(libros),
     total,
     pagina,
     totalPaginas,

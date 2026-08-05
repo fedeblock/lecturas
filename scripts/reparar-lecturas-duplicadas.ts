@@ -60,7 +60,7 @@ if (grupos.length === 0) {
 const fecha = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '—');
 const linea = (f: FilaLectura, viva: boolean) =>
   `  ${viva ? '→' : ' '} ${f.id}: ${f.estado.padEnd(10)} ini=${fecha(f.inicio)} fin=${fecha(f.fin)}` +
-  ` pct=${String(f.progreso_pct).padStart(3)} val=${f.valoracion ?? '—'}` +
+  ` pct=${String(f.progreso_pct).padStart(3)}` +
   (f.notas > 0 ? ` notas=${f.notas}` : '');
 
 console.log(
@@ -80,13 +80,15 @@ for (const grupo of grupos) {
   for (const fila of grupo) console.log(linea(fila, fila.id === f.viva.id));
   console.log(
     `    queda ${f.viva.id}: ${f.viva.estado} ini=${fecha(f.inicio)} fin=${fecha(f.fin)}` +
-    ` pct=${f.progreso} val=${f.valoracion ?? '—'}` +
+    ` pct=${f.progreso}` +
     (f.notas > 0 ? `, con sus ${f.notas} nota${f.notas === 1 ? '' : 's'}` : '')
   );
-  // Vale la pena mirarlo a ojo: una vuelta sin empezar que arrastra notas o una
-  // valoración es la huella de un botón apretado sin querer, no de una relectura.
-  if (f.viva.estado === 'pendiente' && (f.notas > 0 || f.valoracion !== null)) {
-    console.log('    ⚠ queda «pendiente» pero el grupo tenía notas o valoración: revisalo.');
+  // Vale la pena mirarlo a ojo: una vuelta sin empezar que arrastra notas es la
+  // huella de un botón apretado sin querer, no de una relectura. La valoración
+  // ya no entra en la cuenta — desde la 0031 vive en `resena`, colgada de la
+  // obra, y ninguna fusión de lecturas la toca.
+  if (f.viva.estado === 'pendiente' && f.notas > 0) {
+    console.log('    ⚠ queda «pendiente» pero el grupo tenía notas: revisalo.');
   }
   console.log('');
 

@@ -218,6 +218,13 @@
       "when": 1785865247802,
       "tag": "0030_ejemplar-retirado",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1785921264448,
+      "tag": "0031_resenas",
+      "breakpoints": true
     }
   ]
 }

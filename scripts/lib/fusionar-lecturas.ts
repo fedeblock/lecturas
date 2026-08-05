@@ -43,7 +43,6 @@ export type FilaLectura = {
   inicio: Date | string | null;
   fin: Date | string | null;
   progreso_pct: number;
-  valoracion: number | null;
   notas: number;
 };
 
@@ -52,7 +51,6 @@ export type Fusion = {
   perdedoras: FilaLectura[];
   inicio: Date | null;
   fin: Date | null;
-  valoracion: number | null;
   progreso: number;
   notas: number;
 };
@@ -83,7 +81,7 @@ export async function gruposDuplicados(
     ? await sql<FilaLectura[]>`
         select
           l.id, l.usuario_id, l.edicion_id, l.estado, l.inicio, l.fin,
-          l.progreso_pct, l.valoracion,
+          l.progreso_pct,
           (select count(*)::int from nota n where n.lectura_id = l.id) as notas
         from lectura l
         where l.fin is null and (l.usuario_id, l.edicion_id) in (
@@ -95,7 +93,7 @@ export async function gruposDuplicados(
     : await sql<FilaLectura[]>`
         select
           l.id, l.usuario_id, l.edicion_id, l.estado, l.inicio, l.fin,
-          l.progreso_pct, l.valoracion,
+          l.progreso_pct,
           (select count(*)::int from nota n where n.lectura_id = l.id) as notas
         from lectura l
         where (l.usuario_id, l.edicion_id) in (
@@ -128,13 +126,13 @@ export function planFusion(grupo: FilaLectura[]): Fusion {
   // abarcaban las filas sueltas. Una lectura abierta no puede tener fin.
   const inicio = viva.estado === 'pendiente' ? null : menor(grupo.map((f) => f.inicio));
   const fin = cierra ? mayor(grupo.map((f) => f.fin)) : null;
-  // La valoración no se pierde por estar en la fila equivocada: se fue a una de
-  // ellas y cuál fue depende del orden en que se apretaron los botones.
-  const valoracion =
-    viva.valoracion ?? [...grupo].reverse().find((f) => f.valoracion !== null)?.valoracion ?? null;
+  // La valoración ya no entra en la fusión: desde la migración 0031 vive en
+  // `resena`, que cuelga del usuario y de la OBRA. Justamente por eso las
+  // lecturas duplicadas dejaron de poder repartirla entre filas hermanas, que
+  // era el rescate que este plan hacía acá.
 
   return {
-    viva, perdedoras, inicio, fin, valoracion,
+    viva, perdedoras, inicio, fin,
     progreso: progresoFundido(viva),
     notas: grupo.reduce((n, f) => n + f.notas, 0)
   };
@@ -177,7 +175,7 @@ export async function aplicarFusion(sql: Sql, f: Fusion): Promise<number> {
     await tx`
       update lectura
       set inicio = ${f.inicio?.toISOString() ?? null}, fin = ${f.fin?.toISOString() ?? null},
-          progreso_pct = ${f.progreso}, valoracion = ${f.valoracion}
+          progreso_pct = ${f.progreso}
       where id = ${f.viva.id}
     `;
     return movidas.length;

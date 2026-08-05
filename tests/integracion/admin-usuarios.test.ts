@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { localizacion, usuario, edicion, obra, lectura, nota } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, edicion, obra, lectura, nota, resena } from '../../src/lib/server/db/schema';
 import {
   crearUsuario, estadisticasUsuarios, cambiarActivo, ErrorAltaUsuario,
   asegurarLocalizacion, usuarioPorEmail
@@ -13,6 +13,12 @@ import { limpiarTablas } from '../ayudas/db';
 async function casa() {
   const [h] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
   return h.id;
+}
+
+async function obraDePrueba(titulo: string) {
+  const [o] = await db.insert(obra)
+    .values({ tituloCanonico: titulo, tituloNorm: titulo.toLowerCase() }).returning();
+  return o.id;
 }
 
 async function edicionDePrueba(titulo: string) {
@@ -119,19 +125,18 @@ describe('estadisticasUsuarios', () => {
     });
   });
 
-  it('promedia solo las lecturas valoradas', async () => {
+  it('promedia las reseñas y no las lecturas sin reseñar', async () => {
     const localizacionId = await casa();
     const u = await crearUsuario({
       nombre: 'Ana', email: 'ana@ejemplo.com', password: 'secreto123', rol: 'miembro', localizacionId
     });
 
-    await db.insert(lectura).values({
-      usuarioId: u.id, edicionId: await edicionDePrueba('A'), estado: 'terminado', valoracion: 5
-    });
-    await db.insert(lectura).values({
-      usuarioId: u.id, edicionId: await edicionDePrueba('B'), estado: 'terminado', valoracion: 2
-    });
-    // Sin valorar: no debe arrastrar la media hacia abajo como si fuera 0.
+    // Desde la migración 0031 el puntaje vive en `resena`, colgado de la OBRA.
+    await db.insert(resena).values({ usuarioId: u.id, obraId: await obraDePrueba('A'), puntaje: 5 });
+    await db.insert(resena).values({ usuarioId: u.id, obraId: await obraDePrueba('B'), puntaje: 2 });
+    // Terminado y sin reseñar: no debe arrastrar la media hacia abajo como si
+    // fuera un 0. Es lo mismo que probaba la versión anterior sobre `avg` de una
+    // columna con NULL, ahora sobre la ausencia de fila.
     await db.insert(lectura).values({
       usuarioId: u.id, edicionId: await edicionDePrueba('C'), estado: 'terminado'
     });

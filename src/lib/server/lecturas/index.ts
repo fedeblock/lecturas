@@ -162,42 +162,6 @@ export async function actualizarProgreso(lecturaId: number, usuarioId: number, p
 }
 
 /**
- * Pone (o quita, con `null`) la valoración de la última lectura propia sobre
- * una edición.
- *
- * Se valora la ÚLTIMA lectura y no la abierta a propósito: lo normal es
- * puntuar un libro justo después de terminarlo, y terminarlo es precisamente
- * lo que cierra la lectura. Si una relectura empieza después, la valoración
- * nueva va sobre esa relectura y la anterior queda con la suya — que es lo
- * correcto: son dos vueltas distintas, y a veces se opina distinto.
- *
- * El rango 1–5 se valida acá además de en el CHECK de la base. El CHECK es la
- * red que impide datos incoherentes; esta comprobación es la que produce un
- * mensaje en español en vez de un error crudo de Postgres.
- */
-export async function valorar(
-  usuarioId: number, edicionId: number, valoracion: number | null
-): Promise<Lectura> {
-  if (valoracion !== null && (!Number.isInteger(valoracion) || valoracion < 1 || valoracion > 5)) {
-    throw new Error('La valoración va de 1 a 5.');
-  }
-
-  const ultima = await ultimaLectura(usuarioId, edicionId);
-  if (!ultima) throw new Error('Marcá primero tu estado de lectura para poder valorar.');
-
-  // El `usuarioId` en el WHERE es la misma acotación por propiedad que usa
-  // `actualizarProgreso`: aunque `ultimaLectura` ya filtró por usuario, la
-  // escritura no se apoya en eso.
-  const [actualizada] = await db.update(lectura)
-    .set({ valoracion })
-    .where(and(eq(lectura.id, ultima.id), eq(lectura.usuarioId, usuarioId)))
-    .returning();
-
-  if (!actualizada) throw new Error('Esa lectura no es tuya.');
-  return actualizada;
-}
-
-/**
  * Un libro de la lista «mis lecturas»: la misma forma que devuelve
  * `buscarTexto`, más los tres datos que aporta la lectura. Así la tarjeta de
  * resultado sigue siendo una sola en toda la aplicación.
@@ -205,7 +169,6 @@ export async function valorar(
 export type LibroLeido = ResultadoBusqueda & {
   estado: EstadoLectura;
   progresoPct: number;
-  valoracion: number | null;
   /**
    * Las páginas de la edición, para que `Progreso` diga la página real en vez
    * del porcentaje. Hoy es null en las 1825 ediciones —Calibre no lo trae— y
@@ -230,7 +193,7 @@ export type LibroLeido = ResultadoBusqueda & {
  */
 const ULTIMA_POR_EDICION = (usuarioId: number) => sql`
   select distinct on (l.edicion_id)
-    l.edicion_id, l.estado, l.progreso_pct, l.valoracion, l.id
+    l.edicion_id, l.estado, l.progreso_pct, l.id
   from lectura l
   where l.usuario_id = ${usuarioId}
   order by l.edicion_id, l.id desc
@@ -254,15 +217,14 @@ export async function misLecturas(
       bool_or(ej.tipo = 'digital')                as "tieneDigital",
       (e.portada_ruta is not null or e.portada_externa_ruta is not null) as "tienePortada",
       ultima.estado                               as estado,
-      ultima.progreso_pct                         as "progresoPct",
-      ultima.valoracion                           as valoracion
+      ultima.progreso_pct                         as "progresoPct"
     from ultima
     join edicion e on e.id = ultima.edicion_id
     left join obra_autor oa on oa.obra_id = e.obra_id
     left join autor a on a.id = oa.autor_id
     left join ejemplar ej on ej.edicion_id = e.id
     where ultima.estado = ${estado}
-    group by e.id, ultima.estado, ultima.progreso_pct, ultima.valoracion, ultima.id
+    group by e.id, ultima.estado, ultima.progreso_pct, ultima.id
     order by ultima.id desc
   `);
 
@@ -280,7 +242,6 @@ export async function misLecturas(
     tienePortada: f.tienePortada === true,
     estado: f.estado as EstadoLectura,
     progresoPct: Number(f.progresoPct ?? 0),
-    valoracion: f.valoracion === null ? null : Number(f.valoracion),
     paginas: f.paginas === null ? null : Number(f.paginas),
     editorial: f.editorial === null ? null : String(f.editorial)
   }));
@@ -315,12 +276,17 @@ export async function conteoPorEstado(usuarioId: number): Promise<Record<EstadoL
  * deja la anterior como la vigente, que es lo que significa deshacer.
  *
  * `nota.lectura_id` es `onDelete: 'cascade'`, así que las notas de esa lectura se van
- * con ella. Por eso la función DEVUELVE qué se llevó —la valoración y cuántas notas—
- * y la pantalla lo avisa antes de llamarla: no se destruye trabajo humano en silencio.
+ * con ella. Por eso la función DEVUELVE cuántas notas se lleva y la pantalla lo avisa
+ * antes de llamarla: no se destruye trabajo humano en silencio.
+ *
+ * Ya NO se lleva la valoración, que devolvía junto con las notas: vive en `resena`,
+ * que cuelga del usuario y de la obra y no de esta lectura. Es una mejora y no una
+ * pérdida — haber puntuado un libro sigue siendo cierto después de sacarlo del
+ * estante, y era raro que deshacer un clic en «Terminado» borrara la opinión.
  */
 export async function quitarEstado(
   usuarioId: number, edicionId: number
-): Promise<{ valoracion: number | null; notas: number }> {
+): Promise<{ notas: number }> {
   const ultima = await ultimaLectura(usuarioId, edicionId);
   if (!ultima) throw new Error('No tenés ningún estado en este libro.');
 
@@ -335,7 +301,7 @@ export async function quitarEstado(
     .returning({ id: lectura.id });
   if (borradas.length === 0) throw new Error('Esa lectura no es tuya.');
 
-  return { valoracion: ultima.valoracion, notas };
+  return { notas };
 }
 
 /**

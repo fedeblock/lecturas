@@ -13,13 +13,14 @@ import { guardarImagenSubida } from '$lib/server/imagenes';
 import { normalizarIsbn } from '$lib/server/catalogo/normalizar';
 import {
   lecturaAbierta, ultimaLectura, marcarEstado, releer, actualizarProgreso,
-  actualizarProgresoPorPagina, valorar, quitarEstado, fijarFin
+  actualizarProgresoPorPagina, quitarEstado, fijarFin
 } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
 import { marcasPorEjemplar } from '$lib/server/lecturas/marcas';
 import { moverEjemplar, sitiosAgrupados } from '$lib/server/ejemplares/sitios';
 import { darDeBajaEjemplar } from '$lib/server/ejemplares/bajas';
 import { destinatariosPosibles, recomendar } from '$lib/server/social/recomendaciones';
+import { borrarResena, miResena, promedioDeObra, puntuar, resenasDeObra } from '$lib/server/social/resenas';
 import { enriquecerEdicion } from '$lib/server/enriquecimiento/trabajos';
 import { miembrosDeLocalizacion } from '$lib/server/social/miembros';
 import { historialDeEjemplar, traspasar, borrarPrestamo } from '$lib/server/ejemplares/prestamos';
@@ -133,10 +134,23 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // de mouse disparaba decenas de peticiones a Goodreads.
   const { recepcion, necesitaRefresco } = await recepcionParaFicha(obraId);
 
+  // Las reseñas de la casa. La lista trae también la propia —va primera— así que
+  // `miResena` es la misma fila leída aparte: la sección la necesita suelta para
+  // cargar el diálogo, y buscarla en la lista desde la plantilla obligaría a
+  // repetir el `usuarioId === u.id` en tres sitios.
+  const [resenas, resenaPropia, promedio] = await Promise.all([
+    resenasDeObra(obraId, u.id),
+    miResena(u, obraId),
+    promedioDeObra(obraId)
+  ]);
+
   return {
     ficha,
     recepcion,
     necesitaRefresco,
+    resenas,
+    resenaPropia,
+    promedio,
     edicion,
     lecturas,
     marcasDeEjemplar,
@@ -400,23 +414,47 @@ export const actions: Actions = {
     }
   },
 
-  valorar: async ({ request, locals }) => {
+  /**
+   * Pone o corrige la reseña propia sobre la OBRA.
+   *
+   * Reemplaza a `?/valorar`, que escribía `lectura.valoracion` —por lectura y
+   * por edición— y exigía tener un estado de lectura puesto para poder puntuar.
+   * Una obra con tres ediciones admitía tres puntajes distintos y la ficha, que
+   * es de obra, no tenía forma de elegir cuál mostrar.
+   *
+   * El `obraId` sale de la RUTA y no del formulario: es la obra que se está
+   * mirando, y aceptarlo del cuerpo sería dejar puntuar cualquier otra desde
+   * acá sin ningún motivo.
+   */
+  puntuar: async ({ request, locals, params }) => {
     if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
-    const datos = await request.formData();
-    const edicionId = idPositivo(datos.get('edicionId'));
-    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+    const obraId = idPositivo(params.id);
+    if (obraId === null) return fail(400, { error: 'Obra inválida.' });
 
-    // El 0 del desplegable es "sin valorar": se traduce a null, que es lo que
-    // el CHECK de la base acepta como ausencia. `idPositivo` devuelve null
-    // tanto para el 0 como para un campo ausente, y las dos cosas significan
-    // lo mismo acá.
-    const valoracion = idPositivo(datos.get('valoracion'));
+    const datos = await request.formData();
+    const puntaje = Number(datos.get('puntaje'));
+    const texto = String(datos.get('texto') ?? '');
 
     try {
-      await valorar(locals.usuario.id, edicionId, valoracion);
+      await puntuar(locals.usuario, { obraId, puntaje, texto });
+      return { resenaGuardada: true };
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la valoración.' });
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la reseña.' });
     }
+  },
+
+  /**
+   * Borra la reseña propia. El deshacer de una estrella puesta por error, que
+   * sin esto no existiría: el puntaje es `NOT NULL` con CHECK de 1 a 5, así que
+   * «no opiné» es la ausencia de fila y no un cero.
+   */
+  borrarResena: async ({ locals, params }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const obraId = idPositivo(params.id);
+    if (obraId === null) return fail(400, { error: 'Obra inválida.' });
+
+    await borrarResena(locals.usuario, obraId);
+    return { resenaBorrada: true };
   },
 
   nota: async ({ request, locals }) => {

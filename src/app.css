@@ -818,6 +818,11 @@ ul.lista-simple {
    esquinas de cartón. Antes era MÁS OSCURA que el fondo y parecía un hueco. */
 .tarjeta {
   display: block;
+  /* El anclaje del enlace estirado del título (ver `FichaLibro.svelte`). Va en
+     `.tarjeta` y no en `.enlazada` porque un `position: absolute` sin ancestro
+     posicionado se mide contra el viewport, y en la tarjeta que NO es enlazada
+     hay igual contenido absoluto potencial. */
+  position: relative;
   padding: 0.875rem 1rem;
   border: var(--borde);
   border-radius: var(--radio);
@@ -826,7 +831,14 @@ ul.lista-simple {
   color: inherit;
   transition: var(--transicion-props);
 }
-a.tarjeta:hover {
+/* `.enlazada` es la ficha entera clickeable. Antes era literalmente un
+   `<a class="tarjeta">`; ahora el enlace es el TÍTULO y se estira sobre la
+   tarjeta con un `::after` (ver `FichaLibro.svelte`), porque las estrellas de
+   reseña llevan a otro sitio y un `<a>` dentro de otro `<a>` es inválido. El
+   `:hover` se mudó al contenedor para que el realce siga saliendo al pasar por
+   cualquier punto de la ficha y no solo por el título. */
+a.tarjeta:hover,
+.tarjeta.enlazada:hover {
   border-color: var(--linea-fuerte);
   background: var(--superficie-hundida);
 }

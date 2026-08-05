@@ -5,6 +5,7 @@
   import Estante from '$lib/componentes/Estante.svelte';
   import Lomo from '$lib/componentes/Lomo.svelte';
   import AccionesLector from '$lib/componentes/AccionesLector.svelte';
+  import Estrellas from '$lib/componentes/Estrellas.svelte';
   import SelectorTema from '$lib/componentes/SelectorTema.svelte';
   import type { PageProps } from './$types';
 
@@ -100,6 +101,20 @@
                 <span class="subtitulo"
                   >{[l.autores, l.editorial].filter(Boolean).join(' · ')}</span>
               </a>
+              <!-- Las estrellas de la casa. Esta tarjeta no es `FichaLibro` —es
+                   la caja destacada de 120×180 del escritorio— pero es una ficha
+                   de libro igual, y las estrellas van en todas. Fuera del enlace
+                   del título: llevan a otro sitio. -->
+              {#if l.resena}
+                <a class="resenas-leyendo" href="/obra/{l.obraId}#resenas">
+                  <Estrellas
+                    valor={l.resena.media}
+                    etiqueta="Reseñas de la casa: {l.resena.media.toFixed(1)} de 5"
+                  />
+                  <span class="conteo"
+                    >{l.resena.media.toFixed(1).replace('.', ',')} · {l.resena.cuantas}</span>
+                </a>
+              {/if}
               <!-- Un libro solo físico no tiene lector: `AccionesLector` no
                    pinta nada y la fila no aparece. -->
               {#if data.lector[l.edicionId]}
@@ -291,6 +306,22 @@
   .datos-leyendo {
     flex: 1 1 12rem;
     min-width: 0;
+  }
+
+  /* Las estrellas quedan entre el autor y «Leer», con el mismo aire que separa
+     esos dos. No llevan el subrayado del enlace: lo que se ve es la fila de
+     estrellas, y una raya debajo la leería como texto. */
+  .resenas-leyendo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.375rem;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .resenas-leyendo:hover .conteo {
+    color: var(--acento);
   }
 
   /* El enlace envuelve título y autor, y nada más: «Leer» va debajo y no puede

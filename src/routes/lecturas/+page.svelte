@@ -76,7 +76,7 @@
           libro={l}
           datos={edicionDe(l) ? [{ etiqueta: 'Edición', valor: edicionDe(l) }] : []}
           progreso={l.estado === 'leyendo' ? l.progresoPct : null}
-          valoracion={l.estado === 'terminado' ? l.valoracion : null}
+          resena={l.resena}
           nota={l.estado === 'abandonado' ? `Abandonado al ${l.progresoPct}%` : null}
           acciones={resumen ? accionesDeLector : undefined}
         />

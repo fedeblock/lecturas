@@ -38,14 +38,14 @@ async function contexto() {
  */
 async function filas(
   usuarioId: number, edicionId: number,
-  vs: { estado: string; inicio?: string; fin?: string; pct?: number; val?: number }[]
+  vs: { estado: string; inicio?: string; fin?: string; pct?: number }[]
 ) {
   const ids: number[] = [];
   for (const v of vs) {
     const [f] = await cliente<{ id: number }[]>`
-      insert into lectura (usuario_id, edicion_id, estado, inicio, fin, progreso_pct, valoracion)
+      insert into lectura (usuario_id, edicion_id, estado, inicio, fin, progreso_pct)
       values (${usuarioId}, ${edicionId}, ${v.estado}::estado_lectura,
-              ${v.inicio ?? null}, ${v.fin ?? null}, ${v.pct ?? 0}, ${v.val ?? null})
+              ${v.inicio ?? null}, ${v.fin ?? null}, ${v.pct ?? 0})
       returning id
     `;
     ids.push(f.id);
@@ -98,15 +98,17 @@ describe('fusionar lecturas duplicadas', () => {
   it('rescata la valoración aunque haya quedado en la fila que se va', async () => {
     const { fede, ed } = await contexto();
     await filas(fede.id, ed.id, [
-      { estado: 'terminado', inicio: '2026-07-01T10:00:00Z', fin: '2026-07-01T12:00:00Z', pct: 100, val: 5 },
+      { estado: 'terminado', inicio: '2026-07-01T10:00:00Z', fin: '2026-07-01T12:00:00Z', pct: 100 },
       { estado: 'terminado', inicio: '2026-07-03T10:00:00Z', fin: '2026-07-03T12:00:00Z', pct: 100 }
     ]);
 
     const [grupo] = await gruposDuplicados(cliente, false);
     await aplicarFusion(cliente, planFusion(grupo));
 
+    // Una sola fila, con el inicio más viejo y el fin más nuevo del grupo.
     const [queda] = await db.select().from(lectura);
-    expect(queda.valoracion).toBe(5);
+    expect(queda.inicio!.toISOString()).toBe('2026-07-01T10:00:00.000Z');
+    expect(queda.fin!.toISOString()).toBe('2026-07-03T12:00:00.000Z');
   });
 
   it('una vuelta abierta no queda con fecha de fin', async () => {
@@ -174,7 +176,7 @@ describe('fusionar lecturas duplicadas', () => {
     it('NO toca una relectura legítima', async () => {
       const { fede, ed } = await contexto();
       await filas(fede.id, ed.id, [
-        { estado: 'terminado', inicio: '2026-07-01T10:00:00Z', fin: '2026-07-01T12:00:00Z', pct: 100, val: 4 },
+        { estado: 'terminado', inicio: '2026-07-01T10:00:00Z', fin: '2026-07-01T12:00:00Z', pct: 100 },
         { estado: 'leyendo', inicio: '2026-07-20T10:00:00Z', pct: 15 }
       ]);
 
@@ -188,7 +190,7 @@ describe('fusionar lecturas duplicadas', () => {
       // que hace falta fundir antes de migrar.
       const { fede, ed } = await contexto();
       const [cerrada, , abiertaNueva] = await filas(fede.id, ed.id, [
-        { estado: 'terminado', inicio: '2026-07-01T10:00:00Z', fin: '2026-07-01T12:00:00Z', pct: 100, val: 4 },
+        { estado: 'terminado', inicio: '2026-07-01T10:00:00Z', fin: '2026-07-01T12:00:00Z', pct: 100 },
         { estado: 'leyendo', inicio: '2026-07-10T10:00:00Z', pct: 20 },
         { estado: 'leyendo', inicio: '2026-07-20T10:00:00Z', pct: 55 }
       ]);
@@ -200,10 +202,9 @@ describe('fusionar lecturas duplicadas', () => {
 
       const quedan = await db.select().from(lectura).orderBy(lectura.id);
       expect(quedan.map((l) => l.id)).toEqual([cerrada, abiertaNueva]);
-      // La cerrada, intacta: su fin y su valoración siguen ahí.
+      // La cerrada, intacta: su fin sigue ahí.
       const [vieja] = await db.select().from(lectura).where(eq(lectura.id, cerrada));
       expect(vieja.fin).not.toBeNull();
-      expect(vieja.valoracion).toBe(4);
       // Y la abierta que queda arrastra el inicio más viejo de las dos abiertas,
       // sin heredar el de la cerrada.
       const [viva] = await db.select().from(lectura).where(eq(lectura.id, abiertaNueva));

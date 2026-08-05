@@ -109,7 +109,7 @@
 
 <ul class="rejilla">
   {#each data.resultados as r (r.edicionId)}
-    <li><FichaLibro libro={r} /></li>
+    <li><FichaLibro libro={r} resena={r.resena} /></li>
   {:else}
     {#if data.q}<li class="vacio">No encontramos nada con «{data.q}».</li>{/if}
   {/each}

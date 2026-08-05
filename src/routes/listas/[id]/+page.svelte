@@ -171,6 +171,7 @@
       <li>
         <FichaLibro
           libro={item}
+          resena={item.resena}
           nota={`Agregado por ${item.agregadoPor}${item.comentario ? ` · ${item.comentario}` : ''}`}
         >
           {#snippet acciones()}

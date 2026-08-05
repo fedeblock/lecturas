@@ -128,6 +128,64 @@ export const recomendacion = pgTable('recomendacion', {
   check('recomendacion_no_a_si_mismo_ck', sql`${t.deUsuarioId} <> ${t.aUsuarioId}`)
 ]);
 
+/**
+ * Lo que alguien opina de una obra: un puntaje de 1 a 5 y, si quiere, por qué.
+ *
+ * NO ES `recomendacion`, que está veinte líneas más arriba y se le parece lo
+ * justo para confundir. Aquella es DIRIGIDA —yo se lo recomiendo a Marina, con
+ * motivo obligatorio, y a Marina le sale un aviso en el inicio que puede marcar
+ * como visto—. Una reseña no tiene destinatario: se deja puesta y la lee quien
+ * pase.
+ *
+ * Por eso las obligaciones están al revés. En `recomendacion` el mensaje es
+ * `NOT NULL` porque una recomendación sin motivo no aporta nada que el enlace no
+ * diera gratis. Acá lo obligatorio es el PUNTAJE y el texto es opcional: el
+ * control es la estrella, y el texto la explica. Puntuar es barato y llena el
+ * promedio de la ficha; escribir es caro y no se le exige a nadie.
+ *
+ * NOMINATIVA, y por eso no hay columna `visibilidad` como en `nota` y en
+ * `lista`. No existe la reseña privada: una nota es para uno, una reseña es para
+ * los demás por definición.
+ *
+ * Reemplaza a `lectura.valoracion`, que era por lectura y por EDICIÓN. Convivir
+ * con las dos dejaba dos puntajes distintos del mismo libro en la misma
+ * pantalla, y la ficha —que enlaza a `/obra/N`— no tenía forma de elegir cuál
+ * mostrar cuando la obra tiene tres ediciones o el libro se releyó.
+ */
+export const resena = pgTable('resena', {
+  id: serial('id').primaryKey(),
+  usuarioId: integer('usuario_id').notNull().references(() => usuario.id, { onDelete: 'cascade' }),
+  /**
+   * La OBRA y no la edición, igual que `recomendacion.obra_id`: se puntúa un
+   * libro, no una tirada. A nadie le gustó más la traducción de Alianza.
+   */
+  obraId: integer('obra_id').notNull().references(() => obra.id, { onDelete: 'cascade' }),
+  puntaje: integer('puntaje').notNull(),
+  /**
+   * Opcional, y `null` cuando no se escribió nada — nunca `''`. Un solo valor
+   * para «no escribió» le ahorra a la pantalla tener que preguntar por los dos.
+   */
+  texto: text('texto'),
+  creada: timestamp('creada', { withTimezone: true }).notNull().defaultNow(),
+  /**
+   * Cambiar de opinión reescribe la fila; no se guarda el historial.
+   *
+   * Es la diferencia con `lectura`, que a propósito NO tiene unicidad sobre
+   * (usuario, edición) porque releer un libro es una lectura nueva y son dos
+   * hechos distintos. Una reseña no se relee: se corrige.
+   */
+  actualizada: timestamp('actualizada', { withTimezone: true }).notNull().defaultNow()
+}, (t) => [
+  check('resena_puntaje_ck', sql`${t.puntaje} between 1 and 5`),
+  // Una reseña por persona y obra. Es lo que convierte el guardado en un upsert
+  // en vez de un «leé, mirá si ya está, insertá o actualizá» con su carrera.
+  uniqueIndex('resena_usuario_obra_uq').on(t.usuarioId, t.obraId),
+  // La sección de la obra pide todas las suyas, y el promedio de las fichas
+  // agrupa por obra sobre un puñado de ids.
+  index('resena_obra_idx').on(t.obraId)
+]);
+
 export type Lista = typeof lista.$inferSelect;
 export type EtiquetaLista = typeof etiquetaLista.$inferSelect;
 export type Recomendacion = typeof recomendacion.$inferSelect;
+export type Resena = typeof resena.$inferSelect;

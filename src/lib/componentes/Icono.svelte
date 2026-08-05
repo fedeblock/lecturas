@@ -12,8 +12,13 @@
    * del control que lo lleva, así que el tema oscuro y los estados —`:hover`,
    * `.activo`, `.peligro`— funcionan sin una sola regla de color acá.
    *
-   * `aria-hidden` SIEMPRE, porque el icono nunca viaja solo: al lado hay una
-   * palabra. Anunciar las dos cosas leería el nombre del control dos veces.
+   * `aria-hidden` SIEMPRE. Cuando el icono viaja al lado de una palabra —que es
+   * el caso corriente— anunciar las dos cosas leería el nombre del control dos
+   * veces. Y cuando viaja SOLO, como en los tres botones del diálogo de reseña,
+   * la palabra no desaparece: se muda al `aria-label` del BOTÓN, que es donde
+   * tiene que estar. Un `<svg>` con nombre propio dentro de un botón con nombre
+   * propio vuelve a leer dos veces; un botón sin ninguno de los dos es un
+   * cuadrado mudo. Por eso la regla es del icono y la etiqueta es del control.
    */
   const TRAZOS = {
     // Un libro ABIERTO, no uno cerrado: lo que se ofrece es leer, no poseer.
@@ -65,6 +70,19 @@
       'M21 8h-3a2 2 0 0 1-2-2V3',
       'M3 16h3a2 2 0 0 1 2 2v3',
       'M16 21v-3a2 2 0 0 1 2-2h3'
+    ],
+
+    // Los tres del diálogo de reseña. Entran por la misma puerta que `maximizar`
+    // —la etiqueta se muda al `aria-label`— pero por un motivo distinto: ahí no
+    // cabía la palabra, y acá el diálogo pide tres botones que se reconozcan de
+    // un vistazo sin leer, porque son los mismos tres de siempre.
+    check: ['M20 6 9 17l-5-5'],
+    equis: ['M18 6 6 18', 'm6 6 12 12'],
+    papelera: [
+      'M3 6h18',
+      'M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2',
+      'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6',
+      'M10 11v6M14 11v6'
     ]
   } as const;
 

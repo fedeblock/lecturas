@@ -6,6 +6,8 @@
   import Icono from '$lib/componentes/Icono.svelte';
   import Progreso from '$lib/componentes/Progreso.svelte';
   import DesglosePuntuaciones from '$lib/componentes/DesglosePuntuaciones.svelte';
+  import Estrellas from '$lib/componentes/Estrellas.svelte';
+  import Avatar from '$lib/componentes/Avatar.svelte';
   import { formatearTamano } from '$lib/tamano';
   import { formatoParaLeer } from '$lib/lector/formatos';
   import { nombreDeIdioma } from '$lib/idiomas';
@@ -41,6 +43,66 @@
   // La ficha bibliográfica: nueve campos que se editan una vez en la vida del
   // libro —o ninguna, si vino de Calibre—. Cerrada por defecto.
   let editandoFicha = $state<number | null>(null);
+
+  /* ── Reseñas ──────────────────────────────────────────────────────────────
+     El mismo tope que el servidor le pone al texto (`social/resenas.ts`) y que
+     el mensaje de una recomendación dirigida. Está acá otra vez a propósito: el
+     `maxlength` del textarea es lo que impide escribir 600 caracteres y perderlos
+     al enviar, y el del servidor es el que no confía en el navegador. */
+  const TEXTO_MAX = 500;
+
+  let dialogo = $state<HTMLDialogElement | null>(null);
+  let campoTexto = $state<HTMLTextAreaElement | null>(null);
+  let puntaje = $state(0);
+  let texto = $state('');
+  // El botón de borrar pide confirmación en el sitio: se convierte en un botón
+  // rojo con la palabra entera. Se rearma al cerrar el diálogo.
+  let borrando = $state(false);
+
+  /**
+   * Abrir el diálogo con la estrella que se clickeó ya puesta.
+   *
+   * Y con el texto anterior cargado, que es lo que hace que corregir el puntaje
+   * de una reseña escrita no borre lo escrito: el formulario manda las dos cosas
+   * siempre, así que un textarea vacío sería un borrado silencioso.
+   */
+  const abrirDialogo = (n: number) => {
+    puntaje = n;
+    texto = data.resenaPropia?.texto ?? '';
+    borrando = false;
+    dialogo?.showModal();
+    /*
+      El foco va al cuadro de texto A MANO, y no es un adorno: sin esto el
+      diálogo abría con las cinco estrellas apagadas aunque se hubiera clickeado
+      la quinta.
+
+      `showModal()` enfoca el primer elemento enfocable de dentro —que es la
+      primera estrella— y el `onfocus` de `Estrellas` previsualiza hasta la
+      estrella enfocada, así que el foco automático dibujaba una sola llena y
+      tapaba la selección real. Mandar el foco al textarea lo apaga (el `onblur`
+      de la estrella limpia la previsualización) y además es donde uno quiere
+      escribir: el puntaje ya se eligió afuera.
+    */
+    campoTexto?.focus();
+  };
+
+  /**
+   * Cierra el diálogo cuando el servidor contestó bien, y lo deja abierto cuando
+   * contestó mal — con el error a la vista y lo escrito intacto.
+   *
+   * `update()` es lo que recarga los datos de la página; sin él la reseña nueva
+   * no aparecería en la lista hasta refrescar a mano.
+   */
+  const alGuardar = () => async ({ result, update }: { result: { type: string }; update: () => Promise<void> }) => {
+    if (result.type === 'success') dialogo?.close();
+    await update();
+  };
+
+  // «hace 3 días» no sirve para una reseña: lo que se quiere saber es cuándo se
+  // leyó, y eso es una fecha. Con el año, porque un estante familiar acumula
+  // reseñas de hace tres años y «12 de marzo» a secas mentiría por omisión.
+  const fechaResena = (d: Date | string) =>
+    new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
 
   // Cuando el servidor contesta, la operación ya pasó: el renglón se cierra.
   $effect(() => {
@@ -673,6 +735,172 @@
     {/if}
   </section>
 {/if}
+
+<!--
+  Las reseñas de la casa, JUSTO DEBAJO de Goodreads y no en otro sitio: la
+  comparación entre lo que opinan doscientos mil desconocidos y lo que opinan
+  las cinco personas que viven acá es lo interesante de tenerlas cerca. Lo que
+  no se hace nunca es mezclarlas en un promedio: `goodreads_obra` es la
+  población de Goodreads y `resena` es esta casa, y son dos cosas.
+
+  Es la sección a la que llevan las estrellas de TODAS las fichas del sistema,
+  de ahí el `id` — el ancla `#resenas` es parte de la interfaz.
+-->
+<section class="resenas" id="resenas">
+  <Rotulo contador={data.resenas.length}>Reseñas</Rotulo>
+
+  {#if data.promedio}
+    <p class="valoracion">
+      <Estrellas
+        valor={data.promedio.media}
+        tamano="control"
+        etiqueta="{data.promedio.media.toFixed(1)} de 5 en esta casa"
+      />
+      <strong>{data.promedio.media.toFixed(1).replace('.', ',')}</strong>
+      <span class="dato">
+        de {data.promedio.cuantas}
+        {data.promedio.cuantas === 1 ? 'reseña' : 'reseñas'} en esta casa
+      </span>
+    </p>
+  {/if}
+
+  <!--
+    El control. Las cinco estrellas de acá son TUYAS —no el promedio de arriba— y
+    clickearlas abre el diálogo con esa selección puesta. Es el único sitio del
+    producto donde las estrellas son un control y no un dato: en las fichas
+    informan y llevan hasta acá.
+  -->
+  <div class="mi-puntaje">
+    <Estrellas
+      valor={data.resenaPropia?.puntaje ?? null}
+      interactivo
+      tamano="control"
+      onelegir={abrirDialogo}
+    />
+    <span class="dato">
+      {data.resenaPropia ? 'Tu reseña. Tocá una estrella para corregirla.' : '¿Qué te pareció?'}
+    </span>
+  </div>
+
+  {#if form && 'resenaGuardada' in form && form.resenaGuardada}
+    <p class="exito">Reseña guardada.</p>
+  {/if}
+  {#if form && 'resenaBorrada' in form && form.resenaBorrada}
+    <p class="exito">Reseña borrada.</p>
+  {/if}
+
+  {#if data.resenas.length === 0}
+    <p class="vacio">Todavía nadie la reseñó. Podés ser el primero.</p>
+  {:else}
+    <ul class="lista-simple">
+      {#each data.resenas as r (r.usuarioId)}
+        <li class="resena">
+          <Avatar nombre={r.nombre} usuarioId={r.usuarioId} avatar={r.avatar} tamano="fila" />
+          <div class="cuerpo-resena">
+            <p class="firma">
+              <strong>{r.nombre}</strong>
+              <Estrellas valor={r.puntaje} etiqueta="{r.puntaje} de 5" />
+              <span class="dato">{fechaResena(r.actualizada)}</span>
+            </p>
+            <!-- Sin texto la reseña es solo el puntaje, y eso ya lo dicen las
+                 estrellas del renglón de arriba: no se dibuja un hueco vacío. -->
+            {#if r.texto}<p class="texto-resena">{r.texto}</p>{/if}
+          </div>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</section>
+
+<!--
+  El diálogo. `<dialog>` nativo con `showModal()` — el primero del proyecto — y no
+  un div con `position: fixed`: el navegador ya sabe atrapar el foco dentro, cerrar
+  con Escape y apagar el resto de la página para los lectores de pantalla, y las
+  tres cosas escritas a mano son tres cosas que se rompen.
+
+  El formulario es real y va por POST con `use:enhance`, como los otros setenta y
+  dos del producto. Sin JavaScript el diálogo no se abre —igual que el lector web—
+  pero lo que se envía es un formulario y no una llamada inventada.
+-->
+<dialog bind:this={dialogo} class="dialogo-resena" onclose={() => (borrando = false)}>
+  <form method="POST" action="?/puntuar" use:enhance={alGuardar}>
+    <h2>Tu reseña</h2>
+    <p class="subtitulo">{data.ficha.titulo}</p>
+
+    <!-- Las estrellas otra vez, editables: el clic de afuera abrió el diálogo con
+         una selección, y errarle a la cuarta no debería obligar a cerrar y volver
+         a empezar. El `<input hidden>` es lo que viaja. -->
+    <Estrellas valor={puntaje} interactivo tamano="control" onelegir={(n) => (puntaje = n)} />
+    <input type="hidden" name="puntaje" value={puntaje} />
+
+    <!-- «Tu reseña» y no «Por qué»: ese rótulo ya es el del motivo de una
+         recomendación dirigida, y las dos cosas conviven en esta página. Dos
+         campos que se llaman igual en la misma pantalla son dos campos que se
+         confunden, y la primera en tropezar fue la suite E2E. -->
+    <label for="texto-resena">Tu reseña (opcional)</label>
+    <textarea
+      id="texto-resena"
+      name="texto"
+      rows="5"
+      maxlength={TEXTO_MAX}
+      bind:this={campoTexto}
+      bind:value={texto}
+      placeholder="Lo que quieras que sepa el que lo agarre después."
+    ></textarea>
+    <!-- El contador aparece cerca del final y no siempre: a los 40 caracteres
+         de 500 no informa nada y es ruido al lado del cuadro. -->
+    {#if texto.length > TEXTO_MAX - 100}
+      <p class="dato">Quedan {TEXTO_MAX - texto.length} caracteres.</p>
+    {/if}
+
+    <div class="botones-resena">
+      <!--
+        Iconos sin palabra, con la palabra en el `aria-label` del BOTÓN. Es la
+        excepción que `Icono.svelte` documenta: el icono nunca se rotula a sí
+        mismo, se rotula el control que lo lleva.
+      -->
+      <button
+        type="button"
+        class="secundario icono"
+        aria-label="Cancelar"
+        title="Cancelar"
+        onclick={() => dialogo?.close()}
+      ><Icono nombre="equis" /></button>
+
+      {#if data.resenaPropia}
+        <!--
+          Borrar es el deshacer de una estrella puesta por error, y no existiría
+          sin este botón: el puntaje es NOT NULL con CHECK de 1 a 5, así que «no
+          opiné» es la ausencia de fila y no un cero.
+
+          Pide confirmación en el sitio en vez de un `confirm()`: los diálogos
+          nativos del navegador bloquean todo, y además este ya es un diálogo.
+        -->
+        {#if borrando}
+          <button
+            type="submit"
+            formaction="?/borrarResena"
+            class="peligro"
+            onclick={() => dialogo?.close()}
+          >Borrar mi reseña</button>
+        {:else}
+          <button
+            type="button"
+            class="secundario icono"
+            aria-label="Borrar mi reseña"
+            title="Borrar mi reseña"
+            onclick={() => (borrando = true)}
+          ><Icono nombre="papelera" /></button>
+        {/if}
+      {/if}
+
+      <button type="submit" class="icono" aria-label="Guardar" title="Guardar">
+        <Icono nombre="check" />
+      </button>
+    </div>
+  </form>
+</dialog>
+
 <!--
   Los ejemplares, las notas y la ficha son lo que se LEE del libro, así que van en
   la columna principal y no a ancho completo. A 76rem, un renglón de ejemplar
@@ -913,7 +1141,10 @@
            toda la familia, y las que se van con la lectura son solo las de esta. -->
       {@const mia = data.lecturas[e.id]}
       {@const misNotas = mia ? (data.notas[e.id] ?? []).filter((n) => n.lecturaId === mia.id).length : 0}
-      {@const puedeApagarDeUnClic = Boolean(mia) && mia?.valoracion === null && misNotas === 0}
+      <!-- La valoración salió de la cuenta: vive en `resena`, que cuelga de la
+           obra y no de esta lectura, así que quitar el estado ya no se la lleva.
+           Lo único que se pierde son las notas. -->
+      {@const puedeApagarDeUnClic = Boolean(mia) && misNotas === 0}
       <div class="bloque-lectura">
         {#if varias}<p class="subtitulo dato">{rotuloEdicion(e.idioma)}</p>{/if}
 
@@ -931,12 +1162,11 @@
           Esa separación es la que arregló el duplicado, que apareció dos veces en
           producción: mientras cualquier cambio de estado sobre un libro terminado
           insertaba una lectura nueva, corregirse dejaba dos filas «terminado» del
-          mismo libro, «Terminado este año» lo contaba dos veces y la valoración se
-          iba a una de las dos.
+          mismo libro y «Terminado este año» lo contaba dos veces.
 
           El botón ACTIVO apaga. Con `formaction`, que es HTML de siempre: el mismo
           formulario, otro destino, sin una línea de JavaScript. Cuando hay algo que
-          perder —una valoración o notas— el apagado no va acá: va en el bloque de
+          perder —las notas de esa lectura— el apagado no va acá: va en el bloque de
           más abajo, con su aviso. No se destruye trabajo humano de un clic sin
           decirlo.
         -->
@@ -965,9 +1195,10 @@
           <details>
             <summary>Quitar mi estado</summary>
             <p class="subtitulo">
-              El libro vuelve a no tener estado tuyo, y se pierde
-              {#if mia.valoracion !== null}tu valoración de {mia.valoracion}{/if}{#if mia.valoracion !== null && misNotas > 0}{' y '}{/if}{#if misNotas > 0}{misNotas === 1 ? 'tu nota' : `tus ${misNotas} notas`}{/if}.
-              No se puede deshacer.
+              El libro vuelve a no tener estado tuyo, y se {misNotas === 1
+                ? 'pierde tu nota'
+                : `pierden tus ${misNotas} notas`}. Tu reseña queda: no cuelga de
+              la lectura. No se puede deshacer.
             </p>
             <form method="POST" action="?/quitarLectura" use:enhance>
               <input type="hidden" name="edicionId" value={e.id} />
@@ -1031,20 +1262,11 @@
         {/if}
 
         {#if data.lecturas[e.id] && ['terminado', 'abandonado'].includes(data.lecturas[e.id]!.estado)}
-          <form method="POST" action="?/valorar" class="en-linea" use:enhance>
-            <input type="hidden" name="edicionId" value={e.id} />
-            <label for="valoracion-{e.id}">Valoración</label>
-            <select id="valoracion-{e.id}" name="valoracion">
-              <option value="0" selected={!data.lecturas[e.id]?.valoracion}>Sin valorar</option>
-              {#each [1, 2, 3, 4, 5] as n (n)}
-                <option value={n} selected={data.lecturas[e.id]?.valoracion === n}>
-                  {'★'.repeat(n)}
-                </option>
-              {/each}
-            </select>
-            <button type="submit" class="secundario">Guardar</button>
-          </form>
-
+          <!-- Acá había un desplegable «Valoración» que escribía
+               `lectura.valoracion`, por lectura y por EDICIÓN. Se fue a la
+               sección «Reseñas» de más abajo, que es de la OBRA: con tres
+               ediciones había tres puntajes del mismo libro y la ficha, que
+               enlaza a /obra/N, no tenía forma de elegir cuál mostrar. -->
           <!--
             La fecha en que se terminó, editable. `marcarEstado` escribe la de hoy, que
             es el defecto correcto y falso muy a menudo: se cargan libros leídos hace
@@ -1358,5 +1580,123 @@
     margin: 0 0 0.25rem;
     font-family: var(--fuente-titulo);
     font-size: 0.9375rem;
+  }
+
+  /* ── Reseñas ─────────────────────────────────────────────────────────── */
+
+  /* `scroll-margin-top` porque a esta sección se llega por ancla desde las
+     estrellas de cualquier ficha del sistema: sin él, la barra pegajosa de
+     arriba tapa el rótulo justo cuando el salto termina. */
+  .resenas {
+    margin-top: 2rem;
+    scroll-margin-top: 5rem;
+  }
+
+  .resenas .valoracion {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  /* El control propio, separado del promedio por más aire del que hay entre
+     renglones: son dos cosas distintas —lo que opina la casa y lo que opinás
+     vos— y pegadas se leen como una sola fila de diez estrellas. */
+  .mi-puntaje {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    flex-wrap: wrap;
+    margin: 0.875rem 0;
+    padding: 0.625rem 0.75rem;
+    border: var(--borde);
+    border-radius: var(--radio);
+    background: var(--superficie-hundida);
+  }
+
+  .resena {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .cuerpo-resena {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .firma {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin: 0 0 0.25rem;
+  }
+
+  /* Prosa: la serif de lectura, igual que una nota. Es lo que alguien escribió
+     sobre un libro, no un metadato del catálogo. */
+  .texto-resena {
+    margin: 0;
+    font-family: var(--fuente-titulo);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  /* El diálogo. `::backdrop` apaga la página sin taparla del todo: detrás sigue
+     estando el libro del que se está hablando, y verlo ayuda a escribir. */
+  .dialogo-resena {
+    width: min(30rem, calc(100vw - 2rem));
+    padding: 1.25rem;
+    border: var(--borde);
+    border-radius: var(--radio);
+    background: var(--superficie-ficha);
+    color: var(--tinta);
+  }
+
+  .dialogo-resena::backdrop {
+    background: rgb(0 0 0 / 0.45);
+  }
+
+  .dialogo-resena h2 {
+    margin: 0;
+  }
+
+  .dialogo-resena .subtitulo {
+    margin: 0 0 0.75rem;
+  }
+
+  .dialogo-resena label {
+    display: block;
+    margin-top: 0.75rem;
+  }
+
+  .dialogo-resena textarea {
+    width: 100%;
+    resize: vertical;
+  }
+
+  /* Cancelar a la izquierda, guardar a la derecha, y el borrado en el medio con
+     el aire de un separador: el destructivo no se pone al lado del confirmatorio,
+     que es donde el dedo va sin mirar. */
+  .botones-resena {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .botones-resena > :last-child {
+    margin-left: auto;
+  }
+
+  /* Un botón que lleva SOLO el icono. Cuadrado, para que no se lea como un
+     botón de texto al que se le olvidó la palabra. La palabra está: vive en el
+     `aria-label`, que es de donde la toma quien no ve el dibujo. */
+  .icono {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--alto-control);
+    padding: 0;
   }
 </style>

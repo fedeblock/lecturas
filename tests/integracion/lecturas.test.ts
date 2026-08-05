@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, obra, edicion, lectura, nota } from '../../src/lib/server/db/schema';
 import {
-  marcarEstado, releer, actualizarProgreso, ultimaLectura, valorar, misLecturas, conteoPorEstado,
+  marcarEstado, releer, actualizarProgreso, ultimaLectura, misLecturas, conteoPorEstado,
   quitarEstado, fijarFin, actualizarProgresoPorPagina
 } from '../../src/lib/server/lecturas';
 import { escribirNota, notasVisibles } from '../../src/lib/server/lecturas/notas';
@@ -292,10 +292,14 @@ describe('notas', () => {
   });
 });
 
-describe('valoración', () => {
+// Este bloque se llamaba «valoración» y probaba `valorar()`, que se fue con
+// `lectura.valoracion` en la migración 0031 — el puntaje vive en `resena` y sus
+// pruebas están en `resenas.test.ts`. Lo que queda es el caso de `ultimaLectura`
+// que estaba acá dentro y no es de valoración.
+describe('ultimaLectura', () => {
   beforeEach(limpiarTablas);
 
-  it('la última lectura incluye las cerradas, que es lo que lecturaAbierta no ve', async () => {
+  it('incluye las cerradas, que es lo que lecturaAbierta no ve', async () => {
     const { fede, ed } = await contexto();
     const terminada = await marcarEstado(fede.id, ed.id, 'terminado');
     const ultima = await ultimaLectura(fede.id, ed.id);
@@ -303,64 +307,6 @@ describe('valoración', () => {
     expect(ultima?.fin).not.toBeNull();
   });
 
-  it('valora un libro ya terminado', async () => {
-    const { fede, ed } = await contexto();
-    // El caso normal: se puntúa justo después de terminarlo, y terminarlo es
-    // exactamente lo que cierra la lectura.
-    await marcarEstado(fede.id, ed.id, 'terminado');
-    const l = await valorar(fede.id, ed.id, 5);
-    expect(l.valoracion).toBe(5);
-  });
-
-  it('rechaza valores fuera de 1 a 5 antes de llegar a la base', async () => {
-    const { fede, ed } = await contexto();
-    await marcarEstado(fede.id, ed.id, 'terminado');
-    await expect(valorar(fede.id, ed.id, 0)).rejects.toThrow('La valoración va de 1 a 5.');
-    await expect(valorar(fede.id, ed.id, 6)).rejects.toThrow('La valoración va de 1 a 5.');
-    await expect(valorar(fede.id, ed.id, 3.5)).rejects.toThrow('La valoración va de 1 a 5.');
-  });
-
-  it('null quita la valoración', async () => {
-    const { fede, ed } = await contexto();
-    await marcarEstado(fede.id, ed.id, 'terminado');
-    await valorar(fede.id, ed.id, 4);
-    const l = await valorar(fede.id, ed.id, null);
-    expect(l.valoracion).toBeNull();
-  });
-
-  it('se niega si no hay ninguna lectura que valorar', async () => {
-    const { fede, ed } = await contexto();
-    await expect(valorar(fede.id, ed.id, 4))
-      .rejects.toThrow('Marcá primero tu estado de lectura para poder valorar.');
-  });
-
-  it('cada uno valora su propia lectura, no la del otro', async () => {
-    const { fede, ana, ed } = await contexto();
-    const deFede = await marcarEstado(fede.id, ed.id, 'terminado');
-    const deAna = await marcarEstado(ana.id, ed.id, 'terminado');
-
-    await valorar(fede.id, ed.id, 5);
-    await valorar(ana.id, ed.id, 2);
-
-    const [f] = await db.select().from(lectura).where(eq(lectura.id, deFede.id));
-    const [a] = await db.select().from(lectura).where(eq(lectura.id, deAna.id));
-    expect(f.valoracion).toBe(5);
-    expect(a.valoracion).toBe(2);
-  });
-
-  it('una relectura se valora aparte y no pisa la vuelta anterior', async () => {
-    const { fede, ed } = await contexto();
-    const primera = await marcarEstado(fede.id, ed.id, 'terminado');
-    await valorar(fede.id, ed.id, 3);
-
-    const relectura = await releer(fede.id, ed.id);
-    await valorar(fede.id, ed.id, 5);
-
-    const [vieja] = await db.select().from(lectura).where(eq(lectura.id, primera.id));
-    const [nueva] = await db.select().from(lectura).where(eq(lectura.id, relectura.id));
-    expect(vieja.valoracion).toBe(3);
-    expect(nueva.valoracion).toBe(5);
-  });
 });
 
 describe('misLecturas', () => {
@@ -401,14 +347,13 @@ describe('misLecturas', () => {
     expect((await misLecturas(fede.id, 'leyendo')).map((l) => l.titulo)).toEqual(['Dune']);
   });
 
-  it('trae progreso y valoración de esa última lectura', async () => {
+  it('trae el progreso de esa última lectura', async () => {
     const { fede, ed } = await dosLibros();
     const l = await marcarEstado(fede.id, ed.id, 'leyendo');
     await actualizarProgreso(l.id, fede.id, 42);
 
     const [fila] = await misLecturas(fede.id, 'leyendo');
     expect(fila.progresoPct).toBe(42);
-    expect(fila.valoracion).toBeNull();
     // La misma forma que `ResultadoBusqueda`, para reusar la tarjeta.
     expect(fila).toHaveProperty('tienePortada');
     expect(fila).toHaveProperty('autores');
@@ -461,21 +406,22 @@ describe('quitar el estado de lectura', () => {
 
     const perdido = await quitarEstado(u.id, ed.id);
 
-    expect(perdido).toEqual({ valoracion: null, notas: 0 });
+    expect(perdido).toEqual({ notas: 0 });
     expect(await ultimaLectura(u.id, ed.id)).toBeNull();
   });
 
-  it('DICE qué se lleva: la valoración y las notas', async () => {
+  it('DICE cuántas notas se lleva', async () => {
     // Se devuelve para que la pantalla lo avise ANTES. `nota.lectura_id` es `cascade`,
-    // así que las notas se van con la lectura y eso no se puede deshacer.
+    // así que las notas se van con la lectura y eso no se puede deshacer. La
+    // valoración ya NO viaja acá: vive en `resena`, colgada de la obra, y quitar
+    // el estado de lectura no se la lleva.
     const { fede: u, ed } = await contexto();
     await marcarEstado(u.id, ed.id, 'terminado');
-    await valorar(u.id, ed.id, 4);
     const mia = (await ultimaLectura(u.id, ed.id))!;
     await db.insert(nota).values({ lecturaId: mia.id, texto: 'Una nota', visibilidad: 'privada' });
     await db.insert(nota).values({ lecturaId: mia.id, texto: 'Otra', visibilidad: 'familia' });
 
-    expect(await quitarEstado(u.id, ed.id)).toEqual({ valoracion: 4, notas: 2 });
+    expect(await quitarEstado(u.id, ed.id)).toEqual({ notas: 2 });
     // Y se fueron de verdad, por la cascada.
     expect(await db.select().from(nota)).toHaveLength(0);
   });

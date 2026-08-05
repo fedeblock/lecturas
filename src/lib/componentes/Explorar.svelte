@@ -215,7 +215,7 @@
     {:else}
       <ul class="rejilla">
         {#each datos.libros as libro (libro.edicionId)}
-          <li><FichaLibro {libro} /></li>
+          <li><FichaLibro {libro} resena={libro.resena} /></li>
         {/each}
       </ul>
     {/if}

@@ -15,11 +15,13 @@ export const lectura = pgTable('lectura', {
   estado: estadoLectura('estado').notNull().default('pendiente'),
   inicio: timestamp('inicio', { withTimezone: true }),
   fin: timestamp('fin', { withTimezone: true }),
-  progresoPct: integer('progreso_pct').notNull().default(0),
-  valoracion: integer('valoracion')
+  progresoPct: integer('progreso_pct').notNull().default(0)
+  // `valoracion` vivía acá y se fue a `resena` (ver `schema/social.ts`). Era por
+  // lectura y por EDICIÓN, así que releer un libro daba dos puntajes y una obra
+  // con tres ediciones podía tener tres — y la ficha, que es de obra, no tenía
+  // forma de elegir cuál mostrar. La migración `0031` volcó lo que había.
 }, (t) => [
   check('lectura_progreso_ck', sql`${t.progresoPct} between 0 and 100`),
-  check('lectura_valoracion_ck', sql`${t.valoracion} is null or ${t.valoracion} between 1 and 5`),
   index('lectura_usuario_idx').on(t.usuarioId),
   index('lectura_edicion_idx').on(t.edicionId),
   // Una sola lectura ABIERTA por persona y edición. No contradice lo de arriba:

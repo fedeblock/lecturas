@@ -7,6 +7,7 @@ import {
 } from '$lib/server/social/listas';
 import { guardarImagenSubida, borrarImagenSubida } from '$lib/server/imagenes';
 import { resumenLectorPorEdicion } from '$lib/server/lecturas/marcas';
+import { conPromedio } from '$lib/server/social/resenas';
 import type { Actions, PageServerLoad } from './$types';
 
 // Number(null) es 0 y Number.isInteger(0) es true: exigir > 0 descarta un
@@ -58,6 +59,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
   return {
     ...resultado,
+    // El promedio de reseñas de cada obra de la lista, en una consulta.
+    items: await conPromedio(resultado.items),
     esDuenio,
     // Un objeto y no un Map, que no sobrevive la serialización.
     lector: Object.fromEntries(lector),

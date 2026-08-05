@@ -1,6 +1,7 @@
 import { buscarHibrida } from '$lib/server/busqueda/hibrida';
 import { analizarConsulta, componerConsulta, type Filtros } from '$lib/server/busqueda/consulta';
 import { idiomasPorFrecuencia } from '$lib/server/explorar/consultas';
+import { conPromedio } from '$lib/server/social/resenas';
 import type { PageServerLoad } from './$types';
 
 /** Un año de un campo de formulario, o undefined si no vale. */
@@ -42,8 +43,13 @@ export const load: PageServerLoad = async ({ url, locals }) => {
     // Solo los idiomas que existen de verdad: ofrecer 'dan' cuando no hay
     // ningún libro en danés es ofrecer un callejón sin salida.
     idiomas: await idiomasPorFrecuencia(),
+    // `conPromedio` cuelga de cada resultado el promedio de reseñas de su obra,
+    // en UNA consulta para los doscientos: preguntarlo ficha por ficha serían
+    // doscientos viajes para pintar doscientas filas de estrellas.
     resultados: filtros.texto || hayFiltro
-      ? await buscarHibrida(filtros.texto, { filtros, usuarioId: locals.usuario?.id })
+      ? await conPromedio(
+        await buscarHibrida(filtros.texto, { filtros, usuarioId: locals.usuario?.id })
+      )
       : []
   };
 };

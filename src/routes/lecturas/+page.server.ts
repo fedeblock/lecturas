@@ -1,6 +1,7 @@
 import { misLecturas, conteoPorEstado } from '$lib/server/lecturas';
 import { resumenLectorPorEdicion } from '$lib/server/lecturas/marcas';
 import { terminadosEsteAnio } from '$lib/server/inicio';
+import { conPromedio } from '$lib/server/social/resenas';
 import type { EstadoLectura } from '$lib/server/db/schema';
 import type { PageServerLoad } from './$types';
 
@@ -32,7 +33,9 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 
   return {
     estado,
-    libros,
+    // El promedio de la casa, en una consulta para la lista entera. Va después
+    // del `Promise.all` porque depende de qué libros quedaron en pantalla.
+    libros: await conPromedio(libros),
     conteo,
     terminados,
     // Un objeto y no un Map: lo que devuelve `load` viaja serializado al

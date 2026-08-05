@@ -333,7 +333,7 @@ export type EstadisticasUsuario = {
   leyendo: number;
   pendientes: number;
   abandonados: number;
-  /** Media de las lecturas valoradas. `null` si no valoró ninguna. */
+  /** Media de sus reseñas. `null` si no reseñó ninguna obra. */
   valoracionMedia: number | null;
   /**
    * Cuántas notas escribió, privadas incluidas. Es un conteo y nunca el
@@ -371,10 +371,13 @@ export async function estadisticasUsuarios(): Promise<EstadisticasUsuario[]> {
         where l.usuario_id = u.id and l.estado = 'pendiente')   as pendientes,
       (select count(*) from lectura l
         where l.usuario_id = u.id and l.estado = 'abandonado')  as abandonados,
-      -- avg() ya ignora los NULL, así que una lectura sin valorar no arrastra
-      -- la media como si fuera un cero.
-      (select avg(l.valoracion) from lectura l
-        where l.usuario_id = u.id)                              as "valoracionMedia",
+      -- Sobre resena desde la migración 0031: lectura.valoracion ya no existe.
+      -- Es además más honesto: una fila de resena es una opinión deliberada
+      -- sobre la obra, y aquella columna se llenaba de a una edición por vez.
+      -- (Sin comillas invertidas en este comentario: la consulta entera vive
+      --  dentro de una plantilla de JS y una sola la cortaría en dos.)
+      (select avg(r.puntaje) from resena r
+        where r.usuario_id = u.id)                              as "valoracionMedia",
       (select count(*) from nota n
          join lectura l on l.id = n.lectura_id
         where l.usuario_id = u.id)                              as notas,
