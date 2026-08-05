@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
+  import Actividad from '$lib/componentes/Actividad.svelte';
   import Progreso from '$lib/componentes/Progreso.svelte';
   import Estante from '$lib/componentes/Estante.svelte';
   import Lomo from '$lib/componentes/Lomo.svelte';
@@ -224,6 +225,20 @@
   <!-- Sin leyenda: el estante se explica solo. Que una tapa se vea de frente y un
        lomo de canto no hace falta decirlo — es lo que hace un estante. -->
   <Estante libros={data.terminados} />
+{/if}
+
+<!--
+  Lo que pasó en la casa: los últimos cinco hechos de todas las cuentas, la
+  propia incluida.
+
+  Se esconde entero si no hay nada, que es la regla que este inicio ya tiene
+  escrita para las recomendaciones: «un rótulo con un cero no responde ninguna
+  pregunta». Va al final y no arriba porque es la quinta pregunta del escritorio
+  —«¿qué pasó?»— y no la primera.
+-->
+{#if data.actividad.length > 0}
+  <Rotulo>En la casa</Rotulo>
+  <Actividad eventos={data.actividad} />
 {/if}
 
 <hr class="separador" />

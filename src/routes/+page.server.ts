@@ -4,10 +4,20 @@ import { resumenLectorPorEdicion } from '$lib/server/lecturas/marcas';
 import { resumenCatalogo, temasFrecuentes, terminadosEsteAnio } from '$lib/server/inicio';
 import { marcarVista, recomendacionesPara } from '$lib/server/social/recomendaciones';
 import { conPromedio } from '$lib/server/social/resenas';
+import { actividad } from '$lib/server/actividad';
 import { fail } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 const MUESTRA_PRESTAMOS = 3;
+
+/**
+ * Cuántos hechos de la casa se ven en el inicio.
+ *
+ * Cinco y no diez: el inicio responde cuatro preguntas antes de llegar acá, y el
+ * muro es la quinta —«¿qué pasó?»—, no la primera. Quien quiera más abre la
+ * página de una persona, que sí pagina.
+ */
+const MUESTRA_ACTIVIDAD = 5;
 
 /**
  * El inicio no es un menú: es el escritorio. Responde en este orden a las
@@ -26,13 +36,16 @@ const MUESTRA_PRESTAMOS = 3;
 export const load: PageServerLoad = async ({ locals }) => {
   const u = locals.usuario!;
 
-  const [abiertos, leyendo, resumen, temas, terminados, recomendaciones] = await Promise.all([
+  const [abiertos, leyendo, resumen, temas, terminados, recomendaciones, muro] = await Promise.all([
     prestamosAbiertos(),
     misLecturas(u.id, 'leyendo'),
     resumenCatalogo(),
     temasFrecuentes(),
     terminadosEsteAnio(u.id),
-    recomendacionesPara(u.id)
+    recomendacionesPara(u.id),
+    // Dentro del `Promise.all` y no después: no depende de ninguna de las otras.
+    // Sin `usuarioId`, que es el muro de la casa entera y no el propio.
+    actividad({ limite: MUESTRA_ACTIVIDAD })
   ]);
 
   // Después del Promise.all y no dentro: esta sí depende de `leyendo`, que es
@@ -51,7 +64,8 @@ export const load: PageServerLoad = async ({ locals }) => {
     terminados,
     recomendaciones,
     prestamosAbiertos: abiertos.slice(0, MUESTRA_PRESTAMOS),
-    totalPrestamos: abiertos.length
+    totalPrestamos: abiertos.length,
+    actividad: muro.eventos
   };
 };
 
