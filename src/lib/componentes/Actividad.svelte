@@ -34,7 +34,7 @@
     {@const a = destinatario(e)}
     {@const muestra = (e.extra.muestra ?? []) as { obraId: number; titulo: string }[]}
     {@const cuantos = Number(e.extra.cuantos ?? 0)}
-    <li>
+    <li class:sin-cara={!mostrarActor}>
       {#if mostrarActor}
         <Avatar nombre={e.actorNombre} usuarioId={e.actorId} avatar={e.actorAvatar} tamano="fila" />
       {/if}
@@ -96,6 +96,19 @@
     gap: 0.35rem 0.75rem;
     padding: 0.5rem 0;
     border-bottom: 1px solid var(--linea);
+  }
+
+  /*
+    Sin avatar hay DOS hijos, no tres, y la rejilla tiene que declararlo.
+
+    Con las tres columnas puestas, la frase caía en la primera —`auto`, del
+    ancho de su contenido— y la fecha en la segunda —`1fr`, que se estira—: la
+    fecha quedaba flotando a media pantalla en vez de pegada a la derecha, y la
+    tercera columna vacía. Solo se ve en `/perfil/[id]`, que es la única
+    pantalla que pasa `mostrarActor={false}`.
+  */
+  .muro > li.sin-cara {
+    grid-template-columns: 1fr auto;
   }
 
   .muro > li:last-child {

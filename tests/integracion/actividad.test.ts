@@ -100,6 +100,51 @@ describe('actividad — reseñas', () => {
     expect(p3.cursor).toBeNull();
   });
 
+  it('el cursor cruza fronteras de tipo sin repetir ni saltear', async () => {
+    /*
+      Las otras pruebas de cursor usan SOLO reseñas, así que el corte
+      `(fecha, tipo, ref_id) < (…)` nunca compara dos tipos distintos — y ese es
+      justo el camino que recorre `/perfil/[id]` con más de 30 eventos.
+
+      Acá hay siete eventos de cinco tipos: se recorre el muro de a uno y se
+      compara con pedirlo entero de una vez. Si el corte se equivocara con el
+      `tipo`, la concatenación repetiría o perdería alguno.
+    */
+    const { fede, edDune, dune, edSolaris } = await contexto();
+    await db.insert(resena).values({
+      usuarioId: fede.id, obraId: dune.id, puntaje: 4, creada: new Date('2026-05-01T00:00:00Z')
+    });
+    await db.insert(lista).values({
+      propietarioId: fede.id, nombre: 'Verano', visibilidad: 'familia',
+      creada: new Date('2026-04-01T00:00:00Z')
+    });
+    await db.insert(lectura).values([
+      { usuarioId: fede.id, edicionId: edDune.id, estado: 'terminado',
+        inicio: new Date('2026-02-01T00:00:00Z'), fin: new Date('2026-03-01T00:00:00Z') },
+      { usuarioId: fede.id, edicionId: edSolaris.id, estado: 'pendiente',
+        creada: new Date('2026-01-15T00:00:00Z') }
+    ]);
+    await db.insert(ejemplar).values({
+      edicionId: edDune.id, propietarioId: fede.id, tipo: 'fisico',
+      creado: new Date('2026-01-01T00:00:00Z')
+    });
+
+    const entero = (await actividad({ limite: 50 })).eventos;
+    expect(new Set(entero.map((e) => e.tipo)).size).toBeGreaterThan(3);
+
+    const paginado: typeof entero = [];
+    let cursor: string | null = null;
+    for (let vuelta = 0; vuelta < 20; vuelta++) {
+      const p: Awaited<ReturnType<typeof actividad>> = await actividad({ limite: 1, cursor });
+      paginado.push(...p.eventos);
+      cursor = p.cursor;
+      if (cursor === null) break;
+    }
+
+    expect(paginado.map((e) => `${e.tipo}:${e.refId}`))
+      .toEqual(entero.map((e) => `${e.tipo}:${e.refId}`));
+  });
+
   it('un cursor con forma inválida sirve la primera página en vez de fallar', async () => {
     const { fede, dune } = await contexto();
     await db.insert(resena).values({ usuarioId: fede.id, obraId: dune.id, puntaje: 4 });

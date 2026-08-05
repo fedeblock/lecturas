@@ -66,6 +66,32 @@ test('la ráfaga de altas se abre y muestra títulos', async ({ page }) => {
   await expect(detalle.locator('ul.muestra li').first()).toBeVisible();
 });
 
+test('en un perfil, sin avatar, la fecha sigue pegada a la derecha', async ({ page }) => {
+  /*
+    Una aserción de GEOMETRÍA, que es rara acá y está justificada.
+
+    `Actividad` dibuja una rejilla de tres columnas —cara, frase, cuándo— y
+    `/perfil/[id]` la monta con `mostrarActor={false}`, así que quedan dos hijos
+    para tres columnas: sin la clase `.sin-cara`, la frase cae en la primera
+    columna y la FECHA en la del medio, flotando a media pantalla.
+
+    Ni `npm run check` ni un `toBeVisible()` lo ven: el HTML es correcto y el
+    elemento está visible, solo que en el sitio equivocado. Lo único que lo
+    distingue es dónde termina.
+  */
+  await entrarComo(page, 'paleta@ejemplo.com');
+  await page.goto('/perfil/1');
+  await expect(page.getByRole('heading', { name: 'Su actividad' })).toBeVisible();
+
+  const muro = page.locator('ul.muro');
+  const fecha = page.locator('ul.muro > li time').first();
+  const cajaMuro = (await muro.boundingBox())!;
+  const cajaFecha = (await fecha.boundingBox())!;
+
+  const sobra = cajaMuro.x + cajaMuro.width - (cajaFecha.x + cajaFecha.width);
+  expect(sobra, 'la fecha debería terminar donde termina el muro').toBeLessThan(4);
+});
+
 test('un cursor corrupto sirve la primera página en vez de romper', async ({ page }) => {
   await entrarComo(page, 'paleta@ejemplo.com');
   const res = await page.goto('/perfil/1?cursor=basura-pegada-a-mano');
