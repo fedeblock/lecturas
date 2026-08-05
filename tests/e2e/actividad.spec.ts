@@ -32,7 +32,7 @@ async function entrarComo(page: Page, email: string) {
 test('el inicio muestra el muro y lleva al perfil de quien hizo algo', async ({ page }) => {
   await entrarComo(page, 'paleta@ejemplo.com');
 
-  await expect(page.getByRole('heading', { name: 'En la casa' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'En BlockReads' })).toBeVisible();
 
   // El seed carga ejemplares, así que el bloque nunca está vacío en E2E. Si
   // algún día lo estuviera, el bloque se esconde entero y esto avisa.

@@ -25,7 +25,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "limpiar:goodreads": "tsx --env-file=.env scripts/limpiar-descripciones-goodreads.ts",
-    "reparar:lecturas": "node --env-file=.env --experimental-strip-types scripts/reparar-lecturas-duplicadas.ts"
+    "reparar:lecturas": "node --env-file=.env --experimental-strip-types scripts/reparar-lecturas-duplicadas.ts",
+    "sembrar:actividad": "node --env-file=.env --experimental-strip-types --import ./scripts/lib/registrar-hooks.mjs scripts/sembrar-actividad.ts"
   },
   "engines": {
     "node": ">=24.0.0"

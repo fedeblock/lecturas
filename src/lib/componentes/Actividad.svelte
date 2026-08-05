@@ -48,9 +48,13 @@
             Las DOS ramas del destinatario. `prestamo_destinatario_ck` solo exige
             una de las dos, así que dibujar solo la de cuenta dejaría los
             préstamos a gente de fuera de casa con el nombre en blanco.
+
+            La preposición la pone `fraseDe` y no esta plantilla: depende del
+            verbo. Se presta y se recomienda A alguien, pero se recupera DE
+            alguien, y con un «a» fijo el muro decía «recuperó Dune a Tomás».
           -->
-          {#if a.id && a.nombre}a <a href="/perfil/{a.id}">{a.nombre}</a>
-          {:else if a.texto}a {a.texto}{/if}
+          {#if a.id && a.nombre}{f.preposicion} <a href="/perfil/{a.id}">{a.nombre}</a>
+          {:else if a.texto}{f.preposicion} {a.texto}{/if}
         {/if}{#if e.tipo === 'lista_item'}
           a <a href="/listas/{e.extra.listaId}">{e.extra.lista}</a>
         {/if}

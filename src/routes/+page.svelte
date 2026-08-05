@@ -228,8 +228,13 @@
 {/if}
 
 <!--
-  Lo que pasó en la casa: los últimos cinco hechos de todas las cuentas, la
-  propia incluida.
+  Lo que pasó: los últimos cinco hechos de todas las cuentas, la propia incluida.
+
+  «En BlockReads» y NO «En la casa», que es como se llamó primero. La familia son
+  las cuentas, y algunas viven en la casa y otras en sus ciudades por trabajo o
+  estudio — la localización agrupa SITIOS y decide a quién se le puede dar un
+  libro en la mano, no quién es de los tuyos. Un rótulo que dijera «la casa»
+  contradiría al muro, que a propósito no filtra por localización.
 
   Se esconde entero si no hay nada, que es la regla que este inicio ya tiene
   escrita para las recomendaciones: «un rótulo con un cero no responde ninguna
@@ -237,7 +242,7 @@
   —«¿qué pasó?»— y no la primera.
 -->
 {#if data.actividad.length > 0}
-  <Rotulo>En la casa</Rotulo>
+  <Rotulo>En BlockReads</Rotulo>
   <Actividad eventos={data.actividad} />
 {/if}
 

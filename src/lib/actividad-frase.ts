@@ -13,7 +13,25 @@ import type { Evento, TipoEvento } from './actividad-tipos';
  * quien dibuja el avatar al lado. Y el destinatario de un préstamo o una
  * recomendación tampoco, porque lleva su propio enlace.
  */
-export type Frase = { verbo: string; objeto: string | null; href: string | null };
+export type Frase = {
+  verbo: string;
+  objeto: string | null;
+  href: string | null;
+  /**
+   * Qué preposición lleva la otra persona, en los tres eventos que la tienen.
+   *
+   * La decide el VERBO y no el componente, que era donde estaba antes: con un
+   * «a» fijo para los tres, el muro decía «Marina recuperó El círculo oscuro a
+   * Tomás Rey». Quien recupera, recupera DE alguien.
+   */
+  preposicion: 'a' | 'de' | null;
+};
+
+const PREPOSICIONES: Partial<Record<TipoEvento, 'a' | 'de'>> = {
+  presto: 'a',
+  recomendo: 'a',
+  devolvio: 'de'
+};
 
 const VERBOS: Record<TipoEvento, string> = {
   alta: 'agregó',
@@ -38,13 +56,15 @@ function cifra(n: number): string {
 
 export function fraseDe(e: Evento): Frase {
   const verbo = VERBOS[e.tipo];
+  const preposicion = PREPOSICIONES[e.tipo] ?? null;
 
   if (e.tipo === 'lista') {
     const listaId = e.extra.listaId as number | undefined;
     return {
       verbo,
       objeto: (e.extra.lista as string) ?? null,
-      href: listaId === undefined ? null : `/listas/${listaId}`
+      href: listaId === undefined ? null : `/listas/${listaId}`,
+      preposicion
     };
   }
 
@@ -53,12 +73,15 @@ export function fraseDe(e: Evento): Frase {
   // y una ráfaga de varias lo deja en null. Así que el título ES el
   // discriminante, y no hace falta volver a leer `cuantos` para decidirlo.
   if (e.tipo === 'alta' && e.titulo === null) {
-    return { verbo, objeto: `${cifra(Number(e.extra.cuantos ?? 0))} libros`, href: null };
+    return {
+      verbo, objeto: `${cifra(Number(e.extra.cuantos ?? 0))} libros`, href: null, preposicion
+    };
   }
 
   return {
     verbo,
     objeto: e.titulo,
-    href: e.obraId === null ? null : `/obra/${e.obraId}`
+    href: e.obraId === null ? null : `/obra/${e.obraId}`,
+    preposicion
   };
 }
