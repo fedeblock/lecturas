@@ -5,6 +5,7 @@
   import Antiguedad from '$lib/componentes/Antiguedad.svelte';
   import Lomo from '$lib/componentes/Lomo.svelte';
   import type { PageProps } from './$types';
+  import Aviso from '$lib/componentes/Aviso.svelte';
 
   let { data, form }: PageProps = $props();
 
@@ -48,9 +49,9 @@
 </div>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
-{#if form?.devuelto}<p class="exito">Devuelto. Queda en el registro de abajo.</p>{/if}
-{#if form?.traspasado}<p class="exito">Anotado: cambió de manos sin volver a casa.</p>{/if}
-{#if form?.borrado}<p class="exito">Préstamo borrado del registro.</p>{/if}
+{#if form?.devuelto}<Aviso clave={form}>Devuelto. Queda en el registro de abajo.</Aviso>{/if}
+{#if form?.traspasado}<Aviso clave={form}>Anotado: cambió de manos sin volver a casa.</Aviso>{/if}
+{#if form?.borrado}<Aviso clave={form}>Préstamo borrado del registro.</Aviso>{/if}
 
 <!--
   Los abiertos van del MÁS VIEJO al más nuevo: el que lleva ocho meses afuera es

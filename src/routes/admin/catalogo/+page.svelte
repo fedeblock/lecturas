@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import type { PageProps } from './$types';
+  import Aviso from '$lib/componentes/Aviso.svelte';
 
   let { data, form }: PageProps = $props();
 
@@ -66,7 +67,7 @@
 </form>
 
 {#if form && 'resumen' in form && form.resumen}
-  <p class="exito">Sincronización completa.</p>
+  <Aviso clave={form}>Sincronización completa.</Aviso>
   <ul class="lista-simple">
     <li>Libros leídos de Calibre: {form.resumen.leidos}</li>
     <li>Nuevos en el catálogo: {form.resumen.nuevos}</li>
@@ -123,11 +124,11 @@
       Hay {r.quedan} disponibles ahora.
     </p>
   {:else}
-    <p class="exito">
+    <Aviso clave={form}>
       Tanda semántica procesada: {r.completados}
       {r.completados === 1 ? 'trabajo completado' : 'trabajos completados'}.
       Quedan {r.quedan} disponibles ahora.
-    </p>
+    </Aviso>
   {/if}
 {/if}
 
@@ -166,14 +167,14 @@
 
 {#if form && 'enriquecimiento' in form && form.enriquecimiento}
   {@const r = form.enriquecimiento}
-  <p class="exito">
+  <Aviso clave={form}>
     {r.completados} {r.completados === 1 ? 'ficha completada' : 'fichas completadas'}.
     {#if r.reintentados > 0}
       {r.reintentados} sin datos por ahora, se reintentan más adelante.
     {/if}
     {#if r.errores > 0}{r.errores} descartados: ya tenían datos.{/if}
     {#if r.quedan > 0}Quedan {r.quedan} en la cola.{/if}
-  </p>
+  </Aviso>
 {/if}
 
 <Rotulo contador={data.propuestas.length}>Propuestas de metadatos</Rotulo>
@@ -183,10 +184,10 @@
 </p>
 
 {#if form && 'propuestaAplicada' in form && form.propuestaAplicada}
-  <p class="exito">Se aplicaron los campos elegidos de la propuesta #{form.propuestaAplicada}.</p>
+  <Aviso clave={form}>Se aplicaron los campos elegidos de la propuesta #{form.propuestaAplicada}.</Aviso>
 {/if}
 {#if form && 'propuestaRechazada' in form && form.propuestaRechazada}
-  <p class="exito">Se rechazó la propuesta #{form.propuestaRechazada}.</p>
+  <Aviso clave={form}>Se rechazó la propuesta #{form.propuestaRechazada}.</Aviso>
 {/if}
 
 {#if data.propuestas.length === 0}
@@ -232,10 +233,10 @@
 </p>
 
 {#if form && 'revertido' in form && form.revertido}
-  <p class="exito">
+  <Aviso clave={form}>
     Lote #{form.revertido.loteId} revertido: {form.revertido.ejemplaresBorrados}
     ejemplar{form.revertido.ejemplaresBorrados === 1 ? '' : 'es'} borrado{form.revertido.ejemplaresBorrados === 1 ? '' : 's'}.
-  </p>
+  </Aviso>
 {/if}
 
 <style>

@@ -5,6 +5,7 @@
   import SelectorTema from '$lib/componentes/SelectorTema.svelte';
   import { untrack } from 'svelte';
   import type { PageProps } from './$types';
+  import Aviso from '$lib/componentes/Aviso.svelte';
 
   let { data, form }: PageProps = $props();
 
@@ -60,7 +61,7 @@
 
 <Rotulo>Tu avatar</Rotulo>
 {#if form?.errorAvatar}<p class="error">{form.errorAvatar}</p>{/if}
-{#if form?.hechoAvatar}<p class="exito">{form.hechoAvatar}</p>{/if}
+{#if form?.hechoAvatar}<Aviso clave={form}>{form.hechoAvatar}</Aviso>{/if}
 <p class="subtitulo">
   Se recorta al centro en un cuadrado de 256px y se guarda como WebP: los datos de
   la foto original —incluidas las coordenadas de dónde se sacó— no se conservan.
@@ -85,7 +86,7 @@
 
 <Rotulo>Cómo te ven</Rotulo>
 {#if form?.error}<p class="error">{form.error}</p>{/if}
-{#if form?.hecho}<p class="exito">{form.hecho}</p>{/if}
+{#if form?.hecho}<Aviso clave={form}>{form.hecho}</Aviso>{/if}
 
 <form method="POST" action="?/datos" use:enhance>
   <div class="campo">
@@ -120,7 +121,7 @@
 
 <Rotulo>Tu contraseña</Rotulo>
 {#if form?.errorPassword}<p class="error">{form.errorPassword}</p>{/if}
-{#if form?.hechoPassword}<p class="exito">{form.hechoPassword}</p>{/if}
+{#if form?.hechoPassword}<Aviso clave={form}>{form.hechoPassword}</Aviso>{/if}
 <p class="subtitulo">
   Pedimos la actual para que una sesión abierta en un navegador ajeno no alcance
   para quedarse con tu cuenta. Si la olvidaste, un administrador te pone otra.

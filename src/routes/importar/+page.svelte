@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import type { PageProps } from './$types';
+  import Aviso from '$lib/componentes/Aviso.svelte';
 
   let { data, form }: PageProps = $props();
 
@@ -130,7 +131,7 @@
     <button type="submit">Confirmar importación</button>
   </form>
 {:else if form.paso === 'hecho'}
-  <p class="exito">Importación completa — lote #{form.loteId}.</p>
+  <Aviso clave={form}>Importación completa — lote #{form.loteId}.</Aviso>
   <ul class="lista-simple">
     <li>Nuevas: {form.resumen.nuevos}</li>
     <li>Ya en el catálogo: {form.resumen.existentes}</li>
@@ -166,10 +167,10 @@
 
   <p><a href="/importar">Importar otro fichero</a></p>
 {:else if form.paso === 'ubicado'}
-  <p class="exito">
+  <Aviso clave={form}>
     {form.movidos} de {form.deLote} ejemplar{form.deLote === 1 ? '' : 'es'} del lote
     #{form.loteId} quedaron ubicados.
-  </p>
+  </Aviso>
   {#if form.movidos < form.deLote}
     <p class="subtitulo">
       Los que no se movieron son ejemplares digitales, o de otra persona: solo se puede ubicar lo

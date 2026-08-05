@@ -190,3 +190,25 @@ test('con notas de por medio, la cruz avisa antes de llevárselas', async ({ pag
   await expect(page.getByText('Vuelta borrada, con su nota.')).toBeVisible();
   await expect(page.locator('.vuelta')).toHaveCount(0);
 });
+
+test('la confirmación se va sola', async ({ page }) => {
+  await entrarComo(page, 'fede@ejemplo.com');
+  await crearLibroPropio(page, 'Almanaque de los avisos efímeros');
+
+  await page.getByRole('button', { name: 'Terminado' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+  // «Releer» solo existe sobre una lectura CERRADA, de ahí el «Terminado» de
+  // arriba: es la puerta más corta a una confirmación en esta pantalla.
+  await page.getByRole('button', { name: 'Releer' }).click();
+
+  const exito = page.getByText('Otra vuelta. La anterior queda guardada.');
+  await expect(exito).toBeVisible();
+  // Cinco segundos y un poco: si alguien sube el plazo del componente sin pensar,
+  // esto falla acá y no en la cara de quien no llegó a leer el aviso.
+  await expect(exito).toBeHidden({ timeout: 8000 });
+
+  // Los errores NO se van: `.error` sigue siendo markup pelado y nunca pasa por
+  // `Aviso`. Se comprueba sobre el código y no sobre la pantalla porque los
+  // errores de esta ficha necesitan saltarse la validación del navegador para
+  // producirse, y una prueba que tenga que hacer eso prueba otra cosa.
+});

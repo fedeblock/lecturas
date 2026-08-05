@@ -14,6 +14,7 @@
   import { plural } from '$lib/plural';
   import { porLocalizacion } from '$lib/localizaciones';
   import type { PageProps } from './$types';
+  import Aviso from '$lib/componentes/Aviso.svelte';
 
   let { data, form }: PageProps = $props();
 
@@ -840,10 +841,10 @@
   </div>
 
   {#if form && 'resenaGuardada' in form && form.resenaGuardada}
-    <p class="exito">Reseña guardada.</p>
+    <Aviso clave={form}>Reseña guardada.</Aviso>
   {/if}
   {#if form && 'resenaBorrada' in form && form.resenaBorrada}
-    <p class="exito">Reseña borrada.</p>
+    <Aviso clave={form}>Reseña borrada.</Aviso>
   {/if}
 
   {#if data.resenas.length === 0}
@@ -1007,7 +1008,7 @@
       {/if}
 
       {#if form && 'enriquecida' in form && form.enriquecida}
-        <p class="exito">Datos encontrados: la ficha ya está completa.</p>
+        <Aviso clave={form}>Datos encontrados: la ficha ya está completa.</Aviso>
       {/if}
 
       <!-- El destino del «N notas» de la tarjeta. Va como elemento propio y no
@@ -1269,11 +1270,11 @@
         {/if}
 
         {#if form && 'estadoQuitado' in form && form.estadoQuitado}
-          <p class="exito">Estado quitado.</p>
+          <Aviso clave={form}>Estado quitado.</Aviso>
         {/if}
 
         {#if form && 'relecturaEmpezada' in form && form.relecturaEmpezada}
-          <p class="exito">Otra vuelta. La anterior queda guardada.</p>
+          <Aviso clave={form}>Otra vuelta. La anterior queda guardada.</Aviso>
         {/if}
 
         {#if data.lecturas[e.id]?.estado === 'leyendo'}
@@ -1385,11 +1386,11 @@
     -->
     <Rotulo contador={data.vueltas.length}>Quién lo leyó</Rotulo>
     {#if form && 'vueltaBorrada' in form && form.vueltaBorrada}
-      <p class="exito">
+      <Aviso clave={form}>
         Vuelta borrada{form.vueltaBorrada.notas > 0
           ? `, con ${form.vueltaBorrada.notas === 1 ? 'su nota' : `sus ${form.vueltaBorrada.notas} notas`}`
           : ''}.
-      </p>
+      </Aviso>
     {/if}
 
     {#if data.vueltas.length === 0}
@@ -1522,7 +1523,7 @@
       <!-- La confirmación dice A QUIÉN, y no solo «listo»: el desplegable puede
            tener veinte nombres y equivocarse de persona es el error probable. -->
       {#if form && 'recomendado' in form && form.recomendado}
-        <p class="exito">Se lo recomendaste a {form.recomendado}.</p>
+        <Aviso clave={form}>Se lo recomendaste a {form.recomendado}.</Aviso>
       {/if}
 
       <details>

@@ -3,6 +3,7 @@
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import { porLocalizacion } from '$lib/localizaciones';
   import type { PageProps } from './$types';
+  import Aviso from '$lib/componentes/Aviso.svelte';
 
   let { data, form }: PageProps = $props();
 
@@ -44,17 +45,17 @@
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 {#if form?.localizacionCreada}
-  <p class="exito">Localización «{form.localizacionCreada}» creada. Ya podés crear sitios en ella.</p>
+  <Aviso clave={form}>Localización «{form.localizacionCreada}» creada. Ya podés crear sitios en ella.</Aviso>
 {/if}
-{#if form?.creado}<p class="exito">Sitio «{form.creado}» creado.</p>{/if}
-{#if form?.renombrado}<p class="exito">Nombre cambiado.</p>{/if}
+{#if form?.creado}<Aviso clave={form}>Sitio «{form.creado}» creado.</Aviso>{/if}
+{#if form?.renombrado}<Aviso clave={form}>Nombre cambiado.</Aviso>{/if}
 {#if form?.borrado}
-  <p class="exito">
+  <Aviso clave={form}>
     Sitio borrado.{#if form.borrado.movidos > 0}
       {' '}Sus {plural(form.borrado.movidos, 'ejemplar', 'ejemplares')}
       {form.borrado.aSitio === null ? 'quedaron sin sitio' : 'se movieron al sitio elegido'}.
     {/if}
-  </p>
+  </Aviso>
 {/if}
 
 {#each data.localizaciones as loc (loc.id)}

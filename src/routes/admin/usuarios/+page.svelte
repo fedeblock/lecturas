@@ -3,6 +3,7 @@
   import Avatar from '$lib/componentes/Avatar.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import type { PageProps } from './$types';
+  import Aviso from '$lib/componentes/Aviso.svelte';
 
   let { data, form }: PageProps = $props();
 
@@ -29,10 +30,10 @@
 </p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
-{#if form?.creado}<p class="exito">Cuenta creada para {form.creado}.</p>{/if}
-{#if form?.editado}<p class="exito">Datos guardados.</p>{/if}
+{#if form?.creado}<Aviso clave={form}>Cuenta creada para {form.creado}.</Aviso>{/if}
+{#if form?.editado}<Aviso clave={form}>Datos guardados.</Aviso>{/if}
 {#if form?.passwordPuesta}
-  <p class="exito">Contraseña cambiada. Pasásela en mano: no queda escrita en ninguna parte.</p>
+  <Aviso clave={form}>Contraseña cambiada. Pasásela en mano: no queda escrita en ninguna parte.</Aviso>
 {/if}
 
 {#if admins.length === 1}

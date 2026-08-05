@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import type { PageProps } from './$types';
+  import Aviso from '$lib/componentes/Aviso.svelte';
 
   let { data, form }: PageProps = $props();
 
@@ -21,9 +22,9 @@
 </p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
-{#if form?.creado}<p class="exito">Localización «{form.creado}» creada.</p>{/if}
-{#if form?.renombrado}<p class="exito">Nombre cambiado.</p>{/if}
-{#if form?.borrado}<p class="exito">Localización borrada.</p>{/if}
+{#if form?.creado}<Aviso clave={form}>Localización «{form.creado}» creada.</Aviso>{/if}
+{#if form?.renombrado}<Aviso clave={form}>Nombre cambiado.</Aviso>{/if}
+{#if form?.borrado}<Aviso clave={form}>Localización borrada.</Aviso>{/if}
 
 <Rotulo contador={data.localizaciones.length}>Las que hay</Rotulo>
 {#if data.localizaciones.length === 0}

@@ -6,6 +6,7 @@
   import YaEnElCatalogo from '$lib/componentes/YaEnElCatalogo.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import type { PageProps } from './$types';
+  import Aviso from '$lib/componentes/Aviso.svelte';
 
   let { data, form }: PageProps = $props();
   let isbn = $state('');
@@ -225,7 +226,7 @@
   </div>
 </div>
 
-{#if form?.mensaje}<p class="exito">{form.mensaje}</p>{/if}
+{#if form?.mensaje}<Aviso clave={form}>{form.mensaje}</Aviso>{/if}
 
 <!--
   Dos columnas: la cámara y lo que sale de ella a la izquierda, LA SESIÓN al
