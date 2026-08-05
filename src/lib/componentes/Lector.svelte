@@ -1638,7 +1638,7 @@
         -->
         {#if puedeVolver}
           <button type="button" class="secundario" onclick={volverAlTexto}
-          >↩ Al texto</button>
+          >volver ↩</button>
         {/if}
 
         <!-- Dice lo que va a hacer, no lo que hay: sobre una página ya marcada
