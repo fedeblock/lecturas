@@ -277,6 +277,15 @@ export type VueltaDeObra = {
   progresoPct: number;
   /** El puntaje de SU reseña de la obra, o null si no reseñó. */
   puntaje: number | null;
+  /**
+   * Cuántas notas se llevaría por delante borrar esta vuelta.
+   *
+   * `nota.lectura_id` es `cascade`, así que las notas mueren con la lectura. La
+   * cifra viaja para que la `×` de la línea sepa si tiene algo que avisar: sin
+   * notas borra de un clic, con notas se convierte en una confirmación que dice
+   * cuántas. Es el mismo criterio que «Quitar mi estado».
+   */
+  notas: number;
 };
 
 /**
@@ -318,7 +327,8 @@ export async function lecturasDeObra(obraId: number): Promise<VueltaDeObra[]> {
       l.inicio       as inicio,
       l.fin          as fin,
       l.progreso_pct as "progresoPct",
-      r.puntaje      as puntaje
+      r.puntaje      as puntaje,
+      (select count(*)::int from nota n where n.lectura_id = l.id) as notas
     from lectura l
     join edicion e on e.id = l.edicion_id
     join usuario u on u.id = l.usuario_id
@@ -342,8 +352,44 @@ export async function lecturasDeObra(obraId: number): Promise<VueltaDeObra[]> {
     inicio: f.inicio === null ? null : new Date(f.inicio as string),
     fin: f.fin === null ? null : new Date(f.fin as string),
     progresoPct: Number(f.progresoPct ?? 0),
-    puntaje: f.puntaje === null ? null : Number(f.puntaje)
+    puntaje: f.puntaje === null ? null : Number(f.puntaje),
+    notas: Number(f.notas ?? 0)
   }));
+}
+
+/**
+ * Borra UNA vuelta, la que sea, y no solo la última.
+ *
+ * Es la diferencia con `quitarEstado`, que borra la última y por eso solo sirve
+ * para deshacer lo recién hecho. Desde «Quién lo leyó» se ve el historial
+ * entero, y ahí lo que se quiere borrar puede ser la vuelta de 2024 y no la de
+ * ahora — una relectura apuntada por error, por ejemplo.
+ *
+ * El `usuarioId` en el WHERE es la guarda, la misma que en `marcarVista` y en
+ * `borrarResena`: sin él, un `lecturaId` ajeno en el formulario borraría la
+ * lectura de otra persona, y en «Quién lo leyó» los ids ajenos están A LA VISTA.
+ * Acá esa guarda no es teoría.
+ *
+ * Devuelve cuántas notas se llevó. `nota.lectura_id` es `cascade`, así que se van
+ * con ella, y la pantalla lo avisa ANTES de llamar acá cuando hay alguna: no se
+ * destruye trabajo humano en silencio.
+ */
+export async function borrarVuelta(
+  usuarioId: number, lecturaId: number
+): Promise<{ notas: number }> {
+  const [{ notas } = { notas: 0 }] = await db
+    .select({ notas: sql<number>`count(*)::int` })
+    .from(nota).where(eq(nota.lecturaId, lecturaId));
+
+  const borradas = await db.delete(lectura)
+    .where(and(eq(lectura.id, lecturaId), eq(lectura.usuarioId, usuarioId)))
+    .returning({ id: lectura.id });
+
+  // No se distingue «no existe» de «no es tuya»: desde la pantalla las dos son
+  // lo mismo, la vuelta ya no está.
+  if (borradas.length === 0) throw new Error('Esa lectura no es tuya.');
+
+  return { notas };
 }
 
 /**

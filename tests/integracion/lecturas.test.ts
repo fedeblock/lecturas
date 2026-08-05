@@ -4,7 +4,7 @@ import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, obra, edicion, lectura, nota } from '../../src/lib/server/db/schema';
 import {
   marcarEstado, releer, actualizarProgreso, ultimaLectura, misLecturas, conteoPorEstado,
-  quitarEstado, fijarFin, actualizarProgresoPorPagina, lecturasDeObra
+  quitarEstado, fijarFin, actualizarProgresoPorPagina, lecturasDeObra, borrarVuelta
 } from '../../src/lib/server/lecturas';
 import { puntuar } from '../../src/lib/server/social/resenas';
 import type { Usuario } from '../../src/lib/server/auth/session';
@@ -650,5 +650,53 @@ describe('lecturasDeObra', () => {
 
     const [v] = await lecturasDeObra(obraId);
     expect(v).not.toHaveProperty('hashPassword');
+  });
+
+  it('cuenta las notas de cada vuelta: es lo que decide si la cruz avisa', async () => {
+    const { fede, ed, obraId } = await dosEdiciones();
+    await escribirNota(fede.id, ed.id, 'Una nota de la primera vuelta.');
+    await marcarEstado(fede.id, ed.id, 'terminado');
+    await releer(fede.id, ed.id);
+
+    const vueltas = await lecturasDeObra(obraId);
+    // La abierta es la relectura, sin notas; la cerrada lleva la que se escribió.
+    expect(vueltas[0].notas).toBe(0);
+    expect(vueltas[1].notas).toBe(1);
+  });
+});
+
+describe('borrarVuelta', () => {
+  beforeEach(limpiarTablas);
+
+  it('borra UNA vuelta, y no siempre la última', async () => {
+    // Es la diferencia con `quitarEstado`, que solo deshace lo recién hecho.
+    const { fede, ed } = await contexto();
+    const primera = await marcarEstado(fede.id, ed.id, 'terminado');
+    const segunda = await releer(fede.id, ed.id);
+
+    await borrarVuelta(fede.id, primera.id);
+
+    const quedan = await db.select().from(lectura);
+    expect(quedan.map((l) => l.id)).toEqual([segunda.id]);
+  });
+
+  it('devuelve cuántas notas se llevó, y se las lleva de verdad', async () => {
+    const { fede, ed } = await contexto();
+    await escribirNota(fede.id, ed.id, 'Una.');
+    await escribirNota(fede.id, ed.id, 'Otra.');
+    const mia = (await ultimaLectura(fede.id, ed.id))!;
+
+    expect(await borrarVuelta(fede.id, mia.id)).toEqual({ notas: 2 });
+    expect(await db.select().from(nota)).toHaveLength(0);
+  });
+
+  it('no borra la vuelta de otra persona', async () => {
+    // La guarda importa de verdad acá: «Quién lo leyó» pone los ids de las
+    // lecturas AJENAS en la misma página.
+    const { fede, ana, ed } = await contexto();
+    const deAna = await marcarEstado(ana.id, ed.id, 'terminado');
+
+    await expect(borrarVuelta(fede.id, deAna.id)).rejects.toThrow('no es tuya');
+    expect(await db.select().from(lectura)).toHaveLength(1);
   });
 });

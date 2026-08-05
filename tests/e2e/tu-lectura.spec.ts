@@ -132,3 +132,61 @@ test('terminar sugiere reseñar, y no insiste con quien ya reseñó', async ({ p
   await page.getByRole('button', { name: 'Terminado' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
 });
+
+test('la cruz borra una vuelta propia, y no aparece en las ajenas', async ({ page, browser }) => {
+  await entrarComo(page, 'fede@ejemplo.com');
+  await crearLibroPropio(page, 'Diario de las vueltas que se borran');
+  const ficha = page.url();
+
+  await page.getByRole('button', { name: 'Terminado' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('button', { name: 'Releer' }).click();
+  await expect(page.locator('.vuelta')).toHaveCount(2);
+
+  // Otra persona deja SU vuelta en el mismo libro.
+  const otra = await browser.newContext();
+  const suyo = await otra.newPage();
+  await entrarComo(suyo, 'riel@ejemplo.com');
+  await suyo.goto(ficha);
+  await suyo.getByRole('button', { name: 'Terminado' }).click();
+  await suyo.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+
+  // Riel ve tres vueltas y UNA sola cruz: la suya. Lo que hizo otro no se toca.
+  await expect(suyo.locator('.vuelta')).toHaveCount(3);
+  await expect(suyo.locator('.borrar-vuelta')).toHaveCount(1);
+  await otra.close();
+
+  // Fede ve dos cruces —sus dos vueltas— y ninguna en la de Riel.
+  await page.reload();
+  await expect(page.locator('.vuelta')).toHaveCount(3);
+  await expect(page.locator('.borrar-vuelta')).toHaveCount(2);
+  await expect(
+    page.locator('.vuelta').filter({ hasText: 'Riel' }).locator('.borrar-vuelta')
+  ).toHaveCount(0);
+
+  // Sin notas, un clic y se va.
+  await page.locator('.vuelta').first().getByRole('button', { name: 'Borrar esta vuelta' }).click();
+  await expect(page.getByText('Vuelta borrada.')).toBeVisible();
+  await expect(page.locator('.vuelta')).toHaveCount(2);
+});
+
+test('con notas de por medio, la cruz avisa antes de llevárselas', async ({ page }) => {
+  await entrarComo(page, 'fede@ejemplo.com');
+  await crearLibroPropio(page, 'Bitácora con anotaciones al margen');
+
+  await page.getByRole('button', { name: 'Leyendo' }).click();
+  await page.locator('summary').filter({ hasText: 'Anotar algo' }).click();
+  await page.getByLabel('Nueva nota').fill('Algo que no quiero perder de un clic.');
+  await page.getByRole('button', { name: 'Guardar nota' }).click();
+  await expect(page.locator('.error')).toHaveCount(0);
+
+  // La cruz ya no borra: pide confirmación y dice cuántas notas se lleva.
+  await page.getByRole('button', { name: 'Borrar esta vuelta y su nota' }).click();
+  const confirmar = page.getByRole('button', { name: 'Borrar con su nota' });
+  await expect(confirmar).toBeVisible();
+  await expect(page.locator('.vuelta')).toHaveCount(1);
+
+  await confirmar.click();
+  await expect(page.getByText('Vuelta borrada, con su nota.')).toBeVisible();
+  await expect(page.locator('.vuelta')).toHaveCount(0);
+});

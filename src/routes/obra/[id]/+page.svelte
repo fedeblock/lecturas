@@ -59,6 +59,11 @@
   // rojo con la palabra entera. Se rearma al cerrar el diálogo.
   let borrando = $state(false);
 
+  // Qué vuelta de «Quién lo leyó» está pidiendo confirmación, o null. Una sola a
+  // la vez: con varias abiertas la columna se llena de botones rojos y deja de
+  // estar claro cuál se va a llevar qué.
+  let confirmando = $state<number | null>(null);
+
   /**
    * Abrir el diálogo con la estrella que se clickeó ya puesta.
    *
@@ -1379,11 +1384,20 @@
       puntaje en las dos — es una sola reseña, la del libro y no la de la vuelta.
     -->
     <Rotulo contador={data.vueltas.length}>Quién lo leyó</Rotulo>
+    {#if form && 'vueltaBorrada' in form && form.vueltaBorrada}
+      <p class="exito">
+        Vuelta borrada{form.vueltaBorrada.notas > 0
+          ? `, con ${form.vueltaBorrada.notas === 1 ? 'su nota' : `sus ${form.vueltaBorrada.notas} notas`}`
+          : ''}.
+      </p>
+    {/if}
+
     {#if data.vueltas.length === 0}
       <p class="vacio">Todavía no lo leyó nadie de la casa.</p>
     {:else}
       <ul class="lista-simple vueltas">
         {#each data.vueltas as v (v.lecturaId)}
+          {@const mia = v.usuarioId === data.usuario?.id}
           <li class="vuelta">
             <Avatar nombre={v.nombre} usuarioId={v.usuarioId} avatar={v.avatar} tamano="fila" />
             <div class="cuerpo-vuelta">
@@ -1402,6 +1416,40 @@
                 {#if varias}· {rotuloEdicion(v.idioma).toLowerCase()}{/if}
               </p>
             </div>
+
+            <!--
+              Borrar una vuelta PROPIA. Las ajenas no llevan cruz: la lista es de
+              toda la casa y lo que hizo otro no se toca desde acá. El servidor no
+              se apoya en esto —`borrarVuelta` filtra por usuario— porque los ids
+              de las lecturas ajenas están en esta misma página.
+
+              Sin notas, un clic y se va: no hay nada que avisar, igual que
+              «Quitar mi estado» se apaga de un clic cuando no hay nada que
+              perder. Con notas, la cruz se convierte EN EL SITIO en un botón que
+              dice cuántas se lleva — `nota.lectura_id` es `cascade` y no se
+              destruye trabajo humano en silencio.
+            -->
+            {#if mia}
+              <form method="POST" action="?/borrarVuelta" class="borrar-vuelta" use:enhance>
+                <input type="hidden" name="lecturaId" value={v.lecturaId} />
+                {#if v.notas > 0 && confirmando === v.lecturaId}
+                  <button type="submit" class="peligro chico">
+                    Borrar con {v.notas === 1 ? 'su nota' : `sus ${v.notas} notas`}
+                  </button>
+                {:else if v.notas > 0}
+                  <button
+                    type="button"
+                    class="quitar"
+                    aria-label="Borrar esta vuelta y {v.notas === 1
+                      ? 'su nota'
+                      : `sus ${v.notas} notas`}"
+                    onclick={() => (confirmando = v.lecturaId)}
+                  >×</button>
+                {:else}
+                  <button type="submit" class="quitar" aria-label="Borrar esta vuelta">×</button>
+                {/if}
+              </form>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -1704,6 +1752,25 @@
     gap: 0.4rem;
     flex-wrap: wrap;
     margin: 0;
+  }
+
+  /* La cruz al margen derecho, alineada con el nombre y no con el renglón de la
+     fecha: es una acción sobre la vuelta entera, y arriba es donde se la busca. */
+  .borrar-vuelta {
+    flex: none;
+    margin-top: 0.125rem;
+  }
+
+  /* Esta cruz NO es la diminuta del sello: es la única acción de su renglón y se
+     aprieta con el pulgar. Va al alto del token de control compacto, que el
+     sistema fija en 24px por WCAG 2.5.8 (AA) y una prueba E2E vigila. */
+  .borrar-vuelta .quitar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--alto-sello);
+    min-height: var(--alto-sello);
+    font-size: 1rem;
   }
 
   /* ── Reseñas ─────────────────────────────────────────────────────────── */

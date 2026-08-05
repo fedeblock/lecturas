@@ -934,7 +934,11 @@ a.tarjeta:hover,
    dentro de un sello de 11px, y agrandarla deformaría el sello. El camino
    ancho para lo mismo es la pantalla de la lista, donde «Quitar» es un botón
    de tamaño completo. */
-.sello-lista .quitar {
+/* La cruz de quitar, en general. Nació dentro de `.sello-lista` y ahora hay dos
+   sitios que la usan —el sello de una lista y la vuelta propia de «Quién lo
+   leyó»—, así que el aspecto vive acá y cada contexto pone su tamaño. Lo que
+   comparten es lo que la hace reconocible: sin caja, apagada, y roja al pasar. */
+.quitar {
   min-height: 0;
   margin: 0;
   padding: 0 0.1rem;
@@ -942,14 +946,20 @@ a.tarjeta:hover,
   background: transparent;
   color: var(--texto-apagado);
   font-family: var(--fuente-catalogo);
-  font-size: var(--texto-sello);
   line-height: 1;
   cursor: pointer;
 }
 
-.sello-lista .quitar:hover {
+.quitar:hover {
   background: transparent;
   color: var(--alarma);
+}
+
+/* Dentro de un sello de 11px la cruz es diminuta a propósito: es una acción
+   secundaria y agrandarla deformaría el sello. El camino ancho para lo mismo es
+   la pantalla de la lista, donde «Quitar» es un botón de tamaño completo. */
+.sello-lista .quitar {
+  font-size: var(--texto-sello);
 }
 
 /* Un sello que además es un enlace, para las etiquetas de la ficha. Mantiene

@@ -13,7 +13,7 @@ import { guardarImagenSubida } from '$lib/server/imagenes';
 import { normalizarIsbn } from '$lib/server/catalogo/normalizar';
 import {
   lecturaAbierta, ultimaLectura, marcarEstado, releer, actualizarProgreso,
-  actualizarProgresoPorPagina, quitarEstado, fijarFin, lecturasDeObra
+  actualizarProgresoPorPagina, quitarEstado, fijarFin, lecturasDeObra, borrarVuelta
 } from '$lib/server/lecturas';
 import { escribirNota, notasVisibles } from '$lib/server/lecturas/notas';
 import { marcasPorEjemplar } from '$lib/server/lecturas/marcas';
@@ -394,6 +394,30 @@ export const actions: Actions = {
       return { estadoQuitado: perdido };
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : 'No se pudo quitar.' });
+    }
+  },
+
+  /**
+   * Borra UNA vuelta desde «Quién lo leyó»: la `×` de una línea propia.
+   *
+   * Distinta de `?/quitarLectura`, que borra la ÚLTIMA y sirve para deshacer lo
+   * recién hecho. Acá se ve el historial entero, así que lo que se borra puede
+   * ser la vuelta de 2024.
+   *
+   * El `lecturaId` llega del formulario y por eso `borrarVuelta` filtra por
+   * usuario: en esta sección los ids de las lecturas AJENAS están en la misma
+   * página, así que la guarda no es teoría.
+   */
+  borrarVuelta: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    const lecturaId = idPositivo((await request.formData()).get('lecturaId'));
+    if (lecturaId === null) return fail(400, { error: 'Lectura inválida.' });
+
+    try {
+      const perdido = await borrarVuelta(locals.usuario.id, lecturaId);
+      return { vueltaBorrada: perdido };
+    } catch (e) {
+      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo borrar.' });
     }
   },
 
