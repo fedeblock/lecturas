@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../../src/lib/server/db';
 import {
-  localizacion, usuario, obra, edicion, resena
+  localizacion, usuario, obra, edicion, resena, lectura
 } from '../../src/lib/server/db/schema';
 import { actividad } from '../../src/lib/server/actividad';
+import { marcarEstado } from '../../src/lib/server/lecturas';
 import { limpiarTablas } from '../ayudas/db';
 
 /**
@@ -102,5 +103,83 @@ describe('actividad — reseñas', () => {
 
     const { eventos } = await actividad({ limite: 5, cursor: 'basura-pegada-en-la-url' });
     expect(eventos).toHaveLength(1);
+  });
+});
+
+describe('actividad — lecturas', () => {
+  beforeEach(limpiarTablas);
+
+  it('una lectura pendiente y nunca empezada es «lo puso en pendientes»', async () => {
+    const { fede, edDune, dune } = await contexto();
+    await marcarEstado(fede.id, edDune.id, 'pendiente');
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos).toMatchObject([
+      { tipo: 'pendiente', actorId: fede.id, obraId: dune.id, titulo: 'Dune' }
+    ]);
+  });
+
+  it('empezar a leer emite «empezó» y NO «puso en pendientes»', async () => {
+    // `marcarEstado` inserta con `inicio: ahora` cuando el estado no es
+    // 'pendiente' (línea 100), así que `creada` e `inicio` quedan a segundos.
+    // Con el filtro ingenuo esto daría DOS eventos para un solo acto.
+    const { fede, edDune } = await contexto();
+    await marcarEstado(fede.id, edDune.id, 'leyendo');
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos.map((e) => e.tipo)).toEqual(['empezo']);
+  });
+
+  it('abandonar emite «abandonó» y NO «terminó», aunque `fin` esté puesto', async () => {
+    // La trampa: la línea 87 es `fin: cierra ? (ultima.fin ?? ahora) : null` y
+    // `CERRADOS` incluye 'abandonado'. Filtrar «terminó» solo por `fin is not
+    // null` diría «Fede terminó Dune» de un libro que abandonó.
+    const { fede, edDune } = await contexto();
+    await marcarEstado(fede.id, edDune.id, 'abandonado');
+
+    const [fila] = await db.select().from(lectura);
+    expect(fila!.fin).not.toBeNull();
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos.map((e) => e.tipo)).toEqual(['abandono']);
+  });
+
+  it('registrar un libro ya leído no dice que lo empezaste hoy', async () => {
+    // El mismo problema que el de arriba, y el más común de los dos: marcar
+    // «Terminado» un libro que leíste hace diez años escribe `inicio` y `fin`
+    // con el MISMO `ahora`, así que el muro decía «empezó a leer» y «terminó» en
+    // el mismo segundo. Solo el segundo es un hecho.
+    const { fede, edDune } = await contexto();
+    await marcarEstado(fede.id, edDune.id, 'terminado');
+
+    const [fila] = await db.select().from(lectura);
+    expect(fila!.inicio).not.toBeNull();
+    expect(fila!.fin?.getTime()).toBe(fila!.inicio?.getTime());
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos.map((e) => e.tipo)).toEqual(['termino']);
+  });
+
+  it('marcar «leyendo» y después «terminado» sí da los dos eventos', async () => {
+    // La otra cara: dos llamadas son dos `ahora`, `fin > inicio`, y las dos
+    // cosas pasaron de verdad. El filtro de `ramaEmpezo` no se las come.
+    const { fede, edDune } = await contexto();
+    await marcarEstado(fede.id, edDune.id, 'leyendo');
+    await marcarEstado(fede.id, edDune.id, 'terminado');
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos.map((e) => e.tipo).sort()).toEqual(['empezo', 'termino']);
+  });
+
+  it('terminar un libro empezado da «empezó» y «terminó», en ese orden', async () => {
+    const { fede, edDune } = await contexto();
+    await db.insert(lectura).values({
+      usuarioId: fede.id, edicionId: edDune.id, estado: 'terminado',
+      inicio: new Date('2026-01-01T00:00:00Z'), fin: new Date('2026-02-01T00:00:00Z')
+    });
+
+    const { eventos } = await actividad({ limite: 5 });
+    expect(eventos.map((e) => e.tipo)).toEqual(['termino', 'empezo']);
+    expect(eventos[0]!.fecha.toISOString()).toBe('2026-02-01T00:00:00.000Z');
   });
 });

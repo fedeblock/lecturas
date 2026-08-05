@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
+import type { TipoEvento } from '../../actividad-tipos';
 
 /** A quién se acota el muro. Vacío es la casa entera. */
 export type Filtro = { usuarioId?: number };
@@ -44,7 +45,103 @@ export function ramaResena(filtro: Filtro): SQL {
   `;
 }
 
+/**
+ * El tronco común de las cuatro ramas de `lectura`.
+ *
+ * Las cuatro leen la misma fila y se diferencian en DOS cosas: qué columna es la
+ * fecha, y qué filtro las hace excluyentes. Escribirlas como cuatro `select`
+ * completos repetiría el join a `edicion` cuatro veces y dejaría que se
+ * separaran con el primer arreglo.
+ */
+function ramaLectura(tipo: TipoEvento, fecha: SQL, condicion: SQL, filtro: Filtro): SQL {
+  return sql`
+    select
+      ${fecha}          as fecha,
+      ${tipo}           as tipo,
+      l.usuario_id      as actor_id,
+      e.obra_id         as obra_id,
+      e.id              as edicion_id,
+      e.titulo          as titulo,
+      l.id::text        as ref_id,
+      '{}'::jsonb       as extra
+    from lectura l
+    join edicion e on e.id = l.edicion_id
+    where ${condicion} and ${porActor(sql`l.usuario_id`, filtro)}
+  `;
+}
+
+/**
+ * «Lo puso en pendientes»: la lectura se registró y NUNCA se empezó.
+ *
+ * El filtro es `inicio is null` y no `estado = 'pendiente'`, y no es lo mismo:
+ * `inicio` no se borra nunca —«Se estrena si la lectura venía sin él; nunca se
+ * borra», `lecturas/index.ts:85`— mientras que el estado va y viene, así que un
+ * filtro por estado haría PARPADEAR el evento.
+ *
+ * Sin filtro alguno, `creada` la tienen TODAS las lecturas, también las que
+ * nacen «leyendo» (línea 100: `inicio: estado === 'pendiente' ? null : ahora`),
+ * y una lectura abierta desde la ficha emitiría «lo puso en pendientes» y
+ * «empezó a leer» con segundos de diferencia: dos eventos para un solo acto.
+ *
+ * Lo que cuesta, y es el ÚNICO evento del muro que desaparece: un libro puesto
+ * en pendientes en enero y empezado en marzo deja de mostrar el de enero. La
+ * alternativa —conservar los dos— pide distinguir «nació pendiente» de «nació
+ * leyendo» comparando `creada` con `inicio`, y esas dos fechas vienen de relojes
+ * distintos: `creada` es `now()` del motor e `inicio` un `new Date()` de Node.
+ * Un filtro que depende de qué reloj va adelante no es un filtro.
+ */
+export function ramaPendiente(filtro: Filtro): SQL {
+  return ramaLectura('pendiente', sql`l.creada`, sql`l.inicio is null`, filtro);
+}
+
+/**
+ * «Empezó a leer». Filtra las lecturas que NACIERON cerradas.
+ *
+ * `marcarEstado` pone `inicio: ahora` para todo estado que no sea «pendiente»
+ * (línea 100), también para «terminado» y «abandonado». Así que registrar un
+ * libro que leíste hace diez años —o marcarlo abandonado de una— escribe
+ * `inicio` y `fin` con EL MISMO objeto `ahora`, y el muro decía «Fede empezó a
+ * leer Dune» y «Fede abandonó Dune» en el mismo segundo. El primero no es un
+ * hecho: es una consecuencia de cómo `marcarEstado` rellena la fila.
+ *
+ * `fin is null or fin > inicio` es un discriminante EXACTO y no una heurística:
+ * `inicio == fin` solo puede ocurrir cuando las dos las escribió la misma
+ * llamada, porque cualquier cambio posterior conserva el `inicio` viejo
+ * (`ultima.inicio ?? ahora`) y estrena un `fin` nuevo. Marcar «leyendo» y al rato
+ * «terminado» son dos llamadas, dos `ahora`, y siguen saliendo los dos eventos.
+ */
+export function ramaEmpezo(filtro: Filtro): SQL {
+  return ramaLectura(
+    'empezo', sql`l.inicio`,
+    sql`l.inicio is not null and (l.fin is null or l.fin > l.inicio)`, filtro
+  );
+}
+
+/**
+ * «Terminó» y «abandonó» salen de la MISMA columna, y los distingue `estado`.
+ *
+ * `marcarEstado` escribe `fin` en los dos casos —línea 87, `fin: cierra ?
+ * (ultima.fin ?? ahora) : null`, con `CERRADOS = ['terminado', 'abandonado']`—,
+ * así que un filtro por `fin is not null` a secas diría «Fede terminó Dune» de
+ * un libro abandonado. Es falso, y es el error que este par de funciones existe
+ * para no cometer.
+ *
+ * De paso, «abandonó» NO usa `actualizada`: esa columna se pisa en cada cambio
+ * de estado, y un evento fechado ahí se movería solo. `fin` se conserva una vez
+ * puesto (`ultima.fin ?? ahora`). Con esto, ningún evento del muro flota.
+ */
+export function ramaTermino(filtro: Filtro): SQL {
+  return ramaLectura('termino', sql`l.fin`, sql`l.estado = 'terminado' and l.fin is not null`, filtro);
+}
+
+export function ramaAbandono(filtro: Filtro): SQL {
+  return ramaLectura('abandono', sql`l.fin`, sql`l.estado = 'abandonado' and l.fin is not null`, filtro);
+}
+
 /** Todas las ramas del muro, en el orden en que se leen mejor. */
 export function todasLasRamas(filtro: Filtro): SQL[] {
-  return [ramaResena(filtro)];
+  return [
+    ramaResena(filtro),
+    ramaPendiente(filtro), ramaEmpezo(filtro), ramaTermino(filtro), ramaAbandono(filtro)
+  ];
 }
