@@ -80,6 +80,23 @@
       destructivo que hace el sync, y una corrida que se lleva veinte libros por
       delante tiene que decirlo donde se lea.
     -->
+    <!--
+      Un conflicto o un fallo NO son ruido: significan que algo de Calibre no
+      entró. Se muestran en rojo y con qué hacer, porque los dos piden una
+      persona — fundir dos ediciones o mirar un libro roto.
+    -->
+    {#if form.resumen.conflictos > 0}
+      <li class="alarma">
+        {form.resumen.conflictos} ISBN no se escribieron: ya los tiene otra edición.
+        Son ediciones duplicadas que hay que fundir a mano.
+      </li>
+    {/if}
+    {#if form.resumen.fallidos > 0}
+      <li class="alarma">
+        {form.resumen.fallidos} libros fallaron y se saltaron. El resto sí entró;
+        el motivo de cada uno está en el registro del servidor.
+      </li>
+    {/if}
     {#if form.resumen.borrados > 0}
       <li>Ebooks borrados de Calibre, borrados acá: {form.resumen.borrados}</li>
     {/if}

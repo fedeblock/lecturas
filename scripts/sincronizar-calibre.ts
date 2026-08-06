@@ -66,6 +66,14 @@ try {
   console.log(`  Actualizados ............ ${r.actualizados}`);
   console.log(`  Ya estaban .............. ${r.existentes}  (${r.omitidos} omitidos por huella)`);
   console.log(`  A la cola de revisión ... ${r.enRevision}`);
+  if (r.conflictos > 0) {
+    console.log(`\n  ⚠ ${r.conflictos} ISBN no se escribieron: ya los tiene otra edición.`);
+    console.log('    Son ediciones duplicadas que hay que fundir a mano.');
+  }
+  if (r.fallidos > 0) {
+    console.log(`\n  ⚠ ${r.fallidos} libros fallaron y se saltaron. El resto sí entró;`);
+    console.log('    el motivo de cada uno salió por la salida de error de arriba.');
+  }
   console.log(`  Ebooks borrados ......... ${r.borrados}`);
   console.log(`  Ebooks retirados ........ ${r.retirados}  (tenían préstamos)`);
   if (r.bajasOmitidas > 0) {

@@ -16,7 +16,7 @@
  * en un comentario de una ruta suelta que nadie lee al escribir la siguiente.
  */
 import { createHash } from 'node:crypto';
-import { and, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
   edicion,
@@ -52,6 +52,18 @@ export type ResumenSync = {
   /** Ebooks borrados de Calibre que se RETIRARON porque tenían préstamos. */
   retirados: number;
   /**
+   * Metadatos que Calibre traía y NO se escribieron porque chocaban con otra
+   * fila. Hoy solo el ISBN, que es el único campo con unicidad.
+   */
+  conflictos: number;
+  /**
+   * Libros que reventaron por un motivo no previsto y se saltaron.
+   *
+   * Distinto de `conflictos`, que es un caso conocido y atendido: esto es la red
+   * de seguridad, y un número distinto de cero merece mirarse.
+   */
+  fallidos: number;
+  /**
    * Ebooks que faltaban en Calibre y NO se dieron de baja.
    *
    * Dos motivos, los dos deliberados: el libro está prestado ahora mismo, o la
@@ -63,7 +75,7 @@ export type ResumenSync = {
 /** Cada libro leído cae en exactamente uno de los cuatro primeros contadores. */
 export const RESUMEN_VACIO: Omit<ResumenSync, 'leidos'> = {
   nuevos: 0, actualizados: 0, existentes: 0, enRevision: 0, omitidos: 0,
-  borrados: 0, retirados: 0, bajasOmitidas: 0
+  conflictos: 0, fallidos: 0, borrados: 0, retirados: 0, bajasOmitidas: 0
 };
 
 /**
@@ -155,7 +167,8 @@ function huellaFormatos(lista: FormatoEjemplar[] | null): string {
 
 /**
  * Pone al día una edición y su ejemplar con lo que trae Calibre. Devuelve el
- * ID de la edición si algo cambió de verdad, o `null` si quedó intacta.
+ * ID de la edición si algo cambió de verdad —`null` si quedó intacta— y cuántos
+ * campos se dejaron sin escribir por chocar con otra fila.
  *
  * **No reestructura la relación obra/autores a propósito.** Si en Calibre
  * cambian los autores se actualiza `edicion.autores_texto` —que es lo que
@@ -166,7 +179,11 @@ function huellaFormatos(lista: FormatoEjemplar[] | null): string {
  * solo: la consecuencia conocida y aceptada es que, en ese caso, el texto
  * indexado y `obra_autor` pueden discrepar hasta que una persona lo arregle.
  */
-async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promise<number | null> {
+type Actualizacion = { edicionId: number | null; conflictos: number };
+
+async function actualizarDesdeCalibre(
+  ya: Ejemplar, libro: LibroCalibre
+): Promise<Actualizacion> {
   // Una edición a la que apunta más de un libro de Calibre no tiene un dueño
   // de sus metadatos, y el sync no elige por su cuenta cuál manda.
   //
@@ -186,12 +203,12 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
     .select({ cuantos: count() })
     .from(ejemplar)
     .where(and(eq(ejemplar.edicionId, ya.edicionId), isNotNull(ejemplar.calibreBookId)));
-  if (cuantos > 1) return null;
+  if (cuantos > 1) return { edicionId: null, conflictos: 0 };
 
   const [e] = await db.select().from(edicion).where(eq(edicion.id, ya.edicionId)).limit(1);
   // Un ejemplar sin edición no puede existir (la FK es notNull), pero leerlo
   // por separado deja la puerta teórica abierta: no hay nada que actualizar.
-  if (!e) return null;
+  if (!e) return { edicionId: null, conflictos: 0 };
 
   const cambios: Partial<typeof edicion.$inferInsert> = {};
 
@@ -202,7 +219,29 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
   if (aporta(tituloNorm, e.tituloNorm)) cambios.tituloNorm = tituloNorm;
 
   if (aporta(libro.idioma, e.idioma)) cambios.idioma = libro.idioma;
-  if (aporta(libro.isbn, e.isbn13)) cambios.isbn13 = libro.isbn ?? null;
+  /*
+    El ISBN es el ÚNICO campo con unicidad (`edicion_isbn13_uq`), así que es el
+    único que puede hacer fallar el UPDATE. Se comprueba antes en vez de dejar
+    que reviente.
+
+    Pasó en producción el 06/08/2026: la edición 333 ya tenía el ISBN
+    9788448006877, en Calibre se le puso el mismo al libro de la edición 1683
+    —son el mismo libro entrado dos veces— y la excepción salía de
+    `sincronizarCalibre` y **abortaba la corrida entera**, dejando sin procesar
+    todo lo que venía después.
+
+    No se fuerza ni se elige un ganador: dos ediciones con el mismo ISBN son un
+    duplicado que hay que fundir a mano, y el sync no toma esa decisión solo. Se
+    deja el ISBN como estaba y se cuenta, para que la pantalla lo diga.
+  */
+  let conflictos = 0;
+  if (aporta(libro.isbn, e.isbn13)) {
+    const [choque] = await db.select({ id: edicion.id }).from(edicion)
+      .where(and(eq(edicion.isbn13, libro.isbn!), ne(edicion.id, e.id)))
+      .limit(1);
+    if (choque) conflictos++;
+    else cambios.isbn13 = libro.isbn ?? null;
+  }
   if (aporta(libro.editorial, e.editorial)) cambios.editorial = libro.editorial ?? null;
   // La portada se completa y se corrige como todo lo demás, pero nunca se
   // borra: si Calibre pierde la suya y la edición tiene una, se queda. La
@@ -260,7 +299,10 @@ async function actualizarDesdeCalibre(ya: Ejemplar, libro: LibroCalibre): Promis
     tagsCambian ||= vinculados.length > 0;
   }
 
-  return huboCambiosEdicion || formatosCambian || tagsCambian ? e.id : null;
+  return {
+    edicionId: huboCambiosEdicion || formatosCambian || tagsCambian ? e.id : null,
+    conflictos
+  };
 }
 
 export async function sincronizarCalibre(opciones: {
@@ -317,13 +359,40 @@ export async function sincronizarCalibre(opciones: {
   const edicionesAfectadas = new Set<number>();
 
   for (const libro of libros) {
+    /*
+      Un libro que falla no se lleva la corrida por delante.
+
+      El choque de ISBN de `actualizarDesdeCalibre` se atiende por su nombre,
+      pero no se puede enumerar todo lo que un catálogo real trae: un `jsonb`
+      imposible, una codificación rara, una fila a medias. Sin esta red, el
+      primer libro roto abortaba la importación entera y los dos mil siguientes
+      se quedaban sin procesar — que es exactamente lo que pasó en producción el
+      06/08/2026.
+
+      El error se CUENTA y no se traga en silencio: `fallidos` distinto de cero
+      sale en la pantalla y en el script, y merece que alguien lo mire. Tampoco
+      se guarda la huella del libro que falló, así que la corrida siguiente lo
+      vuelve a intentar en vez de darlo por absorbido.
+    */
+    try {
+      await procesarLibro(libro);
+    } catch (e) {
+      resumen.fallidos++;
+      console.error(
+        `[sync] libro ${libro.calibreBookId} («${libro.titulo}») falló y se salta:`,
+        e instanceof Error ? e.message : e
+      );
+    }
+    if (++procesados % cadaCuantos === 0) await opciones.alProgresar?.(resumen);
+  }
+
+  async function procesarLibro(libro: LibroCalibre) {
     const huella = huellaLibro(libro);
 
     if (huellaGuardada.get(libro.calibreBookId) === huella && conEjemplar.has(libro.calibreBookId)) {
       resumen.existentes++;
       resumen.omitidos++;
-      if (++procesados % cadaCuantos === 0) await opciones.alProgresar?.(resumen);
-      continue;
+      return;
     }
 
     const [ya] = await db.select().from(ejemplar)
@@ -333,7 +402,8 @@ export async function sincronizarCalibre(opciones: {
       // Antes esta rama contaba y seguía sin mirar ningún metadato, así que
       // un título corregido o una sinopsis añadida en Calibre no llegaban
       // nunca al catálogo.
-      const edicionId = await actualizarDesdeCalibre(ya, libro);
+      const { edicionId, conflictos } = await actualizarDesdeCalibre(ya, libro);
+      resumen.conflictos += conflictos;
       if (edicionId !== null) {
         resumen.actualizados++;
         edicionesAfectadas.add(edicionId);
@@ -370,15 +440,13 @@ export async function sincronizarCalibre(opciones: {
         // confirmar la huella; de otro modo páginas/tags (y un ISBN corregido)
         // quedarían marcados como absorbidos sin persistirse.
         if (r.tipo === 'edicion-existente') {
-          await actualizarDesdeCalibre(nuevoEjemplar, libro);
+          resumen.conflictos += (await actualizarDesdeCalibre(nuevoEjemplar, libro)).conflictos;
         }
         resumen.nuevos++;
         edicionesAfectadas.add(alta.edicionId);
         absorbidos.push({ calibreBookId: libro.calibreBookId, huella });
       }
     }
-
-    if (++procesados % cadaCuantos === 0) await opciones.alProgresar?.(resumen);
   }
 
   // Las huellas se guardan al final, de una vez, y no libro a libro: en la

@@ -496,6 +496,80 @@ describe('sincronizarCalibre', () => {
 // El sync recorría los 2056 libros haciendo al menos una consulta por cada uno:
 // ~45 s por corrida aunque en Calibre no hubiera cambiado nada. El espejo
 // guarda una huella por libro para saltarse los que no cambiaron.
+describe('un libro que falla no se lleva la corrida por delante', () => {
+  beforeEach(limpiarTablas);
+
+  it('un ISBN que ya tiene OTRA edición no aborta el sync', async () => {
+    /*
+      Pasó en producción el 06/08/2026. La edición 333 ya tenía el ISBN
+      9788448006877; en Calibre se le puso el mismo ISBN al libro de la edición
+      1683 —son el mismo libro entrado dos veces— y el UPDATE chocó contra
+      `edicion_isbn13_uq`. La excepción salía de `sincronizarCalibre` y **abortaba
+      la corrida entera**: los libros que venían después no se procesaban.
+
+      Un catálogo de dos mil libros no puede depender de que los dos mil estén
+      impecables. El ISBN en conflicto se deja sin escribir y se cuenta.
+    */
+    const p = await propietario();
+    const dos = crearLibreriaFixture([
+      { id: 1, title: 'Pedernal y acero', author: 'Ellen Porath', isbn: '9788448006877' },
+      { id: 2, title: 'Dragonlance - Compañeros 05', author: 'Ellen Porath' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: dos, propietarioId: p });
+    expect(await db.select().from(edicion)).toHaveLength(2);
+
+    // Ahora al segundo se le pone en Calibre el ISBN que ya tiene el primero, y
+    // se agrega un tercer libro DESPUÉS para comprobar que se sigue procesando.
+    const conChoque = crearLibreriaFixture([
+      { id: 1, title: 'Pedernal y acero', author: 'Ellen Porath', isbn: '9788448006877' },
+      { id: 2, title: 'Dragonlance - Compañeros 05', author: 'Ellen Porath', isbn: '9788448006877' },
+      { id: 3, title: 'Un libro posterior', author: 'Otra persona' }
+    ]);
+
+    const resumen = await sincronizarCalibre({ rutaLibreria: conChoque, propietarioId: p });
+
+    // Lo que importa: no lanzó, y el libro de después SÍ entró.
+    expect(resumen.leidos).toBe(3);
+    expect(resumen.nuevos).toBe(1);
+    expect(resumen.conflictos).toBe(1);
+
+    // El ISBN se quedó donde estaba y no se duplicó.
+    const ediciones = await db.select().from(edicion);
+    expect(ediciones.filter((e) => e.isbn13 === '9788448006877')).toHaveLength(1);
+    expect(await db.select().from(ejemplar)).toHaveLength(3);
+  });
+
+  it('un libro que revienta por cualquier motivo se cuenta y la corrida sigue', async () => {
+    /*
+      La red de seguridad general: el choque de ISBN de arriba se atiende por su
+      nombre, pero no se puede enumerar todo lo que un catálogo real trae. Lo que
+      no puede pasar es que un libro raro impida importar los otros dos mil.
+    */
+    const p = await propietario();
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Primero', author: 'A' },
+      { id: 2, title: 'Explota', author: 'B' },
+      { id: 3, title: 'Tercero', author: 'C' }
+    ]);
+
+    // Un `leerLibros` que devuelve un libro con formatos imposibles: el `jsonb`
+    // de `formatos` no admite una función, así que la inserción falla.
+    const leerLibros = ((ruta: string) => {
+      const libros = leerLibrosCalibre(ruta);
+      return libros.map((l) => l.titulo === 'Explota'
+        ? { ...l, formatos: [{ formato: 'EPUB', bytes: 1n as unknown as number }] }
+        : l);
+    }) as typeof leerLibrosCalibre;
+
+    const resumen = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p, leerLibros });
+
+    expect(resumen.leidos).toBe(3);
+    expect(resumen.fallidos).toBe(1);
+    // Los otros dos entraron igual.
+    expect(await db.select().from(ejemplar)).toHaveLength(2);
+  });
+});
+
 describe('borrar en Calibre borra el ebook', () => {
   beforeEach(limpiarTablas);
 
