@@ -8,29 +8,22 @@ const vector1024 = customType<{ data: number[]; driverData: string }>({
   fromDriver: (valor) => String(valor).slice(1, -1).split(',').map(Number)
 });
 
-export const tipoDocumentoSemantico = pgEnum('tipo_documento_semantico', ['catalogo', 'nota']);
 
 export const tipoFragmentoSemantico = pgEnum('tipo_fragmento_semantico', [
   'identidad', 'temas', 'editorial', 'sinopsis'
 ]);
 
-export const documentoSemantico = pgTable('documento_semantico', {
-  id: serial('id').primaryKey(),
-  edicionId: integer('edicion_id').notNull().references(() => edicion.id, { onDelete: 'cascade' }),
-  /** null en catálogo; el id propio en notas, que jamás se comparte. */
-  usuarioId: integer('usuario_id').references(() => usuario.id, { onDelete: 'cascade' }),
-  tipo: tipoDocumentoSemantico('tipo').notNull(),
-  origenId: integer('origen_id'),
-  texto: text('texto').notNull(),
-  huella: text('huella').notNull(),
-  modelo: text('modelo').notNull(),
-  embedding: vector1024('embedding').notNull(),
-  actualizado: timestamp('actualizado', { withTimezone: true }).notNull().defaultNow()
-}, (t) => [
-  uniqueIndex('documento_semantico_origen_uq').on(t.tipo, t.origenId),
-  index('documento_semantico_edicion_idx').on(t.edicionId),
-  index('documento_semantico_usuario_idx').on(t.usuarioId)
-]);
+/*
+  Acá vivía `documentoSemantico`, el almacén heredado de la búsqueda semántica.
+
+  Lo reemplazó `fragmentoSemantico`, que es el que escriben el indexador y
+  `buscarSemantica`. La tabla vieja quedó en pie sin que nada la escribiera ni la
+  leyera —0 filas en las tres bases, 0 referencias fuera de este fichero— y se
+  quitó con la migración `0034`. Queda esta nota y no un `pgTable` comentado: si
+  algún día hace falta un almacén por documento, se diseña con la forma que pida
+  ese momento.
+*/
+
 
 export const fragmentoSemantico = pgTable('fragmento_semantico', {
   id: serial('id').primaryKey(),

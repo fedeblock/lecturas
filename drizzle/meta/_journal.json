@@ -239,6 +239,13 @@
       "when": 1786012800000,
       "tag": "0033_indices-actividad",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1786100000000,
+      "tag": "0034_quitar-documento-semantico",
+      "breakpoints": true
     }
   ]
 }

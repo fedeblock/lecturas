@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { db } from '../../src/lib/server/db';
 import {
-  documentoSemantico,
   edicion,
   fragmentoSemantico,
   obra
@@ -116,13 +115,22 @@ describe('buscarSemantica', () => {
     expect(resultados[0].distancia).toBeLessThan(resultados[1].distancia);
   });
 
-  it('sólo considera fragmentos del espacio del cliente y no el almacén heredado', async () => {
+  it('sólo considera fragmentos del espacio del cliente', async () => {
+    /*
+      Esta prueba comprobaba además que la búsqueda ignoraba el almacén heredado
+      `documento_semantico`: insertaba ahí un documento con coincidencia perfecta
+      y verificaba que no salía. Esa mitad se quitó con la migración `0034`, que
+      borró la tabla — lo que afirmaba pasó a ser imposible de violar, y una
+      prueba que no puede fallar no protege nada.
+
+      Lo que sigue vivo es el espacio: dos fragmentos igual de buenos, uno del
+      espacio del cliente y otro de otro, y solo vuelve el primero.
+    */
     const sufijo = randomUUID();
     const espacio = `espacio-activo-${sufijo}`;
     const otroEspacio = `espacio-ajeno-${sufijo}`;
     const activoId = await crearEdicion('Catálogo activo', sufijo);
     const ajenoId = await crearEdicion('Catálogo ajeno', sufijo);
-    const heredadoId = await crearEdicion('Documento heredado', sufijo);
 
     await insertarFragmento({
       edicionId: activoId,
@@ -140,16 +148,6 @@ describe('buscarSemantica', () => {
       embedding: vector(1, 0),
       sufijo
     });
-    await db.insert(documentoSemantico).values({
-      edicionId: heredadoId,
-      tipo: 'catalogo',
-      origenId: heredadoId,
-      texto: 'Documento heredado perfecto.',
-      huella: `heredado-${sufijo}`,
-      modelo: espacio,
-      embedding: vector(1, 0)
-    });
-
     const resultados = await buscarSemantica('consulta', crearCliente(espacio));
 
     expect(resultados).toEqual([expect.objectContaining({
