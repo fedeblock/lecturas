@@ -15,8 +15,40 @@ export type { Evento, TipoEvento } from '../../actividad-tipos';
  * el de esa cuenta.
  */
 export async function actividad(
-  opciones: { usuarioId?: number; limite: number; cursor?: string | null }
+  opciones: {
+    usuarioId?: number;
+    limite: number;
+    cursor?: string | null;
+    /**
+     * Cuántos renglones como mucho puede ocupar UNA misma persona.
+     *
+     * Existe porque el muro sin tope no dice lo que promete. Medido en
+     * producción: de los últimos 40 hechos, 15 eran de una cuenta y 4 de otra,
+     * así que una tarde activa llena los cinco renglones del inicio con un solo
+     * nombre y el bloque *parece* la actividad propia aunque sea la de todos.
+     *
+     * Es un tope de PRESENTACIÓN, no un filtro: no esconde a nadie, reparte. La
+     * alternativa —sacar la actividad propia del inicio— contradiría la decisión
+     * de que el muro es de la casa entera y uno es parte de ella.
+     *
+     * Solo lo usa el inicio. La página de una persona no lo pasa nunca: ahí
+     * todos los renglones son de la misma cuenta y un tope de dos la dejaría con
+     * dos.
+     */
+    maxPorActor?: number;
+  }
 ): Promise<{ eventos: Evento[]; cursor: string | null }> {
+  /*
+    Un tope por actor y un cursor no se llevan: el tope se aplica sobre el muro
+    ENTERO, así que la página siguiente volvería a recortar desde el principio y
+    saltearía filas. Como el inicio no pagina y la página de una persona no topa,
+    la combinación no hace falta — y en vez de definir qué significaría, se
+    prohíbe.
+  */
+  if (opciones.maxPorActor !== undefined && opciones.cursor) {
+    throw new Error('El tope por actor y el cursor no se combinan.');
+  }
+
   const filtro: Filtro = { usuarioId: opciones.usuarioId };
   const union = sql.join(todasLasRamas(filtro), sql` union all `);
 
@@ -58,13 +90,33 @@ export async function actividad(
     de la migración 0033 sirven al filtro por actor de cada rama, que sigue
     tocando la columna cruda.
   */
+  /*
+    El tope por actor: se numera cada evento dentro de su cuenta, de lo más nuevo
+    a lo más viejo, y se descartan los que pasen del tope. Va DESPUÉS de truncar
+    la fecha para que el orden de la numeración sea el mismo que el de afuera.
+
+    Sin tope, la subconsulta desaparece entera: `true` no le cuesta nada al motor
+    y evita tener dos consultas que mantener.
+  */
+  const tope = opciones.maxPorActor === undefined
+    ? sql`true`
+    : sql`ev.n <= ${opciones.maxPorActor}`;
+
   const filas = await db.execute(sql`
     with crudo as (${union}),
-    ev as (
+    truncado as (
       select
         date_trunc('milliseconds', fecha) as fecha,
         tipo, actor_id, obra_id, edicion_id, titulo, ref_id, extra
       from crudo
+    ),
+    ev as (
+      select
+        truncado.*,
+        row_number() over (
+          partition by actor_id order by fecha desc, tipo desc, ref_id desc
+        ) as n
+      from truncado
     )
     select
       ev.fecha, ev.tipo, ev.actor_id as "actorId", ev.obra_id as "obraId",
@@ -72,7 +124,7 @@ export async function actividad(
       u.nombre as "actorNombre", u.avatar as "actorAvatar"
     from ev
     join usuario u on u.id = ev.actor_id
-    where ${corte}
+    where ${corte} and ${tope}
     order by ev.fecha desc, ev.tipo desc, ev.ref_id desc
     limit ${opciones.limite}
   `);
@@ -98,7 +150,10 @@ export async function actividad(
     `cursor === null` es «se acabó» y es lo que esconde «Cargar más».
   */
   const ultimo = eventos.at(-1);
-  const cursor = ultimo && eventos.length === opciones.limite ? codificarCursor(ultimo) : null;
+  const cursor = opciones.maxPorActor === undefined
+      && ultimo && eventos.length === opciones.limite
+    ? codificarCursor(ultimo)
+    : null;
 
   return { eventos, cursor };
 }

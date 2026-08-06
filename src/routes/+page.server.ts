@@ -20,6 +20,19 @@ const MUESTRA_PRESTAMOS = 3;
 const MUESTRA_ACTIVIDAD = 5;
 
 /**
+ * Cuántos de esos cinco puede ocupar UNA misma persona.
+ *
+ * Dos, porque el bloque contesta «¿qué pasó en BlockReads?» y con cinco renglones
+ * del mismo nombre contesta «¿qué hiciste vos?». Medido en producción: de los
+ * últimos 40 hechos, 15 eran de una cuenta y 4 de otra, así que una tarde activa
+ * se comía el bloque entero.
+ *
+ * No esconde a nadie —la actividad completa de cada uno está en su perfil, a un
+ * clic del nombre— y no saca la propia, que se decidió que va incluida: reparte.
+ */
+const MAX_POR_ACTOR = 2;
+
+/**
  * El inicio no es un menú: es el escritorio. Responde en este orden a las
  * cuatro preguntas con las que alguien abre la aplicación (§6 del handout):
  *
@@ -45,7 +58,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     recomendacionesPara(u.id),
     // Dentro del `Promise.all` y no después: no depende de ninguna de las otras.
     // Sin `usuarioId`, que es el muro de la casa entera y no el propio.
-    actividad({ limite: MUESTRA_ACTIVIDAD })
+    actividad({ limite: MUESTRA_ACTIVIDAD, maxPorActor: MAX_POR_ACTOR })
   ]);
 
   // Después del Promise.all y no dentro: esta sí depende de `leyendo`, que es
