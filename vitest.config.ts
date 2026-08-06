@@ -1,7 +1,9 @@
 import { fileURLToPath } from 'node:url';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  plugins: [svelte({ hot: false })],
   // `$lib` lo resuelve SvelteKit, y vitest corre sin el plugin de SvelteKit.
   // Sin este alias, una prueba que importe un `+page.server.ts` —que sí usa
   // `$lib`— falla al cargar el módulo, y las guardas de una ruta se quedan sin

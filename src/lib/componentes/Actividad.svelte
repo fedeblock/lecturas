@@ -39,28 +39,25 @@
         <Avatar nombre={e.actorNombre} usuarioId={e.actorId} avatar={e.actorAvatar} tamano="fila" />
       {/if}
 
-      <p>
-        {#if mostrarActor}<a href="/perfil/{e.actorId}">{e.actorNombre}</a>{/if}
-        {f.verbo}{#if f.objeto}
-          {#if f.href}<a href={f.href}>{f.objeto}</a>{:else}<strong>{f.objeto}</strong>{/if}
-        {/if}{#if f.preposicion}
-          <!--
-            El DESTINO del evento, con la preposición que decide `fraseDe` y no
-            esta plantilla: se presta y se recomienda A alguien, se recupera DE
-            alguien, y un ítem va A una lista. Con un «a» fijo el muro decía
-            «recuperó Dune a Tomás».
+      <!--
+        La frase va en UN solo renglón y con separadores explícitos `{' '}`.
 
-            Un préstamo tiene DOS formas de destinatario y las dos se dibujan:
-            `prestamo_destinatario_ck` solo exige una, así que atender solo la de
-            cuenta dejaría los préstamos a gente de fuera con el nombre en blanco.
-          -->
-          {#if e.tipo === 'lista_item'}{f.preposicion}
-            <a href="/listas/{e.extra.listaId}">{e.extra.lista}</a>
-          {:else if a.id && a.nombre}{f.preposicion}
-            <a href="/perfil/{a.id}">{a.nombre}</a>
-          {:else if a.texto}{f.preposicion} {a.texto}{/if}
-        {/if}
-      </p>
+        Los espacios del sangrado no sirven: Svelte recorta el blanco que queda
+        pegado al borde de un bloque, así que «{verbo}{#if objeto}» con el objeto
+        en la línea siguiente sale «AbandonóInsurgent». Y un comentario HTML en
+        medio del flujo se lleva por delante el blanco de alrededor, que es como
+        empezó este defecto. `{' '}` es un nodo de texto de verdad y no depende de
+        cómo esté sangrado el fichero.
+
+        El DESTINO lleva la preposición que decide `fraseDe` y no esta plantilla:
+        se presta y se recomienda A alguien, se recupera DE alguien, y un ítem va
+        A una lista. Con un «a» fijo el muro decía «recuperó Dune a Tomás».
+
+        Un préstamo tiene DOS formas de destinatario y las dos se dibujan:
+        `prestamo_destinatario_ck` solo exige una, así que atender solo la de
+        cuenta dejaría los préstamos a gente de fuera con el nombre en blanco.
+      -->
+      <p>{#if mostrarActor}<a href="/perfil/{e.actorId}">{e.actorNombre}</a>{' '}{/if}{f.verbo}{#if f.objeto}{' '}{#if f.href}<a href={f.href}>{f.objeto}</a>{:else}<strong>{f.objeto}</strong>{/if}{/if}{#if f.preposicion}{' '}{f.preposicion}{' '}{#if e.tipo === 'lista_item'}<a href="/listas/{e.extra.listaId}">{e.extra.lista}</a>{:else if a.id && a.nombre}<a href="/perfil/{a.id}">{a.nombre}</a>{:else if a.texto}{a.texto}{/if}{/if}</p>
 
       <time datetime={e.fecha.toISOString()}>{haceCuanto(diasEntre(e.fecha))}</time>
 
