@@ -418,6 +418,24 @@ export async function sincronizarCalibre(opciones: {
     Y se borra el EJEMPLAR, no el libro: la edición se queda, y con ella las
     lecturas, notas y marcas, que cuelgan de `edicion` y no del ejemplar. «Lo
     terminé en marzo» sigue siendo cierto aunque el fichero ya no esté.
+
+    **LO QUE ESTO NO DETECTA, y conviene saberlo:** un libro cuya FILA sigue en
+    `metadata.db` pero cuyos ficheros desaparecieron del disco. Para este bucle
+    ese libro «existe», así que su ejemplar se conserva —y si no existiera, se
+    volvería a crear en la corrida siguiente—. Lo único roto es la descarga, que
+    devuelve 404.
+
+    Pasó de verdad: el 06/08/2026, `calibre#2204` («Where Late the Sweet Birds
+    Sang», un duplicado de `calibre#25`) estaba en `metadata.db` sin EPUB ni
+    portada en disco. La comprobación previa a la importación dijo «0 ausentes» y
+    era cierto y engañoso a la vez.
+
+    No se cubre acá a propósito: comprobar la existencia de ~2000 ficheros en
+    cada corrida cuesta otras tantas llamadas al sistema sobre un montaje de red,
+    y un montaje que se ponga lento a mitad haría parecer que faltan muchos. La
+    guarda de la fracción frena una catástrofe, no un tropiezo. El arreglo de ese
+    caso es borrar el libro EN CALIBRE, que es donde está de más, y dejar que
+    este bloque haga el resto.
   */
   const enCalibre = new Set(libros.map((l) => l.calibreBookId));
   const digitales = await db
