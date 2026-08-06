@@ -13,6 +13,7 @@ import {
 import { pendientesIndexacionSemantica } from '$lib/server/busqueda/cola-indexacion';
 import { crearClienteOpenRouter } from '$lib/server/busqueda/openrouter-embeddings';
 import { procesarIndexacionPendiente } from '$lib/server/busqueda/procesador-indexacion';
+import { tandaValida } from '$lib/tanda-indexacion';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -58,8 +59,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-  indexarSemantica: async ({ locals }) => {
+  indexarSemantica: async ({ request, locals }) => {
     if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+
+    const cuantas = tandaValida((await request.formData()).get('cuantas'));
 
     const apiKey = process.env.OPENROUTER_API_KEY;
     if (!apiKey) {
@@ -74,7 +77,23 @@ export const actions: Actions = {
           apiKey,
           modelo: 'openai/text-embedding-3-small'
         }),
-        limite: 10
+        limite: cuantas,
+        /*
+          El plazo de reserva crece con la tanda.
+
+          `reclamarTrabajosIndexacion` reserva por 5 minutos por defecto. Una
+          tanda que tarde más que eso deja que otro proceso —el cron, que corre
+          cada 10 minutos— se lleve trabajos que esta corrida todavía está
+          haciendo: no corrompe nada, porque el guardado es idempotente por
+          huella, pero se paga dos veces el mismo embedding.
+
+          Dos segundos por edición sale de medirlo: una tanda de 10 tardó 1,4 s,
+          o sea 0,14 s por edición con la mayoría de fragmentos sin cambios. El
+          peor caso —cuatro fragmentos nuevos por edición— ronda 1,1 s. Dos
+          segundos deja margen de sobra y sigue siendo un número, no una
+          esperanza.
+        */
+        leaseMs: Math.max(5 * 60_000, cuantas * 2_000)
       });
       return {
         indexacionSemantica: {

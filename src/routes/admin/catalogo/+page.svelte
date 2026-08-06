@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { TANDA_MINIMA, TANDA_MAXIMA, TANDA_POR_DEFECTO } from '$lib/tanda-indexacion';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import type { PageProps } from './$types';
   import Aviso from '$lib/componentes/Aviso.svelte';
@@ -136,6 +137,27 @@
         };
       }}
     >
+      <!--
+        El número va con `min`/`max` y el servidor lo acota igual: la pantalla
+        guía, no protege. Y arranca en lo que queda pendiente si es menos que el
+        valor por defecto — pedir diez cuando esperan tres es pedir de más.
+      -->
+      <!--
+        `aria-label` y no un `<label>` con texto escondido: no hay clase para
+        esconder texto en `app.css` e inventarla para un campo sería crear un
+        patrón nuevo por un caso. Es lo que ya hace el formulario de alta de
+        cuentas.
+      -->
+      <input
+        class="cuantas"
+        type="number"
+        name="cuantas"
+        aria-label="Cuántas ediciones indexar"
+        min={TANDA_MINIMA}
+        max={TANDA_MAXIMA}
+        value={Math.min(TANDA_POR_DEFECTO, Math.max(TANDA_MINIMA, data.pendientesSemantica))}
+        disabled={indexandoSemantica || data.pendientesSemantica === 0}
+      />
       <button
         type="submit"
         class="chico"
@@ -145,8 +167,10 @@
       </button>
     </form>
     <p class="ayuda">
-      Actualiza una tanda chica de hasta diez ediciones pendientes. No ejecuta el backfill
-      inicial completo del catálogo.
+      Actualiza hasta {TANDA_MAXIMA} ediciones pendientes por tanda. Cada una son hasta
+      cuatro llamadas a un tercero y esto corre dentro de la petición, así que una tanda
+      grande deja la pantalla esperando: {TANDA_MAXIMA} rondan los cuatro minutos. No
+      ejecuta el backfill inicial completo del catálogo.
     </p>
   </li>
 </ul>
@@ -276,6 +300,13 @@
 {/if}
 
 <style>
+  /* El número, angosto: son tres dígitos como mucho y un campo ancho sugiere
+     que se puede pedir cualquier cosa. */
+  input.cuantas {
+    width: 4.5rem;
+    text-align: right;
+  }
+
   .campo-propuesta {
     display: flex;
     align-items: flex-start;
@@ -358,3 +389,4 @@
     </table>
   </div>
 {/if}
+
