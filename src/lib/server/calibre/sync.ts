@@ -16,12 +16,13 @@
  * en un comentario de una ruta suelta que nadie lee al escribir la siguiente.
  */
 import { createHash } from 'node:crypto';
-import { and, count, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
   edicion,
   edicionTag,
   ejemplar,
+  prestamo,
   calibreEspejo,
   tag,
   type Ejemplar
@@ -46,12 +47,41 @@ export type ResumenSync = {
    * da `leidos` sigue siendo nuevos + actualizados + existentes + enRevision.
    */
   omitidos: number;
+  /** Ebooks borrados de Calibre que se borraron acá. */
+  borrados: number;
+  /** Ebooks borrados de Calibre que se RETIRARON porque tenían préstamos. */
+  retirados: number;
+  /**
+   * Ebooks que faltaban en Calibre y NO se dieron de baja.
+   *
+   * Dos motivos, los dos deliberados: el libro está prestado ahora mismo, o la
+   * guarda de encogimiento paró todas las bajas de la corrida.
+   */
+  bajasOmitidas: number;
 };
 
 /** Cada libro leído cae en exactamente uno de los cuatro primeros contadores. */
 export const RESUMEN_VACIO: Omit<ResumenSync, 'leidos'> = {
-  nuevos: 0, actualizados: 0, existentes: 0, enRevision: 0, omitidos: 0
+  nuevos: 0, actualizados: 0, existentes: 0, enRevision: 0, omitidos: 0,
+  borrados: 0, retirados: 0, bajasOmitidas: 0
 };
+
+/**
+ * Si Calibre trae menos de esta fracción de los ebooks que ya hay, no se da de
+ * baja NINGUNO.
+ *
+ * La guarda de biblioteca vacía cubre «el volumen no está montado». Esta cubre
+ * el caso peor, que no está vacío y sí borra: apuntar `CALIBRE_LIBRARY_PATH` a
+ * OTRA biblioteca, más chica. Sin ella, un sync contra la librería equivocada se
+ * llevaría por delante casi todos los ebooks del catálogo en una corrida.
+ *
+ * Un medio, y es una convención: borrar de golpe más de la mitad de la
+ * biblioteca no es una tarde de limpieza, es un error de configuración. Cuando
+ * salta, el sync hace igual las altas y las correcciones —eso no destruye nada—
+ * y solo se salta las bajas, contándolas en `bajasOmitidas` para que la pantalla
+ * lo diga en vez de callarse.
+ */
+const FRACCION_MINIMA_PARA_BAJAS = 0.5;
 
 /**
  * Huella de lo que el sync escribiría de este libro.
@@ -371,15 +401,89 @@ export async function sincronizarCalibre(opciones: {
     });
   }
 
-  // Las huellas de libros que ya no están en Calibre se quedan: son peso
-  // muerto, no un error. El bucle solo recorre lo que Calibre devuelve, así
-  // que una huella huérfana no puede hacer que se omita nada.
+  /*
+    Lo que se borró en Calibre se da de baja acá.
 
-  // Los libros que desaparecen de Calibre ya no se marcan de ninguna forma:
-  // los ebooks de esta biblioteca son DRM-free y no se pierden. Si algún
-  // día un libro sí desaparece, su ejemplar queda tal cual, apuntando a un
-  // calibre_book_id que ya no resuelve — con sus lecturas y notas intactas.
-  // Lo único que deja de funcionar es la descarga, que devuelve 404. No hay
-  // nada que marcar ni que borrar aquí a propósito.
+    Antes no: el comentario que había decía que los ebooks son DRM-free y no se
+    pierden, así que un ejemplar huérfano quedaba apuntando a un
+    `calibre_book_id` muerto y lo único roto era la descarga. Se cambió a
+    petición: Calibre es la fuente de verdad de lo DIGITAL, y un libro que se
+    borró de ahí no debería seguir figurando en el catálogo.
+
+    **Solo toca ejemplares DIGITALES.** Un físico no vive en Calibre, así que su
+    ausencia no significa nada; si de una edición hay epub y papel, se va el epub
+    y el papel se queda donde estaba. Eso sale gratis del filtro por `tipo` y no
+    hace falta comparar nada más.
+
+    Y se borra el EJEMPLAR, no el libro: la edición se queda, y con ella las
+    lecturas, notas y marcas, que cuelgan de `edicion` y no del ejemplar. «Lo
+    terminé en marzo» sigue siendo cierto aunque el fichero ya no esté.
+  */
+  const enCalibre = new Set(libros.map((l) => l.calibreBookId));
+  const digitales = await db
+    .select({ id: ejemplar.id, calibreBookId: ejemplar.calibreBookId, estado: ejemplar.estado })
+    .from(ejemplar)
+    .where(and(
+      eq(ejemplar.tipo, 'digital'),
+      isNotNull(ejemplar.calibreBookId),
+      isNull(ejemplar.retiradoEn)
+    ));
+  const ausentes = digitales.filter((d) => !enCalibre.has(d.calibreBookId!));
+
+  if (ausentes.length > 0 && libros.length < digitales.length * FRACCION_MINIMA_PARA_BAJAS) {
+    // Ver `FRACCION_MINIMA_PARA_BAJAS`: esto es casi seguro la biblioteca
+    // equivocada, no una limpieza. Las altas y correcciones de arriba ya se
+    // hicieron —no destruyen nada—; las bajas se cuentan y no se hacen.
+    resumen.bajasOmitidas += ausentes.length;
+    return resumen;
+  }
+
+  for (const d of ausentes) {
+    // Prestado AHORA no se toca: no se le quita de las manos a quien lo tiene, y
+    // «Préstamos» quedaría mostrando una deuda de un ejemplar que ya no existe.
+    // Es la misma regla que `darDeBajaEjemplar`, y se resuelve solo en cuanto se
+    // registre la devolución y vuelva a correr el sync.
+    if (d.estado === 'prestado') {
+      resumen.bajasOmitidas++;
+      continue;
+    }
+
+    // Con préstamos se RETIRA, sin ellos se borra. Mismo criterio y mismo
+    // motivo que `darDeBajaEjemplar`: quién lo tuvo es un hecho de otras
+    // personas, y además `prestamo.ejemplarId` es `restrict`, así que el DELETE
+    // fallaría con un error crudo de clave foránea.
+    const [{ prestamos } = { prestamos: 0 }] = await db
+      .select({ prestamos: sql<number>`count(*)::int` })
+      .from(prestamo)
+      .where(eq(prestamo.ejemplarId, d.id));
+
+    if (prestamos === 0) {
+      await db.delete(ejemplar).where(eq(ejemplar.id, d.id));
+      resumen.borrados++;
+    } else {
+      await db.update(ejemplar)
+        .set({ retiradoEn: new Date(), sitioId: null })
+        .where(eq(ejemplar.id, d.id));
+      resumen.retirados++;
+    }
+  }
+
+  /*
+    Y se va también su huella del espejo.
+
+    Sin esto, volver a agregar el libro a Calibre no lo daría de alta: el bucle
+    de arriba omite por huella, y aunque comprueba además que exista el ejemplar,
+    dejar una huella que afirma «esto ya se absorbió» sobre algo que se borró a
+    propósito es guardar una mentira. Las huellas de libros que desaparecen sin
+    ejemplar —los que la guarda de encogimiento salvó— sí se quedan: son peso
+    muerto y no un error.
+  */
+  const dadosDeBaja = ausentes
+    .filter((d) => d.estado !== 'prestado')
+    .map((d) => d.calibreBookId!);
+  if (dadosDeBaja.length > 0) {
+    await db.delete(calibreEspejo).where(inArray(calibreEspejo.calibreBookId, dadosDeBaja));
+  }
+
   return resumen;
 }

@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
-  localizacion, usuario, edicion, ejemplar, revisionDuplicado, obra, obraAutor, autor
+  localizacion, usuario, edicion, ejemplar, revisionDuplicado, obra, obraAutor, autor,
+  lectura, prestamo
 } from '../../src/lib/server/db/schema';
 import { leerLibrosCalibre } from '../../src/lib/server/calibre/leer-metadata';
 import { sincronizarCalibre } from '../../src/lib/server/calibre/sync';
@@ -266,7 +267,20 @@ describe('sincronizarCalibre', () => {
     expect(pendientes[0].motivo).toContain('ISBN');
   });
 
-  it('conserva el ejemplar de un libro que desapareció de Calibre', async () => {
+  it('un libro que desaparece de Calibre ya no cuenta como leído', async () => {
+    /*
+      Esta prueba fijaba lo CONTRARIO hasta el 06/08/2026: decía «no se borra ni
+      se marca: sigue disponible». El motivo escrito entonces era que los ebooks
+      de esta biblioteca son DRM-free y no se pierden, así que un ejemplar
+      huérfano solo rompía la descarga.
+
+      Se revirtió a petición: Calibre es la fuente de verdad de lo DIGITAL, y un
+      libro borrado de ahí no debería seguir figurando en el catálogo. Lo que
+      sigue valiendo del razonamiento viejo es que no se pierde nada humano — la
+      edición, las lecturas y las notas se quedan, porque cuelgan de `edicion` y
+      no del ejemplar. Ver el bloque de abajo, «borrar en Calibre borra el
+      ebook», que es donde vive el comportamiento nuevo.
+    */
     const p = await propietario();
     const conDos = crearLibreriaFixture([
       { id: 1, title: 'Dune', author: 'Frank Herbert' },
@@ -277,20 +291,10 @@ describe('sincronizarCalibre', () => {
     const conUno = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
     const resumen = await sincronizarCalibre({ rutaLibreria: conUno, propietarioId: p });
 
-    // El libro que desapareció no cuenta como nuevo ni como existente: la
-    // segunda sync ni siquiera lo mira, porque ya no aparece en la lectura
-    // de Calibre. Los ebooks de esta biblioteca son DRM-free y no se
-    // pierden, así que no hay nada que marcar.
+    // El que desapareció no cuenta como nuevo ni como existente: la corrida ni
+    // lo mira en el bucle, porque ya no aparece en la lectura de Calibre. Sale
+    // en `borrados`, que es un contador aparte.
     expect(resumen).toMatchObject({ leidos: 1, nuevos: 0, existentes: 1, enRevision: 0 });
-
-    const [huerfano] = await db.select().from(ejemplar).where(eq(ejemplar.calibreBookId, 2));
-    // No se borra ni se marca: sigue "disponible", con sus lecturas y
-    // notas intactas. Solo su descarga dejaría de resolver.
-    expect(huerfano).toBeDefined();
-    expect(huerfano.estado).toBe('disponible');
-
-    const ejemplares = await db.select().from(ejemplar);
-    expect(ejemplares).toHaveLength(2);
   });
 
   it('cada libro leído cae en exactamente un contador', async () => {
@@ -492,6 +496,179 @@ describe('sincronizarCalibre', () => {
 // El sync recorría los 2056 libros haciendo al menos una consulta por cada uno:
 // ~45 s por corrida aunque en Calibre no hubiera cambiado nada. El espejo
 // guarda una huella por libro para saltarse los que no cambiaron.
+describe('borrar en Calibre borra el ebook', () => {
+  beforeEach(limpiarTablas);
+
+  it('borra el ejemplar digital que ya no está en Calibre', async () => {
+    const p = await propietario();
+    const dos = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: dos, propietarioId: p });
+    expect(await db.select().from(ejemplar)).toHaveLength(2);
+
+    // La misma biblioteca sin Rayuela: se borró de Calibre.
+    const uno = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: uno, propietarioId: p });
+
+    expect(resumen.borrados).toBe(1);
+    const quedan = await db.select().from(ejemplar);
+    expect(quedan).toHaveLength(1);
+    expect(quedan[0]!.calibreBookId).toBe(1);
+  });
+
+  it('la EDICIÓN y las lecturas sobreviven al borrado del ebook', async () => {
+    /*
+      Se borra el ejemplar —el fichero que ya no está— y no el libro. Una lectura
+      cuelga de la EDICIÓN, no del ejemplar, así que «lo terminé en marzo» sigue
+      siendo cierto aunque el epub ya no esté en Calibre.
+    */
+    const p = await propietario();
+    const dos = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: dos, propietarioId: p });
+
+    const [ej] = await db.select().from(ejemplar).where(eq(ejemplar.calibreBookId, 2));
+    await db.insert(lectura).values({
+      usuarioId: p, edicionId: ej!.edicionId, estado: 'terminado',
+      inicio: new Date('2026-03-01T00:00:00Z'), fin: new Date('2026-03-20T00:00:00Z')
+    });
+
+    const uno = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    await sincronizarCalibre({ rutaLibreria: uno, propietarioId: p });
+
+    expect(await db.select().from(ejemplar)).toHaveLength(1);
+    expect(await db.select().from(edicion)).toHaveLength(2);
+    expect(await db.select().from(lectura)).toHaveLength(1);
+  });
+
+  it('si hay un físico de la misma edición, el físico se queda', async () => {
+    const p = await propietario();
+    const dos = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: dos, propietarioId: p });
+
+    // Un físico de Rayuela, en el mismo estante. Borrar el epub de Calibre no
+    // hace desaparecer el libro de papel que está en el living.
+    const [digital] = await db.select().from(ejemplar).where(eq(ejemplar.calibreBookId, 2));
+    await db.insert(ejemplar).values({
+      edicionId: digital!.edicionId, propietarioId: p, tipo: 'fisico'
+    });
+
+    const uno = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    await sincronizarCalibre({ rutaLibreria: uno, propietarioId: p });
+
+    const quedan = await db.select().from(ejemplar);
+    expect(quedan).toHaveLength(2);
+    expect(quedan.filter((e) => e.tipo === 'fisico')).toHaveLength(1);
+    expect(quedan.filter((e) => e.tipo === 'digital')).toHaveLength(1);
+    // El que se fue es el digital de Rayuela; el físico de Rayuela sigue.
+    expect(quedan.find((e) => e.tipo === 'fisico')!.edicionId).toBe(digital!.edicionId);
+  });
+
+  it('un ebook con préstamos se RETIRA en vez de borrarse', async () => {
+    // Quién lo tuvo es un hecho de otras personas. `prestamo.ejemplarId` es
+    // `restrict`, así que además el motor no dejaría borrarlo.
+    const p = await propietario();
+    const dos = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: dos, propietarioId: p });
+
+    const [ej] = await db.select().from(ejemplar).where(eq(ejemplar.calibreBookId, 2));
+    await db.insert(prestamo).values({
+      ejemplarId: ej!.id, aTexto: 'un amigo',
+      desde: new Date('2026-01-01T00:00:00Z'), hasta: new Date('2026-02-01T00:00:00Z')
+    });
+
+    const uno = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: uno, propietarioId: p });
+
+    expect(resumen.retirados).toBe(1);
+    expect(resumen.borrados).toBe(0);
+    const [sigue] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej!.id));
+    expect(sigue!.retiradoEn).not.toBeNull();
+    expect(await db.select().from(prestamo)).toHaveLength(1);
+  });
+
+  it('un ebook prestado AHORA no se toca', async () => {
+    // No se le quita de las manos a quien lo tiene: primero se registra la
+    // devolución. Es la misma regla que `darDeBajaEjemplar`.
+    const p = await propietario();
+    const dos = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: dos, propietarioId: p });
+
+    const [ej] = await db.select().from(ejemplar).where(eq(ejemplar.calibreBookId, 2));
+    await db.insert(prestamo).values({
+      ejemplarId: ej!.id, aTexto: 'un amigo', desde: new Date('2026-01-01T00:00:00Z')
+    });
+    await db.update(ejemplar).set({ estado: 'prestado' }).where(eq(ejemplar.id, ej!.id));
+
+    const uno = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: uno, propietarioId: p });
+
+    expect(resumen.bajasOmitidas).toBe(1);
+    const [sigue] = await db.select().from(ejemplar).where(eq(ejemplar.id, ej!.id));
+    expect(sigue!.retiradoEn).toBeNull();
+  });
+
+  it('si la biblioteca encoge a la mitad NO borra nada, y lo dice', async () => {
+    /*
+      La guarda contra apuntar a OTRA biblioteca de Calibre.
+      La de biblioteca vacía ya existe; esta cubre el caso peor: una librería
+      distinta y más chica, que no está vacía y borraría casi todo.
+    */
+    const p = await propietario();
+    const cuatro = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' },
+      { id: 3, title: 'Solaris', author: 'Stanisław Lem' },
+      { id: 4, title: 'Ubik', author: 'Philip K. Dick' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: cuatro, propietarioId: p });
+
+    const otra = crearLibreriaFixture([{ id: 9, title: 'Otro libro', author: 'Otra persona' }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: otra, propietarioId: p });
+
+    expect(resumen.borrados).toBe(0);
+    expect(resumen.retirados).toBe(0);
+    expect(resumen.bajasOmitidas).toBe(4);
+    // Los cuatro siguen, más el libro nuevo de la otra biblioteca.
+    expect(await db.select().from(ejemplar)).toHaveLength(5);
+  });
+
+  it('borrar y volver a agregar en Calibre lo da de alta otra vez', async () => {
+    // La huella del espejo se borra con el ejemplar: si no, el libro volvería a
+    // Calibre y el sync lo omitiría por «ya absorbido» sin crear nada.
+    const p = await propietario();
+    const dos = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: dos, propietarioId: p });
+
+    const uno = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    await sincronizarCalibre({ rutaLibreria: uno, propietarioId: p });
+    expect(await db.select().from(ejemplar)).toHaveLength(1);
+
+    const otraVez = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: otraVez, propietarioId: p });
+    expect(await db.select().from(ejemplar)).toHaveLength(2);
+  });
+});
+
 describe('espejo de Calibre', () => {
   beforeEach(limpiarTablas);
 

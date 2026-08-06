@@ -74,6 +74,25 @@
     <li>Actualizados desde Calibre: {form.resumen.actualizados}</li>
     <li>Ya estaban: {form.resumen.existentes}</li>
     <li>A la cola de revisión: {form.resumen.enRevision}</li>
+    <!--
+      Las bajas se muestran SIEMPRE que las haya, y no escondidas en el renglón
+      tenue de abajo: borrar un ebook porque desapareció de Calibre es lo único
+      destructivo que hace el sync, y una corrida que se lleva veinte libros por
+      delante tiene que decirlo donde se lea.
+    -->
+    {#if form.resumen.borrados > 0}
+      <li>Ebooks borrados de Calibre, borrados acá: {form.resumen.borrados}</li>
+    {/if}
+    {#if form.resumen.retirados > 0}
+      <li>Ebooks borrados de Calibre, retirados por tener préstamos: {form.resumen.retirados}</li>
+    {/if}
+    {#if form.resumen.bajasOmitidas > 0}
+      <li class="alarma">
+        Faltaban en Calibre y NO se dieron de baja: {form.resumen.bajasOmitidas}.
+        O están prestados ahora mismo, o la biblioteca encogió a menos de la mitad
+        y se frenaron todas las bajas por si la ruta apunta a otra biblioteca.
+      </li>
+    {/if}
     <li class="subtitulo">
       Sin cambios desde la última corrida, no consultados: {form.resumen.omitidos}
     </li>
