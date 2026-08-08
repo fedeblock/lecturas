@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
   localizacion, usuario, edicion, ejemplar, revisionDuplicado, obra, obraAutor, autor,
-  lectura, prestamo, tag, edicionTag
+  lectura, prestamo, tag, edicionTag, trabajoIndexacionSemantica
 } from '../../src/lib/server/db/schema';
 import { vincularTag } from '../../src/lib/server/catalogo/tags';
 import { leerLibrosCalibre } from '../../src/lib/server/calibre/leer-metadata';
@@ -751,6 +751,10 @@ describe('borrar en Calibre borra el ebook', () => {
     expect(await nombresDeTags(edicionId)).toEqual(['Regalo de mamá']);
     // El papel sigue donde estaba: Calibre no opina sobre los físicos.
     expect(await db.select().from(ejemplar).where(eq(ejemplar.id, fisico!.id))).toHaveLength(1);
+    // Y la edición se reindexa: si no, la búsqueda semántica seguiría
+    // devolviendo el tag que acaba de irse.
+    expect(await db.select().from(trabajoIndexacionSemantica)
+      .where(eq(trabajoIndexacionSemantica.edicionId, edicionId))).toHaveLength(1);
   });
 
   it('con las bajas frenadas por la guarda de encogimiento no toca ningún tag', async () => {

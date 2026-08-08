@@ -332,14 +332,23 @@ async function actualizarDesdeCalibre(
  */
 type CambioTags = { agregados: number; borrados: number; edicionesTocadas: number[] };
 
-async function reconciliarTags(verdad: Map<number, Set<string>>): Promise<CambioTags> {
+/**
+ * Corre siempre dentro de la transacción de quien llama: borrar un tag y no
+ * llegar a encolar la reindexación deja el índice semántico afirmando algo que
+ * ya no es cierto, sin nada que lo vuelva a disparar.
+ */
+type EjecutorTags = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>;
+
+async function reconciliarTags(
+  verdad: Map<number, Set<string>>, ejecutor: EjecutorTags
+): Promise<CambioTags> {
   const vacio: CambioTags = { agregados: 0, borrados: 0, edicionesTocadas: [] };
   const edicionIds = [...verdad.keys()];
   if (edicionIds.length === 0) return vacio;
 
   // Una consulta para todas las ediciones, no una por edición: en la
   // biblioteca real son ~1860 ediciones y ~5200 vínculos.
-  const actuales = await db
+  const actuales = await ejecutor
     .select({
       edicionId: edicionTag.edicionId,
       tagId: edicionTag.tagId,
@@ -372,12 +381,12 @@ async function reconciliarTags(verdad: Map<number, Set<string>>): Promise<Cambio
         // Ya está, pero puede que lo pusiera otro. Marcarlo es lo que evita
         // que el próximo borrado en Calibre lo trate como ajeno y lo deje.
         if (!ya.deCalibre) {
-          await db.update(edicionTag).set({ deCalibre: true })
+          await ejecutor.update(edicionTag).set({ deCalibre: true })
             .where(and(eq(edicionTag.edicionId, edicionId), eq(edicionTag.tagId, ya.tagId)));
         }
         continue;
       }
-      await vincularTag(edicionId, nombre, 'calibre');
+      await vincularTag(edicionId, nombre, 'calibre', ejecutor);
       cambio.agregados++;
       toco = true;
     }
@@ -388,10 +397,10 @@ async function reconciliarTags(verdad: Map<number, Set<string>>): Promise<Cambio
         eq(edicionTag.edicionId, edicionId), eq(edicionTag.tagId, fila.tagId)
       );
       if (fila.deEnriquecimiento || fila.deUsuario) {
-        await db.update(edicionTag).set({ deCalibre: false }).where(clave);
+        await ejecutor.update(edicionTag).set({ deCalibre: false }).where(clave);
         continue;
       }
-      await db.delete(edicionTag).where(clave);
+      await ejecutor.delete(edicionTag).where(clave);
       cambio.borrados++;
       toco = true;
     }
@@ -582,34 +591,39 @@ export async function sincronizarCalibre(opciones: {
     }
   }
 
-  // Antes de guardar las huellas, para que las ediciones que ganaron o
-  // perdieron tags entren en la misma transacción que las encola: el índice
-  // semántico lee los tags de la base, así que uno borrado seguiría
-  // apareciendo en las búsquedas hasta que se reindexe.
-  const cambioTags = await reconciliarTags(verdadCalibre);
+  /*
+    Las huellas se guardan al final, de una vez, y no libro a libro: en la
+    primera corrida eso serían 2056 escrituras extra. Si la corrida se corta
+    antes de llegar acá no se guarda ninguna y la siguiente rehace el trabajo
+    — más lento, nunca incorrecto, porque el sync es idempotente.
+
+    **La reconciliación de tags va DENTRO**, con el espejo y la cola. No es
+    prolijidad: si se borrara un tag y después fallara el encolado, el tag ya
+    no estaría pero la edición no se reindexaría, y el índice semántico
+    seguiría devolviéndolo sin nada que volviera a disparar el arreglo —el
+    libro se saltea por huella en la corrida siguiente, así que la
+    reconciliación no encontraría ya nada que hacer—. Es el mismo motivo por el
+    que el espejo y la cola comparten transacción desde el principio.
+  */
+  let cambioTags: CambioTags = { agregados: 0, borrados: 0, edicionesTocadas: [] };
+  await db.transaction(async (tx) => {
+    cambioTags = await reconciliarTags(verdadCalibre, tx);
+    for (const edicionId of cambioTags.edicionesTocadas) edicionesAfectadas.add(edicionId);
+
+    if (absorbidos.length > 0) {
+      await tx.insert(calibreEspejo)
+        .values(absorbidos.map((a) => ({ ...a, visto: new Date() })))
+        .onConflictDoUpdate({
+          target: calibreEspejo.calibreBookId,
+          set: { huella: sql`excluded.huella`, visto: sql`excluded.visto` }
+        });
+    }
+    if (edicionesAfectadas.size > 0) {
+      await (opciones.encolar ?? encolarIndexacionSemantica)([...edicionesAfectadas], tx);
+    }
+  });
   resumen.tagsAgregados += cambioTags.agregados;
   resumen.tagsBorrados += cambioTags.borrados;
-  for (const edicionId of cambioTags.edicionesTocadas) edicionesAfectadas.add(edicionId);
-
-  // Las huellas se guardan al final, de una vez, y no libro a libro: en la
-  // primera corrida eso serían 2056 escrituras extra. Si la corrida se corta
-  // antes de llegar acá no se guarda ninguna y la siguiente rehace el trabajo
-  // — más lento, nunca incorrecto, porque el sync es idempotente.
-  if (absorbidos.length > 0 || edicionesAfectadas.size > 0) {
-    await db.transaction(async (tx) => {
-      if (absorbidos.length > 0) {
-        await tx.insert(calibreEspejo)
-          .values(absorbidos.map((a) => ({ ...a, visto: new Date() })))
-          .onConflictDoUpdate({
-            target: calibreEspejo.calibreBookId,
-            set: { huella: sql`excluded.huella`, visto: sql`excluded.visto` }
-          });
-      }
-      if (edicionesAfectadas.size > 0) {
-        await (opciones.encolar ?? encolarIndexacionSemantica)([...edicionesAfectadas], tx);
-      }
-    });
-  }
 
   /*
     Lo que se borró en Calibre se da de baja acá.
@@ -751,11 +765,17 @@ export async function sincronizarCalibre(opciones: {
         .filter((id) => !conRespaldo.has(id))
         .map((id) => [id, new Set<string>()])
     );
-    const cambio = await reconciliarTags(huerfanas);
-    resumen.tagsBorrados += cambio.borrados;
-    if (cambio.edicionesTocadas.length > 0) {
-      await (opciones.encolar ?? encolarIndexacionSemantica)(cambio.edicionesTocadas);
-    }
+    // En una transacción por el mismo motivo que la de arriba: el borrado y su
+    // reindexación no pueden separarse.
+    let borrados = 0;
+    await db.transaction(async (tx) => {
+      const cambio = await reconciliarTags(huerfanas, tx);
+      borrados = cambio.borrados;
+      if (cambio.edicionesTocadas.length > 0) {
+        await (opciones.encolar ?? encolarIndexacionSemantica)(cambio.edicionesTocadas, tx);
+      }
+    });
+    resumen.tagsBorrados += borrados;
   }
 
   return resumen;
