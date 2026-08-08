@@ -35,3 +35,7 @@ playwright-report
 # Artefactos de Playwright MCP: capturas y volcados de una sesión de depuración.
 .playwright-mcp/
 .superpowers/
+
+# Instrucciones para herramientas de IA externas (Copilot, diagramas): son
+# configuración local de cada quien, no del proyecto.
+.github/
