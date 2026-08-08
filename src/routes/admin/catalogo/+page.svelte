@@ -104,6 +104,18 @@
     {#if form.resumen.retirados > 0}
       <li>Ebooks borrados de Calibre, retirados por tener préstamos: {form.resumen.retirados}</li>
     {/if}
+    <!--
+      Los tags cuentan vínculos y no libros, así que no entran en la suma de
+      arriba. Se muestran igual que las bajas y por el mismo motivo: una edición
+      puede perder tags aunque su libro se omitiera por huella, y sin este
+      renglón el borrado no aparecería en ningún lado.
+    -->
+    {#if form.resumen.tagsAgregados > 0}
+      <li>Tags nuevos desde Calibre: {form.resumen.tagsAgregados}</li>
+    {/if}
+    {#if form.resumen.tagsBorrados > 0}
+      <li>Tags que quitaste en Calibre, quitados acá: {form.resumen.tagsBorrados}</li>
+    {/if}
     {#if form.resumen.bajasOmitidas > 0}
       <li class="alarma">
         Faltaban en Calibre y NO se dieron de baja: {form.resumen.bajasOmitidas}.

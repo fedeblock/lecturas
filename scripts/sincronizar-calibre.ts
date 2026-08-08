@@ -76,6 +76,14 @@ try {
   }
   console.log(`  Ebooks borrados ......... ${r.borrados}`);
   console.log(`  Ebooks retirados ........ ${r.retirados}  (tenían préstamos)`);
+  // Los tags van aparte porque cuentan vínculos, no libros: no entran en la
+  // suma de arriba. Y se dicen siempre que los haya —sobre todo los borrados—
+  // porque una edición puede perder tags aunque su libro se omitiera por
+  // huella, y entonces no aparecería en ningún otro renglón.
+  if (r.tagsAgregados > 0 || r.tagsBorrados > 0) {
+    console.log(`  Tags agregados .......... ${r.tagsAgregados}`);
+    console.log(`  Tags borrados ........... ${r.tagsBorrados}  (los quitaste en Calibre)`);
+  }
   if (r.bajasOmitidas > 0) {
     console.log(`\n  ⚠ ${r.bajasOmitidas} faltaban en Calibre y NO se dieron de baja.`);
     console.log('    O están prestados ahora, o la biblioteca encogió a menos de la');
