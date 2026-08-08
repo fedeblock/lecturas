@@ -30,6 +30,7 @@ import {
 import { encolarIndexacionSemantica } from '../busqueda/cola-indexacion';
 import { normalizarIsbn, normalizarTitulo } from '../catalogo/normalizar';
 import { resolver, altaLibro } from '../catalogo/resolver';
+import { vincularTag } from '../catalogo/tags';
 import { leerLibrosCalibre, type LibroCalibre, type FormatoEjemplar } from './leer-metadata';
 
 export type ResumenSync = {
@@ -70,12 +71,27 @@ export type ResumenSync = {
    * guarda de encogimiento paró todas las bajas de la corrida.
    */
   bajasOmitidas: number;
+  /**
+   * Vínculos edición–tag creados y borrados por la reconciliación.
+   *
+   * Van aparte y NO entran en la suma de arriba: la reconciliación es una
+   * pasada por edición, no por libro, y toca ediciones cuyos libros se
+   * saltaron por huella. Un libro omitido suma `existentes` y `omitidos` y se
+   * va; sin estos dos contadores podría perder tags sin que nada lo dijera,
+   * que es justo lo que `bajasOmitidas` y `conflictos` existen para evitar.
+   */
+  tagsAgregados: number;
+  tagsBorrados: number;
 };
 
-/** Cada libro leído cae en exactamente uno de los cuatro primeros contadores. */
+/**
+ * Cada libro leído cae en exactamente uno de los cuatro primeros contadores.
+ * Los de tags no: cuentan vínculos, no libros.
+ */
 export const RESUMEN_VACIO: Omit<ResumenSync, 'leidos'> = {
   nuevos: 0, actualizados: 0, existentes: 0, enRevision: 0, omitidos: 0,
-  conflictos: 0, fallidos: 0, borrados: 0, retirados: 0, bajasOmitidas: 0
+  conflictos: 0, fallidos: 0, borrados: 0, retirados: 0, bajasOmitidas: 0,
+  tagsAgregados: 0, tagsBorrados: 0
 };
 
 /**
@@ -285,24 +301,108 @@ async function actualizarDesdeCalibre(
       .where(eq(ejemplar.id, ya.id));
   }
 
-  let tagsCambian = false;
-  for (const nombre of libro.tags ?? []) {
-    const [creado] = await db.insert(tag).values({ nombre })
-      .onConflictDoNothing()
-      .returning({ id: tag.id });
-    const [existente] = creado ? [creado] : await db.select({ id: tag.id }).from(tag)
-      .where(eq(tag.nombre, nombre)).limit(1);
-    if (!existente) continue;
-    const vinculados = await db.insert(edicionTag).values({ edicionId: e.id, tagId: existente.id })
-      .onConflictDoNothing()
-      .returning({ edicionId: edicionTag.edicionId });
-    tagsCambian ||= vinculados.length > 0;
-  }
-
+  // Los tags NO se tocan acá. Son un conjunto por edición, y una edición puede
+  // recibir varios libros de Calibre: reconciliarlos libro a libro los haría
+  // turnarse. Se resuelven en `reconciliarTags`, en una pasada final sobre la
+  // unión de lo que traen todos los libros de cada edición.
   return {
-    edicionId: huboCambiosEdicion || formatosCambian || tagsCambian ? e.id : null,
+    edicionId: huboCambiosEdicion || formatosCambian ? e.id : null,
     conflictos
   };
+}
+
+/**
+ * Deja los tags de estas ediciones iguales a lo que dice Calibre.
+ *
+ * `verdad` mapea cada edición al conjunto de tags de TODOS los libros de
+ * Calibre que le apuntan. La unión, y no el último libro que se procesó: unas
+ * 20 ediciones de la biblioteca real reciben dos o tres libros, y tomar uno
+ * solo los haría turnarse el conjunto en cada corrida. Un conjunto no depende
+ * del orden, así que esto es idempotente — que es lo que permite reconciliar
+ * también esas ediciones, a diferencia de los campos escalares que
+ * `actualizarDesdeCalibre` deja fuera por esa misma razón.
+ *
+ * **Solo borra lo que es suyo.** Un vínculo que además afirman el
+ * enriquecimiento o el usuario no se borra: se le baja `de_calibre` y
+ * sobrevive. La fila se va únicamente cuando no queda ningún origen.
+ *
+ * Una edición con el conjunto vacío pierde todos sus tags de Calibre. Es
+ * deliberado y se aparta de la regla de `aporta()`: en un conjunto, «ninguno»
+ * es un valor, no una ausencia de opinión.
+ */
+type CambioTags = { agregados: number; borrados: number; edicionesTocadas: number[] };
+
+async function reconciliarTags(verdad: Map<number, Set<string>>): Promise<CambioTags> {
+  const vacio: CambioTags = { agregados: 0, borrados: 0, edicionesTocadas: [] };
+  const edicionIds = [...verdad.keys()];
+  if (edicionIds.length === 0) return vacio;
+
+  // Una consulta para todas las ediciones, no una por edición: en la
+  // biblioteca real son ~1860 ediciones y ~5200 vínculos.
+  const actuales = await db
+    .select({
+      edicionId: edicionTag.edicionId,
+      tagId: edicionTag.tagId,
+      nombre: tag.nombre,
+      deCalibre: edicionTag.deCalibre,
+      deEnriquecimiento: edicionTag.deEnriquecimiento,
+      deUsuario: edicionTag.deUsuario
+    })
+    .from(edicionTag)
+    .innerJoin(tag, eq(tag.id, edicionTag.tagId))
+    .where(inArray(edicionTag.edicionId, edicionIds));
+
+  const porEdicion = new Map<number, typeof actuales>();
+  for (const fila of actuales) {
+    const lista = porEdicion.get(fila.edicionId);
+    if (lista) lista.push(fila);
+    else porEdicion.set(fila.edicionId, [fila]);
+  }
+
+  const cambio: CambioTags = { agregados: 0, borrados: 0, edicionesTocadas: [] };
+
+  for (const [edicionId, deberia] of verdad) {
+    const guardados = porEdicion.get(edicionId) ?? [];
+    const porNombre = new Map(guardados.map((f) => [f.nombre, f]));
+    let toco = false;
+
+    for (const nombre of deberia) {
+      const ya = porNombre.get(nombre);
+      if (ya) {
+        // Ya está, pero puede que lo pusiera otro. Marcarlo es lo que evita
+        // que el próximo borrado en Calibre lo trate como ajeno y lo deje.
+        if (!ya.deCalibre) {
+          await db.update(edicionTag).set({ deCalibre: true })
+            .where(and(eq(edicionTag.edicionId, edicionId), eq(edicionTag.tagId, ya.tagId)));
+        }
+        continue;
+      }
+      await vincularTag(edicionId, nombre, 'calibre');
+      cambio.agregados++;
+      toco = true;
+    }
+
+    for (const fila of guardados) {
+      if (!fila.deCalibre || deberia.has(fila.nombre)) continue;
+      const clave = and(
+        eq(edicionTag.edicionId, edicionId), eq(edicionTag.tagId, fila.tagId)
+      );
+      if (fila.deEnriquecimiento || fila.deUsuario) {
+        await db.update(edicionTag).set({ deCalibre: false }).where(clave);
+        continue;
+      }
+      await db.delete(edicionTag).where(clave);
+      cambio.borrados++;
+      toco = true;
+    }
+
+    // Solo si la edición ganó o perdió un tag. Cambiar una marca sin cambiar
+    // el conjunto no altera lo que lee `indice-semantico.ts`, y reencolar por
+    // eso sería pagar embeddings por nada.
+    if (toco) cambio.edicionesTocadas.push(edicionId);
+  }
+
+  return cambio;
 }
 
 export async function sincronizarCalibre(opciones: {
@@ -347,10 +447,37 @@ export async function sincronizarCalibre(opciones: {
   // afirmación deja de ser cierta si el ejemplar desaparece por otro camino.
   // Sin esta segunda consulta, un ejemplar borrado a mano dejaría el libro
   // fuera del catálogo para siempre y en silencio.
-  const conEjemplar = new Set(
-    (await db.select({ id: ejemplar.calibreBookId }).from(ejemplar)
-      .where(isNotNull(ejemplar.calibreBookId))).map((f) => f.id)
+  // Trae también la edición: es lo que necesita `reconciliarTags` para saber
+  // qué tags le tocan a cada una sin volver a preguntar libro por libro.
+  const conEjemplar = new Map(
+    (await db.select({ id: ejemplar.calibreBookId, edicionId: ejemplar.edicionId })
+      .from(ejemplar).where(isNotNull(ejemplar.calibreBookId)))
+      .map((f) => [f.id!, f.edicionId])
   );
+
+  /*
+    Lo que Calibre dice que tiene cada edición, armado ANTES del bucle.
+
+    Antes y no dentro: así incluye los libros que el bucle se saltea por huella
+    (más abajo), que son casi todos en una corrida normal. Esa es la diferencia
+    entre reflejar los borrados de aquí en adelante y reflejar también los que
+    ya se hicieron —cuya huella quedó absorbida y que, mirados libro a libro,
+    no se volverían a revisar nunca—.
+
+    Y armado sobre `libros` completo, no sobre los que el bucle logre procesar:
+    si un libro revienta y comparte edición con otro que sí pasa, sus tags
+    tienen que seguir contando para la unión o la reconciliación los borraría.
+  */
+  const verdadCalibre = new Map<number, Set<string>>();
+  function anotarTags(edicionId: number, libro: LibroCalibre) {
+    const conjunto = verdadCalibre.get(edicionId) ?? new Set<string>();
+    for (const nombre of libro.tags ?? []) conjunto.add(nombre);
+    verdadCalibre.set(edicionId, conjunto);
+  }
+  for (const libro of libros) {
+    const edicionId = conEjemplar.get(libro.calibreBookId);
+    if (edicionId !== undefined) anotarTags(edicionId, libro);
+  }
 
   const resumen: ResumenSync = { leidos: libros.length, ...RESUMEN_VACIO };
   const cadaCuantos = opciones.cadaCuantos ?? 50;
@@ -442,12 +569,27 @@ export async function sincronizarCalibre(opciones: {
         if (r.tipo === 'edicion-existente') {
           resumen.conflictos += (await actualizarDesdeCalibre(nuevoEjemplar, libro)).conflictos;
         }
+        // La edición nace o se enlaza en esta corrida, así que no estaba en el
+        // mapa de arriba. Se anota ahora para que la reconciliación le aplique
+        // los tags de Calibre: en la rama `edicion-existente`, `altaLibro` no
+        // los toca y de otro modo quedarían sin escribir pero con la huella
+        // dada por absorbida.
+        anotarTags(alta.edicionId, libro);
         resumen.nuevos++;
         edicionesAfectadas.add(alta.edicionId);
         absorbidos.push({ calibreBookId: libro.calibreBookId, huella });
       }
     }
   }
+
+  // Antes de guardar las huellas, para que las ediciones que ganaron o
+  // perdieron tags entren en la misma transacción que las encola: el índice
+  // semántico lee los tags de la base, así que uno borrado seguiría
+  // apareciendo en las búsquedas hasta que se reindexe.
+  const cambioTags = await reconciliarTags(verdadCalibre);
+  resumen.tagsAgregados += cambioTags.agregados;
+  resumen.tagsBorrados += cambioTags.borrados;
+  for (const edicionId of cambioTags.edicionesTocadas) edicionesAfectadas.add(edicionId);
 
   // Las huellas se guardan al final, de una vez, y no libro a libro: en la
   // primera corrida eso serían 2056 escrituras extra. Si la corrida se corta
@@ -507,7 +649,12 @@ export async function sincronizarCalibre(opciones: {
   */
   const enCalibre = new Set(libros.map((l) => l.calibreBookId));
   const digitales = await db
-    .select({ id: ejemplar.id, calibreBookId: ejemplar.calibreBookId, estado: ejemplar.estado })
+    .select({
+      id: ejemplar.id,
+      calibreBookId: ejemplar.calibreBookId,
+      estado: ejemplar.estado,
+      edicionId: ejemplar.edicionId
+    })
     .from(ejemplar)
     .where(and(
       eq(ejemplar.tipo, 'digital'),
@@ -523,6 +670,8 @@ export async function sincronizarCalibre(opciones: {
     resumen.bajasOmitidas += ausentes.length;
     return resumen;
   }
+
+  const edicionesSinEbook = new Set<number>();
 
   for (const d of ausentes) {
     // Prestado AHORA no se toca: no se le quita de las manos a quien lo tiene, y
@@ -545,6 +694,7 @@ export async function sincronizarCalibre(opciones: {
 
     if (prestamos === 0) {
       await db.delete(ejemplar).where(eq(ejemplar.id, d.id));
+      edicionesSinEbook.add(d.edicionId);
       resumen.borrados++;
     } else {
       await db.update(ejemplar)
@@ -569,6 +719,43 @@ export async function sincronizarCalibre(opciones: {
     .map((d) => d.calibreBookId!);
   if (dadosDeBaja.length > 0) {
     await db.delete(calibreEspejo).where(inArray(calibreEspejo.calibreBookId, dadosDeBaja));
+  }
+
+  /*
+    El ebook se fue y con él sus tags.
+
+    Una edición que se quedó sin NINGÚN ejemplar de Calibre ya no tiene quién
+    respalde lo que Calibre había puesto, así que se reconcilia contra el
+    conjunto vacío. Lo del enriquecimiento y lo del usuario se queda: son de
+    ellos, y la edición sigue en pie —puede tenerla en papel—.
+
+    Se mira si queda algún ejemplar de Calibre y no se asume: la edición pudo
+    recibir dos libros, y que se borre uno no la deja sin respaldo. Un ejemplar
+    RETIRADO por préstamo cuenta como respaldo: su fila sigue ahí, y sus tags
+    con ella, hasta que se registre la devolución.
+
+    Si la guarda de encogimiento paró las bajas, `edicionesSinEbook` está vacío
+    y acá no pasa nada: una biblioteca mal montada no borra tags igual que no
+    borra ejemplares.
+  */
+  if (edicionesSinEbook.size > 0) {
+    const conRespaldo = new Set(
+      (await db.select({ edicionId: ejemplar.edicionId }).from(ejemplar)
+        .where(and(
+          inArray(ejemplar.edicionId, [...edicionesSinEbook]),
+          isNotNull(ejemplar.calibreBookId)
+        ))).map((f) => f.edicionId)
+    );
+    const huerfanas = new Map(
+      [...edicionesSinEbook]
+        .filter((id) => !conRespaldo.has(id))
+        .map((id) => [id, new Set<string>()])
+    );
+    const cambio = await reconciliarTags(huerfanas);
+    resumen.tagsBorrados += cambio.borrados;
+    if (cambio.edicionesTocadas.length > 0) {
+      await (opciones.encolar ?? encolarIndexacionSemantica)(cambio.edicionesTocadas);
+    }
   }
 
   return resumen;

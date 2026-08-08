@@ -1,7 +1,8 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { db } from '../db';
-import { autor, edicion, obra, obraAutor, tag, edicionTag } from '../db/schema';
+import { autor, edicion, obra, obraAutor } from '../db/schema';
 import { normalizarTitulo, normalizarAutor, normalizarIsbn } from './normalizar';
+import { origenDeFuente, vincularTag } from './tags';
 import { encolarRevision, type LibroEntrante, type Resolucion } from './resolver';
 
 async function autorId(nombre: string): Promise<number> {
@@ -12,12 +13,15 @@ async function autorId(nombre: string): Promise<number> {
   return creado.id;
 }
 
-async function aplicarTags(edicionId: number, nombres: string[]) {
+/**
+ * El origen sale de `e.fuente` y no está clavado a propósito. A `altaLibro` lo
+ * llaman también el importador CSV, la ingesta de escaneos y el alta manual;
+ * hoy ninguno pasa tags, pero dar por sentado que todo alta es de Calibre
+ * haría que la reconciliación se los borrara el día que alguno los pase.
+ */
+async function aplicarTags(edicionId: number, nombres: string[], fuente: string) {
   for (const nombre of nombres) {
-    const [existente] = await db.select().from(tag).where(eq(tag.nombre, nombre)).limit(1);
-    const id = existente?.id
-      ?? (await db.insert(tag).values({ nombre }).returning())[0].id;
-    await db.insert(edicionTag).values({ edicionId, tagId: id }).onConflictDoNothing();
+    await vincularTag(edicionId, nombre, origenDeFuente(fuente));
   }
 }
 
@@ -79,7 +83,7 @@ async function crearEdicion(e: LibroEntrante, obraId: number) {
     autoresTexto: await autoresDeObra(obraId),
     fuenteMetadatos: e.fuente
   }).returning();
-  if (e.tags?.length) await aplicarTags(nueva.id, e.tags);
+  if (e.tags?.length) await aplicarTags(nueva.id, e.tags, e.fuente);
   return nueva;
 }
 

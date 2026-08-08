@@ -17,6 +17,7 @@ import {
   usuario
 } from '../../src/lib/server/db/schema';
 import { crearLibreriaFixture } from '../ayudas/calibre-fixture';
+import { vincularTag } from '../../src/lib/server/catalogo/tags';
 
 function calibreBookIdAislado(): number {
   return 1_000_000 + Number.parseInt(randomUUID().replaceAll('-', '').slice(0, 7), 16);
@@ -63,6 +64,13 @@ async function edicionDelLibro(calibreBookId: number): Promise<number> {
     .where(eq(ejemplar.calibreBookId, calibreBookId));
   if (!fila) throw new Error(`No existe el ejemplar Calibre ${calibreBookId}.`);
   return fila.edicionId;
+}
+
+async function nombresDeTags(edicionId: number): Promise<string[]> {
+  const filas = await db.select({ nombre: tag.nombre }).from(edicionTag)
+    .innerJoin(tag, eq(tag.id, edicionTag.tagId))
+    .where(eq(edicionTag.edicionId, edicionId));
+  return filas.map(({ nombre }) => nombre).sort();
 }
 
 async function trabajos(edicionId: number) {
@@ -236,7 +244,7 @@ describe('indexación incremental tras sincronizar Calibre', () => {
       .where(eq(edicion.id, edicionId)))[0]?.paginas).toBe(240);
   });
 
-  it('añade tags normalizados sin borrar los anteriores y los prepara para indexar', async () => {
+  it('añade el tag nuevo normalizado, lo cuenta y lo prepara para indexar', async () => {
     const sufijo = randomUUID();
     const calibreBookId = calibreBookIdAislado();
     const propietarioId = await propietarioAislado(sufijo);
@@ -258,13 +266,130 @@ describe('indexación incremental tras sincronizar Calibre', () => {
     }]);
     const resumen = await sincronizarCalibre({ rutaLibreria: conCambio, propietarioId });
 
-    expect(resumen.actualizados).toBe(1);
-    const nombres = await db.select({ nombre: tag.nombre }).from(edicionTag)
-      .innerJoin(tag, eq(tag.id, edicionTag.tagId))
-      .where(eq(edicionTag.edicionId, edicionId));
-    expect(nombres.map(({ nombre }) => nombre).sort()).toEqual([tagInicial, tagNuevo].sort());
+    // Los tags no alimentan `actualizados`: se reconcilian por edición, en una
+    // pasada aparte, y por eso tienen sus propios contadores.
+    expect(resumen.tagsAgregados).toBe(1);
+    expect(resumen.tagsBorrados).toBe(0);
+    expect(await nombresDeTags(edicionId)).toEqual([tagInicial, tagNuevo].sort());
     expect((await plan(edicionId)).pendientes.find(({ tipo }) => tipo === 'temas')?.texto)
       .toContain(tagNuevo);
+  });
+
+  it('borra de la edición el tag que se quitó en Calibre', async () => {
+    const sufijo = randomUUID();
+    const calibreBookId = calibreBookIdAislado();
+    const propietarioId = await propietarioAislado(sufijo);
+    const titulo = `Calibre tag quitado ${sufijo}`;
+    const queda = `Tema que queda ${sufijo}`;
+    const seVa = `Tema que se va ${sufijo}`;
+    const conAmbos = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`, tags: [queda, seVa]
+    }]);
+    await sincronizarCalibre({ rutaLibreria: conAmbos, propietarioId });
+    const edicionId = await edicionDelLibro(calibreBookId);
+
+    const sinUno = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`, tags: [queda]
+    }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: sinUno, propietarioId });
+
+    expect(resumen.tagsBorrados).toBe(1);
+    expect(await nombresDeTags(edicionId)).toEqual([queda]);
+  });
+
+  it('reencola para indexar la edición que perdió un tag', async () => {
+    // `indice-semantico.ts` lee los tags de la base, no de Calibre: sin
+    // reencolar, el tag borrado seguiría saliendo en las búsquedas semánticas.
+    const sufijo = randomUUID();
+    const calibreBookId = calibreBookIdAislado();
+    const propietarioId = await propietarioAislado(sufijo);
+    const titulo = `Calibre reencolado ${sufijo}`;
+    const queda = `Tema queda ${sufijo}`;
+    const seVa = `Tema se va ${sufijo}`;
+    const conDos = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`, tags: [queda, seVa]
+    }]);
+    await sincronizarCalibre({ rutaLibreria: conDos, propietarioId });
+    const edicionId = await edicionDelLibro(calibreBookId);
+    await borrarTrabajo(edicionId);
+
+    const conUno = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`, tags: [queda]
+    }]);
+    await sincronizarCalibre({ rutaLibreria: conUno, propietarioId });
+
+    expect(await trabajos(edicionId)).toHaveLength(1);
+    expect((await plan(edicionId)).pendientes.find(({ tipo }) => tipo === 'temas')?.texto)
+      .not.toContain(seVa);
+  });
+
+  it('no toca el tag que puso el enriquecimiento y Calibre nunca trajo', async () => {
+    const sufijo = randomUUID();
+    const calibreBookId = calibreBookIdAislado();
+    const propietarioId = await propietarioAislado(sufijo);
+    const titulo = `Calibre ajeno ${sufijo}`;
+    const deCalibre = `Tema Calibre ${sufijo}`;
+    const enriquecido = `Tema enriquecido ${sufijo}`;
+    const libreria = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`, tags: [deCalibre]
+    }]);
+    await sincronizarCalibre({ rutaLibreria: libreria, propietarioId });
+    const edicionId = await edicionDelLibro(calibreBookId);
+    await vincularTag(edicionId, enriquecido, 'enriquecimiento');
+
+    const resumen = await sincronizarCalibre({ rutaLibreria: libreria, propietarioId });
+
+    expect(resumen.tagsBorrados).toBe(0);
+    expect(await nombresDeTags(edicionId)).toEqual([deCalibre, enriquecido].sort());
+  });
+
+  it('conserva el tag de doble origen y le baja solo la marca de Calibre', async () => {
+    const sufijo = randomUUID();
+    const calibreBookId = calibreBookIdAislado();
+    const propietarioId = await propietarioAislado(sufijo);
+    const titulo = `Calibre doble origen ${sufijo}`;
+    const compartido = `Tema compartido ${sufijo}`;
+    const conTag = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`, tags: [compartido]
+    }]);
+    await sincronizarCalibre({ rutaLibreria: conTag, propietarioId });
+    const edicionId = await edicionDelLibro(calibreBookId);
+    await vincularTag(edicionId, compartido, 'enriquecimiento');
+
+    const sinTag = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`
+    }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: sinTag, propietarioId });
+
+    expect(resumen.tagsBorrados).toBe(0);
+    expect(await nombresDeTags(edicionId)).toEqual([compartido]);
+    const [fila] = await db.select({
+      deCalibre: edicionTag.deCalibre, deEnriquecimiento: edicionTag.deEnriquecimiento
+    }).from(edicionTag).where(eq(edicionTag.edicionId, edicionId));
+    expect(fila).toEqual({ deCalibre: false, deEnriquecimiento: true });
+  });
+
+  it('borra todos los tags de Calibre cuando el libro se queda sin ninguno', async () => {
+    const sufijo = randomUUID();
+    const calibreBookId = calibreBookIdAislado();
+    const propietarioId = await propietarioAislado(sufijo);
+    const titulo = `Calibre sin tags ${sufijo}`;
+    const conDos = crearLibreriaFixture([{
+      id: calibreBookId,
+      title: titulo,
+      author: `Autora ${sufijo}`,
+      tags: [`Uno ${sufijo}`, `Dos ${sufijo}`]
+    }]);
+    await sincronizarCalibre({ rutaLibreria: conDos, propietarioId });
+    const edicionId = await edicionDelLibro(calibreBookId);
+
+    const vacio = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`
+    }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: vacio, propietarioId });
+
+    expect(resumen.tagsBorrados).toBe(2);
+    expect(await nombresDeTags(edicionId)).toEqual([]);
   });
 
   it('aplica ISBN, páginas y tags al enlazar el primer ejemplar con una edición existente', async () => {

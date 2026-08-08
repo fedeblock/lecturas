@@ -1,5 +1,5 @@
 import {
-  pgTable, serial, text, integer, timestamp, primaryKey, uniqueIndex, index, customType
+  pgTable, serial, text, integer, boolean, timestamp, primaryKey, uniqueIndex, index, customType
 } from 'drizzle-orm/pg-core';
 import { sql, type SQL } from 'drizzle-orm';
 
@@ -124,9 +124,27 @@ export const tag = pgTable('tag', {
   nombre: text('nombre').notNull()
 }, (t) => [uniqueIndex('tag_nombre_uq').on(t.nombre)]);
 
+/**
+ * Un vínculo lleva el CONJUNTO de orígenes que lo afirman, no un origen único.
+ *
+ * Esa es la pieza que deja al sync de Calibre reflejar sus borrados sin pisar
+ * lo que no es suyo: al reconciliar baja su propia marca y borra la fila solo
+ * cuando no queda ninguna. Un tag que pusieron Calibre Y el enriquecimiento
+ * sobrevive a que Calibre lo quite.
+ *
+ * Tres booleanas y no una fila por origen a propósito: así la clave primaria
+ * sigue siendo `(edicion_id, tag_id)` y los seis sitios que leen tags no
+ * necesitan `distinct`.
+ *
+ * `de_usuario` todavía no lo escribe nadie —la edición manual de tags no
+ * existe—, y está para que nazca protegida el día que se construya.
+ */
 export const edicionTag = pgTable('edicion_tag', {
   edicionId: integer('edicion_id').notNull().references(() => edicion.id, { onDelete: 'cascade' }),
-  tagId: integer('tag_id').notNull().references(() => tag.id, { onDelete: 'cascade' })
+  tagId: integer('tag_id').notNull().references(() => tag.id, { onDelete: 'cascade' }),
+  deCalibre: boolean('de_calibre').notNull().default(false),
+  deEnriquecimiento: boolean('de_enriquecimiento').notNull().default(false),
+  deUsuario: boolean('de_usuario').notNull().default(false)
 }, (t) => [primaryKey({ columns: [t.edicionId, t.tagId] })]);
 
 export type Obra = typeof obra.$inferSelect;

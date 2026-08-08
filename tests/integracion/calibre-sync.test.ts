@@ -3,12 +3,20 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
   localizacion, usuario, edicion, ejemplar, revisionDuplicado, obra, obraAutor, autor,
-  lectura, prestamo
+  lectura, prestamo, tag, edicionTag
 } from '../../src/lib/server/db/schema';
+import { vincularTag } from '../../src/lib/server/catalogo/tags';
 import { leerLibrosCalibre } from '../../src/lib/server/calibre/leer-metadata';
 import { sincronizarCalibre } from '../../src/lib/server/calibre/sync';
 import { crearLibreriaFixture } from '../ayudas/calibre-fixture';
 import { limpiarTablas } from '../ayudas/db';
+
+async function nombresDeTags(edicionId: number): Promise<string[]> {
+  const filas = await db.select({ nombre: tag.nombre }).from(edicionTag)
+    .innerJoin(tag, eq(tag.id, edicionTag.tagId))
+    .where(eq(edicionTag.edicionId, edicionId));
+  return filas.map(({ nombre }) => nombre).sort();
+}
 
 async function propietario() {
   const [casa] = await db.insert(localizacion).values({ nombre: 'Casa' }).returning();
@@ -718,6 +726,102 @@ describe('borrar en Calibre borra el ebook', () => {
     expect(resumen.bajasOmitidas).toBe(4);
     // Los cuatro siguen, más el libro nuevo de la otra biblioteca.
     expect(await db.select().from(ejemplar)).toHaveLength(5);
+  });
+
+  it('el ebook borrado se lleva sus tags, y deja los del usuario y el ejemplar físico', async () => {
+    const p = await propietario();
+    const dos = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar', tags: ['Boom latinoamericano'] }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: dos, propietarioId: p });
+    const [digital] = await db.select().from(ejemplar).where(eq(ejemplar.calibreBookId, 2));
+    const edicionId = digital!.edicionId;
+    await vincularTag(edicionId, 'Regalo de mamá', 'usuario');
+    // El mismo libro, además, en papel. Calibre no sabe que existe.
+    const [fisico] = await db.insert(ejemplar).values({
+      edicionId, propietarioId: p, tipo: 'fisico'
+    }).returning();
+
+    const uno = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: uno, propietarioId: p });
+
+    expect(resumen.borrados).toBe(1);
+    expect(resumen.tagsBorrados).toBe(1);
+    expect(await nombresDeTags(edicionId)).toEqual(['Regalo de mamá']);
+    // El papel sigue donde estaba: Calibre no opina sobre los físicos.
+    expect(await db.select().from(ejemplar).where(eq(ejemplar.id, fisico!.id))).toHaveLength(1);
+  });
+
+  it('con las bajas frenadas por la guarda de encogimiento no toca ningún tag', async () => {
+    const p = await propietario();
+    const cuatro = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', tags: ['Ciencia ficción'] },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' },
+      { id: 3, title: 'Solaris', author: 'Stanisław Lem' },
+      { id: 4, title: 'Ubik', author: 'Philip K. Dick' }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: cuatro, propietarioId: p });
+    const [ej] = await db.select().from(ejemplar).where(eq(ejemplar.calibreBookId, 1));
+
+    const otra = crearLibreriaFixture([{ id: 9, title: 'Otro libro', author: 'Otra persona' }]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: otra, propietarioId: p });
+
+    expect(resumen.bajasOmitidas).toBe(4);
+    expect(resumen.tagsBorrados).toBe(0);
+    expect(await nombresDeTags(ej!.edicionId)).toEqual(['Ciencia ficción']);
+  });
+
+  it('una edición con dos libros de Calibre se queda con la unión de sus tags', async () => {
+    // El resolvedor funde estos dos en una edición: mismo título normalizado y
+    // mismo ISBN. Reconciliar libro a libro los haría turnarse el conjunto.
+    const p = await propietario();
+    const dir = crearLibreriaFixture([
+      {
+        id: 1, title: 'Hugo Awards (Volume 1)', author: 'Varios',
+        isbn: '9788497596428', tags: ['Antología']
+      },
+      {
+        id: 2, title: 'Hugo Awards (Volume 3)', author: 'Varios',
+        isbn: '9788497596428', tags: ['Premiados']
+      }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
+
+    const ejemplares = await db.select().from(ejemplar);
+    const ediciones = new Set(ejemplares.map((e) => e.edicionId));
+    expect(ediciones.size).toBe(1);
+    const edicionId = [...ediciones][0]!;
+    expect(await nombresDeTags(edicionId)).toEqual(['Antología', 'Premiados']);
+
+    // Y la segunda corrida no los hace turnarse: ni agrega ni borra.
+    const segunda = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
+    expect(segunda.tagsAgregados).toBe(0);
+    expect(segunda.tagsBorrados).toBe(0);
+    expect(await nombresDeTags(edicionId)).toEqual(['Antología', 'Premiados']);
+  });
+
+  it('tras un borrado de tag, la corrida siguiente no vuelve a moverlo', async () => {
+    // El sync es idempotente, y los tags no son la excepción. El guard de
+    // ediciones compartidas existe por un bug de «41 actualizados por corrida,
+    // para siempre»: una reconciliación que oscilara lo recrearía.
+    const p = await propietario();
+    const conDos = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', tags: ['Arrakis', 'Especia'] }
+    ]);
+    await sincronizarCalibre({ rutaLibreria: conDos, propietarioId: p });
+    const [ej] = await db.select().from(ejemplar).where(eq(ejemplar.calibreBookId, 1));
+
+    const conUno = crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', tags: ['Arrakis'] }
+    ]);
+    const primera = await sincronizarCalibre({ rutaLibreria: conUno, propietarioId: p });
+    expect(primera.tagsBorrados).toBe(1);
+
+    const segunda = await sincronizarCalibre({ rutaLibreria: conUno, propietarioId: p });
+    expect(segunda.tagsAgregados).toBe(0);
+    expect(segunda.tagsBorrados).toBe(0);
+    expect(await nombresDeTags(ej!.edicionId)).toEqual(['Arrakis']);
   });
 
   it('borrar y volver a agregar en Calibre lo da de alta otra vez', async () => {

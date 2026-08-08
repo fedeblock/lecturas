@@ -1,7 +1,8 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { db } from '../db';
-import { edicion, propuestaEnriquecimiento, tag, edicionTag } from '../db/schema';
+import { edicion, propuestaEnriquecimiento } from '../db/schema';
 import { normalizarTitulo } from '../catalogo/normalizar';
+import { vincularTag } from '../catalogo/tags';
 import { encolarIndexacionSemantica } from '../busqueda/cola-indexacion';
 import type { PropuestaBibliografica, ResultadoFuenteBibliografica } from './tipos';
 
@@ -75,13 +76,12 @@ export async function aplicarCamposPropuesta(id: number, campos: CampoPropuesta[
   await db.transaction(async (tx) => {
     await tx.update(edicion).set(cambios).where(eq(edicion.id, fila.edicionId));
     if (aplicar.tags) {
+      // Marca `de_enriquecimiento` aunque el vínculo ya exista. Antes era un
+      // `onConflictDoNothing`: sobre un tag que Calibre ya había puesto, esta
+      // afirmación se descartaba en silencio y el tag moría en cuanto Calibre
+      // lo quitara, aunque una persona lo hubiera aprobado acá.
       for (const nombre of aplicar.tags.map((n) => n.trim()).filter(Boolean)) {
-        const [existente] = await tx.select({ id: tag.id }).from(tag)
-          .where(eq(tag.nombre, nombre)).limit(1);
-        const tagId = existente?.id
-          ?? (await tx.insert(tag).values({ nombre }).returning({ id: tag.id }))[0].id;
-        await tx.insert(edicionTag).values({ edicionId: fila.edicionId, tagId })
-          .onConflictDoNothing();
+        await vincularTag(fila.edicionId, nombre, 'enriquecimiento', tx);
       }
     }
     await tx.update(propuestaEnriquecimiento).set({

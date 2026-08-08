@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
   edicion,
+  edicionTag,
   fragmentoSemantico,
   trabajoIndexacionSemantica
 } from '../../src/lib/server/db/schema';
@@ -102,6 +103,39 @@ describe('propuestas de enriquecimiento', () => {
     expect(llamadas).toHaveLength(1);
     expect(llamadas[0]).toHaveLength(1);
     expect(llamadas[0][0]).toContain('Sinopsis: Nueva sinopsis revisada.');
+  });
+
+  it('marca como suyo un tag que ya existía, para que Calibre no se lo lleve', async () => {
+    /*
+      Antes esto era un `onConflictDoNothing`: sobre un tag que Calibre ya había
+      puesto, la afirmación del enriquecimiento se descartaba en silencio y el
+      vínculo quedaba solo con `de_calibre`. La reconciliación del sync lo
+      borraría en cuanto Calibre lo quitase, tirando a la basura una aprobación
+      humana.
+    */
+    const sufijo = randomUUID();
+    const compartido = `Tema compartido ${sufijo}`;
+    const creada = await altaLibro({
+      titulo: `Propuesta tag existente ${sufijo}`,
+      autores: [`Autora tags ${sufijo}`],
+      idioma: 'spa',
+      fuente: 'calibre',
+      tags: [compartido]
+    }, { tipo: 'nuevo' });
+    if (!creada) throw new Error('La edición inicial debería crearse.');
+    const propuesta = await guardarPropuesta(creada.edicionId, {
+      proveedor: 'bne',
+      claveExterna: `bne-tags-${sufijo}`,
+      portadaUrl: null,
+      propuesta: { tags: [compartido] }
+    });
+
+    await aplicarCamposPropuesta(propuesta.id, ['tags']);
+
+    const [vinculo] = await db.select({
+      deCalibre: edicionTag.deCalibre, deEnriquecimiento: edicionTag.deEnriquecimiento
+    }).from(edicionTag).where(eq(edicionTag.edicionId, creada.edicionId));
+    expect(vinculo).toEqual({ deCalibre: true, deEnriquecimiento: true });
   });
 
   it('encola la edición al aceptar un campo canónico de una propuesta', async () => {
