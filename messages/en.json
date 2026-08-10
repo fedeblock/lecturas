@@ -214,5 +214,98 @@
 	"obra_error_isbn_vacio": "Type an ISBN to look up its details.",
 	"obra_error_isbn_desconocido": "No provider knows that ISBN. It will try again on its own later.",
 	"obra_error_propuesta_caducada": "That suggestion expired. Search again.",
-	"obra_error_sin_imagen": "Pick an image."
+	"obra_error_sin_imagen": "Pick an image.",
+	"tiempo_hoy": "today",
+	"tema_sistema": "Follow the system",
+	"tema_dia": "Always light",
+	"tema_noche": "Always dark",
+	"tema_rotulo": "Theme",
+	"formato_fisico": "Print",
+	"formato_ebook": "Ebook",
+	"tiempo_hace_dias": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} day ago",
+				"cuantos=other": "{cantidad} days ago"
+			}
+		}
+	],
+	"tiempo_hace_meses": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} month ago",
+				"cuantos=other": "{cantidad} months ago"
+			}
+		}
+	],
+	"tiempo_hace_anios": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "over {cantidad} year ago",
+				"cuantos=other": "over {cantidad} years ago"
+			}
+		}
+	],
+	"ficha_resenas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} review",
+				"cuantos=other": "{cantidad} reviews"
+			}
+		}
+	],
+	"ficha_resenas_casa": "Reviews at home: {media} out of 5, {cuantas}",
+	"estado_leyendo": "Reading",
+	"estado_pendiente": "To read",
+	"estado_terminado": "Finished",
+	"estado_abandonado": "Gave up",
+	"lecturas_titulo": "My reading",
+	"lecturas_bajada": "Yours, not the household's: where you were, what you left half-read, and what you finished.",
+	"lecturas_nav_estado": "Reading state",
+	"lecturas_vacio": "Nothing in «{estado}» right now.",
+	"lecturas_este_anio": "This year, on the shelf",
+	"lecturas_sin_terminados": "You haven't finished any this year yet.",
+	"dato_edicion": "Edition",
+	"listas_titulo": "Lists",
+	"listas_bajada": "Slices of the catalogue with a name: «For the summer», «Grandad's». They can be yours or the household's.",
+	"listas_vacio": "No lists yet.",
+	"listas_nueva": "New list",
+	"listas_nombre": "Name",
+	"listas_descripcion": "Description (optional)",
+	"listas_visible_familia": "Visible to the household",
+	"listas_visible_ayuda": "If you leave it off, only you see it.",
+	"listas_colaborativa": "Shared",
+	"listas_colaborativa_ayuda": "The household can add books to the list.",
+	"listas_crear": "Create",
+	"listas_crear_lista": "Create list",
+	"listas_familiar": "Household",
+	"listas_privada": "Private"
 }

@@ -11,18 +11,20 @@
    * hasta recargar a mano. Además acá el cambio ES la página entera, así que una
    * carga completa es lo correcto y no un coste.
    */
+  import { m } from '$lib/paraglide/messages.js';
+
   let { actual, volver }: { actual: 'sistema' | 'dia' | 'noche'; volver: string } = $props();
 
   const OPCIONES = [
-    { valor: 'sistema', texto: 'Como el sistema' },
-    { valor: 'dia', texto: 'Siempre claro' },
-    { valor: 'noche', texto: 'Siempre oscuro' }
-  ] as const;
+    { valor: 'sistema', texto: m.tema_sistema() },
+    { valor: 'dia', texto: m.tema_dia() },
+    { valor: 'noche', texto: m.tema_noche() }
+  ];
 </script>
 
 <form method="POST" action="/tema">
   <input type="hidden" name="volver" value={volver} />
-  <nav class="segmentado selector-tema" aria-label="Tema">
+  <nav class="segmentado selector-tema" aria-label={m.tema_rotulo()}>
     {#each OPCIONES as opcion (opcion.valor)}
       <button
         type="submit"

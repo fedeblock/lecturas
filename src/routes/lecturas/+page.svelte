@@ -1,5 +1,6 @@
 <script lang="ts">
   import Rotulo from '$lib/componentes/Rotulo.svelte';
+  import { m } from '$lib/paraglide/messages.js';
   import FichaLibro from '$lib/componentes/FichaLibro.svelte';
   import AccionesLector from '$lib/componentes/AccionesLector.svelte';
   import Estante from '$lib/componentes/Estante.svelte';
@@ -7,12 +8,15 @@
 
   let { data }: PageProps = $props();
 
-  const ESTADOS = [
-    { valor: 'leyendo', etiqueta: 'Leyendo' },
-    { valor: 'pendiente', etiqueta: 'Pendiente' },
-    { valor: 'terminado', etiqueta: 'Terminado' },
-    { valor: 'abandonado', etiqueta: 'Abandonado' }
-  ] as const;
+  // El tipo de `valor` va escrito y ya no sale de `as const`: la etiqueta ahora
+  // es una llamada, así que `as const` no puede congelar el objeto entero. Sin
+  // esto `valor` se ensancha a `string` y deja de indexar los contadores.
+  const ESTADOS: { valor: 'leyendo' | 'pendiente' | 'terminado' | 'abandonado'; etiqueta: string }[] = [
+    { valor: 'leyendo', etiqueta: m.estado_leyendo() },
+    { valor: 'pendiente', etiqueta: m.estado_pendiente() },
+    { valor: 'terminado', etiqueta: m.estado_terminado() },
+    { valor: 'abandonado', etiqueta: m.estado_abandonado() }
+  ];
 
   const etiquetaDe = (v: string) => ESTADOS.find((e) => e.valor === v)!.etiqueta.toLowerCase();
 
@@ -22,13 +26,13 @@
     [l.editorial, l.anio].filter(Boolean).join(', ');
 </script>
 
-<svelte:head><title>Mis lecturas · BlockReads</title></svelte:head>
+<svelte:head><title>{m.lecturas_titulo()} · BlockReads</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">
-    <h1>Mis lecturas</h1>
+    <h1>{m.lecturas_titulo()}</h1>
     <p class="bajada">
-      Lo tuyo, no lo de la casa: en qué ibas, qué dejaste a medias y qué terminaste.
+      {m.lecturas_bajada()}
     </p>
   </div>
   <div class="acciones">
@@ -36,7 +40,7 @@
     Enlaces y no botones: cambiar de estado es navegar, no enviar nada. El
     estado viaja en la URL, así que la pantalla se comparte y anda sin JS.
   -->
-  <nav class="segmentado" aria-label="Estado de lectura">
+  <nav class="segmentado" aria-label={m.lecturas_nav_estado()}>
     {#each ESTADOS as e (e.valor)}
       <a
         href="?estado={e.valor}"
@@ -51,7 +55,7 @@
 </div>
 
 {#if data.libros.length === 0}
-  <p class="vacio">Nada en «{etiquetaDe(data.estado)}» por ahora.</p>
+  <p class="vacio">{m.lecturas_vacio({ estado: etiquetaDe(data.estado) })}</p>
 {:else}
   <ul class="rejilla">
     {#each data.libros as l (l.edicionId)}
@@ -74,7 +78,7 @@
       <li>
         <FichaLibro
           libro={l}
-          datos={edicionDe(l) ? [{ etiqueta: 'Edición', valor: edicionDe(l) }] : []}
+          datos={edicionDe(l) ? [{ etiqueta: m.dato_edicion(), valor: edicionDe(l) }] : []}
           progreso={l.estado === 'leyendo' ? l.progresoPct : null}
           resena={l.resena}
           nota={l.estado === 'abandonado' ? `Abandonado al ${l.progresoPct}%` : null}
@@ -86,9 +90,9 @@
 {/if}
 
 {#if data.estado === 'terminado'}
-  <Rotulo contador={data.terminados.length}>Este año, en el estante</Rotulo>
+  <Rotulo contador={data.terminados.length}>{m.lecturas_este_anio()}</Rotulo>
   {#if data.terminados.length === 0}
-    <p class="vacio">Todavía no terminaste ninguno este año.</p>
+    <p class="vacio">{m.lecturas_sin_terminados()}</p>
   {:else}
     <Estante libros={data.terminados} alto={110} />
   {/if}

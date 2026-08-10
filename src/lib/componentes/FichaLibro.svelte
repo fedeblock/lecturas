@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { m } from '$lib/paraglide/messages.js';
   import Lomo from './Lomo.svelte';
   import Progreso from './Progreso.svelte';
   import Estrellas from './Estrellas.svelte';
@@ -121,9 +122,10 @@
         <a class="resenas" href="/obra/{libro.obraId}#resenas">
           <Estrellas
             valor={resena.media}
-            etiqueta="Reseñas de la casa: {media} de 5, {resena.cuantas} {resena.cuantas === 1
-              ? 'reseña'
-              : 'reseñas'}"
+            etiqueta={m.ficha_resenas_casa({
+              media,
+              cuantas: m.ficha_resenas({ cantidad: resena.cuantas })
+            })}
           />
           <span class="conteo">{media} · {resena.cuantas}</span>
         </a>
@@ -135,8 +137,8 @@
         El formato es un dato, así que va en sello neutro. Lo que se colorea es
         la disponibilidad, que estas pantallas todavía no responden.
       -->
-      {#if libro.tieneFisico}<span class="sello">Físico</span>{/if}
-      {#if libro.tieneDigital}<span class="sello">Ebook</span>{/if}
+      {#if libro.tieneFisico}<span class="sello">{m.formato_fisico()}</span>{/if}
+      {#if libro.tieneDigital}<span class="sello">{m.formato_ebook()}</span>{/if}
     </div>
 
     {#if acciones}<div class="acciones">{@render acciones()}</div>{/if}

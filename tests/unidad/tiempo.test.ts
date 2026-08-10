@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { diasEntre, haceCuanto } from '../../src/lib/tiempo';
+import { overwriteGetLocale } from '../../src/lib/paraglide/runtime';
 
 const DIA = 24 * 60 * 60 * 1000;
 const base = new Date('2026-03-01T10:00:00Z');
@@ -45,6 +46,32 @@ describe('haceCuanto', () => {
     expect(haceCuanto(364)).toBe('hace 12 meses');
     expect(haceCuanto(365)).toBe('hace más de 1 año');
     expect(haceCuanto(730)).toBe('hace más de 2 años');
+  });
+
+  it('en inglés, las mismas fronteras y las formas del inglés', () => {
+    /*
+      El singular y el plural ya no los escribe `tiempo.ts`: los eligen las
+      variantes del mensaje con `Intl.PluralRules`. Lo que SIGUE decidiendo esta
+      función es la aritmética —dónde cae el corte entre días, meses y años— y
+      eso tiene que ser idéntico en los dos idiomas.
+
+      Se comprueban las mismas fronteras que arriba, que es lo que demuestra que
+      la lógica quedó del lado correcto de la mudanza.
+    */
+    overwriteGetLocale(() => 'en');
+    try {
+      expect(haceCuanto(0)).toBe('today');
+      expect(haceCuanto(1)).toBe('1 day ago');
+      expect(haceCuanto(2)).toBe('2 days ago');
+      expect(haceCuanto(30)).toBe('30 days ago');
+      expect(haceCuanto(31)).toBe('1 month ago');
+      expect(haceCuanto(344)).toBe('11 months ago');
+      expect(haceCuanto(345)).toBe('12 months ago');
+      expect(haceCuanto(365)).toBe('over 1 year ago');
+      expect(haceCuanto(730)).toBe('over 2 years ago');
+    } finally {
+      overwriteGetLocale(() => 'es');
+    }
   });
 
   it('los tramos cortos, con singular y plural escritos', () => {

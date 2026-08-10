@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icono from './Icono.svelte';
+  import { m } from '$lib/paraglide/messages.js';
   /**
    * El interruptor de paleta del riel, en tres iconos: sol, luna y monitor.
    *
@@ -27,8 +28,8 @@
     type="submit" name="tema" value="sistema"
     class:activo={actual === 'sistema'}
     aria-pressed={actual === 'sistema'}
-    aria-label="Como el sistema"
-    title="Como el sistema"
+    aria-label={m.tema_sistema()}
+    title={m.tema_sistema()}
   >
     <Icono nombre="monitor" />
   </button>
@@ -37,8 +38,8 @@
     type="submit" name="tema" value="dia"
     class:activo={actual === 'dia'}
     aria-pressed={actual === 'dia'}
-    aria-label="Siempre claro"
-    title="Siempre claro"
+    aria-label={m.tema_dia()}
+    title={m.tema_dia()}
   >
     <Icono nombre="sol" />
   </button>
@@ -47,8 +48,8 @@
     type="submit" name="tema" value="noche"
     class:activo={actual === 'noche'}
     aria-pressed={actual === 'noche'}
-    aria-label="Siempre oscuro"
-    title="Siempre oscuro"
+    aria-label={m.tema_noche()}
+    title={m.tema_noche()}
   >
     <Icono nombre="luna" />
   </button>

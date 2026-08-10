@@ -214,5 +214,98 @@
 	"obra_error_isbn_vacio": "Escribí un ISBN para buscar sus datos.",
 	"obra_error_isbn_desconocido": "Ningún proveedor conoce ese ISBN. Se vuelve a intentar solo más adelante.",
 	"obra_error_propuesta_caducada": "La propuesta caducó. Buscá de nuevo.",
-	"obra_error_sin_imagen": "Elegí una imagen."
+	"obra_error_sin_imagen": "Elegí una imagen.",
+	"tiempo_hoy": "hoy",
+	"tema_sistema": "Como el sistema",
+	"tema_dia": "Siempre claro",
+	"tema_noche": "Siempre oscuro",
+	"tema_rotulo": "Tema",
+	"formato_fisico": "Físico",
+	"formato_ebook": "Ebook",
+	"tiempo_hace_dias": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "hace {cantidad} día",
+				"cuantos=other": "hace {cantidad} días"
+			}
+		}
+	],
+	"tiempo_hace_meses": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "hace {cantidad} mes",
+				"cuantos=other": "hace {cantidad} meses"
+			}
+		}
+	],
+	"tiempo_hace_anios": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "hace más de {cantidad} año",
+				"cuantos=other": "hace más de {cantidad} años"
+			}
+		}
+	],
+	"ficha_resenas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} reseña",
+				"cuantos=other": "{cantidad} reseñas"
+			}
+		}
+	],
+	"ficha_resenas_casa": "Reseñas de la casa: {media} de 5, {cuantas}",
+	"estado_leyendo": "Leyendo",
+	"estado_pendiente": "Pendiente",
+	"estado_terminado": "Terminado",
+	"estado_abandonado": "Abandonado",
+	"lecturas_titulo": "Mis lecturas",
+	"lecturas_bajada": "Lo tuyo, no lo de la casa: en qué ibas, qué dejaste a medias y qué terminaste.",
+	"lecturas_nav_estado": "Estado de lectura",
+	"lecturas_vacio": "Nada en «{estado}» por ahora.",
+	"lecturas_este_anio": "Este año, en el estante",
+	"lecturas_sin_terminados": "Todavía no terminaste ninguno este año.",
+	"dato_edicion": "Edición",
+	"listas_titulo": "Listas",
+	"listas_bajada": "Recortes del catálogo con un nombre: «Para el verano», «Los del abuelo». Pueden ser tuyas o de la casa.",
+	"listas_vacio": "Todavía no hay listas.",
+	"listas_nueva": "Nueva lista",
+	"listas_nombre": "Nombre",
+	"listas_descripcion": "Descripción (opcional)",
+	"listas_visible_familia": "Visible para la familia",
+	"listas_visible_ayuda": "Si no la marcás, solo vos la ves.",
+	"listas_colaborativa": "Colaborativa",
+	"listas_colaborativa_ayuda": "La familia puede agregar libros a la lista.",
+	"listas_crear": "Crear",
+	"listas_crear_lista": "Crear lista",
+	"listas_familiar": "Familiar",
+	"listas_privada": "Privada"
 }

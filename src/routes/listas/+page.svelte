@@ -1,5 +1,6 @@
 <script lang="ts">
   import Rotulo from '$lib/componentes/Rotulo.svelte';
+  import { m } from '$lib/paraglide/messages.js';
   import { enhance } from '$app/forms';
   import type { PageProps } from './$types';
 
@@ -7,14 +8,13 @@
   let mostrarFormulario = $state(false);
 </script>
 
-<svelte:head><title>Listas · BlockReads</title></svelte:head>
+<svelte:head><title>{m.listas_titulo()} · BlockReads</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">
-    <h1>Listas</h1>
+    <h1>{m.listas_titulo()}</h1>
     <p class="bajada">
-      Recortes del catálogo con un nombre: «Para el verano», «Los del abuelo».
-      Pueden ser tuyas o de la casa.
+      {m.listas_bajada()}
     </p>
   </div>
 </div>
@@ -22,7 +22,7 @@
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
 {#if data.listas.length === 0}
-  <p class="vacio">Todavía no hay listas.</p>
+  <p class="vacio">{m.listas_vacio()}</p>
 {:else}
   <!--
     Rejilla y no una columna: es el defecto que el kit señala para el inicio —«una
@@ -49,8 +49,8 @@
           <span class="datos">
           <strong>{l.nombre}</strong>
           <span class="subtitulo">
-            {l.visibilidad === 'familia' ? 'Familiar' : 'Privada'}
-            {#if l.colaborativa} · Colaborativa{/if}
+            {l.visibilidad === 'familia' ? m.listas_familiar() : m.listas_privada()}
+            {#if l.colaborativa} · {m.listas_colaborativa()}{/if}
           </span>
           </span>
         </a>
@@ -64,29 +64,29 @@
 <!-- `Rotulo` y no un `<h2>`: el rótulo de mayúsculas con su filete es el
      encabezado de sección del sistema, y esta era la única pantalla que ponía un
      h2 donde las demás ponen un Rotulo. -->
-<Rotulo>Crear lista</Rotulo>
+<Rotulo>{m.listas_crear_lista()}</Rotulo>
 {#if !mostrarFormulario}
-  <button type="button" onclick={() => (mostrarFormulario = true)}>Nueva lista</button>
+  <button type="button" onclick={() => (mostrarFormulario = true)}>{m.listas_nueva()}</button>
 {:else}
   <form method="POST" action="?/crear" use:enhance>
     <div class="campo">
-      <label for="nombre">Nombre</label>
+      <label for="nombre">{m.listas_nombre()}</label>
       <input id="nombre" name="nombre" type="text" required />
     </div>
     <div class="campo">
-      <label for="descripcion">Descripción (opcional)</label>
+      <label for="descripcion">{m.listas_descripcion()}</label>
       <input id="descripcion" name="descripcion" type="text" />
     </div>
     <label class="campo-check">
       <input name="visibleFamilia" type="checkbox" />
-      <span>Visible para la familia</span>
+      <span>{m.listas_visible_familia()}</span>
     </label>
-    <p class="subtitulo">Si no la marcás, solo vos la ves.</p>
+    <p class="subtitulo">{m.listas_visible_ayuda()}</p>
     <label class="campo-check">
       <input name="colaborativa" type="checkbox" />
-      <span>Colaborativa</span>
+      <span>{m.listas_colaborativa()}</span>
     </label>
-    <p class="subtitulo">La familia puede agregar libros a la lista.</p>
-    <button type="submit">Crear</button>
+    <p class="subtitulo">{m.listas_colaborativa_ayuda()}</p>
+    <button type="submit">{m.listas_crear()}</button>
   </form>
 {/if}

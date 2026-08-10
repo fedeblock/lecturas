@@ -1,3 +1,5 @@
+import { m } from '$lib/paraglide/messages.js';
+
 const DIA = 24 * 60 * 60 * 1000;
 
 /**
@@ -31,12 +33,15 @@ export function diasEntre(desde: Date | string, hasta: Date | string | null = nu
  * —«hace más de 0 años»— es una frontera aritmética, y las fronteras se prueban con
  * una tabla de números, no abriendo un navegador.
  *
- * Español a mano, con singular y plural escritos: nunca «1 días».
+ * El singular y el plural ya no se escriben acá: los eligen las variantes de cada
+ * mensaje con `Intl.PluralRules`, así que el castellano no tiene que saber cuáles
+ * son las formas del inglés. Lo que SÍ se queda acá es la aritmética —dónde cae
+ * el corte entre días, meses y años—, que es la misma en los dos idiomas y es lo
+ * único que esta función decide.
  */
 export function haceCuanto(dias: number): string {
-  if (dias <= 0) return 'hoy';
-  if (dias === 1) return 'hace 1 día';
-  if (dias < 31) return `hace ${dias} días`;
+  if (dias <= 0) return m.tiempo_hoy();
+  if (dias < 31) return m.tiempo_hace_dias({ cantidad: dias });
 
   // El corte entre meses y años se decide con DÍAS.
   //
@@ -44,11 +49,7 @@ export function haceCuanto(dias: number): string {
   // eso da 12 mientras `Math.floor(dias / 365)` todavía da 0: la frase salía «hace
   // más de 0 años». Se leía en la lista de préstamos abiertos, ordenada del más viejo
   // primero, así que el afectado quedaba arriba de todo.
-  if (dias < 365) {
-    const meses = Math.round(dias / 30);
-    return meses === 1 ? 'hace 1 mes' : `hace ${meses} meses`;
-  }
+  if (dias < 365) return m.tiempo_hace_meses({ cantidad: Math.round(dias / 30) });
 
-  const anios = Math.floor(dias / 365);
-  return anios === 1 ? 'hace más de 1 año' : `hace más de ${anios} años`;
+  return m.tiempo_hace_anios({ cantidad: Math.floor(dias / 365) });
 }
