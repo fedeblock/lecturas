@@ -742,6 +742,12 @@ describe('borrar en Calibre borra el ebook', () => {
     const [fisico] = await db.insert(ejemplar).values({
       edicionId, propietarioId: p, tipo: 'fisico'
     }).returning();
+    // El alta de la primera corrida ya encoló esta edición, y `encolar` hace
+    // upsert sobre `edicion_id`: sin borrar la fila, «hay un trabajo» sería
+    // cierto aunque la baja no encolara nada, y la aserción del final no diría
+    // absolutamente nada.
+    await db.delete(trabajoIndexacionSemantica)
+      .where(eq(trabajoIndexacionSemantica.edicionId, edicionId));
 
     const uno = crearLibreriaFixture([{ id: 1, title: 'Dune', author: 'Frank Herbert' }]);
     const resumen = await sincronizarCalibre({ rutaLibreria: uno, propietarioId: p });
@@ -758,6 +764,13 @@ describe('borrar en Calibre borra el ebook', () => {
   });
 
   it('con las bajas frenadas por la guarda de encogimiento no toca ningún tag', async () => {
+    /*
+      El id 1 es a propósito y es la mitad del test: los ids de Calibre empiezan
+      en 1 en TODA biblioteca, así que la equivocada colisiona con el catálogo y
+      `verdadCalibre` termina diciendo que la edición de Dune no tiene ningún
+      tag. Con un id que no colisione (9, pongamos) el mapa sale vacío y este
+      test pasa sin haber ejercitado la protección.
+    */
     const p = await propietario();
     const cuatro = crearLibreriaFixture([
       { id: 1, title: 'Dune', author: 'Frank Herbert', tags: ['Ciencia ficción'] },
@@ -768,11 +781,13 @@ describe('borrar en Calibre borra el ebook', () => {
     await sincronizarCalibre({ rutaLibreria: cuatro, propietarioId: p });
     const [ej] = await db.select().from(ejemplar).where(eq(ejemplar.calibreBookId, 1));
 
-    const otra = crearLibreriaFixture([{ id: 9, title: 'Otro libro', author: 'Otra persona' }]);
+    const otra = crearLibreriaFixture([{ id: 1, title: 'Otro libro', author: 'Otra persona' }]);
     const resumen = await sincronizarCalibre({ rutaLibreria: otra, propietarioId: p });
 
-    expect(resumen.bajasOmitidas).toBe(4);
+    // Los ausentes son 2, 3 y 4: el 1 «está» en la biblioteca equivocada.
+    expect(resumen.bajasOmitidas).toBe(3);
     expect(resumen.tagsBorrados).toBe(0);
+    expect(resumen.tagsAgregados).toBe(0);
     expect(await nombresDeTags(ej!.edicionId)).toEqual(['Ciencia ficción']);
   });
 
@@ -802,6 +817,28 @@ describe('borrar en Calibre borra el ebook', () => {
     const segunda = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
     expect(segunda.tagsAgregados).toBe(0);
     expect(segunda.tagsBorrados).toBe(0);
+    expect(await nombresDeTags(edicionId)).toEqual(['Antología', 'Premiados']);
+
+    /*
+      Y el orden no cambia nada, que es la otra mitad de la promesa y la que
+      permite reconciliar estas ediciones a pesar del guard de metadatos
+      compartidos. Los tags cruzados entre los dos libros: cambia la huella de
+      ambos —o sea que se procesan de verdad, no se saltean— y la unión sigue
+      siendo la misma.
+    */
+    const cruzado = crearLibreriaFixture([
+      {
+        id: 1, title: 'Hugo Awards (Volume 1)', author: 'Varios',
+        isbn: '9788497596428', tags: ['Premiados']
+      },
+      {
+        id: 2, title: 'Hugo Awards (Volume 3)', author: 'Varios',
+        isbn: '9788497596428', tags: ['Antología']
+      }
+    ]);
+    const tercera = await sincronizarCalibre({ rutaLibreria: cruzado, propietarioId: p });
+    expect(tercera.tagsAgregados).toBe(0);
+    expect(tercera.tagsBorrados).toBe(0);
     expect(await nombresDeTags(edicionId)).toEqual(['Antología', 'Premiados']);
   });
 

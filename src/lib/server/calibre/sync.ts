@@ -311,8 +311,16 @@ async function actualizarDesdeCalibre(
   };
 }
 
+type CambioTags = { agregados: number; borrados: number; edicionesTocadas: number[] };
+
+type EjecutorTags = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>;
+
 /**
  * Deja los tags de estas ediciones iguales a lo que dice Calibre.
+ *
+ * **Corre siempre dentro de la transacción de quien llama:** borrar un tag y no
+ * llegar a encolar la reindexación deja el índice semántico afirmando algo que
+ * ya no es cierto, sin nada que lo vuelva a disparar.
  *
  * `verdad` mapea cada edición al conjunto de tags de TODOS los libros de
  * Calibre que le apuntan. La unión, y no el último libro que se procesó: unas
@@ -330,15 +338,6 @@ async function actualizarDesdeCalibre(
  * deliberado y se aparta de la regla de `aporta()`: en un conjunto, «ninguno»
  * es un valor, no una ausencia de opinión.
  */
-type CambioTags = { agregados: number; borrados: number; edicionesTocadas: number[] };
-
-/**
- * Corre siempre dentro de la transacción de quien llama: borrar un tag y no
- * llegar a encolar la reindexación deja el índice semántico afirmando algo que
- * ya no es cierto, sin nada que lo vuelva a disparar.
- */
-type EjecutorTags = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>;
-
 async function reconciliarTags(
   verdad: Map<number, Set<string>>, ejecutor: EjecutorTags
 ): Promise<CambioTags> {
@@ -592,6 +591,41 @@ export async function sincronizarCalibre(opciones: {
   }
 
   /*
+    ¿Encogió la biblioteca? Se decide ACÁ, antes de reconciliar tags.
+
+    La guarda de más abajo frena las bajas, pero la reconciliación corre dentro
+    de la transacción del espejo, que va primero: calculando esto donde se usa
+    para las bajas, un sync contra la biblioteca equivocada ya habría borrado
+    tags reales —y commiteado— cuando la guarda dice «no toques nada».
+
+    Y los borraría de verdad, no en teoría: `verdadCalibre` se arma con
+    `conEjemplar.get(calibreBookId)`, y los ids de Calibre empiezan en 1 en TODA
+    biblioteca. Los de la equivocada colisionan en masa con los del catálogo y
+    arrastran ediciones reales al mapa con el conjunto de tags de otros libros.
+
+    Las altas y las correcciones escalares sí se hacen igual: pisan un valor y
+    la corrida buena lo repone. Un vínculo borrado es una fila menos y su
+    edición a reembeber.
+  */
+  const enCalibre = new Set(libros.map((l) => l.calibreBookId));
+  const digitales = await db
+    .select({
+      id: ejemplar.id,
+      calibreBookId: ejemplar.calibreBookId,
+      estado: ejemplar.estado,
+      edicionId: ejemplar.edicionId
+    })
+    .from(ejemplar)
+    .where(and(
+      eq(ejemplar.tipo, 'digital'),
+      isNotNull(ejemplar.calibreBookId),
+      isNull(ejemplar.retiradoEn)
+    ));
+  const ausentes = digitales.filter((d) => !enCalibre.has(d.calibreBookId!));
+  const bibliotecaEncogio =
+    ausentes.length > 0 && libros.length < digitales.length * FRACCION_MINIMA_PARA_BAJAS;
+
+  /*
     Las huellas se guardan al final, de una vez, y no libro a libro: en la
     primera corrida eso serían 2056 escrituras extra. Si la corrida se corta
     antes de llegar acá no se guarda ninguna y la siguiente rehace el trabajo
@@ -604,11 +638,14 @@ export async function sincronizarCalibre(opciones: {
     libro se saltea por huella en la corrida siguiente, así que la
     reconciliación no encontraría ya nada que hacer—. Es el mismo motivo por el
     que el espejo y la cola comparten transacción desde el principio.
+
+    Con la biblioteca encogida se reconcilia contra un mapa vacío, que no es lo
+    mismo que reconciliar con conjuntos vacíos: sin ediciones, la pasada no
+    mira ni toca nada.
   */
-  let cambioTags: CambioTags = { agregados: 0, borrados: 0, edicionesTocadas: [] };
-  await db.transaction(async (tx) => {
-    cambioTags = await reconciliarTags(verdadCalibre, tx);
-    for (const edicionId of cambioTags.edicionesTocadas) edicionesAfectadas.add(edicionId);
+  const cambioTags = await db.transaction(async (tx) => {
+    const cambio = await reconciliarTags(bibliotecaEncogio ? new Map() : verdadCalibre, tx);
+    for (const edicionId of cambio.edicionesTocadas) edicionesAfectadas.add(edicionId);
 
     if (absorbidos.length > 0) {
       await tx.insert(calibreEspejo)
@@ -621,6 +658,7 @@ export async function sincronizarCalibre(opciones: {
     if (edicionesAfectadas.size > 0) {
       await (opciones.encolar ?? encolarIndexacionSemantica)([...edicionesAfectadas], tx);
     }
+    return cambio;
   });
   resumen.tagsAgregados += cambioTags.agregados;
   resumen.tagsBorrados += cambioTags.borrados;
@@ -661,26 +699,11 @@ export async function sincronizarCalibre(opciones: {
     caso es borrar el libro EN CALIBRE, que es donde está de más, y dejar que
     este bloque haga el resto.
   */
-  const enCalibre = new Set(libros.map((l) => l.calibreBookId));
-  const digitales = await db
-    .select({
-      id: ejemplar.id,
-      calibreBookId: ejemplar.calibreBookId,
-      estado: ejemplar.estado,
-      edicionId: ejemplar.edicionId
-    })
-    .from(ejemplar)
-    .where(and(
-      eq(ejemplar.tipo, 'digital'),
-      isNotNull(ejemplar.calibreBookId),
-      isNull(ejemplar.retiradoEn)
-    ));
-  const ausentes = digitales.filter((d) => !enCalibre.has(d.calibreBookId!));
-
-  if (ausentes.length > 0 && libros.length < digitales.length * FRACCION_MINIMA_PARA_BAJAS) {
+  if (bibliotecaEncogio) {
     // Ver `FRACCION_MINIMA_PARA_BAJAS`: esto es casi seguro la biblioteca
     // equivocada, no una limpieza. Las altas y correcciones de arriba ya se
-    // hicieron —no destruyen nada—; las bajas se cuentan y no se hacen.
+    // hicieron —no destruyen nada—; las bajas se cuentan y no se hacen, y los
+    // tags no se tocaron: la reconciliación de arriba ya recibió el mapa vacío.
     resumen.bajasOmitidas += ausentes.length;
     return resumen;
   }
@@ -748,9 +771,10 @@ export async function sincronizarCalibre(opciones: {
     RETIRADO por préstamo cuenta como respaldo: su fila sigue ahí, y sus tags
     con ella, hasta que se registre la devolución.
 
-    Si la guarda de encogimiento paró las bajas, `edicionesSinEbook` está vacío
-    y acá no pasa nada: una biblioteca mal montada no borra tags igual que no
-    borra ejemplares.
+    Si la guarda de encogimiento paró las bajas no se llega hasta acá, y la
+    pasada de arriba ya recibió el mapa vacío: una biblioteca mal montada no
+    borra tags igual que no borra ejemplares. Las dos mitades de esa promesa
+    están en `bibliotecaEncogio`, y no una acá y otra librada al azar.
   */
   if (edicionesSinEbook.size > 0) {
     const conRespaldo = new Set(
@@ -767,15 +791,14 @@ export async function sincronizarCalibre(opciones: {
     );
     // En una transacción por el mismo motivo que la de arriba: el borrado y su
     // reindexación no pueden separarse.
-    let borrados = 0;
-    await db.transaction(async (tx) => {
-      const cambio = await reconciliarTags(huerfanas, tx);
-      borrados = cambio.borrados;
-      if (cambio.edicionesTocadas.length > 0) {
-        await (opciones.encolar ?? encolarIndexacionSemantica)(cambio.edicionesTocadas, tx);
+    const cambio = await db.transaction(async (tx) => {
+      const hecho = await reconciliarTags(huerfanas, tx);
+      if (hecho.edicionesTocadas.length > 0) {
+        await (opciones.encolar ?? encolarIndexacionSemantica)(hecho.edicionesTocadas, tx);
       }
+      return hecho;
     });
-    resumen.tagsBorrados += borrados;
+    resumen.tagsBorrados += cambio.borrados;
   }
 
   return resumen;
