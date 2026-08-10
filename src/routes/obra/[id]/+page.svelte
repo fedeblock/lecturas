@@ -141,8 +141,25 @@
     const sinResena = data.resenaPropia === null;
 
     return async ({ result, update }: { result: { type: string }; update: () => Promise<void> }) => {
-      if (result.type === 'success' && termina && sinResena) abrirDialogo();
+      // El diálogo se abre DESPUÉS de refrescar, y el orden importa.
+      //
+      // Abriéndolo antes queda un diálogo interactivo montado sobre una página
+      // que todavía dice el estado viejo: los tres botones de estado siguen
+      // mostrando «Leyendo» como el activo. Quien cancele rápido y toque
+      // «Leyendo» para corregirse le está pegando al estado ACTIVO, y eso lo
+      // QUITA —es la conducta de `puedeApagarDeUnClic`— en vez de volver a
+      // ponerlo. La lectura desaparece con su progreso.
+      //
+      // Se veía como una prueba intermitente de `tu-lectura.spec.ts` y la
+      // captura del fallo lo dice con todas las letras: «Estado quitado.» donde
+      // debía decir 42 %. No era de la prueba: es la ventana real entre la
+      // respuesta del servidor y el redibujado, y cualquier cosa que la
+      // ensanche —una máquina cargada, una pestaña de fondo— la abre más.
+      //
+      // `sinResena` se calcula antes del envío a propósito, así que moverlo acá
+      // no cambia a quién se le pregunta.
       await update();
+      if (result.type === 'success' && termina && sinResena) abrirDialogo();
     };
   };
 
