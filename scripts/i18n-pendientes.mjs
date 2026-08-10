@@ -38,7 +38,14 @@ const FUERA = new Set(['paraglide']);
 // (`/prestamos`) y especificadores de módulo (`@fontsource/...`). Un contador
 // que grita sobre archivos limpios se deja de mirar igual que uno que calla.
 const NO_ES_TEXTO = [
-  /^[a-z0-9_-]+$/i, // una sola palabra suelta en minúscula: clave o clase
+  // Una sola palabra en MINÚSCULA: una clave, una clase, un `camelCase`.
+  //
+  // Sin bandera `i`, y el detalle importa: con ella esta regla se llevaba
+  // puestas «Guardar», «Prestar», «Título» y «Formato» —botones y etiquetas de
+  // verdad, capitalizados y sin un solo acento— y el contador daba por limpias
+  // pantallas llenas de ellos. Es el mismo error que tenía la versión que
+  // buscaba acentos, cometido otra vez con otra forma.
+  /^[a-z0-9_-]+$/,
   /[/\\]/, // cualquier ruta o especificador de módulo
   /^[@$.#]/, // `@fontsource`, `$lib`, `./algo`, `#ancla`
   /\.[a-z]{2,4}$/ // termina en extensión de archivo

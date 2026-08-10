@@ -23,7 +23,7 @@
   // Un ebook sin tamaño conocido sigue siendo descargable: lo que no se sabe
   // es cuánto ocupa, así que se dice, en vez de callarlo o inventar un 0 B.
   const etiquetaTamano = (bytes: number | null) =>
-    formatearTamano(bytes) ?? 'tamaño desconocido';
+    formatearTamano(bytes) ?? m.obra_tamano_desconocido();
 
   // Ver la nota de /buscar: si el fichero desapareció de Calibre desde el
   // último sync, el navegador dibujaría su icono de imagen rota. Caemos al
@@ -228,9 +228,9 @@
      siguen viendo, valorando y fechando: lo que se saca es la forma de poner
      una nueva, no las que ya existen. */
   const ESTADOS: { valor: string; etiqueta: string }[] = [
-    { valor: 'pendiente', etiqueta: 'Pendiente' },
-    { valor: 'leyendo', etiqueta: 'Leyendo' },
-    { valor: 'terminado', etiqueta: 'Terminado' }
+    { valor: 'pendiente', etiqueta: m.estado_pendiente() },
+    { valor: 'leyendo', etiqueta: m.estado_leyendo() },
+    { valor: 'terminado', etiqueta: m.estado_terminado() }
   ];
 
   // La contratapa habla de la OBRA, no de una edición: lleva la portada, el
@@ -246,9 +246,9 @@
   const autores = $derived(data.ficha.autores.map((a) => a.nombre).join(', '));
 
   const rotuloEdicion = (idioma: string) =>
-    idioma === 'spa' ? 'Edición en español'
-      : idioma === 'eng' ? 'Edición en inglés'
-        : `Edición · ${nombreDeIdioma(idioma)}`;
+    idioma === 'spa' ? m.obra_edicion_en_espanol()
+      : idioma === 'eng' ? m.obra_edicion_en_ingles()
+        : m.obra_edicion_en({ idioma: nombreDeIdioma(idioma) });
 
   // Atribuye la propuesta de `buscarIsbn` a quien contestó. Los cuatro
   // proveedores del escaneo usan estos códigos; cualquiera nuevo cae a una
@@ -259,7 +259,7 @@
     'google-books': 'Google Books',
     goodreads: 'Goodreads'
   };
-  const nombreFuente = (fuente: string) => NOMBRES_FUENTE[fuente] ?? 'La fuente';
+  const nombreFuente = (fuente: string) => NOMBRES_FUENTE[fuente] ?? m.obra_la_fuente();
 </script>
 
 <svelte:head><title>{data.ficha.titulo} · BlockReads</title></svelte:head>
@@ -325,9 +325,9 @@
            lista, apagados y por su historial, pero decir «Ejemplares 2» cuando
            uno se regaló es contar un libro que no está en casa. -->
       {@const vivos = e.ejemplares.filter((x) => !x.retiradoEn)}
-      <Rotulo contador={vivos.length}>Ejemplares</Rotulo>
+      <Rotulo contador={vivos.length}>{m.obra_ejemplares()}</Rotulo>
       {#if e.ejemplares.length === 0}
-        <p class="vacio">No hay ejemplares de esta edición.</p>
+        <p class="vacio">{m.obra_sin_ejemplares()}</p>
       {:else}
         <!-- Un renglón por ejemplar: qué es, dónde está, y sus operaciones al
              costado. Lo que se abre aparece como UN renglón debajo, y el del
@@ -340,17 +340,17 @@
             <li class="op">
               <span class="cuerpo">
                 <span class="sellos-ejemplar">
-                  <span class="sello">{ej.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
+                  <span class="sello">{ej.tipo === 'fisico' ? m.formato_fisico() : m.formato_ebook()}</span>
                   <!-- Un ejemplar dado de baja no está «disponible» ni «prestado»:
                        ya no está. Y se sigue mostrando, apagado y sin acciones,
                        porque es el que tiene préstamos — esconderlo dejaría
                        «Quién lo tuvo» sin ninguna puerta. -->
                   {#if ej.retiradoEn}
-                    <span class="sello">Dado de baja</span>
+                    <span class="sello">{m.obra_dado_de_baja()}</span>
                   {:else}
                     <span class="sello" class:prestado={ej.estado === 'prestado'}
                       class:disponible={ej.estado !== 'prestado'}
-                    >{ej.estado === 'prestado' ? 'Prestado' : 'Disponible'}</span>
+                    >{ej.estado === 'prestado' ? m.ejemplar_prestado() : m.ejemplar_disponible()}</span>
                   {/if}
                 </span>
                 <!--
@@ -389,7 +389,7 @@
                     ejemplar solo-PDF sigue teniendo su descarga y nada más.
                   -->
                   {#if formatoParaLeer(formatos)}
-                    <a class="con-icono" href="/leer/{ej.id}"><Icono nombre="libro-abierto" />Leer</a>
+                    <a class="con-icono" href="/leer/{ej.id}"><Icono nombre="libro-abierto" />{m.accion_leer()}</a>
                   {/if}
                   <!-- Los 2004 libros de un solo formato son el caso común, y ahí
                        elegir estorba: enlace directo. El renglón de formatos solo
@@ -402,7 +402,7 @@
                     <button type="button" class="secundario chico con-icono"
                       class:activo={abiertaEj(ej.id, 'descargar')}
                       onclick={() => abrirEj(ej.id, 'descargar')}
-                    ><Icono nombre="descargar" />Descargar</button>
+                    ><Icono nombre="descargar" />{m.accion_descargar()}</button>
                   {/if}
                   <!--
                     Las marcas van ACÁ y no con las notas, que es donde estaban.
@@ -426,17 +426,17 @@
                 {:else if ej.estado === 'prestado'}
                   <button type="button" class="chico"
                     class:activo={abiertaEj(ej.id, 'devolver')}
-                    onclick={() => abrirEj(ej.id, 'devolver')}>Devolver</button>
+                    onclick={() => abrirEj(ej.id, 'devolver')}>{m.accion_devolver()}</button>
                   <button type="button" class="secundario chico"
                     class:activo={abiertaEj(ej.id, 'pasar')}
-                    onclick={() => abrirEj(ej.id, 'pasar')}>Se lo pasó a…</button>
+                    onclick={() => abrirEj(ej.id, 'pasar')}>{m.accion_pasar()}</button>
                 {:else if !ej.retiradoEn}
                   <button type="button" class="secundario chico"
                     class:activo={abiertaEj(ej.id, 'prestar')}
-                    onclick={() => abrirEj(ej.id, 'prestar')}>Prestar</button>
+                    onclick={() => abrirEj(ej.id, 'prestar')}>{m.accion_prestar()}</button>
                   <button type="button" class="secundario chico"
                     class:activo={abiertaEj(ej.id, 'mover')}
-                    onclick={() => abrirEj(ej.id, 'mover')}>Mover</button>
+                    onclick={() => abrirEj(ej.id, 'mover')}>{m.accion_mover()}</button>
                   <!--
                     Dar de baja: el libro que se regaló, se perdió o se rompió.
                     Sólo para físicos —un ebook vuelve en el próximo sync de
@@ -448,7 +448,7 @@
                   -->
                   <button type="button" class="secundario chico"
                     class:activo={abiertaEj(ej.id, 'baja')}
-                    onclick={() => abrirEj(ej.id, 'baja')}>Dar de baja</button>
+                    onclick={() => abrirEj(ej.id, 'baja')}>{m.accion_dar_de_baja()}</button>
                 {/if}
 
                 <!--
@@ -461,14 +461,14 @@
                   <button type="button" class="secundario chico"
                     class:activo={abiertaEj(ej.id, 'historial')}
                     onclick={() => abrirEj(ej.id, 'historial')}
-                  >Quién lo tuvo ({historial.length})</button>
+                  >{m.obra_quien_lo_tuvo_n({ cuantos: historial.length })}</button>
                 {/if}
               </span>
             </li>
 
             {#if abiertaEj(ej.id, 'descargar')}
               <li class="op">
-                <span class="rotulo-op">Formato</span>
+                <span class="rotulo-op">{m.obra_campo_formato()}</span>
                 <span class="cuerpo">
                   <ul class="lista-simple">
                     {#each formatos as f (f.formato)}
@@ -485,20 +485,18 @@
 
             {#if abiertaEj(ej.id, 'devolver')}
               <li class="op">
-                <span class="rotulo-op">Devolver</span>
+                <span class="rotulo-op">{m.accion_devolver()}</span>
                 <span class="cuerpo">
                   <span class="subtitulo">
-                    Cierra el préstamo con fecha de hoy. Queda en el registro. Si fue
-                    un error, volver a prestarlo va a decir que salió hoy y no el día
-                    de verdad; para eso está borrar la etapa del historial.
+                    {m.obra_devolver_ayuda()}
                   </span>
                 </span>
                 <span class="acciones">
                   <form method="POST" action="?/devolver" use:enhance>
                     <input type="hidden" name="ejemplarId" value={ej.id} />
-                    <button type="submit" class="chico">Sí, ya lo devolvió</button>
+                    <button type="submit" class="chico">{m.obra_devolver_confirmar()}</button>
                   </form>
-                  <button type="button" class="secundario chico" onclick={() => (opEj = null)}>Cancelar</button>
+                  <button type="button" class="secundario chico" onclick={() => (opEj = null)}>{m.accion_cancelar()}</button>
                 </span>
               </li>
             {/if}
@@ -514,11 +512,11 @@
                   dice una vez —en el `—` del desplegable y en el placeholder—
                   en vez de una etiqueta y una ayuda por cada uno.
                 -->
-                <label class="rotulo-op" for="destino-{ej.id}">¿A quién?</label>
+                <label class="rotulo-op" for="destino-{ej.id}">{m.obra_a_quien()}</label>
                 <form method="POST" action="?/prestar" class="en-linea" use:enhance>
                   <input type="hidden" name="ejemplarId" value={ej.id} />
                   <select id="destino-{ej.id}" name="destinoUsuarioId">
-                    <option value="">— Otra persona —</option>
+                    <option value="">{m.obra_otra_persona()}</option>
                     {#each data.miembros as m (m.id)}
                       <option value={m.id}>{m.nombre}</option>
                     {/each}
@@ -528,31 +526,31 @@
                   <input
                     name="destinoTexto"
                     type="text"
-                    placeholder="o un nombre"
-                    aria-label="O escribí un nombre"
+                    placeholder={m.obra_o_un_nombre()}
+                    aria-label={m.obra_escribi_un_nombre()}
                   />
                   <input
                     name="nota"
                     type="text"
-                    placeholder="Nota (opcional)"
-                    aria-label="Nota (opcional)"
+                    placeholder={m.obra_nota_opcional()}
+                    aria-label={m.obra_nota_opcional()}
                   />
-                  <button type="submit" class="chico">Confirmar préstamo</button>
+                  <button type="submit" class="chico">{m.obra_confirmar_prestamo()}</button>
                 </form>
               </li>
             {/if}
 
             {#if abiertaEj(ej.id, 'mover')}
               <li class="op">
-                <label class="rotulo-op" for="sitio-{ej.id}">Nuevo sitio</label>
+                <label class="rotulo-op" for="sitio-{ej.id}">{m.obra_nuevo_sitio()}</label>
                 {#if data.sitios.length === 0}
                   <!-- Sin sitios el desplegable quedaba vacío pero `required`:
                        el formulario no se podía enviar y no había ninguna pista
                        de por qué. -->
                   <span class="cuerpo">
                     <span class="vacio">
-                      Todavía no hay ningún sitio en ninguna parte.
-                      <a href="/sitios">Creá el primero en «Sitios»</a> y volvé acá.
+                      {m.obra_sin_sitios()}
+                      <a href="/sitios">{m.obra_crear_primer_sitio()}</a> {m.obra_y_volve()}
                     </span>
                   </span>
                 {:else}
@@ -576,7 +574,7 @@
                         </optgroup>
                       {/each}
                     </select>
-                    <button type="submit" class="chico">Mover</button>
+                    <button type="submit" class="chico">{m.accion_mover()}</button>
                   </form>
                 {/if}
               </li>
@@ -584,11 +582,11 @@
 
             {#if abiertaEj(ej.id, 'pasar')}
               <li class="op">
-                <label class="rotulo-op" for="pasa-{ej.id}">Ahora lo tiene</label>
+                <label class="rotulo-op" for="pasa-{ej.id}">{m.obra_ahora_lo_tiene()}</label>
                 <form method="POST" action="?/traspasar" class="en-linea" use:enhance>
                   <input type="hidden" name="ejemplarId" value={ej.id} />
                   <select id="pasa-{ej.id}" name="destinoUsuarioId">
-                    <option value="">— Otra persona —</option>
+                    <option value="">{m.obra_otra_persona()}</option>
                     {#each data.miembros as m (m.id)}
                       <option value={m.id}>{m.nombre}</option>
                     {/each}
@@ -598,20 +596,19 @@
                   <input
                     name="destinoTexto"
                     type="text"
-                    placeholder="o un nombre"
-                    aria-label="O escribí un nombre"
+                    placeholder={m.obra_o_un_nombre()}
+                    aria-label={m.obra_escribi_un_nombre()}
                   />
                   <input
                     name="nota"
                     type="text"
-                    placeholder="Nota (opcional)"
-                    aria-label="Nota (opcional)"
+                    placeholder={m.obra_nota_opcional()}
+                    aria-label={m.obra_nota_opcional()}
                   />
-                  <button type="submit" class="chico">Anotar el cambio</button>
+                  <button type="submit" class="chico">{m.obra_anotar_cambio()}</button>
                 </form>
                 <p class="ayuda">
-                  El libro no vuelve a casa: cambia de manos. Se cierra el préstamo
-                  actual y se abre uno nuevo, y las dos etapas quedan en el registro.
+                  {m.obra_pasar_ayuda()}
                 </p>
               </li>
             {/if}
@@ -624,13 +621,13 @@
             -->
             {#if abiertaEj(ej.id, 'baja')}
               <li class="op">
-                <span class="rotulo-op">Dar de baja</span>
+                <span class="rotulo-op">{m.accion_dar_de_baja()}</span>
                 <span class="cuerpo">
                   <p class="ayuda">
                     {#if historial.length > 0}
                       Este ejemplar se prestó {historial.length === 1
-                        ? 'una vez'
-                        : `${historial.length} veces`}, así que no se borra: queda
+                        ? m.obra_prestado_una_vez()
+                        : m.obra_prestado_veces({ cuantas: historial.length })}, así que no se borra: queda
                       dado de baja y su registro de quién lo tuvo sigue acá. Deja de
                       contar como ejemplar, sale de su sitio y no se puede prestar.
                     {:else}
@@ -640,10 +637,10 @@
                   <form method="POST" action="?/darDeBaja" class="en-linea" use:enhance>
                     <input type="hidden" name="ejemplarId" value={ej.id} />
                     <button type="submit" class="chico peligro">
-                      {historial.length > 0 ? 'Darlo de baja' : 'Borrarlo'}
+                      {historial.length > 0 ? m.obra_baja_darlo() : m.obra_baja_borrarlo()}
                     </button>
                     <button type="button" class="secundario chico"
-                      onclick={() => abrirEj(ej.id, 'baja')}>Cancelar</button>
+                      onclick={() => abrirEj(ej.id, 'baja')}>{m.accion_cancelar()}</button>
                   </form>
                 </span>
               </li>
@@ -651,7 +648,7 @@
 
             {#if abiertaEj(ej.id, 'historial')}
               <li class="op">
-                <span class="rotulo-op">Quién lo tuvo</span>
+                <span class="rotulo-op">{m.obra_quien_lo_tuvo()}</span>
                 <span class="cuerpo">
                   <ul class="lista-simple">
                     {#each historial as h (h.prestamoId)}
@@ -666,14 +663,13 @@
                              carga. Es lo único acá que destruye una fila, y por
                              eso se queda plegado detrás de su propio aviso. -->
                         <details>
-                          <summary>Borrar esta etapa</summary>
+                          <summary>{m.obra_borrar_etapa()}</summary>
                           <p class="subtitulo">
-                            Se saca del historial y no queda rastro. Es para cuando se
-                            cargó por error, no para cerrar un préstamo real.
+                            {m.obra_borrar_etapa_ayuda()}
                           </p>
                           <form method="POST" action="?/borrarPrestamo" use:enhance>
                             <input type="hidden" name="prestamoId" value={h.prestamoId} />
-                            <button type="submit" class="peligro chico">Borrar</button>
+                            <button type="submit" class="peligro chico">{m.accion_borrar()}</button>
                           </form>
                         </details>
                       </li>
@@ -762,7 +758,7 @@
          para todo lo que Goodreads tiene y acá no se muestra —las reseñas
          escritas, las ediciones, las listas—. Sale del `legacyId`, así que
          apunta al libro que se emparejó y no a una búsqueda. -->
-    <Rotulo accionHref={recepcion.enlace} accionTexto="Ver en Goodreads →" accionExterna>En Goodreads</Rotulo>
+    <Rotulo accionHref={recepcion.enlace} accionTexto={m.obra_ver_en_goodreads()} accionExterna>{m.obra_en_goodreads()}</Rotulo>
 
     {#if recepcion.valoracion !== null}
       <p class="valoracion">
@@ -779,7 +775,7 @@
         </span>
       </p>
     {:else}
-      <p class="dato">Sin valoraciones.</p>
+      <p class="dato">{m.obra_sin_valoraciones()}</p>
     {/if}
 
     <!-- Cómo se reparten esas valoraciones. Debajo del promedio porque es su
@@ -830,7 +826,7 @@
   de ahí el `id` — el ancla `#resenas` es parte de la interfaz.
 -->
 <section class="resenas" id="resenas">
-  <Rotulo contador={data.resenas.length}>Reseñas</Rotulo>
+  <Rotulo contador={data.resenas.length}>{m.obra_resenas()}</Rotulo>
 
   {#if data.promedio}
     <p class="valoracion">
@@ -841,8 +837,9 @@
       />
       <strong>{decimal(data.promedio.media)}</strong>
       <span class="dato">
-        de {data.promedio.cuantas}
-        {data.promedio.cuantas === 1 ? 'reseña' : 'reseñas'} en esta casa
+        {m.obra_de_n_resenas({
+          cuantas: m.ficha_resenas({ cantidad: data.promedio.cuantas })
+        })}
       </span>
     </p>
   {/if}
@@ -861,19 +858,19 @@
       onelegir={abrirDialogo}
     />
     <span class="dato">
-      {data.resenaPropia ? 'Tu reseña. Tocá una estrella para corregirla.' : '¿Qué te pareció?'}
+      {data.resenaPropia ? m.obra_tu_resena_corregir() : m.obra_que_te_parecio()}
     </span>
   </div>
 
   {#if form && 'resenaGuardada' in form && form.resenaGuardada}
-    <Aviso clave={form}>Reseña guardada.</Aviso>
+    <Aviso clave={form}>{m.obra_resena_guardada()}</Aviso>
   {/if}
   {#if form && 'resenaBorrada' in form && form.resenaBorrada}
-    <Aviso clave={form}>Reseña borrada.</Aviso>
+    <Aviso clave={form}>{m.obra_resena_borrada()}</Aviso>
   {/if}
 
   {#if data.resenas.length === 0}
-    <p class="vacio">Todavía nadie la reseñó. Podés ser el primero.</p>
+    <p class="vacio">{m.obra_sin_resenas()}</p>
   {:else}
     <ul class="lista-simple">
       {#each data.resenas as r (r.usuarioId)}
@@ -907,7 +904,7 @@
 -->
 <dialog bind:this={dialogo} class="dialogo-resena" onclose={() => (borrando = false)}>
   <form method="POST" action="?/puntuar" use:enhance={alGuardar}>
-    <h2>Tu reseña</h2>
+    <h2>{m.obra_tu_resena()}</h2>
     <p class="subtitulo">{data.ficha.titulo}</p>
 
     <!-- Las estrellas otra vez, editables: el clic de afuera abrió el diálogo con
@@ -920,7 +917,7 @@
          recomendación dirigida, y las dos cosas conviven en esta página. Dos
          campos que se llaman igual en la misma pantalla son dos campos que se
          confunden, y la primera en tropezar fue la suite E2E. -->
-    <label for="texto-resena">Tu reseña (opcional)</label>
+    <label for="texto-resena">{m.obra_tu_resena_opcional()}</label>
     <textarea
       id="texto-resena"
       name="texto"
@@ -928,7 +925,7 @@
       maxlength={TEXTO_MAX}
       bind:this={campoTexto}
       bind:value={texto}
-      placeholder="Lo que quieras que sepa el que lo agarre después."
+      placeholder={m.obra_resena_placeholder()}
     ></textarea>
     <!-- El contador aparece cerca del final y no siempre: a los 40 caracteres
          de 500 no informa nada y es ruido al lado del cuadro. -->
@@ -945,8 +942,8 @@
       <button
         type="button"
         class="secundario icono"
-        aria-label="Cancelar"
-        title="Cancelar"
+        aria-label={m.accion_cancelar()}
+        title={m.accion_cancelar()}
         onclick={() => dialogo?.close()}
       ><Icono nombre="equis" /></button>
 
@@ -965,13 +962,13 @@
             formaction="?/borrarResena"
             class="peligro"
             onclick={() => dialogo?.close()}
-          >Borrar mi reseña</button>
+          >{m.obra_borrar_mi_resena()}</button>
         {:else}
           <button
             type="button"
             class="secundario icono"
-            aria-label="Borrar mi reseña"
-            title="Borrar mi reseña"
+            aria-label={m.obra_borrar_mi_resena()}
+            title={m.obra_borrar_mi_resena()}
             onclick={() => (borrando = true)}
           ><Icono nombre="papelera" /></button>
         {/if}
@@ -980,8 +977,8 @@
       <button
         type="submit"
         class="icono"
-        aria-label="Guardar"
-        title={puntaje === 0 ? 'Elegí una estrella para poder guardar' : 'Guardar'}
+        aria-label={m.accion_guardar()}
+        title={puntaje === 0 ? m.obra_elegi_estrella() : m.accion_guardar()}
         disabled={puntaje === 0}
       ><Icono nombre="check" /></button>
     </div>
@@ -1026,32 +1023,32 @@
           {#if e.isbn13}
             <form method="POST" action="?/enriquecer" use:enhance>
               <input type="hidden" name="edicionId" value={e.id} />
-              <button type="submit" class="secundario">Buscar los datos</button>
+              <button type="submit" class="secundario">{m.obra_buscar_los_datos()}</button>
             </form>
           {/if}
         </div>
       {/if}
 
       {#if form && 'enriquecida' in form && form.enriquecida}
-        <Aviso clave={form}>Datos encontrados: la ficha ya está completa.</Aviso>
+        <Aviso clave={form}>{m.obra_datos_encontrados()}</Aviso>
       {/if}
 
       <!-- El destino del «N notas» de la tarjeta. Va como elemento propio y no
            como atributo del rótulo porque `Rotulo` no expone `id`. -->
       <div id="notas-{e.id}"></div>
-      <Rotulo contador={data.notas[e.id]?.length ?? 0}>Notas</Rotulo>
+      <Rotulo contador={data.notas[e.id]?.length ?? 0}>{m.obra_notas()}</Rotulo>
       {#if data.notas[e.id]?.length}
         <ul class="lista-simple">
           {#each data.notas[e.id] ?? [] as n (n.id)}
             <li class="tarjeta nota">
               <p class="texto-nota">{n.texto}</p>
-              <span class="sello">{n.visibilidad === 'familia' ? 'Familia' : 'Privada'}</span>
+              <span class="sello">{n.visibilidad === 'familia' ? m.obra_nota_familia() : m.obra_nota_privada()}</span>
               {#if n.pagina}<span class="sello">pág. {n.pagina}</span>{/if}
             </li>
           {/each}
         </ul>
       {:else}
-        <p class="vacio">Todavía no hay notas.</p>
+        <p class="vacio">{m.obra_sin_notas()}</p>
       {/if}
 
       <!-- Las notas que ya existen van arriba porque leerlas es lo frecuente;
@@ -1063,7 +1060,7 @@
           {#snippet accion()}
             <button type="button" class="enlace-accion"
               onclick={() => (editandoFicha = editandoFicha === e.id ? null : e.id)}
-            >{editandoFicha === e.id ? 'Cerrar' : 'Editar ficha'}</button>
+            >{editandoFicha === e.id ? m.accion_cerrar() : m.obra_editar_ficha()}</button>
           {/snippet}
         </Rotulo>
 
@@ -1084,9 +1081,7 @@
                decirlo sería prometer algo que la próxima sincronización
                deshace en silencio. -->
           <p class="aviso-sync">
-            Esta edición también está en Calibre. La próxima sincronización va
-            a pisar el título, los autores, la editorial, el año y la sinopsis
-            con lo que diga Calibre.
+            {m.obra_aviso_calibre()}
           </p>
         {/if}
 
@@ -1106,7 +1101,7 @@
             <label for="isbn-buscar-{e.id}">ISBN</label>
             <input id="isbn-buscar-{e.id}" name="isbn" class="dato" type="text"
               value={e.isbn13 ?? ''} placeholder="978…" />
-            <button type="submit" class="secundario">Buscar datos</button>
+            <button type="submit" class="secundario">{m.obra_buscar_datos()}</button>
           </form>
 
           {#if form?.error && 'desde' in form && form.desde === 'isbn'}
@@ -1120,18 +1115,18 @@
                 {nombreFuente(form.propuesta.datos.libro.fuente)} dice, para el ISBN {form.propuesta.isbn}:
               </p>
               <dl>
-                <dt>Título</dt><dd>{form.propuesta.datos.libro.titulo}</dd>
-                <dt>Autores</dt><dd>{form.propuesta.datos.libro.autores.join(', ') || '—'}</dd>
-                <dt>Editorial</dt><dd>{form.propuesta.datos.libro.editorial ?? '—'}</dd>
-                <dt>Año</dt><dd>{form.propuesta.datos.libro.anio ?? '—'}</dd>
-                <dt>Páginas</dt><dd>{form.propuesta.datos.libro.paginas ?? '—'}</dd>
-                <dt>Portada</dt><dd>{form.propuesta.datos.portadaUrl ? 'sí' : 'no trae'}</dd>
+                <dt>{m.obra_campo_titulo()}</dt><dd>{form.propuesta.datos.libro.titulo}</dd>
+                <dt>{m.obra_campo_autores()}</dt><dd>{form.propuesta.datos.libro.autores.join(', ') || '—'}</dd>
+                <dt>{m.obra_campo_editorial()}</dt><dd>{form.propuesta.datos.libro.editorial ?? '—'}</dd>
+                <dt>{m.obra_campo_anio()}</dt><dd>{form.propuesta.datos.libro.anio ?? '—'}</dd>
+                <dt>{m.obra_campo_paginas()}</dt><dd>{form.propuesta.datos.libro.paginas ?? '—'}</dd>
+                <dt>{m.obra_campo_portada()}</dt><dd>{form.propuesta.datos.portadaUrl ? 'sí' : m.obra_no_trae()}</dd>
               </dl>
               <form method="POST" action="?/aplicarIsbn" class="en-linea" use:enhance>
                 <input type="hidden" name="edicionId" value={e.id} />
                 <input type="hidden" name="serializado" value={form.propuesta.serializado} />
                 <input type="hidden" name="isbn" value={form.propuesta.isbn} />
-                <button type="submit">Reemplazar con estos datos</button>
+                <button type="submit">{m.obra_reemplazar_datos()}</button>
               </form>
             </div>
           {/if}
@@ -1141,25 +1136,25 @@
           <form method="POST" action="?/editarFicha" use:enhance>
             <input type="hidden" name="edicionId" value={e.id} />
             <div class="campo">
-              <label for="titulo-{e.id}">Título</label>
+              <label for="titulo-{e.id}">{m.obra_campo_titulo()}</label>
               <input id="titulo-{e.id}" name="titulo" type="text" value={e.titulo} required />
             </div>
             <div class="campo">
-              <label for="autores-{e.id}">Autores</label>
+              <label for="autores-{e.id}">{m.obra_campo_autores()}</label>
               <input id="autores-{e.id}" name="autores" type="text"
                 value={data.ficha.autores.map((a) => a.nombre).join(', ')} />
-              <span class="subtitulo">Separados por coma.</span>
+              <span class="subtitulo">{m.obra_autores_ayuda()}</span>
             </div>
             <div class="campo">
-              <label for="editorial-{e.id}">Editorial</label>
+              <label for="editorial-{e.id}">{m.obra_campo_editorial()}</label>
               <input id="editorial-{e.id}" name="editorial" type="text" value={e.editorial ?? ''} />
             </div>
             <div class="campo">
-              <label for="anio-{e.id}">Año</label>
+              <label for="anio-{e.id}">{m.obra_campo_anio()}</label>
               <input id="anio-{e.id}" name="anio" class="dato" type="number" value={e.anio ?? ''} />
             </div>
             <div class="campo">
-              <label for="paginas-{e.id}">Páginas</label>
+              <label for="paginas-{e.id}">{m.obra_campo_paginas()}</label>
               <input id="paginas-{e.id}" name="paginas" class="dato" type="number" value={e.paginas ?? ''} />
             </div>
             <div class="campo">
@@ -1167,16 +1162,16 @@
               <input id="isbn-{e.id}" name="isbn" class="dato" type="text" value={e.isbn13 ?? ''} />
             </div>
             <div class="campo">
-              <label for="idioma-edicion-{e.id}">Idioma</label>
+              <label for="idioma-edicion-{e.id}">{m.obra_campo_idioma()}</label>
               <input id="idioma-edicion-{e.id}" name="idioma" class="dato" type="text"
                 value={e.idioma} maxlength="3" />
-              <span class="subtitulo">Código de tres letras: spa, eng, fra.</span>
+              <span class="subtitulo">{m.obra_idioma_ayuda()}</span>
             </div>
             <div class="campo">
-              <label for="sinopsis-{e.id}">Sinopsis</label>
+              <label for="sinopsis-{e.id}">{m.obra_campo_sinopsis()}</label>
               <textarea id="sinopsis-{e.id}" name="sinopsis">{e.sinopsis ?? ''}</textarea>
             </div>
-            <button type="submit">Guardar ficha</button>
+            <button type="submit">{m.obra_guardar_ficha()}</button>
           </form>
 
           <hr class="separador" />
@@ -1186,7 +1181,7 @@
           <form method="POST" action="?/portadaPropia" enctype="multipart/form-data" use:enhance>
             <input type="hidden" name="edicionId" value={e.id} />
             <div class="campo">
-              <label for="portada-{e.id}">Portada</label>
+              <label for="portada-{e.id}">{m.obra_campo_portada()}</label>
               <input id="portada-{e.id}" name="portada" type="file" accept="image/*" />
               <span class="subtitulo">
                 Se guarda reducida, aparte de la biblioteca de Calibre.
