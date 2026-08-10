@@ -1,36 +1,31 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { m } from '$lib/paraglide/messages.js';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import type { PageProps } from './$types';
   import Aviso from '$lib/componentes/Aviso.svelte';
 
   let { data, form }: PageProps = $props();
 
-  const plural = (n: number, uno: string, varios: string) =>
-    `${n} ${n === 1 ? uno : varios}`;
 </script>
 
-<svelte:head><title>Localizaciones · Administración · BlockReads</title></svelte:head>
+<svelte:head><title>{m.admin_loc_titulo()} · {m.admin_titulo()} · BlockReads</title></svelte:head>
 
-<p class="conteo"><a href="/admin">← Administración</a></p>
-<h1>Localizaciones</h1>
+<p class="conteo"><a href="/admin">{m.admin_volver()}</a></p>
+<h1>{m.admin_loc_titulo()}</h1>
 <p class="subtitulo">
-  Una localización es un lugar del mundo donde hay libros: la casa, la oficina, la
-  consulta. Cada una tiene sus propios sitios y sus propios ejemplares.
-  Casi siempre hay uno solo. Tener dos sirve para dos casas que comparten el
-  catálogo de ebooks pero no los estantes.
+  {m.admin_loc_bajada()}
 </p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
-{#if form?.creado}<Aviso clave={form}>Localización «{form.creado}» creada.</Aviso>{/if}
-{#if form?.renombrado}<Aviso clave={form}>Nombre cambiado.</Aviso>{/if}
-{#if form?.borrado}<Aviso clave={form}>Localización borrada.</Aviso>{/if}
+{#if form?.creado}<Aviso clave={form}>{m.admin_loc_creada({ nombre: form.creado })}</Aviso>{/if}
+{#if form?.renombrado}<Aviso clave={form}>{m.admin_loc_nombre_cambiado()}</Aviso>{/if}
+{#if form?.borrado}<Aviso clave={form}>{m.admin_loc_borrada()}</Aviso>{/if}
 
-<Rotulo contador={data.localizaciones.length}>Las que hay</Rotulo>
+<Rotulo contador={data.localizaciones.length}>{m.admin_loc_las_que_hay()}</Rotulo>
 {#if data.localizaciones.length === 0}
   <p class="vacio">
-    Todavía no hay ninguna. Creá la primera acá abajo: sin una localización no se puede
-    dar de alta ninguna cuenta.
+    {m.admin_loc_ninguna()}
   </p>
 {:else}
   <ul class="lista-simple">
@@ -39,17 +34,17 @@
         <div class="fila">
           <strong>{h.nombre}</strong>
           <span class="conteo">
-            {plural(h.cuentas, 'cuenta', 'cuentas')} · {plural(h.sitios, 'sitio', 'sitios')}
+            {m.admin_n_cuentas({ cantidad: h.cuentas })} · {m.admin_n_sitios({ cantidad: h.sitios })}
           </span>
         </div>
 
         <details>
-          <summary>Cambiarle el nombre</summary>
+          <summary>{m.admin_loc_renombrar()}</summary>
           <form method="POST" action="?/renombrar" class="en-linea" use:enhance>
             <input type="hidden" name="id" value={h.id} />
-            <label for="nombre-{h.id}">Nombre</label>
+            <label for="nombre-{h.id}">{m.sitios_nombre()}</label>
             <input id="nombre-{h.id}" name="nombre" value={h.nombre} required />
-            <button type="submit" class="secundario">Guardar</button>
+            <button type="submit" class="secundario">{m.accion_guardar()}</button>
           </form>
         </details>
 
@@ -61,22 +56,33 @@
           acá movería cuarenta libros sin que nadie lo pidiera.
         -->
         <details>
-          <summary>Borrar «{h.nombre}»</summary>
+          <summary>{m.admin_loc_borrar_nombre({ nombre: h.nombre })}</summary>
           {#if h.cuentas > 0 || h.sitios > 0}
             <p class="subtitulo">
-              No se puede todavía: tiene
-              {#if h.cuentas > 0}{plural(h.cuentas, 'cuenta', 'cuentas')}{/if}{#if h.cuentas > 0 && h.sitios > 0}{' y '}{/if}{#if h.sitios > 0}{plural(h.sitios, 'sitio', 'sitios')}{/if}.
-              {#if h.cuentas > 0}
-                Mudá las cuentas desde <a href="/admin/usuarios">Cuentas</a>{/if}{#if h.cuentas > 0 && h.sitios > 0}, y borrá{:else if h.sitios > 0}Borrá{/if}{#if h.sitios > 0}
-                los sitios desde <a href="/sitios">Sitios</a>{/if}.
+              {m.admin_loc_no_se_puede({
+                que: [
+                  h.cuentas > 0 ? m.admin_n_cuentas({ cantidad: h.cuentas }) : null,
+                  h.sitios > 0 ? m.admin_n_sitios({ cantidad: h.sitios }) : null
+                ].filter(Boolean).join(m.admin_loc_y())
+              })}
             </p>
+            {#if h.cuentas > 0}
+              <p class="subtitulo">
+                {m.admin_loc_muda_cuentas()} <a href="/admin/usuarios">{m.admin_cuentas()}</a>.
+              </p>
+            {/if}
+            {#if h.sitios > 0}
+              <p class="subtitulo">
+                {m.admin_loc_borra_sitios()} <a href="/sitios">{m.sitios_titulo()}</a>.
+              </p>
+            {/if}
           {:else}
             <p class="subtitulo">
-              Está vacía: sin cuentas ni sitios. Borrarla no se lleva ningún libro.
+              {m.admin_loc_vacia()}
             </p>
             <form method="POST" action="?/borrar" use:enhance>
               <input type="hidden" name="id" value={h.id} />
-              <button type="submit" class="peligro">Borrar la localización</button>
+              <button type="submit" class="peligro">{m.admin_loc_borrar()}</button>
             </form>
           {/if}
         </details>
@@ -85,16 +91,14 @@
   </ul>
 {/if}
 
-<Rotulo>Crear una</Rotulo>
+<Rotulo>{m.admin_loc_crear_una()}</Rotulo>
 <p class="subtitulo">
-  Solo se borra una localización VACÍA: con cuentas dejaría a esas personas sin
-  localización, y con sitios habría que decidir a dónde van los libros de dentro.
-  Por eso arriba se ve cuánto cuelga de cada una — esa cifra dice qué falta vaciar.
+  {m.admin_loc_borrar_ayuda()}
 </p>
 <form method="POST" action="?/crear" use:enhance>
   <div class="campo">
-    <label for="nombre">Nombre</label>
-    <input id="nombre" name="nombre" placeholder="Casa de Villa Crespo" required />
+    <label for="nombre">{m.sitios_nombre()}</label>
+    <input id="nombre" name="nombre" placeholder={m.admin_loc_nombre_ejemplo()} required />
   </div>
-  <button type="submit">Crear localización</button>
+  <button type="submit">{m.admin_loc_crear()}</button>
 </form>

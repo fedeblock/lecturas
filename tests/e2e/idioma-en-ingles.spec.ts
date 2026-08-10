@@ -157,7 +157,9 @@ const PANTALLAS = [
   '/obra/nueva',
   '/obra/nueva?modo=mano',
   '/importar',
-  '/escanear'
+  '/escanear',
+  '/admin',
+  '/admin/localizaciones'
 ];
 
 /*

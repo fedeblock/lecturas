@@ -746,5 +746,138 @@
 	"escanear_error_crear_localizacion": "No se pudo crear la localización.",
 	"escanear_error_crear_sitio": "No se pudo crear el sitio.",
 	"escanear_guardado_sin_ficha": "ISBN guardado para completar después.",
-	"escanear_ejemplar_guardado": "Ejemplar guardado."
+	"escanear_ejemplar_guardado": "Ejemplar guardado.",
+	"admin_titulo": "Administración",
+	"admin_bajada": "Los libros, las personas y el estado de la máquina. Es para una persona y de vez en cuando, y por eso no está en la barra.",
+	"admin_el_catalogo": "El catálogo",
+	"admin_las_personas": "Las personas",
+	"admin_cola_revision": "Cola de revisión",
+	"admin_cola_revision_ayuda": "Ediciones que el resolvedor no supo unir o separar",
+	"admin_sincronizar": "Sincronizar y mantener",
+	"admin_sincronizar_ayuda": "Traer Calibre, revertir una importación, ver ediciones sin ejemplares",
+	"admin_importar_csv": "Importar un CSV",
+	"admin_importar_csv_ayuda": "De Goodreads, StoryGraph o similar",
+	"admin_sitios_ayuda": "Los estantes y cajas donde viven los libros físicos",
+	"admin_cuentas": "Cuentas",
+	"admin_cuentas_ayuda": "Alta, rol, localización, contraseña y actividad de cada una",
+	"admin_localizaciones": "Localizaciones",
+	"admin_localizaciones_ayuda": "Cada localización tiene sus sitios y sus ejemplares",
+	"admin_al_dia": "al día",
+	"admin_ninguno": "ninguno",
+	"admin_sin_acceso": ", {n} sin acceso",
+	"admin_un_solo_admin_antes": "Hay",
+	"admin_un_solo_admin_fuerte": "una sola cuenta de administración",
+	"admin_un_solo_admin_despues": ". Si se pierde su contraseña, recuperarla pide entrar al servidor por consola. Nombrar a otra persona administradora en «Cuentas» es más barato que ese día.",
+	"admin_falta_calibre_antes": "Falta",
+	"admin_falta_calibre_despues": "en el entorno: la sincronización va a fallar hasta que esté.",
+	"admin_loc_titulo": "Localizaciones",
+	"admin_loc_bajada": "Una localización es un lugar del mundo donde hay libros: la casa, la oficina, la consulta. Cada una tiene sus propios sitios y sus propios ejemplares. Casi siempre hay uno solo. Tener dos sirve para dos casas que comparten el catálogo de ebooks pero no los estantes.",
+	"admin_volver": "← Administración",
+	"admin_loc_las_que_hay": "Las que hay",
+	"admin_loc_ninguna": "Todavía no hay ninguna. Creá la primera acá abajo: sin una localización no se puede dar de alta ninguna cuenta.",
+	"admin_loc_crear_una": "Crear una",
+	"admin_loc_crear": "Crear localización",
+	"admin_loc_nombre_ejemplo": "Casa de Villa Crespo",
+	"admin_loc_renombrar": "Cambiarle el nombre",
+	"admin_loc_borrar": "Borrar la localización",
+	"admin_loc_vacia": "Está vacía: sin cuentas ni sitios. Borrarla no se lleva ningún libro.",
+	"admin_loc_borrar_ayuda": "Solo se borra una localización VACÍA: con cuentas dejaría a esas personas sin localización, y con sitios habría que decidir a dónde van los libros de dentro. Por eso arriba se ve cuánto cuelga de cada una — esa cifra dice qué falta vaciar.",
+	"admin_loc_borrada": "Localización borrada.",
+	"admin_loc_nombre_cambiado": "Nombre cambiado.",
+	"admin_casos": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} caso",
+				"cuantos=other": "{cantidad} casos"
+			}
+		}
+	],
+	"admin_huerfanas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} huérfana",
+				"cuantos=other": "{cantidad} huérfanas"
+			}
+		}
+	],
+	"admin_lotes": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} lote",
+				"cuantos=other": "{cantidad} lotes"
+			}
+		}
+	],
+	"admin_n_cuentas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} cuenta",
+				"cuantos=other": "{cantidad} cuentas"
+			}
+		}
+	],
+	"admin_n_localizaciones": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} localización",
+				"cuantos=other": "{cantidad} localizaciones"
+			}
+		}
+	],
+	"admin_n_sitios": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} sitio",
+				"cuantos=other": "{cantidad} sitios"
+			}
+		}
+	],
+	"admin_loc_creada": "Localización «{nombre}» creada.",
+	"admin_loc_borrar_nombre": "Borrar «{nombre}»",
+	"admin_loc_no_se_puede": "No se puede todavía: tiene {que}.",
+	"admin_loc_y": " y ",
+	"admin_loc_muda_cuentas": "Mudá las cuentas desde",
+	"admin_loc_borra_sitios": "Borrá los sitios desde"
 }

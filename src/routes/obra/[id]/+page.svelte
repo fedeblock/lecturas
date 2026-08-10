@@ -13,7 +13,6 @@
   import { formatearTamano } from '$lib/tamano';
   import { formatoParaLeer } from '$lib/lector/formatos';
   import { nombreDeIdioma } from '$lib/idiomas';
-  import { plural } from '$lib/plural';
   import { porLocalizacion } from '$lib/localizaciones';
   import type { PageProps } from './$types';
   import Aviso from '$lib/componentes/Aviso.svelte';

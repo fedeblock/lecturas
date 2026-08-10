@@ -746,5 +746,138 @@
 	"escanear_error_crear_localizacion": "The place couldn't be created.",
 	"escanear_error_crear_sitio": "The shelf couldn't be created.",
 	"escanear_guardado_sin_ficha": "ISBN saved, to be filled in later.",
-	"escanear_ejemplar_guardado": "Copy saved."
+	"escanear_ejemplar_guardado": "Copy saved.",
+	"admin_titulo": "Administration",
+	"admin_bajada": "The books, the people, and the state of the machine. It's for one person and now and then, which is why it isn't in the bar.",
+	"admin_el_catalogo": "The catalogue",
+	"admin_las_personas": "The people",
+	"admin_cola_revision": "Review queue",
+	"admin_cola_revision_ayuda": "Editions the resolver couldn't merge or split",
+	"admin_sincronizar": "Sync and maintain",
+	"admin_sincronizar_ayuda": "Pull Calibre in, undo an import, see editions without copies",
+	"admin_importar_csv": "Import a CSV",
+	"admin_importar_csv_ayuda": "From Goodreads, StoryGraph, or similar",
+	"admin_sitios_ayuda": "The shelves and boxes where the print books live",
+	"admin_cuentas": "Accounts",
+	"admin_cuentas_ayuda": "Creation, role, place, password, and activity for each one",
+	"admin_localizaciones": "Places",
+	"admin_localizaciones_ayuda": "Each place has its own shelves and its own copies",
+	"admin_al_dia": "up to date",
+	"admin_ninguno": "none",
+	"admin_sin_acceso": ", {n} without access",
+	"admin_un_solo_admin_antes": "There is",
+	"admin_un_solo_admin_fuerte": "only one administrator account",
+	"admin_un_solo_admin_despues": ". If its password is lost, getting it back means logging into the server by console. Making somebody else an administrator in “Accounts” is cheaper than that day.",
+	"admin_falta_calibre_antes": "Missing",
+	"admin_falta_calibre_despues": "in the environment: syncing will fail until it is there.",
+	"admin_loc_titulo": "Places",
+	"admin_loc_bajada": "A place is somewhere in the world with books in it: home, the office, the surgery. Each one has its own shelves and its own copies. Almost always there is just one. Having two is for two homes that share the ebook catalogue but not the shelves.",
+	"admin_volver": "← Administration",
+	"admin_loc_las_que_hay": "The ones there are",
+	"admin_loc_ninguna": "There are none yet. Create the first one below: without a place no account can be created.",
+	"admin_loc_crear_una": "Create one",
+	"admin_loc_crear": "Create place",
+	"admin_loc_nombre_ejemplo": "The house in Villa Crespo",
+	"admin_loc_renombrar": "Change its name",
+	"admin_loc_borrar": "Delete the place",
+	"admin_loc_vacia": "It's empty: no accounts, no shelves. Deleting it takes no book with it.",
+	"admin_loc_borrar_ayuda": "Only an EMPTY place can be deleted: with accounts it would leave those people without a place, and with shelves somebody would have to decide where the books inside go. That is why the counts hang above each one — that figure says what is left to empty.",
+	"admin_loc_borrada": "Place deleted.",
+	"admin_loc_nombre_cambiado": "Name changed.",
+	"admin_casos": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} case",
+				"cuantos=other": "{cantidad} cases"
+			}
+		}
+	],
+	"admin_huerfanas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} orphan",
+				"cuantos=other": "{cantidad} orphans"
+			}
+		}
+	],
+	"admin_lotes": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} batch",
+				"cuantos=other": "{cantidad} batches"
+			}
+		}
+	],
+	"admin_n_cuentas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} account",
+				"cuantos=other": "{cantidad} accounts"
+			}
+		}
+	],
+	"admin_n_localizaciones": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} place",
+				"cuantos=other": "{cantidad} places"
+			}
+		}
+	],
+	"admin_n_sitios": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} shelf",
+				"cuantos=other": "{cantidad} shelves"
+			}
+		}
+	],
+	"admin_loc_creada": "Place “{nombre}” created.",
+	"admin_loc_borrar_nombre": "Delete “{nombre}”",
+	"admin_loc_no_se_puede": "Not yet: it has {que}.",
+	"admin_loc_y": " and ",
+	"admin_loc_muda_cuentas": "Move the accounts from",
+	"admin_loc_borra_sitios": "Delete the shelves from"
 }
