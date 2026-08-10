@@ -26,6 +26,84 @@
 	"actividad_devolvio": "{sujeto} recuperó {objeto} de {destino}",
 	"actividad_recomendo": "{sujeto} recomendó {objeto} a {destino}",
 
+	"nav_principal": "Principal",
+	"nav_buscar": "Buscar",
+	"nav_inicio": "Inicio",
+	"nav_lecturas": "Lecturas",
+	"nav_listas": "Listas",
+	"nav_prestamos": "Préstamos",
+	"nav_sitios": "Sitios",
+	"nav_obra_nueva": "Agregar un libro",
+	"nav_tu_cuenta": "Tu cuenta",
+	"nav_admin": "Admin",
+
+	"buscar_titulo": "Buscar",
+	"buscar_bajada_antes": "Para cuando ya sabés qué querés: título, autor, editorial o una palabra de la sinopsis. Si no sabés, el camino es",
+	"buscar_bajada_enlace": "Explorar",
+	"buscar_placeholder": "Título, autor o palabra de la sinopsis",
+	"buscar_aria_campo": "Buscar libros",
+	"buscar_boton": "Buscar",
+	"buscar_avanzada": "Búsqueda avanzada",
+	"buscar_formato": "Formato",
+	"buscar_cualquiera": "Cualquiera",
+	"buscar_formato_fisico": "Físico",
+	"buscar_formato_digital": "Ebook",
+	"buscar_donde": "Dónde está",
+	"buscar_donde_todas": "Todas",
+	"buscar_idioma": "Idioma",
+	"buscar_anio": "Año",
+	"buscar_anio_desde": "Año desde",
+	"buscar_anio_hasta": "Año hasta",
+	"buscar_desde": "desde",
+	"buscar_hasta": "hasta",
+	"buscar_ayuda_prefijos": "También se puede escribir directo en la caja de arriba:",
+	"buscar_ayuda_idiomas": "Funcionan en español y en inglés.",
+
+	"buscar_resultados": [
+		{
+			"declarations": ["input cantidad", "local cuantos = cantidad: plural"],
+			"selectors": ["cuantos"],
+			"match": {
+				"cuantos=one": "{cantidad} resultado",
+				"cuantos=other": "{cantidad} resultados"
+			}
+		}
+	],
+
+	"explorar_titulo": "Explorar",
+	"explorar_bajada": "Hojear el catálogo sin buscar nada en particular. El índice angosta los libros del costado, y lo que se elige se suma.",
+	"explorar_filtrando_por": "Filtrando por {cuantos} {plural}",
+	"explorar_titulos_con": "Títulos con {letra}",
+	"explorar_nav_facetas": "Explorar por",
+	"explorar_quitar_filtro": "Quitar el filtro {faceta}: {valor}",
+	"explorar_nav_iniciales": "Iniciales",
+	"explorar_sin_entradas": "Sin entradas",
+	"explorar_nav_paginas_indice": "Páginas del índice",
+	"explorar_anteriores": "← Anteriores",
+	"explorar_mas": "Más →",
+	"explorar_pagina": "Página {n}",
+	"explorar_pagina_de": "Página {n} de {total}",
+	"explorar_nav_orden": "Ordenar los libros",
+	"explorar_al_azar": "Al azar →",
+	"explorar_nav_paginacion": "Paginación",
+	"explorar_anterior": "← Anterior",
+	"explorar_siguiente": "Siguiente →",
+	"explorar_quitar_del_filtro": "Quitar {valor} del filtro",
+	"explorar_agregar_al_filtro": "Agregar {valor} al filtro",
+	"explorar_vacio_con_filtros": "No queda ningún libro con estos filtros. Sacá alguno y volvé a mirar.",
+	"explorar_vacio_sin_catalogo": "Todavía no hay ningún libro en el catálogo.",
+
+	"explorar_libros": [
+		{
+			"declarations": ["input cantidad", "local cuantos = cantidad: plural"],
+			"selectors": ["cuantos"],
+			"match": {
+				"cuantos=one": "{texto} libro",
+				"cuantos=other": "{texto} libros"
+			}
+		}
+	],
+
 	"idioma_spa": "Español",
 	"idioma_eng": "Inglés",
 	"idioma_fra": "Francés",

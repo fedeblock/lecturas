@@ -12,7 +12,28 @@ export default defineConfig({
   // globalSetup recrea lecturas_e2e, la migra y la siembra antes de correr
   // nada. Corre en el mismo proceso de Playwright, no en el del webServer.
   globalSetup: './tests/e2e/global-setup.ts',
-  use: { baseURL: `http://localhost:${PUERTO_E2E}` },
+  use: {
+    baseURL: `http://localhost:${PUERTO_E2E}`,
+    /*
+      El idioma del navegador, FIJADO, y no es cosmética.
+
+      Desde que la app tiene dos idiomas, la cadena de estrategias mira
+      `Accept-Language` para cualquier pedido sin cuenta —o con la columna
+      `usuario.idioma` en nulo, que es el valor de arranque y el que tiene la
+      cuenta sembrada—. Chromium arranca en `en-US`, así que sin esta línea toda
+      esta suite recibiría la app en inglés y cada aserción de texto en
+      castellano se caería. No por un defecto: por la configuración del
+      navegador de prueba.
+
+      Se fija `es-AR` y no `es` porque es lo que habla esta casa, y de la
+      variante dependen el punto de miles y cómo se escribe una fecha larga —lo
+      mismo que decide `$lib/formatos`—.
+
+      Si algún día hay pruebas del idioma en sí, van en un proyecto aparte con
+      su propio `locale`, no cambiando éste.
+    */
+    locale: 'es-AR'
+  },
   webServer: {
     command: `npm run build && npm run preview -- --port ${PUERTO_E2E}`,
     port: PUERTO_E2E,

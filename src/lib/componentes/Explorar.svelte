@@ -1,6 +1,7 @@
 <script lang="ts">
   import FichaLibro from './FichaLibro.svelte';
   import { cifra } from '$lib/formatos';
+  import { m } from '$lib/paraglide/messages.js';
   import Rotulo from './Rotulo.svelte';
   import { nombreDeIdioma } from '$lib/idiomas';
   import type { DatosExplorar } from '$lib/server/explorar/pantalla';
@@ -19,28 +20,30 @@
   // «Filtrando por N <plural>» y no «N <plural> elegidas»: el adjetivo obliga a
   // concordar en género —etiqueta y editorial son femeninas, autor y año
   // masculinos— y la primera versión decía «2 etiquetas elegidos». Sin adjetivo la
-  // frase sirve para las seis facetas con solo el plural bien escrito.
+  // frase sirve para las siete facetas con solo el plural bien escrito.
+  //
+  // Esa restricción es del CASTELLANO y ahora está donde le corresponde, dentro
+  // del mensaje `explorar_filtrando_por` de `es.json`. El inglés no la hereda: no
+  // concuerda en género, así que su frase se puede escribir como convenga sin
+  // que este archivo tenga que saberlo.
   const propios = $derived(datos.filtros.filter((f) => f.clave === datos.clave));
   const encabezado = $derived(
     propios.length > 1
-      ? `Filtrando por ${propios.length} ${datos.plural}`
+      ? m.explorar_filtrando_por({ cuantos: propios.length, plural: datos.plural })
       : datos.nombre === null
-        ? 'Explorar'
+        ? m.explorar_titulo()
         : datos.clave === 'titulo'
-          ? `Títulos con ${datos.nombre}`
+          ? m.explorar_titulos_con({ letra: datos.nombre })
           : comoSeLee(datos.clave, datos.nombre)
   );
 </script>
 
-<svelte:head><title>{encabezado} · Explorar · BlockReads</title></svelte:head>
+<svelte:head><title>{encabezado} · {m.explorar_titulo()} · BlockReads</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">
     <h1>{encabezado}</h1>
-    <p class="bajada">
-      Hojear el catálogo sin buscar nada en particular. El índice angosta los
-      libros del costado, y lo que se elige se suma.
-    </p>
+    <p class="bajada">{m.explorar_bajada()}</p>
   </div>
 </div>
 
@@ -59,7 +62,7 @@
   A ancho completo se reparten en una fila, o en dos en un teléfono, pero
   ninguna se esconde: una opción que no se ve es una opción que no existe.
 -->
-<nav class="facetas" aria-label="Explorar por">
+<nav class="facetas" aria-label={m.explorar_nav_facetas()}>
   {#each datos.facetas as f (f.clave)}
     <a href={f.href} class:activo={f.activa} aria-current={f.activa ? 'page' : undefined}>
       {f.rotuloCorto}
@@ -79,7 +82,7 @@
       <a
         class="filtro"
         href={f.href}
-        aria-label="Quitar el filtro {f.rotuloCorto}: {comoSeLee(f.clave, f.nombre)}"
+        aria-label={m.explorar_quitar_filtro({ faceta: f.rotuloCorto, valor: comoSeLee(f.clave, f.nombre) })}
       >
         <span class="campo">{f.rotuloCorto}</span>
         <span>{comoSeLee(f.clave, f.nombre)}</span>
@@ -97,10 +100,10 @@
         es información —«no hay ningún autor con W»— y la fila no cambia de largo
         al filtrar, así que la Q no se corre de sitio bajo el pulgar.
       -->
-      <nav class="letras" aria-label="Iniciales">
+      <nav class="letras" aria-label={m.explorar_nav_iniciales()}>
         {#each datos.iniciales as i (i.valor)}
           {#if i.href === null}
-            <span aria-disabled="true" title="Sin entradas">{i.etiqueta}</span>
+            <span aria-disabled="true" title={m.explorar_sin_entradas()}>{i.etiqueta}</span>
           {:else}
             <a
               href={i.href}
@@ -131,8 +134,8 @@
               href={e.href}
               class:activo={e.activa}
               aria-label={e.activa
-                ? `Quitar ${comoSeLee(datos.clave, e.etiqueta)} del filtro`
-                : `Agregar ${comoSeLee(datos.clave, e.etiqueta)} al filtro`}
+                ? m.explorar_quitar_del_filtro({ valor: comoSeLee(datos.clave, e.etiqueta) })
+                : m.explorar_agregar_al_filtro({ valor: comoSeLee(datos.clave, e.etiqueta) })}
             >
               <span class="nombre">{comoSeLee(datos.clave, e.etiqueta)}</span>
               <span class="conteo">{e.conteo}</span>
@@ -147,13 +150,13 @@
         Sin esto quedaban inalcanzables desde Explorar.
       -->
       {#if datos.hrefEntradasAnterior || datos.hrefEntradasSiguiente}
-        <nav class="paginacion" aria-label="Páginas del índice">
+        <nav class="paginacion" aria-label={m.explorar_nav_paginas_indice()}>
           {#if datos.hrefEntradasAnterior}
-            <a href={datos.hrefEntradasAnterior}>← Anteriores</a>
+            <a href={datos.hrefEntradasAnterior}>{m.explorar_anteriores()}</a>
           {:else}<span></span>{/if}
-          <span class="conteo">Página {datos.ipagina}</span>
+          <span class="conteo">{m.explorar_pagina({ n: datos.ipagina })}</span>
           {#if datos.hrefEntradasSiguiente}
-            <a href={datos.hrefEntradasSiguiente}>Más →</a>
+            <a href={datos.hrefEntradasSiguiente}>{m.explorar_mas()}</a>
           {:else}<span></span>{/if}
         </nav>
       {/if}
@@ -163,7 +166,7 @@
   <div class="resultados">
     <div class="fila">
       <span class="conteo">
-        {datos.total === 1 ? '1 libro' : `${cifra(datos.total)} libros`}
+        {m.explorar_libros({ cantidad: datos.total, texto: cifra(datos.total) })}
       </span>
 
       <!--
@@ -176,7 +179,7 @@
         importación. Ojo con el catálogo que vino de Calibre de una vez: todos esos
         libros entraron el mismo día, así que entre ellos el orden dice poco.
       -->
-      <nav class="orden-resultados" aria-label="Ordenar los libros">
+      <nav class="orden-resultados" aria-label={m.explorar_nav_orden()}>
         {#each datos.ordenes as o (o.clave)}
           <a
             href={o.href}
@@ -204,15 +207,15 @@
           data-sveltekit-reload
           data-sveltekit-preload-data="off"
           rel="nofollow"
-        >Al azar →</a>
+        >{m.explorar_al_azar()}</a>
       {/if}
     </div>
 
     {#if datos.libros.length === 0}
       <p class="vacio">
         {datos.filtros.length > 0
-          ? 'No queda ningún libro con estos filtros. Sacá alguno y volvé a mirar.'
-          : 'Todavía no hay ningún libro en el catálogo.'}
+          ? m.explorar_vacio_con_filtros()
+          : m.explorar_vacio_sin_catalogo()}
       </p>
     {:else}
       <!--
@@ -236,13 +239,13 @@
     {/if}
 
     {#if datos.totalPaginas > 1}
-      <nav class="paginacion" aria-label="Paginación">
+      <nav class="paginacion" aria-label={m.explorar_nav_paginacion()}>
         {#if datos.hrefAnterior}
-          <a href={datos.hrefAnterior}>← Anterior</a>
+          <a href={datos.hrefAnterior}>{m.explorar_anterior()}</a>
         {:else}<span></span>{/if}
-        <span class="conteo">Página {datos.pagina} de {datos.totalPaginas}</span>
+        <span class="conteo">{m.explorar_pagina_de({ n: datos.pagina, total: datos.totalPaginas })}</span>
         {#if datos.hrefSiguiente}
-          <a href={datos.hrefSiguiente}>Siguiente →</a>
+          <a href={datos.hrefSiguiente}>{m.explorar_siguiente()}</a>
         {:else}<span></span>{/if}
       </nav>
     {/if}

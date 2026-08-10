@@ -8,6 +8,7 @@
   // 400/500/600 en el catálogo. Literata es variable, así que un fichero
   // cubre 400..700, más la cursiva, que existe solo para los estados vacíos.
   import '@fontsource-variable/literata';
+  import { m } from '$lib/paraglide/messages.js';
   import '@fontsource-variable/literata/wght-italic.css';
   import '@fontsource/ibm-plex-sans/400.css';
   import '@fontsource/ibm-plex-sans/500.css';
@@ -58,7 +59,7 @@
          vive arriba del inicio, que es donde se lo necesita estando de pie
          frente al estante. Admin tampoco: es para una persona y de vez en
          cuando, así que queda como enlace en la cabecera del inicio. -->
-    <nav aria-label="Principal">
+    <nav aria-label={m.nav_principal()}>
       <!-- La marca y los secundarios están ocultos en el teléfono y aparecen
            en el riel a partir de 60rem: ahí sobra sitio y esconderlos sería
            desperdicio. Se emiten siempre para no depender de JavaScript ni
@@ -70,10 +71,10 @@
            lupa, que lleva a /buscar. Los dos se emiten siempre y el CSS
            muestra el que corresponde: sin JavaScript de por medio. -->
       <form class="buscador-nav" method="GET" action="/buscar" role="search">
-        <input name="q" type="search" placeholder="Buscar" aria-label="Buscar" />
+        <input name="q" type="search" placeholder={m.nav_buscar()} aria-label={m.nav_buscar()} />
       </form>
 
-      <a href="/" class:activo={page.url.pathname === '/'}>Inicio</a>
+      <a href="/" class:activo={page.url.pathname === '/'}>{m.nav_inicio()}</a>
       <!-- Explorar estaba construido —seis facetas, índices, paginación— y no
            había forma de llegar salvo un enlace al costado del bloque de temas
            del inicio. Una función a la que solo se llega de casualidad no
@@ -82,9 +83,9 @@
       <a href="/explorar/etiqueta" class:activo={page.url.pathname.startsWith('/explorar')}>
         Explorar
       </a>
-      <a href="/lecturas" class:activo={page.url.pathname.startsWith('/lecturas')}>Lecturas</a>
-      <a href="/listas" class:activo={page.url.pathname.startsWith('/listas')}>Listas</a>
-      <a href="/prestamos" class:activo={page.url.pathname.startsWith('/prestamos')}>Préstamos</a>
+      <a href="/lecturas" class:activo={page.url.pathname.startsWith('/lecturas')}>{m.nav_lecturas()}</a>
+      <a href="/listas" class:activo={page.url.pathname.startsWith('/listas')}>{m.nav_listas()}</a>
+      <a href="/prestamos" class:activo={page.url.pathname.startsWith('/prestamos')}>{m.nav_prestamos()}</a>
       <!--
         Sitios sube de secundarios: es un destino, no un enlace de segunda. Va
         con `solo-riel` porque en la barra del teléfono no cabe — son cinco
@@ -95,11 +96,11 @@
         class="solo-riel"
         href="/sitios"
         class:activo={page.url.pathname.startsWith('/sitios')}
-      >Sitios</a>
+      >{m.nav_sitios()}</a>
       <a
         class="lupa"
         href="/buscar"
-        aria-label="Buscar"
+        aria-label={m.nav_buscar()}
         class:activo={page.url.pathname.startsWith('/buscar')}
       >
         <!--
@@ -125,11 +126,11 @@
       -->
       <span class="secundarios">
         <a href="/obra/nueva" class:activo={page.url.pathname.startsWith('/obra/nueva')}>
-          Agregar un libro
+          {m.nav_obra_nueva()}
         </a>
-        <a href="/perfil" class:activo={page.url.pathname.startsWith('/perfil')}>Tu cuenta</a>
+        <a href="/perfil" class:activo={page.url.pathname.startsWith('/perfil')}>{m.nav_tu_cuenta()}</a>
         {#if data.usuario.rol === 'admin'}
-          <a href="/admin" class:activo={page.url.pathname.startsWith('/admin')}>Admin</a>
+          <a href="/admin" class:activo={page.url.pathname.startsWith('/admin')}>{m.nav_admin()}</a>
         {/if}
         <!-- `volver` es dónde se está: cambiar la paleta no debe mover a nadie de
              pantalla. -->

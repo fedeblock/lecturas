@@ -1,5 +1,6 @@
 <script lang="ts">
   import FichaLibro from '$lib/componentes/FichaLibro.svelte';
+  import { m } from '$lib/paraglide/messages.js';
   import { nombreDeIdioma } from '$lib/idiomas';
   import { porLocalizacion } from '$lib/localizaciones';
   import type { PageProps } from './$types';
@@ -15,14 +16,13 @@
   );
 </script>
 
-<svelte:head><title>Buscar · BlockReads</title></svelte:head>
+<svelte:head><title>{m.buscar_titulo()} · BlockReads</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">
-    <h1>Buscar</h1>
+    <h1>{m.buscar_titulo()}</h1>
     <p class="bajada">
-      Para cuando ya sabés qué querés: título, autor, editorial o una palabra de
-      la sinopsis. Si no sabés, el camino es <a href="/explorar/etiqueta">Explorar</a>.
+      {m.buscar_bajada_antes()} <a href="/explorar/etiqueta">{m.buscar_bajada_enlace()}</a>.
     </p>
   </div>
 </div>
@@ -40,11 +40,11 @@
       name="q"
       type="search"
       value={data.q}
-      placeholder="Título, autor o palabra de la sinopsis"
+      placeholder={m.buscar_placeholder()}
       autocomplete="off"
-      aria-label="Buscar libros"
+      aria-label={m.buscar_aria_campo()}
     />
-    <button type="submit">Buscar</button>
+    <button type="submit">{m.buscar_boton()}</button>
   </div>
 
   <!--
@@ -53,14 +53,14 @@
     funciona sin JavaScript.
   -->
   <details open={usaAvanzada}>
-    <summary>Búsqueda avanzada</summary>
+    <summary>{m.buscar_avanzada()}</summary>
 
     <div class="campo">
-      <label for="formato">Formato</label>
+      <label for="formato">{m.buscar_formato()}</label>
       <select id="formato" name="formato">
-        <option value="">Cualquiera</option>
-        <option value="fisico" selected={data.filtros.formato === 'fisico'}>Físico</option>
-        <option value="digital" selected={data.filtros.formato === 'digital'}>Ebook</option>
+        <option value="">{m.buscar_cualquiera()}</option>
+        <option value="fisico" selected={data.filtros.formato === 'fisico'}>{m.buscar_formato_fisico()}</option>
+        <option value="digital" selected={data.filtros.formato === 'digital'}>{m.buscar_formato_digital()}</option>
       </select>
     </div>
 
@@ -79,9 +79,9 @@
     -->
     {#if data.sitios.length > 0}
       <div class="campo">
-        <label for="donde">Dónde está</label>
+        <label for="donde">{m.buscar_donde()}</label>
         <select id="donde" name="donde">
-          <option value="">Todas</option>
+          <option value="">{m.buscar_donde_todas()}</option>
           {#each porLocalizacion(data.sitios) as casa (casa.id)}
             <option value="casa:{casa.id}" selected={data.donde === `casa:${casa.id}`}>
               {casa.nombre}
@@ -99,9 +99,9 @@
     {/if}
 
     <div class="campo">
-      <label for="idioma">Idioma</label>
+      <label for="idioma">{m.buscar_idioma()}</label>
       <select id="idioma" name="idioma">
-        <option value="">Cualquiera</option>
+        <option value="">{m.buscar_cualquiera()}</option>
         {#each data.idiomas as i (i.valor)}
           <option value={i.valor} selected={data.filtros.idioma === i.valor}>
             {nombreDeIdioma(i.valor)} ({i.conteo})
@@ -111,31 +111,31 @@
     </div>
 
     <div class="campo">
-      <span class="etiqueta-rango">Año</span>
+      <span class="etiqueta-rango">{m.buscar_anio()}</span>
       <span class="rango">
-        <label class="oculto" for="desde">Año desde</label>
-        <input id="desde" name="desde" class="dato" type="number" placeholder="desde"
+        <label class="oculto" for="desde">{m.buscar_anio_desde()}</label>
+        <input id="desde" name="desde" class="dato" type="number" placeholder={m.buscar_desde()}
           value={data.filtros.anioDesde ?? ''} />
         <span aria-hidden="true">—</span>
-        <label class="oculto" for="hasta">Año hasta</label>
-        <input id="hasta" name="hasta" class="dato" type="number" placeholder="hasta"
+        <label class="oculto" for="hasta">{m.buscar_anio_hasta()}</label>
+        <input id="hasta" name="hasta" class="dato" type="number" placeholder={m.buscar_hasta()}
           value={data.filtros.anioHasta ?? ''} />
       </span>
     </div>
 
     <p class="subtitulo">
-      También se puede escribir directo en la caja de arriba:
+      {m.buscar_ayuda_prefijos()}
       <span class="dato">autor:Bronner</span>,
       <span class="dato">etiqueta:ensayo</span>,
       <span class="dato">anio:1990-1999</span>.
-      Funcionan en español y en inglés.
+      {m.buscar_ayuda_idiomas()}
     </p>
   </details>
 </form>
 
 {#if data.q || data.resultados.length > 0}
   <p class="conteo">
-    {data.resultados.length} resultado{data.resultados.length === 1 ? '' : 's'}
+    {m.buscar_resultados({ cantidad: data.resultados.length })}
     {#if data.consultaEquivalente && data.consultaEquivalente !== data.q}
       · <span class="dato">{data.consultaEquivalente}</span>
     {/if}
