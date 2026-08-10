@@ -2,13 +2,14 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import {
-  localizacion, usuario, ejemplar, tag, edicionTag, obra, edicion, autor, obraAutor
+  localizacion, usuario, ejemplar, sitio, tag, edicionTag, obra, edicion, autor, obraAutor
 } from '../../src/lib/server/db/schema';
 import { normalizarTitulo, normalizarAutor } from '../../src/lib/server/catalogo/normalizar';
 import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
 import {
   inicialesDeTitulo, inicialesDeAutor, autoresPorInicial, etiquetasPorFrecuencia,
-  aniosPorDecada, idiomasPorFrecuencia, edicionesFiltradas, contarFiltradas,
+  aniosPorDecada, idiomasPorFrecuencia, localizacionesConSitios,
+  edicionesFiltradas, contarFiltradas,
   unaAlAzar, acotar, type CampoFiltro, type Filtro
 } from '../../src/lib/server/explorar/consultas';
 import { FACETAS, faceta } from '../../src/lib/server/explorar/facetas';
@@ -140,8 +141,8 @@ describe('índices de Explorar', () => {
     // Una entrada por AÑO: la década es solo el encabezado con el que la
     // plantilla las agrupa, porque /explorar/anio/1967 filtra por año exacto.
     expect(d.map((x) => x.valor)).toEqual(['1985', '1967', '1965', '1963', '1949']);
-    expect(d.filter((x) => x.decada === '1960')).toHaveLength(3);
-    expect(d.find((x) => x.valor === '1949')?.decada).toBe('1940');
+    expect(d.filter((x) => x.grupo === 'Años 1960')).toHaveLength(3);
+    expect(d.find((x) => x.valor === '1949')?.grupo).toBe('Años 1940');
     expect(d.every((x) => x.conteo === 1)).toBe(true);
 
     // La edición sin año no aparece en ninguna década.
@@ -450,9 +451,9 @@ describe('el índice se pagina', () => {
 describe('registro de facetas', () => {
   beforeEach(limpiarTablas);
 
-  it('expone las seis facetas', () => {
+  it('expone las siete facetas', () => {
     expect(FACETAS.map((f) => f.clave))
-      .toEqual(['titulo', 'autor', 'etiqueta', 'editorial', 'anio', 'idioma']);
+      .toEqual(['titulo', 'autor', 'etiqueta', 'editorial', 'anio', 'idioma', 'localizacion']);
   });
 
   it('resuelve una clave conocida y rechaza una desconocida', () => {
@@ -723,5 +724,134 @@ describe('ordenar los resultados por lo último que entró', () => {
 
     expect(ids).toHaveLength(20);
     expect(new Set(ids).size).toBe(20);
+  });
+});
+
+describe('la faceta de dónde está', () => {
+  beforeEach(limpiarTablas);
+
+  /**
+   * Dos casas. En «Casa» hay dos estantes: Cien años en el primero, Rayuela en
+   * el segundo y también Cien años —la misma edición en dos estantes, que es lo
+   * que separa el conteo de la casa de la suma de sus estantes—. La otra casa
+   * queda vacía, y Dune queda con un ejemplar digital.
+   */
+  async function conSitios() {
+    const { u, cien, rayuela, dune } = await biblioteca();
+    const [casa] = await db.select().from(localizacion).where(eq(localizacion.nombre, 'Casa'));
+    const [otra] = await db.insert(localizacion).values({ nombre: 'Altillo' }).returning();
+    const [estante1] = await db.insert(sitio)
+      .values({ localizacionId: casa!.id, nombre: 'estante 1', orden: 0 }).returning();
+    const [estante2] = await db.insert(sitio)
+      .values({ localizacionId: casa!.id, nombre: 'estante 2', orden: 1 }).returning();
+    await db.insert(sitio).values({ localizacionId: otra.id, nombre: 'caja' });
+
+    // `biblioteca()` ya dejó un físico de Cien años sin sitio: se le pone uno.
+    await db.update(ejemplar).set({ sitioId: estante1.id })
+      .where(eq(ejemplar.edicionId, cien!.edicionId));
+    await db.insert(ejemplar).values({
+      edicionId: cien!.edicionId, propietarioId: u.id, tipo: 'fisico', sitioId: estante2.id
+    });
+    await db.insert(ejemplar).values({
+      edicionId: rayuela!.edicionId, propietarioId: u.id, tipo: 'fisico', sitioId: estante2.id
+    });
+    await db.insert(ejemplar).values({
+      edicionId: dune!.edicionId, propietarioId: u.id, tipo: 'digital', calibreBookId: 1
+    });
+
+    return { u, casa: casa!, otra, estante1, estante2, cien, rayuela, dune };
+  }
+
+  it('trae cada casa con sus estantes debajo, y la casa primero', async () => {
+    const { casa, estante1, estante2 } = await conSitios();
+    const d = await localizacionesConSitios();
+
+    expect(d.map((x) => x.valor)).toEqual([
+      `casa:${casa.id}`, `sitio:${estante1.id}`, `sitio:${estante2.id}`
+    ]);
+    expect(d.map((x) => x.etiqueta)).toEqual(['Toda la casa', 'estante 1', 'estante 2']);
+    expect(d.every((x) => x.grupo === 'Casa')).toBe(true);
+  });
+
+  it('cuenta ediciones, así que la casa no es la suma de sus estantes', async () => {
+    // Cien años está en los dos estantes: suma 1 en cada uno y 1 en la casa.
+    const { casa, estante1, estante2 } = await conSitios();
+    const d = await localizacionesConSitios();
+    const conteo = (valor: string) => d.find((x) => x.valor === valor)?.conteo;
+
+    expect(conteo(`sitio:${estante1.id}`)).toBe(1);
+    expect(conteo(`sitio:${estante2.id}`)).toBe(2);
+    expect(conteo(`casa:${casa.id}`)).toBe(2);
+  });
+
+  it('no ofrece una casa ni un estante sin nada dentro', async () => {
+    // «Altillo» y su caja existen y están vacíos: ofrecerlos es un callejón.
+    const { otra } = await conSitios();
+    const d = await localizacionesConSitios();
+    expect(d.map((x) => x.valor)).not.toContain(`casa:${otra.id}`);
+    expect(d.every((x) => x.grupo !== 'Altillo')).toBe(true);
+  });
+
+  it('filtra por casa entera y por estante suelto', async () => {
+    const { casa, estante1, cien, rayuela } = await conSitios();
+
+    const enLaCasa = await edicionesFiltradas(uno('localizacion', `casa:${casa.id}`));
+    expect(enLaCasa.map((l) => l.edicionId).sort())
+      .toEqual([cien!.edicionId, rayuela!.edicionId].sort());
+
+    const enElPrimero = await edicionesFiltradas(uno('localizacion', `sitio:${estante1.id}`));
+    expect(enElPrimero.map((l) => l.edicionId)).toEqual([cien!.edicionId]);
+  });
+
+  it('deja afuera lo que no está en ninguna casa', async () => {
+    // Dune solo tiene ejemplar digital, y `ejemplar_digital_ck` le prohíbe
+    // tener sitio. «1984» y «Últimos testigos» no tienen ejemplar ninguno.
+    const { casa, dune } = await conSitios();
+    const r = await edicionesFiltradas([{ campo: 'localizacion', valor: `casa:${casa.id}` }]);
+    expect(r.map((l) => l.edicionId)).not.toContain(dune!.edicionId);
+    expect(r).toHaveLength(2);
+  });
+
+  it('un valor ilegible no amplía el resultado', async () => {
+    // La regla de `dondeDe`: descartar un filtro roto mostraría MÁS libros que
+    // la URL buena.
+    await conSitios();
+    for (const basura of ['cualquiera', 'casa:0', 'sitio:abc', '3']) {
+      expect(await edicionesFiltradas([{ campo: 'localizacion', valor: basura }])).toEqual([]);
+    }
+  });
+
+  it('se combina con otra faceta, restando', async () => {
+    const { casa, cien } = await conSitios();
+    const [t] = await db.select().from(tag).where(eq(tag.nombre, 'Realismo mágico'));
+    const r = await edicionesFiltradas([
+      { campo: 'localizacion', valor: `casa:${casa.id}` },
+      { campo: 'etiqueta', valor: String(t!.id) }
+    ]);
+    expect(r.map((l) => l.edicionId)).toEqual([cien!.edicionId]);
+  });
+
+  it('el índice se cuenta contra los filtros de las otras facetas', async () => {
+    // Con «Realismo mágico» puesto, el estante 2 baja de 2 a 1: Rayuela no la
+    // tiene. Es lo mismo que hacen las otras seis.
+    const { estante2 } = await conSitios();
+    const [t] = await db.select().from(tag).where(eq(tag.nombre, 'Realismo mágico'));
+    const d = await localizacionesConSitios([{ campo: 'etiqueta', valor: String(t!.id) }]);
+    expect(d.find((x) => x.valor === `sitio:${estante2.id}`)?.conteo).toBe(1);
+  });
+
+  it('nombra un sitio con su casa delante, y una casa sola', async () => {
+    const { casa, estante1 } = await conSitios();
+    const f = faceta('localizacion')!;
+    expect(await f.nombreDe(`sitio:${estante1.id}`)).toBe('Casa · estante 1');
+    expect(await f.nombreDe(`casa:${casa.id}`)).toBe('Casa');
+  });
+
+  it('un valor que no existe es 404 y no una lista vacía', async () => {
+    await conSitios();
+    const f = faceta('localizacion')!;
+    expect(await f.nombreDe('casa:99999')).toBeNull();
+    expect(await f.nombreDe('sitio:99999')).toBeNull();
+    expect(await f.nombreDe('cualquiera')).toBeNull();
   });
 });

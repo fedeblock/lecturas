@@ -115,10 +115,11 @@
       <Rotulo>{datos.rotuloCorto}</Rotulo>
       <ul class="indice">
         {#each datos.entradas as e, n (e.valor)}
-          <!-- Solo la faceta de año trae `decada`, y solo se dibuja cuando
-               cambia: es el encabezado que agrupa los años sueltos. -->
-          {#if e.decada && e.decada !== datos.entradas[n - 1]?.decada}
-            <li class="encabezado-grupo"><h3>Años {e.decada}</h3></li>
+          <!-- Las facetas que agrupan traen `grupo`, y solo se dibuja cuando
+               cambia: «Años 1970», o el nombre de la casa. La frase entera
+               viene de la faceta; acá no se sabe qué se está agrupando. -->
+          {#if e.grupo && e.grupo !== datos.entradas[n - 1]?.grupo}
+            <li class="encabezado-grupo"><h3>{e.grupo}</h3></li>
           {/if}
           <li>
             <!-- `aria-current="page"` ya no sirve: puede haber varias entradas

@@ -1,9 +1,10 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '../db';
+import { analizarDonde } from '$lib/localizaciones';
 import {
   inicialesDeTitulo, inicialesDeAutor, inicialesDeEditorial,
   autoresPorInicial, editorialesPorInicial, etiquetasPorFrecuencia,
-  aniosPorDecada, idiomasPorFrecuencia,
+  aniosPorDecada, idiomasPorFrecuencia, localizacionesConSitios,
   type EntradaIndice, type Pagina, type CampoFiltro, type Filtro
 } from './consultas';
 
@@ -18,10 +19,11 @@ import {
  */
 export type OpcionesIndice = { inicial?: string; filtros?: Filtro[] } & Pagina;
 
-export type ClaveFaceta = 'titulo' | 'autor' | 'etiqueta' | 'editorial' | 'anio' | 'idioma';
+export type ClaveFaceta =
+  | 'titulo' | 'autor' | 'etiqueta' | 'editorial' | 'anio' | 'idioma' | 'localizacion';
 
 /**
- * El contrato que cumplen las seis facetas. Las rutas hablan solo con esto:
+ * El contrato que cumplen las siete facetas. Las rutas hablan solo con esto:
  * no saben qué es una etiqueta ni que la editorial es texto libre. Agregar
  * «Serie» más adelante es una entrada más acá, no una ruta más.
  */
@@ -190,6 +192,48 @@ export const FACETAS: Faceta[] = [
         select idioma from edicion where idioma = ${valor} limit 1
       `);
       return filas[0] ? String(filas[0].idioma) : null;
+    }
+  },
+  {
+    clave: 'localizacion',
+    rotulo: 'Por dónde está',
+    rotuloCorto: 'Dónde está',
+    plural: 'lugares',
+    // Tres casas no necesitan una fila de letras.
+    porInicial: false,
+    campo: 'localizacion',
+    // Casas MÁS estantes, que es lo que se cuenta en el índice. Solo las que
+    // tienen algo: una casa sin ejemplares no es una entrada.
+    total: () => unaCifra(sql`
+      select (
+        (select count(distinct l.id) from localizacion l
+           join sitio s on s.localizacion_id = l.id
+           join ejemplar ej on ej.sitio_id = s.id)
+        + (select count(distinct s.id) from sitio s
+             join ejemplar ej on ej.sitio_id = s.id)
+      ) as n
+    `),
+    iniciales: SIN_ENTRADAS,
+    indice: (o = {}) => localizacionesConSitios(o.filtros ?? [], o),
+    nombreDe: async (valor) => {
+      const donde = analizarDonde(valor);
+      if (donde.sitioId !== undefined) {
+        const filas = await db.execute(sql`
+          select l.nombre as casa, s.nombre as sitio
+          from sitio s join localizacion l on l.id = s.localizacion_id
+          where s.id = ${donde.sitioId} limit 1
+        `);
+        // Con la casa delante, porque «estante 3» solo no dice dónde: es el
+        // mismo motivo por el que la ficha lo escribe así.
+        return filas[0] ? `${filas[0].casa} · ${filas[0].sitio}` : null;
+      }
+      if (donde.localizacionId !== undefined) {
+        const filas = await db.execute(sql`
+          select nombre from localizacion where id = ${donde.localizacionId} limit 1
+        `);
+        return filas[0] ? String(filas[0].nombre) : null;
+      }
+      return null;
     }
   }
 ];

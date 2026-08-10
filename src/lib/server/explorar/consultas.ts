@@ -1,22 +1,30 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '../db';
+import { analizarDonde } from '$lib/localizaciones';
 import type { ResultadoBusqueda } from '../busqueda/texto';
 
 /**
  * Una entrada de un índice: el valor que va en la URL, cómo se lee, y cuántos
- * libros hay. `decada` la llena solo la faceta de año, que es la única que
- * agrupa sus entradas bajo un encabezado.
+ * libros hay.
+ *
+ * `grupo` es el encabezado bajo el que cae, para las facetas que agrupan sus
+ * entradas: «Años 1970» en la de año, el nombre de la casa en la de
+ * localización. Va el texto ENTERO y no el dato crudo —era `decada`, y la
+ * plantilla le pegaba «Años » delante— porque el encabezado de la segunda no se
+ * lee igual que el de la primera, y esa frase es del que sabe qué está
+ * agrupando y no del que lo dibuja.
  */
 export type EntradaIndice = {
   valor: string;
   etiqueta: string;
   conteo: number;
-  decada?: string;
+  grupo?: string;
 };
 
 export type Pagina = { limite?: number; desplazamiento?: number };
 
-export type CampoFiltro = 'inicialTitulo' | 'autor' | 'etiqueta' | 'editorial' | 'anio' | 'idioma';
+export type CampoFiltro =
+  | 'inicialTitulo' | 'autor' | 'etiqueta' | 'editorial' | 'anio' | 'idioma' | 'localizacion';
 
 /** Un filtro puesto: qué campo y con qué valor. */
 export type Filtro = { campo: CampoFiltro; valor: string };
@@ -202,7 +210,68 @@ export async function aniosPorDecada(
   return filas.map((f) => ({
     valor: String(f.anio),
     etiqueta: String(f.anio),
-    decada: String(f.decada),
+    grupo: `Años ${f.decada}`,
+    conteo: Number(f.conteo)
+  }));
+}
+
+/**
+ * Dónde está lo que hay en papel: cada casa y, debajo, sus estantes.
+ *
+ * El único índice de DOS niveles. La casa entera y cada uno de sus sitios son
+ * entradas hermanas de la misma lista —la casa primero, rotulada «Toda la
+ * casa»— y el nombre de la casa va en `grupo`, que es lo que dibuja el
+ * encabezado. Así cada nivel tiene su escape: se puede pedir la casa entera sin
+ * elegir estante.
+ *
+ * Cuenta EDICIONES y no ejemplares, igual que las otras seis: dos copias del
+ * mismo libro en el mismo estante son un libro ahí. El conteo de la casa no es
+ * la suma de sus estantes por lo mismo — la misma edición en dos estantes suma
+ * uno en cada uno y uno en la casa.
+ *
+ * Un sitio sin ejemplares no aparece, como en todas las facetas: el índice se
+ * arma con lo que hay y no con el catálogo de valores posibles. Un ejemplar sin
+ * sitio tampoco cae en ninguna casa, ni siquiera en la de su dueño.
+ */
+export async function localizacionesConSitios(
+  filtros: Filtro[] = [], p: Pagina = {}
+): Promise<EntradaIndice[]> {
+  const { limite, desplazamiento } = acotar(p);
+  const filas = await db.execute(sql`
+    with por_sitio as (
+      select s.id as sitio_id, s.nombre as sitio, s.orden as orden,
+             l.id as casa_id, l.nombre as casa,
+             count(distinct e.id) as conteo
+      from sitio s
+      join localizacion l on l.id = s.localizacion_id
+      join ejemplar ej on ej.sitio_id = s.id
+      join edicion e on e.id = ej.edicion_id
+      where ${dondeDe(filtros)}
+      group by 1, 2, 3, 4, 5
+    ),
+    por_casa as (
+      select l.id as casa_id, l.nombre as casa, count(distinct e.id) as conteo
+      from localizacion l
+      join sitio s on s.localizacion_id = l.id
+      join ejemplar ej on ej.sitio_id = s.id
+      join edicion e on e.id = ej.edicion_id
+      where ${dondeDe(filtros)}
+      group by 1, 2
+    )
+    select casa_id, casa, conteo, null::int as orden, true as es_casa,
+           null::int as sitio_id, null::text as sitio
+      from por_casa
+    union all
+    select casa_id, casa, conteo, orden, false as es_casa, sitio_id, sitio
+      from por_sitio
+    order by casa asc, es_casa desc, orden asc, sitio asc
+    limit ${limite} offset ${desplazamiento}
+  `);
+
+  return filas.map((f) => ({
+    valor: f.es_casa ? `casa:${f.casa_id}` : `sitio:${f.sitio_id}`,
+    etiqueta: f.es_casa ? 'Toda la casa' : String(f.sitio),
+    grupo: String(f.casa),
     conteo: Number(f.conteo)
   }));
 }
@@ -259,6 +328,30 @@ function condicion(campo: CampoFiltro, valor: string): SQL | null {
     }
     case 'idioma':
       return sql`e.idioma = ${valor}`;
+    case 'localizacion': {
+      // El valor lleva prefijo —`casa:3` o `sitio:12`— porque la casa entera y
+      // cada uno de sus estantes son entradas hermanas del mismo índice, y el
+      // 3 de `localizacion` no es el 3 de `sitio`. Es la misma codificación que
+      // usa el selector de buscar.
+      //
+      // Un ejemplar retirado no aparece y no hace falta pedirlo:
+      // `ejemplar_retirado_ck` lo obliga a soltar el sitio. Un digital tampoco:
+      // `ejemplar_digital_ck` le prohíbe tenerlo.
+      const donde = analizarDonde(valor);
+      if (donde.sitioId !== undefined) {
+        return sql`exists (
+          select 1 from ejemplar ej2
+          where ej2.edicion_id = e.id and ej2.sitio_id = ${donde.sitioId}
+        )`;
+      }
+      if (donde.localizacionId !== undefined) {
+        return sql`exists (
+          select 1 from ejemplar ej2 join sitio s2 on s2.id = ej2.sitio_id
+          where ej2.edicion_id = e.id and s2.localizacion_id = ${donde.localizacionId}
+        )`;
+      }
+      return null;
+    }
   }
 }
 
