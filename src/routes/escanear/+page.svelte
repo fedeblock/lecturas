@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { fechaYHora } from '$lib/formatos';
   import { goto } from '$app/navigation';
   import { onDestroy, tick, untrack } from 'svelte';
   import { iniciarCamara, type DetenerCamara } from '$lib/client/escaneo/camara';
@@ -461,7 +462,7 @@
                    al lado en mono, que es la voz del catálogo. -->
               <a class="titulo-obra" href="/obra/{item.obraId}">{item.titulo}</a>
               <span class="subtitulo dato">{item.isbn}</span>
-              <span class="subtitulo">Agregado {new Date(item.creado).toLocaleString('es-ES')}</span>
+              <span class="subtitulo">Agregado {fechaYHora(item.creado, { dateStyle: 'short', timeStyle: 'short' })}</span>
             </span>
             <form method="POST" action="?/editarEjemplar" use:enhance class="en-linea">
               <input type="hidden" name="ejemplarId" value={item.id} />

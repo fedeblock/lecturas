@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Paradero } from '$lib/server/ejemplares/paradero';
+  import { fecha as formatearFecha } from '$lib/formatos';
 
   /**
    * «Este libro ya está, y está acá.»
@@ -16,7 +17,7 @@
   let { paradero }: { paradero: Paradero } = $props();
 
   const fecha = (d: Date | string) =>
-    new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
+    formatearFecha(d, { day: 'numeric', month: 'long' });
 
   /**
    * Dónde está cada copia, en una frase.

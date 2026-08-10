@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { fecha as formatearFecha } from '$lib/formatos';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import Actividad from '$lib/componentes/Actividad.svelte';
   import Progreso from '$lib/componentes/Progreso.svelte';
@@ -17,7 +18,7 @@
   let sinPortada = $state<number[]>([]);
 
   const fecha = (d: Date | string) =>
-    new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+    formatearFecha(d, { day: 'numeric', month: 'short' });
 </script>
 
 <svelte:head><title>BlockReads</title></svelte:head>

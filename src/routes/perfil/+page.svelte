@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { fecha as formatearFecha } from '$lib/formatos';
   import Avatar from '$lib/componentes/Avatar.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import SelectorTema from '$lib/componentes/SelectorTema.svelte';
@@ -15,7 +16,7 @@
   const megas = $derived(Math.round(data.bytesMaximos / 1024 / 1024));
 
   const fecha = (d: Date | string) =>
-    new Date(d).toLocaleDateString('es-AR', { year: 'numeric', month: 'long' });
+    formatearFecha(d, { year: 'numeric', month: 'long' });
 
   // El contador de la bio se actualiza al escribir: el tope es del servidor y sin
   // esto solo se descubre al guardar.

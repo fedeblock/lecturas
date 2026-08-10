@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { fechaYHora } from '$lib/formatos';
   import { TANDA_MINIMA, TANDA_MAXIMA, TANDA_POR_DEFECTO } from '$lib/tanda-indexacion';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import type { PageProps } from './$types';
@@ -13,7 +14,8 @@
   let sincronizando = $state(false);
   let indexandoSemantica = $state(false);
 
-  const fecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' });
+  const conHora = (d: Date | string | number) =>
+    fechaYHora(d, { dateStyle: 'short', timeStyle: 'short' });
   const camposAplicables = new Set(['titulo', 'idioma', 'editorial', 'anio', 'paginas', 'sinopsis', 'tags']);
   const mostrarValor = (valor: unknown) => Array.isArray(valor) ? valor.join(', ') : String(valor);
 </script>
@@ -359,7 +361,7 @@
             <td>#{l.id}</td>
             <td>{l.nombreArchivo}</td>
             <td>{l.filas}</td>
-            <td>{fecha.format(new Date(l.creado))}</td>
+            <td>{conHora(l.creado)}</td>
             <td>
               <form method="POST" action="?/revertir" use:enhance>
                 <input type="hidden" name="loteId" value={l.id} />

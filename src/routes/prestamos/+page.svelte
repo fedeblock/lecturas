@@ -1,5 +1,6 @@
 <script lang="ts">
   import { diasEntre } from '$lib/tiempo';
+  import { fecha as formatearFecha } from '$lib/formatos';
   import { enhance } from '$app/forms';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import Antiguedad from '$lib/componentes/Antiguedad.svelte';
@@ -33,7 +34,7 @@
   });
 
   const fecha = (d: Date | string) =>
-    new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
+    formatearFecha(d, { day: 'numeric', month: 'short', year: 'numeric' });
 </script>
 
 <svelte:head><title>Préstamos · BlockReads</title></svelte:head>
@@ -134,7 +135,7 @@
               </form>
               <p class="ayuda">
                 Si te equivocaste, prestarlo de nuevo va a decir que salió hoy, no
-                {new Date(p.desde).toLocaleDateString('es-AR')} — para arreglarlo del
+                {fecha(p.desde)} — para arreglarlo del
                 todo hay que borrar el préstamo.
               </p>
             </li>

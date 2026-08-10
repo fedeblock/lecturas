@@ -1,5 +1,6 @@
 <script lang="ts">
   import FichaLibro from './FichaLibro.svelte';
+  import { cifra } from '$lib/formatos';
   import Rotulo from './Rotulo.svelte';
   import { nombreDeIdioma } from '$lib/idiomas';
   import type { DatosExplorar } from '$lib/server/explorar/pantalla';
@@ -162,7 +163,7 @@
   <div class="resultados">
     <div class="fila">
       <span class="conteo">
-        {datos.total === 1 ? '1 libro' : `${datos.total.toLocaleString('es-AR')} libros`}
+        {datos.total === 1 ? '1 libro' : `${cifra(datos.total)} libros`}
       </span>
 
       <!--

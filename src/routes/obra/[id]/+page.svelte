@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { fecha, cifra } from '$lib/formatos';
   import Lomo from '$lib/componentes/Lomo.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import Antiguedad from '$lib/componentes/Antiguedad.svelte';
@@ -112,7 +113,7 @@
   // leyó, y eso es una fecha. Con el año, porque un estante familiar acumula
   // reseñas de hace tres años y «12 de marzo» a secas mentiría por omisión.
   const fechaResena = (d: Date | string) =>
-    new Date(d).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
+    fecha(d, { day: 'numeric', month: 'long', year: 'numeric' });
 
   /**
    * Terminar un libro abre el diálogo de reseña, SOLO si todavía no reseñaste.
@@ -754,8 +755,8 @@
              que ya se documentó en la línea de metadatos del perfil. -->
         <span class="dato">
           {[
-            `de ${recepcion.valoraciones.toLocaleString('es-AR')} valoraciones`,
-            recepcion.resenas > 0 ? `${recepcion.resenas.toLocaleString('es-AR')} reseñas` : null
+            `de ${cifra(recepcion.valoraciones)} valoraciones`,
+            recepcion.resenas > 0 ? `${cifra(recepcion.resenas)} reseñas` : null
           ].filter(Boolean).join(' · ')}
         </span>
       </p>

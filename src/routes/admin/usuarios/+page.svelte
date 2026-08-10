@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { fecha as formatearFecha } from '$lib/formatos';
   import Avatar from '$lib/componentes/Avatar.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import type { PageProps } from './$types';
@@ -8,7 +9,7 @@
   let { data, form }: PageProps = $props();
 
   const fecha = (d: Date | string | null) =>
-    d === null ? '—' : new Date(d).toLocaleDateString('es-AR');
+    d === null ? '—' : formatearFecha(d);
 
   // `form` es la unión de todo lo que devuelven las acciones, y solo las ramas
   // de error del alta traen los campos escritos. Mismo patrón que usa /admin

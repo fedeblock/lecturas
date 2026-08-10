@@ -12,6 +12,7 @@
    * que la escala es una CONVENCIÓN de la casa, ver `DIAS_LARGO`.
    */
   import { diasEntre, haceCuanto } from '$lib/tiempo';
+  import { fecha as formatearFecha } from '$lib/formatos';
 
   let { desde, hasta = null }: { desde: Date | string; hasta?: Date | string | null } = $props();
 
@@ -35,7 +36,7 @@
   const cuanto = $derived(haceCuanto(dias));
 
   const fecha = $derived(
-    inicio.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })
+    formatearFecha(inicio, { day: 'numeric', month: 'long' })
   );
 
   const pct = $derived(Math.min(100, Math.round((dias / DIAS_LARGO) * 100)));
