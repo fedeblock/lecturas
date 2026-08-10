@@ -1,5 +1,6 @@
 <script lang="ts">
   import { diasEntre } from '$lib/tiempo';
+  import { m } from '$lib/paraglide/messages.js';
   import { fecha as formatearFecha } from '$lib/formatos';
   import { enhance } from '$app/forms';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
@@ -37,30 +38,29 @@
     formatearFecha(d, { day: 'numeric', month: 'short', year: 'numeric' });
 </script>
 
-<svelte:head><title>Préstamos · BlockReads</title></svelte:head>
+<svelte:head><title>{m.prestamos_titulo()} · BlockReads</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">
-    <h1>Préstamos</h1>
+    <h1>{m.prestamos_titulo()}</h1>
     <p class="bajada">
-      Qué falta en casa y quién lo tiene. Devolver cierra el préstamo con la fecha
-      de hoy; borrar es para cuando se cargó por error.
+      {m.prestamos_bajada()}
     </p>
   </div>
 </div>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
-{#if form?.devuelto}<Aviso clave={form}>Devuelto. Queda en el registro de abajo.</Aviso>{/if}
-{#if form?.traspasado}<Aviso clave={form}>Anotado: cambió de manos sin volver a casa.</Aviso>{/if}
-{#if form?.borrado}<Aviso clave={form}>Préstamo borrado del registro.</Aviso>{/if}
+{#if form?.devuelto}<Aviso clave={form}>{m.prestamos_devuelto()}</Aviso>{/if}
+{#if form?.traspasado}<Aviso clave={form}>{m.prestamos_anotado_paso()}</Aviso>{/if}
+{#if form?.borrado}<Aviso clave={form}>{m.prestamos_borrado()}</Aviso>{/if}
 
 <!--
   Los abiertos van del MÁS VIEJO al más nuevo: el que lleva ocho meses afuera es
   el que hay que mirar, no el que salió ayer.
 -->
-<Rotulo contador={data.prestamos.length}>Fuera de casa</Rotulo>
+<Rotulo contador={data.prestamos.length}>{m.prestamos_fuera_de_casa()}</Rotulo>
 {#if data.prestamos.length === 0}
-  <p class="vacio">No hay ejemplares prestados ahora mismo.</p>
+  <p class="vacio">{m.prestamos_ninguno_fuera()}</p>
 {:else}
   <ul class="lista-simple">
     {#each data.prestamos as p (p.prestamoId)}
@@ -97,19 +97,19 @@
               class="chico"
               class:activo={activo(p.prestamoId, 'devolver')}
               onclick={() => abrir(p.prestamoId, 'devolver')}
-            >Devolver</button>
+            >{m.accion_devolver()}</button>
             <button
               type="button"
               class="secundario chico"
               class:activo={activo(p.prestamoId, 'pasar')}
               onclick={() => abrir(p.prestamoId, 'pasar')}
-            >Se lo pasó a…</button>
+            >{m.accion_pasar()}</button>
             <button
               type="button"
               class="secundario chico"
               class:activo={activo(p.prestamoId, 'borrar')}
               onclick={() => abrir(p.prestamoId, 'borrar')}
-            >Borrar</button>
+            >{m.accion_borrar()}</button>
           </span>
         </div>
 
@@ -122,7 +122,7 @@
         {#if activo(p.prestamoId, 'devolver')}
           <ul class="ops">
             <li class="op">
-              <span class="rotulo-op">Devolver</span>
+              <span class="rotulo-op">{m.accion_devolver()}</span>
               <span class="cuerpo">
                 <span class="subtitulo">
                   El ejemplar vuelve a estar disponible y el préstamo de
@@ -131,7 +131,7 @@
               </span>
               <form method="POST" action="?/devolver" class="en-linea" use:enhance>
                 <input type="hidden" name="ejemplarId" value={p.ejemplarId} />
-                <button type="submit" class="chico">Sí, ya lo devolvió</button>
+                <button type="submit" class="chico">{m.obra_devolver_confirmar()}</button>
               </form>
               <p class="ayuda">
                 Si te equivocaste, prestarlo de nuevo va a decir que salió hoy, no
@@ -145,20 +145,20 @@
         {#if activo(p.prestamoId, 'pasar')}
           <ul class="ops">
             <li class="op">
-              <span class="rotulo-op">Ahora lo tiene</span>
+              <span class="rotulo-op">{m.prestamos_ahora_lo_tiene()}</span>
               <form method="POST" action="?/traspasar" class="en-linea" use:enhance>
                 <input type="hidden" name="ejemplarId" value={p.ejemplarId} />
-                <select name="destinoUsuarioId" aria-label="A quién se lo pasó">
-                  <option value="">— Otra persona —</option>
-                  {#each data.miembros as m (m.id)}
-                    <option value={m.id}>{m.nombre}</option>
+                <select name="destinoUsuarioId" aria-label={m.prestamos_a_quien_paso()}>
+                  <option value="">{m.obra_otra_persona()}</option>
+                  {#each data.miembros as miembro (miembro.id)}
+                    <option value={miembro.id}>{miembro.nombre}</option>
                   {/each}
                 </select>
                 <!-- `aria-label` y no solo `placeholder`: un placeholder no es un
                      nombre accesible, y desaparece al escribir. -->
-                <input name="destinoTexto" type="text" placeholder="o un nombre" aria-label="O escribí un nombre" />
-                <input name="nota" type="text" placeholder="Nota (opcional)" aria-label="Nota (opcional)" />
-                <button type="submit" class="chico">Anotar el cambio</button>
+                <input name="destinoTexto" type="text" placeholder={m.obra_o_un_nombre()} aria-label={m.obra_escribi_un_nombre()} />
+                <input name="nota" type="text" placeholder={m.obra_nota_opcional()} aria-label={m.obra_nota_opcional()} />
+                <button type="submit" class="chico">{m.obra_anotar_cambio()}</button>
               </form>
               <p class="ayuda">
                 El libro no vuelve a casa: cambia de manos. Se cierra el préstamo de
@@ -172,17 +172,15 @@
         {#if activo(p.prestamoId, 'borrar')}
           <ul class="ops">
             <li class="op">
-              <span class="rotulo-op">Borrar</span>
+              <span class="rotulo-op">{m.accion_borrar()}</span>
               <span class="cuerpo">
                 <span class="subtitulo">
-                  <strong>No queda registro</strong> — no es lo mismo que devolver. Es
-                  para cuando el préstamo se cargó por error: se anotó a quien no era,
-                  o el libro nunca salió de casa.
+                  <strong>{m.prestamos_sin_registro()}</strong> {m.prestamos_borrar_no_es_devolver()}
                 </span>
               </span>
               <form method="POST" action="?/borrar" class="en-linea" use:enhance>
                 <input type="hidden" name="prestamoId" value={p.prestamoId} />
-                <button type="submit" class="peligro chico">Borrar del registro</button>
+                <button type="submit" class="peligro chico">{m.prestamos_borrar_registro()}</button>
               </form>
             </li>
           </ul>
@@ -196,15 +194,15 @@
   El registro. Existe porque «devolver» escribe una fecha y no borra nada, así que
   el dato ya estaba en la base y no había ninguna pantalla que lo mostrara.
 -->
-<Rotulo contador={data.devueltos.length}>Ya volvieron</Rotulo>
+<Rotulo contador={data.devueltos.length}>{m.prestamos_ya_volvieron()}</Rotulo>
 {#if data.devueltos.length === 0}
-  <p class="vacio">Todavía no volvió ningún libro.</p>
+  <p class="vacio">{m.prestamos_ninguno_volvio()}</p>
 {:else}
   <div class="tabla-scroll">
     <table>
       <thead>
         <tr>
-          <th>Libro</th><th>Quién lo tuvo</th><th>Desde</th><th>Hasta</th><th>Cuánto</th><th></th>
+          <th>{m.prestamos_libro()}</th><th>{m.prestamos_quien_lo_tuvo()}</th><th>{m.prestamos_desde()}</th><th>{m.prestamos_hasta()}</th><th>{m.prestamos_cuanto()}</th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -214,7 +212,7 @@
             <td>
               <span class="quien-lo-tuvo">
                 {d.aUsuario ?? d.aTexto}
-                {#if d.traspaso}<span class="sello">Se lo pasaron</span>{/if}
+                {#if d.traspaso}<span class="sello">{m.prestamos_se_lo_pasaron()}</span>{/if}
               </span>
             </td>
             <td class="dato">{fecha(d.desde)}</td>
@@ -228,11 +226,11 @@
                    descubre casi siempre después de devolver. Acá sí queda como
                    <details>: es una celda de tabla, no hay renglón donde abrir. -->
               <details>
-                <summary>Borrar</summary>
-                <p class="subtitulo">Se saca del registro. No queda rastro.</p>
+                <summary>{m.accion_borrar()}</summary>
+                <p class="subtitulo">{m.prestamos_borrar_ayuda()}</p>
                 <form method="POST" action="?/borrar" use:enhance>
                   <input type="hidden" name="prestamoId" value={d.prestamoId} />
-                  <button type="submit" class="peligro chico">Borrar</button>
+                  <button type="submit" class="peligro chico">{m.accion_borrar()}</button>
                 </form>
               </details>
             </td>

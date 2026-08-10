@@ -12,7 +12,7 @@
    * siendo la ficha de obra.
    */
   import Icono from './Icono.svelte';
-  import { plural } from '$lib/plural';
+  import { m } from '$lib/paraglide/messages.js';
 
   let {
     resumen
@@ -30,7 +30,7 @@
        lector pero con el riel abierto en Marcas, que es lo que se fue a ver. -->
   {#if resumen.marcas > 0}
     <a class="anotacion con-icono" href="/leer/{resumen.ejemplarId}?ver=marcas">
-      <Icono nombre="marca" />{plural(resumen.marcas, 'marca', 'marcas')}
+      <Icono nombre="marca" />{m.contador_marcas({ cantidad: resumen.marcas })}
     </a>
   {/if}
 {/if}

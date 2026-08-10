@@ -421,7 +421,7 @@
                   {@const cuantasMarcas = data.marcasDeEjemplar[ej.id] ?? 0}
                   {#if cuantasMarcas > 0}
                     <a class="anotacion con-icono" href="/leer/{ej.id}?ver=marcas"
-                      ><Icono nombre="marca" />{plural(cuantasMarcas, 'marca', 'marcas')}</a>
+                      ><Icono nombre="marca" />{m.contador_marcas({ cantidad: cuantasMarcas })}</a>
                   {/if}
                 {:else if ej.estado === 'prestado'}
                   <button type="button" class="chico"
@@ -698,7 +698,7 @@
       {#if cuantasNotas > 0}
         <p class="anotaciones">
           <a class="anotacion con-icono" href="#notas-{e.id}"
-            ><Icono nombre="nota" />{plural(cuantasNotas, 'nota', 'notas')}</a>
+            ><Icono nombre="nota" />{m.contador_notas({ cantidad: cuantasNotas })}</a>
         </p>
       {/if}
     {/each}

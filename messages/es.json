@@ -392,5 +392,128 @@
 	"obra_edicion_en": "Edición · {idioma}",
 	"obra_prestado_una_vez": "una vez",
 	"obra_prestado_veces": "{cuantas} veces",
-	"obra_de_n_resenas": "de {cuantas} en esta casa"
+	"obra_de_n_resenas": "de {cuantas} en esta casa",
+	"prestamos_titulo": "Préstamos",
+	"prestamos_bajada": "Qué falta en casa y quién lo tiene. Devolver cierra el préstamo con la fecha de hoy; borrar es para cuando se cargó por error.",
+	"prestamos_fuera_de_casa": "Fuera de casa",
+	"prestamos_ya_volvieron": "Ya volvieron",
+	"prestamos_ninguno_fuera": "No hay ejemplares prestados ahora mismo.",
+	"prestamos_ninguno_volvio": "Todavía no volvió ningún libro.",
+	"prestamos_libro": "Libro",
+	"prestamos_ahora_lo_tiene": "Ahora lo tiene",
+	"prestamos_cuanto": "Cuánto",
+	"prestamos_desde": "Desde",
+	"prestamos_hasta": "Hasta",
+	"prestamos_quien_lo_tuvo": "Quién lo tuvo",
+	"prestamos_se_lo_pasaron": "Se lo pasaron",
+	"prestamos_a_quien_paso": "A quién se lo pasó",
+	"prestamos_devuelto": "Devuelto. Queda en el registro de abajo.",
+	"prestamos_anotado_paso": "Anotado: cambió de manos sin volver a casa.",
+	"prestamos_borrado": "Préstamo borrado del registro.",
+	"prestamos_borrar_registro": "Borrar del registro",
+	"prestamos_sin_registro": "No queda registro",
+	"prestamos_borrar_ayuda": "Se saca del registro. No queda rastro.",
+	"prestamos_borrar_no_es_devolver": "— no es lo mismo que devolver. Es para cuando el préstamo se cargó por error: se anotó a quien no era, o el libro nunca salió de casa.",
+	"sitios_titulo": "Sitios",
+	"sitios_bajada_antes": "Dónde está cada libro físico: «Living, estante 3», «Caja del altillo». Un sitio vive dentro de una",
+	"sitios_localizacion": "localización",
+	"sitios_bajada_despues": "—la casa, la oficina— y un ejemplar se puede mover a cualquiera: un libro se lleva a la oficina y ahí se queda.",
+	"sitios_nuevo": "Nuevo",
+	"sitios_ejemplo_nombre": "Living, estante 3",
+	"sitios_crear": "Crear sitio",
+	"sitios_nombre": "Nombre",
+	"sitios_a_donde_van": "A dónde van sus libros",
+	"sitios_quedan_sin_sitio": "Quedan sin sitio",
+	"sitios_sus_libros": "Sus libros",
+	"sitios_vacio": "Está vacío: no hay ningún libro que mover.",
+	"sitios_renombrar": "Renombrar",
+	"sitios_nombre_cambiado": "Nombre cambiado.",
+	"sitios_creado": "Sitio «{nombre}» creado.",
+	"sitios_borrado": "Sitio borrado.",
+	"sitios_quedaron_sin_sitio": "quedaron sin sitio",
+	"sitios_se_movieron": "se movieron al sitio elegido",
+	"sitios_crear_localizacion": "Crear localización",
+	"sitios_crear_una_localizacion": "Crear una localización",
+	"sitios_localizacion_ayuda": "Una localización es un lugar del mundo donde hay libros: la casa, la oficina, la consulta. Los estantes van dentro de una.",
+	"sitios_renombrar_ayuda_antes": "Las localizaciones se renombran y se borran en",
+	"sitios_admin_localizaciones": "Administración → Localizaciones",
+	"sitios_ejemplo_localizacion": "Oficina",
+	"sitios_ejemplares": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} ejemplar",
+				"cuantos=other": "{cantidad} ejemplares"
+			}
+		}
+	],
+	"sitios_sus_ejemplares": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Sus {cantidad} ejemplar",
+				"cuantos=other": "Sus {cantidad} ejemplares"
+			}
+		}
+	],
+	"sitios_tiene_ejemplares": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Tiene {cantidad} ejemplar y los libros no se borran: hay que decir dónde van. «Sin sitio» es un estado válido —así entran los lotes de un CSV, que no traen estante.",
+				"cuantos=other": "Tiene {cantidad} ejemplares y los libros no se borran: hay que decir dónde van. «Sin sitio» es un estado válido —así entran los lotes de un CSV, que no traen estante."
+			}
+		}
+	],
+	"sitios_localizacion_creada": "Localización «{nombre}» creada. Ya podés crear sitios en ella.",
+	"sitios_al_sitio": "Al sitio «{nombre}»",
+	"sitios_borrar_nombre": "Borrar «{nombre}»",
+	"contador_marcas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} marca",
+				"cuantos=other": "{cantidad} marcas"
+			}
+		}
+	],
+	"contador_notas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} nota",
+				"cuantos=other": "{cantidad} notas"
+			}
+		}
+	]
 }

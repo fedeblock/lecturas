@@ -392,5 +392,128 @@
 	"obra_edicion_en": "Edition · {idioma}",
 	"obra_prestado_una_vez": "once",
 	"obra_prestado_veces": "{cuantas} times",
-	"obra_de_n_resenas": "out of {cuantas} at home"
+	"obra_de_n_resenas": "out of {cuantas} at home",
+	"prestamos_titulo": "Loans",
+	"prestamos_bajada": "What's out of the house and who has it. Returning closes the loan with today's date; deleting is for something entered by mistake.",
+	"prestamos_fuera_de_casa": "Out of the house",
+	"prestamos_ya_volvieron": "Back home",
+	"prestamos_ninguno_fuera": "Nothing is out on loan right now.",
+	"prestamos_ninguno_volvio": "No book has come back yet.",
+	"prestamos_libro": "Book",
+	"prestamos_ahora_lo_tiene": "Now held by",
+	"prestamos_cuanto": "How long",
+	"prestamos_desde": "From",
+	"prestamos_hasta": "To",
+	"prestamos_quien_lo_tuvo": "Who had it",
+	"prestamos_se_lo_pasaron": "Handed on",
+	"prestamos_a_quien_paso": "Who they handed it to",
+	"prestamos_devuelto": "Returned. It stays in the record below.",
+	"prestamos_anotado_paso": "Noted: it changed hands without coming home.",
+	"prestamos_borrado": "Loan deleted from the record.",
+	"prestamos_borrar_registro": "Delete from the record",
+	"prestamos_sin_registro": "No record is kept",
+	"prestamos_borrar_ayuda": "It comes out of the record. No trace is left.",
+	"prestamos_borrar_no_es_devolver": "— it isn't the same as returning. It's for a loan entered by mistake: the wrong person was noted, or the book never left the house.",
+	"sitios_titulo": "Shelves",
+	"sitios_bajada_antes": "Where each print book is: “Living room, shelf 3”, “Box in the attic”. A shelf lives inside a",
+	"sitios_localizacion": "place",
+	"sitios_bajada_despues": "—home, the office— and a copy can move to any of them: a book goes to the office and stays there.",
+	"sitios_nuevo": "New",
+	"sitios_ejemplo_nombre": "Living room, shelf 3",
+	"sitios_crear": "Create shelf",
+	"sitios_nombre": "Name",
+	"sitios_a_donde_van": "Where its books go",
+	"sitios_quedan_sin_sitio": "Leave them without a shelf",
+	"sitios_sus_libros": "Its books",
+	"sitios_vacio": "It's empty: there's no book to move.",
+	"sitios_renombrar": "Rename",
+	"sitios_nombre_cambiado": "Name changed.",
+	"sitios_creado": "Shelf “{nombre}” created.",
+	"sitios_borrado": "Shelf deleted.",
+	"sitios_quedaron_sin_sitio": "were left without a shelf",
+	"sitios_se_movieron": "moved to the chosen shelf",
+	"sitios_crear_localizacion": "Create place",
+	"sitios_crear_una_localizacion": "Create a place",
+	"sitios_localizacion_ayuda": "A place is somewhere in the world with books in it: home, the office, the surgery. Shelves live inside one.",
+	"sitios_renombrar_ayuda_antes": "Places are renamed and deleted in",
+	"sitios_admin_localizaciones": "Administration → Places",
+	"sitios_ejemplo_localizacion": "Office",
+	"sitios_ejemplares": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} copy",
+				"cuantos=other": "{cantidad} copies"
+			}
+		}
+	],
+	"sitios_sus_ejemplares": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Its {cantidad} copy",
+				"cuantos=other": "Its {cantidad} copies"
+			}
+		}
+	],
+	"sitios_tiene_ejemplares": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "It has {cantidad} copy and books are not deleted: you have to say where they go. “No shelf” is a valid state — that is how CSV batches come in, without a shelf.",
+				"cuantos=other": "It has {cantidad} copies and books are not deleted: you have to say where they go. “No shelf” is a valid state — that is how CSV batches come in, without a shelf."
+			}
+		}
+	],
+	"sitios_localizacion_creada": "Place “{nombre}” created. You can create shelves in it now.",
+	"sitios_al_sitio": "To the shelf “{nombre}”",
+	"sitios_borrar_nombre": "Delete “{nombre}”",
+	"contador_marcas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} bookmark",
+				"cuantos=other": "{cantidad} bookmarks"
+			}
+		}
+	],
+	"contador_notas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} note",
+				"cuantos=other": "{cantidad} notes"
+			}
+		}
+	]
 }
