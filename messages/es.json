@@ -921,5 +921,159 @@
 	"cuentas_form_aria": "Dar de alta una cuenta",
 	"cuentas_password_inicial": "Contraseña inicial",
 	"cuentas_password_inicial_ayuda": "Al menos 8 caracteres. Se la pasás a la persona en mano.",
-	"cuentas_crear": "Crear cuenta"
+	"cuentas_crear": "Crear cuenta",
+	"cat_sincronizar_calibre": "Sincronizar Calibre",
+	"cat_lee_antes": "Lee",
+	"cat_lee_despues": "en solo lectura y da de alta como ejemplar digital cada libro que todavía no esté en el catálogo. Es idempotente: volver a lanzarla no duplica nada.",
+	"cat_primer_sync_fuerte": "El primer sync tarda unos cuatro minutos y medio",
+	"cat_primer_sync_despues": "en el servidor con los ~2000 libros de esta biblioteca: da de alta todo el catálogo de una vez. No muestra progreso mientras tanto — la página espera, no está colgada, no la recargues.",
+	"cat_siguientes_antes": "Los siguientes tardan",
+	"cat_siguientes_fuerte": "segundos",
+	"cat_siguientes_despues": ": los libros que no cambiaron en Calibre se saltan por huella, sin consultarlos. Medido, 6 s para 2064 libros con 1854 saltados.",
+	"cat_falta_calibre": "en el entorno: el botón va a fallar hasta que esté.",
+	"cat_sincronizando": "Sincronizando… (puede tardar un minuto)",
+	"cat_sincronizar_ahora": "Sincronizar ahora",
+	"cat_sync_completa": "Sincronización completa.",
+	"cat_leidos": "Libros leídos de Calibre: {n}",
+	"cat_nuevos": "Nuevos en el catálogo: {n}",
+	"cat_actualizados": "Actualizados desde Calibre: {n}",
+	"cat_existentes": "Ya estaban: {n}",
+	"cat_en_revision": "A la cola de revisión: {n}",
+	"cat_borrados": "Ebooks borrados de Calibre, borrados acá: {n}",
+	"cat_retirados": "Ebooks borrados de Calibre, retirados por tener préstamos: {n}",
+	"cat_tags_agregados": "Tags nuevos desde Calibre: {n}",
+	"cat_tags_borrados": "Tags que quitaste en Calibre, quitados acá: {n}",
+	"cat_indice_semantico": "Índice semántico pendiente",
+	"cat_pendientes": "Pendientes",
+	"cat_cuantas_indexar": "Cuántas ediciones indexar",
+	"cat_actualizando": "Actualizando…",
+	"cat_actualizar_tanda": "Actualizar una tanda",
+	"cat_tanda_ayuda": "Actualiza hasta {max} ediciones pendientes por tanda. Cada una son hasta cuatro llamadas a un tercero y esto corre dentro de la petición, así que una tanda grande deja la pantalla esperando: {max} rondan los cuatro minutos. No ejecuta el backfill inicial completo del catálogo.",
+	"cat_hay_disponibles": "Hay {n} disponibles ahora.",
+	"cat_quedan_disponibles": "Quedan {n} disponibles ahora.",
+	"cat_datos_que_faltan": "Datos que faltan",
+	"cat_sin_datos_vacio": "Ningún libro está esperando datos. Los que se escanean sin ficha aparecen acá hasta que un proveedor los conozca.",
+	"cat_sin_datos_despues": ": su título es el ISBN. Se les vuelve a buscar ficha en las fuentes bibliográficas.",
+	"cat_de_diez_antes": "Este botón busca",
+	"cat_de_diez_fuerte": "de diez en diez",
+	"cat_de_diez_despues": "— cada uno sale a consultar las fuentes de afuera, y trescientas encadenadas dentro de una petición no terminarían nunca. El cron de la noche vacía el resto solo.",
+	"cat_buscar_los_datos": "Buscar los datos que faltan",
+	"cat_sin_datos_ahora": "{n} sin datos por ahora, se reintentan más adelante.",
+	"cat_descartados": "{n} descartados: ya tenían datos.",
+	"cat_quedan_en_cola": "Quedan {n} en la cola.",
+	"cat_propuestas": "Propuestas de metadatos",
+	"cat_propuestas_ayuda": "Datos sugeridos por BNE, Google Books, Wikidata o el proceso de derivación. La ficha sólo cambia en los campos que una persona marque y aplique acá.",
+	"cat_propuesta_aplicada": "Se aplicaron los campos elegidos de la propuesta #{n}.",
+	"cat_propuesta_rechazada": "Se rechazó la propuesta #{n}.",
+	"cat_sin_propuestas": "No hay propuestas pendientes de revisión.",
+	"cat_fuente": "Fuente: {proveedor}",
+	"cat_solo_informativo": "(sólo informativo)",
+	"cat_aplicar_campos": "Aplicar campos elegidos",
+	"cat_rechazar": "Rechazar propuesta",
+	"cat_revertir": "Revertir una importación",
+	"cat_revertir_ayuda": "Borra los ejemplares que creó un lote de CSV. Se niega si alguien ya registró una lectura sobre alguno de esos libros, o si alguno llegó a prestarse: en ese caso el dato dejó de ser «lo que trajo el CSV». Las obras y ediciones que creó el lote se conservan, y aparecen abajo como ediciones sin ejemplares.",
+	"cat_sin_lotes": "No hay lotes de importación sin revertir.",
+	"cat_lote": "Lote",
+	"cat_fichero": "Fichero",
+	"cat_filas": "Filas",
+	"cat_fecha": "Fecha",
+	"cat_revertir_lote": "Revertir lote #{n}",
+	"cat_huerfanas": "Ediciones sin ejemplares",
+	"cat_huerfanas_ayuda": "Quedan de un lote de importación revertido: la obra y la edición se conservan, pero ninguna copia les pertenece. Se muestran para que se sepa que están; esta pantalla no las borra.",
+	"cat_sin_huerfanas": "No hay ediciones huérfanas.",
+	"cat_origen": "Origen",
+	"cat_ediciones_esperan": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} edición espera",
+				"cuantos=other": "{cantidad} ediciones esperan"
+			}
+		}
+	],
+	"cat_trabajos_quedaron": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "No se pudo completar la tanda: {cantidad} trabajo quedó para reintentar.",
+				"cuantos=other": "No se pudo completar la tanda: {cantidad} trabajos quedaron para reintentar."
+			}
+		}
+	],
+	"cat_trabajos_completados": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Tanda semántica procesada: {cantidad} trabajo completado.",
+				"cuantos=other": "Tanda semántica procesada: {cantidad} trabajos completados."
+			}
+		}
+	],
+	"cat_libros_sin_datos": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Un libro se cargó escaneando su ISBN y todavía no tiene datos",
+				"cuantos=other": "{cantidad} libros se cargaron escaneando su ISBN y todavía no tienen datos"
+			}
+		}
+	],
+	"cat_fichas_completadas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} ficha completada.",
+				"cuantos=other": "{cantidad} fichas completadas."
+			}
+		}
+	],
+	"cat_ejemplares_borrados": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Lote #{lote} revertido: {cantidad} ejemplar borrado.",
+				"cuantos=other": "Lote #{lote} revertido: {cantidad} ejemplares borrados."
+			}
+		}
+	],
+	"cat_conflictos": "{n} ISBN no se escribieron: ya los tiene otra edición. Son ediciones duplicadas que hay que fundir a mano.",
+	"cat_fallidos": "{n} libros fallaron y se saltaron. El resto sí entró; el motivo de cada uno está en el registro del servidor.",
+	"cat_bajas_omitidas": "Faltaban en Calibre y NO se dieron de baja: {n}. O están prestados ahora mismo, o la biblioteca encogió a menos de la mitad y se frenaron todas las bajas por si la ruta apunta a otra biblioteca.",
+	"cat_omitidos": "Sin cambios desde la última corrida, no consultados: {n}"
 }

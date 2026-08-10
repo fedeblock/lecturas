@@ -921,5 +921,159 @@
 	"cuentas_form_aria": "Create an account",
 	"cuentas_password_inicial": "Initial password",
 	"cuentas_password_inicial_ayuda": "At least 8 characters. You hand it to the person in person.",
-	"cuentas_crear": "Create account"
+	"cuentas_crear": "Create account",
+	"cat_sincronizar_calibre": "Sync Calibre",
+	"cat_lee_antes": "It reads",
+	"cat_lee_despues": "read-only and adds every book not yet in the catalogue as an ebook copy. It is idempotent: running it again duplicates nothing.",
+	"cat_primer_sync_fuerte": "The first sync takes about four and a half minutes",
+	"cat_primer_sync_despues": "on the servidor with this library’s ~2000 books: it adds the whole catalogue in one go. It shows no progress meanwhile — the page is waiting, not stuck, don’t reload it.",
+	"cat_siguientes_antes": "The next ones take",
+	"cat_siguientes_fuerte": "seconds",
+	"cat_siguientes_despues": ": books unchanged in Calibre are skipped by fingerprint, without being read. Measured, 6 s for 2064 books with 1854 skipped.",
+	"cat_falta_calibre": "in the environment: the button will fail until it is there.",
+	"cat_sincronizando": "Syncing… (this can take a minute)",
+	"cat_sincronizar_ahora": "Sync now",
+	"cat_sync_completa": "Sync complete.",
+	"cat_leidos": "Books read from Calibre: {n}",
+	"cat_nuevos": "New in the catalogue: {n}",
+	"cat_actualizados": "Updated from Calibre: {n}",
+	"cat_existentes": "Already there: {n}",
+	"cat_en_revision": "To the review queue: {n}",
+	"cat_borrados": "Ebooks deleted in Calibre, deleted here: {n}",
+	"cat_retirados": "Ebooks deleted in Calibre, retired because they had loans: {n}",
+	"cat_tags_agregados": "New tags from Calibre: {n}",
+	"cat_tags_borrados": "Tags you removed in Calibre, removed here: {n}",
+	"cat_indice_semantico": "Semantic index pending",
+	"cat_pendientes": "Pending",
+	"cat_cuantas_indexar": "How many editions to index",
+	"cat_actualizando": "Updating…",
+	"cat_actualizar_tanda": "Update a batch",
+	"cat_tanda_ayuda": "It updates up to {max} pending editions per batch. Each one is up to four calls to a third party and this runs inside the request, so a big batch leaves the screen waiting: {max} takes around four minutes. It does not run the catalogue’s full initial backfill.",
+	"cat_hay_disponibles": "There are {n} available now.",
+	"cat_quedan_disponibles": "{n} are still available now.",
+	"cat_datos_que_faltan": "Missing details",
+	"cat_sin_datos_vacio": "No book is waiting for details. The ones scanned without any appear here until a provider knows them.",
+	"cat_sin_datos_despues": ": their title is the ISBN. Their details get looked up again in the bibliographic sources.",
+	"cat_de_diez_antes": "This button looks up",
+	"cat_de_diez_fuerte": "ten at a time",
+	"cat_de_diez_despues": "— each one goes out to the outside sources, and three hundred chained inside one request would never finish. The nightly cron empties the rest on its own.",
+	"cat_buscar_los_datos": "Look up the missing details",
+	"cat_sin_datos_ahora": "{n} without details for now, they will be retried later.",
+	"cat_descartados": "{n} discarded: they already had details.",
+	"cat_quedan_en_cola": "{n} left in the queue.",
+	"cat_propuestas": "Metadata suggestions",
+	"cat_propuestas_ayuda": "Details suggested by BNE, Google Books, Wikidata, or the derivation process. The record only changes in the fields a person ticks and applies here.",
+	"cat_propuesta_aplicada": "The chosen fields from suggestion #{n} were applied.",
+	"cat_propuesta_rechazada": "Suggestion #{n} was rejected.",
+	"cat_sin_propuestas": "There are no suggestions waiting to be reviewed.",
+	"cat_fuente": "Source: {proveedor}",
+	"cat_solo_informativo": "(for information only)",
+	"cat_aplicar_campos": "Apply the chosen fields",
+	"cat_rechazar": "Reject suggestion",
+	"cat_revertir": "Undo an import",
+	"cat_revertir_ayuda": "It deletes the copies a CSV batch created. It refuses if somebody already recorded a read on any of those books, or if any was lent out: at that point the data stopped being “what the CSV brought”. The works and editions the batch created are kept, and show up below as editions without copies.",
+	"cat_sin_lotes": "There are no import batches left to undo.",
+	"cat_lote": "Batch",
+	"cat_fichero": "File",
+	"cat_filas": "Rows",
+	"cat_fecha": "Date",
+	"cat_revertir_lote": "Undo batch #{n}",
+	"cat_huerfanas": "Editions without copies",
+	"cat_huerfanas_ayuda": "They are left over from an undone import batch: the work and the edition are kept, but no copy belongs to them. They are shown so it is known they are there; this screen does not delete them.",
+	"cat_sin_huerfanas": "There are no orphan editions.",
+	"cat_origen": "Source",
+	"cat_ediciones_esperan": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} edition waiting",
+				"cuantos=other": "{cantidad} editions waiting"
+			}
+		}
+	],
+	"cat_trabajos_quedaron": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "The batch couldn't be finished: {cantidad} job is left to retry.",
+				"cuantos=other": "The batch couldn't be finished: {cantidad} jobs are left to retry."
+			}
+		}
+	],
+	"cat_trabajos_completados": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Semantic batch processed: {cantidad} job completed.",
+				"cuantos=other": "Semantic batch processed: {cantidad} jobs completed."
+			}
+		}
+	],
+	"cat_libros_sin_datos": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "One book was added by scanning its ISBN and still has no details",
+				"cuantos=other": "{cantidad} books were added by scanning their ISBN and still have no details"
+			}
+		}
+	],
+	"cat_fichas_completadas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} record completed.",
+				"cuantos=other": "{cantidad} records completed."
+			}
+		}
+	],
+	"cat_ejemplares_borrados": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Batch #{lote} undone: {cantidad} copy deleted.",
+				"cuantos=other": "Batch #{lote} undone: {cantidad} copies deleted."
+			}
+		}
+	],
+	"cat_conflictos": "{n} ISBNs weren't written: another edition already has them. They are duplicate editions that need merging by hand.",
+	"cat_fallidos": "{n} books failed and were skipped. The rest did come in; the reason for each one is in the server log.",
+	"cat_bajas_omitidas": "Missing from Calibre and NOT retired: {n}. Either they are out on loan right now, or the library shrank to less than half and every retirement was held back in case the path points at a different library.",
+	"cat_omitidos": "Unchanged since the last run, not read: {n}"
 }

@@ -160,7 +160,8 @@ const PANTALLAS = [
   '/escanear',
   '/admin',
   '/admin/localizaciones',
-  '/admin/usuarios'
+  '/admin/usuarios',
+  '/admin/catalogo'
 ];
 
 /*

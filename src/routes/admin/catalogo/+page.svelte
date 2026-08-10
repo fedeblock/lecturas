@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { m } from '$lib/paraglide/messages.js';
   import { fechaYHora } from '$lib/formatos';
   import { TANDA_MINIMA, TANDA_MAXIMA, TANDA_POR_DEFECTO } from '$lib/tanda-indexacion';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
@@ -20,17 +21,16 @@
   const mostrarValor = (valor: unknown) => Array.isArray(valor) ? valor.join(', ') : String(valor);
 </script>
 
-<svelte:head><title>Catálogo · Administración · BlockReads</title></svelte:head>
+<svelte:head><title>{m.admin_el_catalogo()} · {m.admin_titulo()} · BlockReads</title></svelte:head>
 
-<p class="conteo"><a href="/admin">← Administración</a></p>
-<h1>Sincronizar y mantener</h1>
+<p class="conteo"><a href="/admin">{m.admin_volver()}</a></p>
+<h1>{m.admin_sincronizar()}</h1>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
-<Rotulo>Sincronizar Calibre</Rotulo>
+<Rotulo>{m.cat_sincronizar_calibre()}</Rotulo>
 <p class="subtitulo">
-  Lee <code>metadata.db</code> en solo lectura y da de alta como ejemplar digital cada libro que
-  todavía no esté en el catálogo. Es idempotente: volver a lanzarla no duplica nada.
+  {m.cat_lee_antes()} <code>metadata.db</code> {m.cat_lee_despues()}
 </p>
 <!--
   Los números vienen de medir, y distinguen el PRIMER sync de los siguientes. Antes
@@ -38,18 +38,15 @@
   portátil, y no describía ni el primero en el servidor ni el uso normal en ninguna parte.
 -->
 <p class="subtitulo">
-  <strong>El primer sync tarda unos cuatro minutos y medio</strong> en el servidor con los ~2000
-  libros de esta biblioteca: da de alta todo el catálogo de una vez. No muestra progreso
-  mientras tanto — la página espera, no está colgada, no la recargues.
+  <strong>{m.cat_primer_sync_fuerte()}</strong> {m.cat_primer_sync_despues()}
 </p>
 <p class="subtitulo">
-  Los siguientes tardan <strong>segundos</strong>: los libros que no cambiaron en Calibre se
-  saltan por huella, sin consultarlos. Medido, 6 s para 2064 libros con 1854 saltados.
+  {m.cat_siguientes_antes()} <strong>{m.cat_siguientes_fuerte()}</strong>{m.cat_siguientes_despues()}
 </p>
 
 {#if !data.calibreConfigurado}
   <p class="error">
-    Falta <code>CALIBRE_LIBRARY_PATH</code> en el entorno: el botón va a fallar hasta que esté.
+    {m.admin_falta_calibre_antes()} <code>CALIBRE_LIBRARY_PATH</code> {m.cat_falta_calibre()}
   </p>
 {/if}
 
@@ -65,18 +62,18 @@
   }}
 >
   <button type="submit" disabled={sincronizando}>
-    {sincronizando ? 'Sincronizando… (puede tardar un minuto)' : 'Sincronizar ahora'}
+    {sincronizando ? m.cat_sincronizando() : m.cat_sincronizar_ahora()}
   </button>
 </form>
 
 {#if form && 'resumen' in form && form.resumen}
-  <Aviso clave={form}>Sincronización completa.</Aviso>
+  <Aviso clave={form}>{m.cat_sync_completa()}</Aviso>
   <ul class="lista-simple">
-    <li>Libros leídos de Calibre: {form.resumen.leidos}</li>
-    <li>Nuevos en el catálogo: {form.resumen.nuevos}</li>
-    <li>Actualizados desde Calibre: {form.resumen.actualizados}</li>
-    <li>Ya estaban: {form.resumen.existentes}</li>
-    <li>A la cola de revisión: {form.resumen.enRevision}</li>
+    <li>{m.cat_leidos({ n: form.resumen.leidos })}</li>
+    <li>{m.cat_nuevos({ n: form.resumen.nuevos })}</li>
+    <li>{m.cat_actualizados({ n: form.resumen.actualizados })}</li>
+    <li>{m.cat_existentes({ n: form.resumen.existentes })}</li>
+    <li>{m.cat_en_revision({ n: form.resumen.enRevision })}</li>
     <!--
       Las bajas se muestran SIEMPRE que las haya, y no escondidas en el renglón
       tenue de abajo: borrar un ebook porque desapareció de Calibre es lo único
@@ -90,21 +87,19 @@
     -->
     {#if form.resumen.conflictos > 0}
       <li class="alarma">
-        {form.resumen.conflictos} ISBN no se escribieron: ya los tiene otra edición.
-        Son ediciones duplicadas que hay que fundir a mano.
+        {m.cat_conflictos({ n: form.resumen.conflictos })}
       </li>
     {/if}
     {#if form.resumen.fallidos > 0}
       <li class="alarma">
-        {form.resumen.fallidos} libros fallaron y se saltaron. El resto sí entró;
-        el motivo de cada uno está en el registro del servidor.
+        {m.cat_fallidos({ n: form.resumen.fallidos })}
       </li>
     {/if}
     {#if form.resumen.borrados > 0}
-      <li>Ebooks borrados de Calibre, borrados acá: {form.resumen.borrados}</li>
+      <li>{m.cat_borrados({ n: form.resumen.borrados })}</li>
     {/if}
     {#if form.resumen.retirados > 0}
-      <li>Ebooks borrados de Calibre, retirados por tener préstamos: {form.resumen.retirados}</li>
+      <li>{m.cat_retirados({ n: form.resumen.retirados })}</li>
     {/if}
     <!--
       Los tags cuentan vínculos y no libros, así que no entran en la suma de
@@ -113,31 +108,28 @@
       renglón el borrado no aparecería en ningún lado.
     -->
     {#if form.resumen.tagsAgregados > 0}
-      <li>Tags nuevos desde Calibre: {form.resumen.tagsAgregados}</li>
+      <li>{m.cat_tags_agregados({ n: form.resumen.tagsAgregados })}</li>
     {/if}
     {#if form.resumen.tagsBorrados > 0}
-      <li>Tags que quitaste en Calibre, quitados acá: {form.resumen.tagsBorrados}</li>
+      <li>{m.cat_tags_borrados({ n: form.resumen.tagsBorrados })}</li>
     {/if}
     {#if form.resumen.bajasOmitidas > 0}
       <li class="alarma">
-        Faltaban en Calibre y NO se dieron de baja: {form.resumen.bajasOmitidas}.
-        O están prestados ahora mismo, o la biblioteca encogió a menos de la mitad
-        y se frenaron todas las bajas por si la ruta apunta a otra biblioteca.
+        {m.cat_bajas_omitidas({ n: form.resumen.bajasOmitidas })}
       </li>
     {/if}
     <li class="subtitulo">
-      Sin cambios desde la última corrida, no consultados: {form.resumen.omitidos}
+      {m.cat_omitidos({ n: form.resumen.omitidos })}
     </li>
   </ul>
 {/if}
 
-<Rotulo contador={data.pendientesSemantica}>Índice semántico pendiente</Rotulo>
+<Rotulo contador={data.pendientesSemantica}>{m.cat_indice_semantico()}</Rotulo>
 <ul class="ops">
   <li class="op">
-    <span class="rotulo-op">Pendientes</span>
+    <span class="rotulo-op">{m.cat_pendientes()}</span>
     <span class="cuerpo">
-      {data.pendientesSemantica}
-      {data.pendientesSemantica === 1 ? 'edición espera' : 'ediciones esperan'}
+      {m.cat_ediciones_esperan({ cantidad: data.pendientesSemantica })}
     </span>
     <form
       method="POST"
@@ -166,7 +158,7 @@
         class="cuantas"
         type="number"
         name="cuantas"
-        aria-label="Cuántas ediciones indexar"
+        aria-label={m.cat_cuantas_indexar()}
         min={TANDA_MINIMA}
         max={TANDA_MAXIMA}
         value={Math.min(TANDA_POR_DEFECTO, Math.max(TANDA_MINIMA, data.pendientesSemantica))}
@@ -177,14 +169,11 @@
         class="chico"
         disabled={indexandoSemantica || data.pendientesSemantica === 0}
       >
-        {indexandoSemantica ? 'Actualizando…' : 'Actualizar una tanda'}
+        {indexandoSemantica ? m.cat_actualizando() : m.cat_actualizar_tanda()}
       </button>
     </form>
     <p class="ayuda">
-      Actualiza hasta {TANDA_MAXIMA} ediciones pendientes por tanda. Cada una son hasta
-      cuatro llamadas a un tercero y esto corre dentro de la petición, así que una tanda
-      grande deja la pantalla esperando: {TANDA_MAXIMA} rondan los cuatro minutos. No
-      ejecuta el backfill inicial completo del catálogo.
+      {m.cat_tanda_ayuda({ max: TANDA_MAXIMA })}
     </p>
   </li>
 </ul>
@@ -193,15 +182,13 @@
   {@const r = form.indexacionSemantica}
   {#if r.reintentados > 0}
     <p class="error">
-      No se pudo completar la tanda: {r.reintentados}
-      {r.reintentados === 1 ? 'trabajo quedó' : 'trabajos quedaron'} para reintentar.
-      Hay {r.quedan} disponibles ahora.
+      {m.cat_trabajos_quedaron({ cantidad: r.reintentados })}
+      {m.cat_hay_disponibles({ n: r.quedan })}
     </p>
   {:else}
     <Aviso clave={form}>
-      Tanda semántica procesada: {r.completados}
-      {r.completados === 1 ? 'trabajo completado' : 'trabajos completados'}.
-      Quedan {r.quedan} disponibles ahora.
+      {m.cat_trabajos_completados({ cantidad: r.completados })}
+      {m.cat_quedan_disponibles({ n: r.quedan })}
     </Aviso>
   {/if}
 {/if}
@@ -216,62 +203,55 @@
   El rótulo lleva el contador, así que con la cola vacía —lo normal— dice 0 y no hay
   botón: no se ofrece una acción que no tiene nada que hacer.
 -->
-<Rotulo contador={data.sinDatos}>Datos que faltan</Rotulo>
+<Rotulo contador={data.sinDatos}>{m.cat_datos_que_faltan()}</Rotulo>
 {#if data.sinDatos === 0}
   <p class="vacio">
-    Ningún libro está esperando datos. Los que se escanean sin ficha aparecen acá
-    hasta que un proveedor los conozca.
+    {m.cat_sin_datos_vacio()}
   </p>
 {:else}
   <p class="subtitulo">
-    {data.sinDatos === 1
-      ? 'Un libro se cargó escaneando su ISBN y todavía no tiene datos'
-      : `${data.sinDatos} libros se cargaron escaneando su ISBN y todavía no tienen datos`}:
-    su título es el ISBN. Se les vuelve a buscar ficha en las fuentes bibliográficas.
+    {m.cat_libros_sin_datos({ cantidad: data.sinDatos })}{m.cat_sin_datos_despues()}
   </p>
   <p class="subtitulo">
-    Este botón busca <strong>de diez en diez</strong> — cada uno sale a consultar las
-    fuentes de afuera, y trescientas encadenadas dentro de una petición no terminarían
-    nunca. El cron de la noche vacía el resto solo.
+    {m.cat_de_diez_antes()} <strong>{m.cat_de_diez_fuerte()}</strong> {m.cat_de_diez_despues()}
   </p>
   <form method="POST" action="?/enriquecer" use:enhance>
-    <button type="submit">Buscar los datos que faltan</button>
+    <button type="submit">{m.cat_buscar_los_datos()}</button>
   </form>
 {/if}
 
 {#if form && 'enriquecimiento' in form && form.enriquecimiento}
   {@const r = form.enriquecimiento}
   <Aviso clave={form}>
-    {r.completados} {r.completados === 1 ? 'ficha completada' : 'fichas completadas'}.
+    {m.cat_fichas_completadas({ cantidad: r.completados })}
     {#if r.reintentados > 0}
-      {r.reintentados} sin datos por ahora, se reintentan más adelante.
+      {m.cat_sin_datos_ahora({ n: r.reintentados })}
     {/if}
-    {#if r.errores > 0}{r.errores} descartados: ya tenían datos.{/if}
-    {#if r.quedan > 0}Quedan {r.quedan} en la cola.{/if}
+    {#if r.errores > 0}{m.cat_descartados({ n: r.errores })}{/if}
+    {#if r.quedan > 0}{m.cat_quedan_en_cola({ n: r.quedan })}{/if}
   </Aviso>
 {/if}
 
-<Rotulo contador={data.propuestas.length}>Propuestas de metadatos</Rotulo>
+<Rotulo contador={data.propuestas.length}>{m.cat_propuestas()}</Rotulo>
 <p class="subtitulo">
-  Datos sugeridos por BNE, Google Books, Wikidata o el proceso de derivación. La ficha
-  sólo cambia en los campos que una persona marque y aplique acá.
+  {m.cat_propuestas_ayuda()}
 </p>
 
 {#if form && 'propuestaAplicada' in form && form.propuestaAplicada}
-  <Aviso clave={form}>Se aplicaron los campos elegidos de la propuesta #{form.propuestaAplicada}.</Aviso>
+  <Aviso clave={form}>{m.cat_propuesta_aplicada({ n: form.propuestaAplicada })}</Aviso>
 {/if}
 {#if form && 'propuestaRechazada' in form && form.propuestaRechazada}
-  <Aviso clave={form}>Se rechazó la propuesta #{form.propuestaRechazada}.</Aviso>
+  <Aviso clave={form}>{m.cat_propuesta_rechazada({ n: form.propuestaRechazada })}</Aviso>
 {/if}
 
 {#if data.propuestas.length === 0}
-  <p class="vacio">No hay propuestas pendientes de revisión.</p>
+  <p class="vacio">{m.cat_sin_propuestas()}</p>
 {:else}
   <ul class="lista-simple">
     {#each data.propuestas as item (item.propuesta.id)}
       <li class="tarjeta">
         <strong>{item.titulo}</strong>
-        <span class="subtitulo">Fuente: {item.propuesta.proveedor}</span>
+        <span class="subtitulo">{m.cat_fuente({ proveedor: item.propuesta.proveedor })}</span>
         <form method="POST" action="?/aplicarPropuesta" use:enhance>
           <input type="hidden" name="propuestaId" value={item.propuesta.id} />
           {#each Object.entries(item.propuesta.propuesta) as [campo, valor]}
@@ -283,14 +263,14 @@
                 </label>
               {:else}
                 <p class="campo-informativo">
-                  <strong>{campo}</strong>: {mostrarValor(valor)} <span>(sólo informativo)</span>
+                  <strong>{campo}</strong>: {mostrarValor(valor)} <span>{m.cat_solo_informativo()}</span>
                 </p>
               {/if}
             {/if}
           {/each}
           <div class="acciones-propuesta">
-            <button type="submit" class="secundario">Aplicar campos elegidos</button>
-            <button type="submit" class="secundario" formaction="?/rechazarPropuesta">Rechazar propuesta</button>
+            <button type="submit" class="secundario">{m.cat_aplicar_campos()}</button>
+            <button type="submit" class="secundario" formaction="?/rechazarPropuesta">{m.cat_rechazar()}</button>
           </div>
         </form>
       </li>
@@ -298,18 +278,17 @@
   </ul>
 {/if}
 
-<Rotulo>Revertir una importación</Rotulo>
+<Rotulo>{m.cat_revertir()}</Rotulo>
 <p class="subtitulo">
-  Borra los ejemplares que creó un lote de CSV. Se niega si alguien ya registró una lectura sobre
-  alguno de esos libros, o si alguno llegó a prestarse: en ese caso el dato dejó de ser «lo que
-  trajo el CSV». Las obras y ediciones que creó el lote se conservan, y aparecen abajo como
-  ediciones sin ejemplares.
+  {m.cat_revertir_ayuda()}
 </p>
 
 {#if form && 'revertido' in form && form.revertido}
   <Aviso clave={form}>
-    Lote #{form.revertido.loteId} revertido: {form.revertido.ejemplaresBorrados}
-    ejemplar{form.revertido.ejemplaresBorrados === 1 ? '' : 'es'} borrado{form.revertido.ejemplaresBorrados === 1 ? '' : 's'}.
+    {m.cat_ejemplares_borrados({
+      cantidad: form.revertido.ejemplaresBorrados,
+      lote: form.revertido.loteId
+    })}
   </Aviso>
 {/if}
 
@@ -348,12 +327,12 @@
 </style>
 
 {#if data.lotes.length === 0}
-  <p class="vacio">No hay lotes de importación sin revertir.</p>
+  <p class="vacio">{m.cat_sin_lotes()}</p>
 {:else}
   <div class="tabla-scroll">
     <table>
       <thead>
-        <tr><th>Lote</th><th>Fichero</th><th>Filas</th><th>Fecha</th><th></th></tr>
+        <tr><th>{m.cat_lote()}</th><th>{m.cat_fichero()}</th><th>{m.cat_filas()}</th><th>{m.cat_fecha()}</th><th></th></tr>
       </thead>
       <tbody>
         {#each data.lotes as l (l.id)}
@@ -366,7 +345,7 @@
               <form method="POST" action="?/revertir" use:enhance>
                 <input type="hidden" name="loteId" value={l.id} />
                 <button type="submit" class="secundario">
-                  Revertir lote #{l.id}
+                  {m.cat_revertir_lote({ n: l.id })}
                 </button>
               </form>
             </td>
@@ -377,19 +356,18 @@
   </div>
 {/if}
 
-<Rotulo contador={data.huerfanas.length}>Ediciones sin ejemplares</Rotulo>
+<Rotulo contador={data.huerfanas.length}>{m.cat_huerfanas()}</Rotulo>
 <p class="subtitulo">
-  Quedan de un lote de importación revertido: la obra y la edición se conservan, pero ninguna
-  copia les pertenece. Se muestran para que se sepa que están; esta pantalla no las borra.
+  {m.cat_huerfanas_ayuda()}
 </p>
 
 {#if data.huerfanas.length === 0}
-  <p class="vacio">No hay ediciones huérfanas.</p>
+  <p class="vacio">{m.cat_sin_huerfanas()}</p>
 {:else}
   <div class="tabla-scroll">
     <table>
       <thead>
-        <tr><th>Título</th><th>Idioma</th><th>Origen</th></tr>
+        <tr><th>{m.obra_campo_titulo()}</th><th>{m.obra_campo_idioma()}</th><th>{m.cat_origen()}</th></tr>
       </thead>
       <tbody>
         {#each data.huerfanas as e (e.id)}
