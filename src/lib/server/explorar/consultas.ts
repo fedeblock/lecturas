@@ -430,6 +430,118 @@ const ENTRO = sql`coalesce(max(ej.creado), e.creado)`;
  * El orden por defecto es alfabético. `recientes` es lo último que entró primero:
  * sirve para «¿qué acabo de escanear?» y para ver qué trajo la última importación.
  */
+/**
+ * Un libro tal como sale de una consulta por dónde está: la copia, no la obra.
+ *
+ * Dos copias del mismo título en dos estantes son DOS de estos, con el mismo
+ * `edicionId` y distinto `ejemplarId`. Es la única lista de Explorar cuya
+ * unidad no es la edición, y la única que puede repetir un título.
+ */
+export type EjemplarFiltrado = ResultadoBusqueda & {
+  ejemplarId: number;
+  sitioNombre: string;
+  localizacionNombre: string;
+};
+
+/**
+ * La condición de localización aplicada al ejemplar `ej` que se está listando,
+ * y no con un `exists` sobre la edición.
+ *
+ * Hacen falta las dos: el `exists` de `dondeDe` decide QUÉ EDICIONES entran, y
+ * ésta decide CUÁLES DE SUS COPIAS se dibujan. Sin ésta, filtrar por «estante
+ * 1» traería también la copia que está en el altillo, porque su edición sí
+ * cumple.
+ *
+ * Varios valores van en OR, como en toda faceta.
+ */
+function ejemplarEnLugar(filtros: Filtro[]): SQL {
+  const lugares = filtros.filter((f) => f.campo === 'localizacion');
+  if (lugares.length === 0) return sql`true`;
+
+  const partes = lugares.map((f) => {
+    const donde = analizarDonde(f.valor);
+    if (donde.sitioId !== undefined) return sql`ej.sitio_id = ${donde.sitioId}`;
+    if (donde.localizacionId !== undefined) return sql`s.localizacion_id = ${donde.localizacionId}`;
+    // Un valor ilegible no puede descartarse: descartarlo AMPLIARÍA el grupo.
+    return sql`false`;
+  });
+  return sql`(${sql.join(partes, sql` or `)})`;
+}
+
+/**
+ * Los EJEMPLARES que quedan con los filtros puestos, uno por copia.
+ *
+ * Es la lista que Explorar dibuja cuando hay un filtro de localización, y la
+ * razón de que exista: con una lista de ediciones, la segunda copia de un libro
+ * —la que está en la otra casa— no tiene dónde mostrarse.
+ *
+ * El `join` a `sitio` es interno y no `left`: sin sitio no hay dónde, y esta
+ * consulta es justamente la de dónde está cada cosa.
+ */
+export async function ejemplaresFiltrados(
+  filtros: Filtro[], p: Pagina = {}, orden: OrdenResultados = 'titulo'
+): Promise<EjemplarFiltrado[]> {
+  const { limite, desplazamiento } = acotar(p);
+  const porOrden = orden === 'recientes'
+    ? sql`ej.creado desc, ej.id desc`
+    : sql`e.titulo_norm asc, l.nombre asc, s.orden asc, ej.id asc`;
+
+  const filas = await db.execute(sql`
+    select
+      ej.id                                       as "ejemplarId",
+      e.id                                        as "edicionId",
+      e.obra_id                                   as "obraId",
+      e.titulo                                    as titulo,
+      e.idioma                                    as idioma,
+      e.anio                                      as anio,
+      s.nombre                                    as "sitioNombre",
+      l.nombre                                    as "localizacionNombre",
+      coalesce((
+        select string_agg(distinct a.nombre, ', ')
+        from obra_autor oa join autor a on a.id = oa.autor_id
+        where oa.obra_id = e.obra_id
+      ), '')                                      as autores,
+      (ej.tipo = 'fisico')                        as "tieneFisico",
+      (ej.tipo = 'digital')                       as "tieneDigital",
+      (e.portada_ruta is not null or e.portada_externa_ruta is not null) as "tienePortada"
+    from ejemplar ej
+    join sitio s on s.id = ej.sitio_id
+    join localizacion l on l.id = s.localizacion_id
+    join edicion e on e.id = ej.edicion_id
+    where ${dondeDe(filtros)} and ${ejemplarEnLugar(filtros)}
+    order by ${porOrden}
+    limit ${limite} offset ${desplazamiento}
+  `);
+
+  return filas.map((f) => ({
+    ejemplarId: Number(f.ejemplarId),
+    edicionId: Number(f.edicionId),
+    obraId: Number(f.obraId),
+    titulo: String(f.titulo),
+    idioma: String(f.idioma),
+    autores: String(f.autores ?? ''),
+    anio: f.anio === null ? null : Number(f.anio),
+    puntuacion: 0,
+    tieneFisico: f.tieneFisico === true,
+    tieneDigital: f.tieneDigital === true,
+    tienePortada: f.tienePortada === true,
+    sitioNombre: String(f.sitioNombre),
+    localizacionNombre: String(f.localizacionNombre)
+  }));
+}
+
+/** Cuántas COPIAS quedan. La pareja de `ejemplaresFiltrados`, para paginar. */
+export async function contarEjemplaresFiltrados(filtros: Filtro[]): Promise<number> {
+  const filas = await db.execute(sql`
+    select count(*) as n
+    from ejemplar ej
+    join sitio s on s.id = ej.sitio_id
+    join edicion e on e.id = ej.edicion_id
+    where ${dondeDe(filtros)} and ${ejemplarEnLugar(filtros)}
+  `);
+  return Number(filas[0]?.n ?? 0);
+}
+
 export async function edicionesFiltradas(
   filtros: Filtro[], p: Pagina = {}, orden: OrdenResultados = 'titulo'
 ): Promise<ResultadoBusqueda[]> {

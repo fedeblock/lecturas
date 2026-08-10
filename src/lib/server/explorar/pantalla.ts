@@ -1,7 +1,9 @@
 import { error } from '@sveltejs/kit';
 import { FACETAS, faceta, type ClaveFaceta, type Faceta } from './facetas';
 import {
-  acotar, contarFiltradas, edicionesFiltradas, type OrdenResultados,
+  acotar, contarFiltradas, edicionesFiltradas,
+  contarEjemplaresFiltrados, ejemplaresFiltrados, type EjemplarFiltrado,
+  type OrdenResultados,
   type EntradaIndice, type Filtro
 } from './consultas';
 import { conPromedio, type Promedio } from '../social/resenas';
@@ -70,7 +72,12 @@ export type DatosExplorar = {
   valor: string | null;
   nombre: string | null;
   filtros: FiltroVisible[];
-  libros: (ResultadoBusqueda & { resena: Promedio | null })[];
+  /**
+   * Ediciones, salvo con un filtro de localización puesto: ahí son COPIAS y un
+   * mismo título puede repetirse, una vez por estante. Los tres campos de más
+   * solo vienen en ese caso, y son lo que distingue un renglón del de al lado.
+   */
+  libros: ((ResultadoBusqueda | EjemplarFiltrado) & { resena: Promedio | null })[];
   total: number;
   pagina: number;
   totalPaginas: number;
@@ -286,6 +293,16 @@ export async function pantallaExplorar(
   const ordenLibros: OrdenResultados =
     url.searchParams.get('orden') === 'recientes' ? 'recientes' : 'titulo';
 
+  /*
+    Con un filtro de localización puesto, la lista deja de ser de ediciones y
+    pasa a ser de COPIAS: dos ejemplares del mismo título en dos estantes son
+    dos renglones. Es lo único honesto con el dato — con una lista de ediciones
+    la segunda copia no tiene dónde mostrarse—, y es el único caso en que pasa:
+    ninguna otra faceta cuelga del ejemplar, así que las otras seis siguen
+    devolviendo ediciones y no hay nada polimórfico que sostener.
+  */
+  const porCopia = valores(activos, 'localizacion').length > 0;
+
   const [entradasCrudas, libros, total] = await Promise.all([
     f.indice({
       inicial, filtros: filtrosOtros,
@@ -295,8 +312,10 @@ export async function pantallaExplorar(
       limite: ENTRADAS_POR_PAGINA + 1,
       desplazamiento: (ipagina - 1) * ENTRADAS_POR_PAGINA
     }),
-    edicionesFiltradas(filtrosTodos, { limite, desplazamiento }, ordenLibros),
-    contarFiltradas(filtrosTodos)
+    porCopia
+      ? ejemplaresFiltrados(filtrosTodos, { limite, desplazamiento }, ordenLibros)
+      : edicionesFiltradas(filtrosTodos, { limite, desplazamiento }, ordenLibros),
+    porCopia ? contarEjemplaresFiltrados(filtrosTodos) : contarFiltradas(filtrosTodos)
   ]);
 
   const hayMasEntradas = entradasCrudas.length > ENTRADAS_POR_PAGINA;

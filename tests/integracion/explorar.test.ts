@@ -9,10 +9,11 @@ import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/ca
 import {
   inicialesDeTitulo, inicialesDeAutor, autoresPorInicial, etiquetasPorFrecuencia,
   aniosPorDecada, idiomasPorFrecuencia, localizacionesConSitios,
-  edicionesFiltradas, contarFiltradas,
+  edicionesFiltradas, contarFiltradas, ejemplaresFiltrados, contarEjemplaresFiltrados,
   unaAlAzar, acotar, type CampoFiltro, type Filtro
 } from '../../src/lib/server/explorar/consultas';
 import { FACETAS, faceta } from '../../src/lib/server/explorar/facetas';
+import { pantallaExplorar } from '../../src/lib/server/explorar/pantalla';
 
 import { limpiarTablas } from '../ayudas/db';
 
@@ -853,5 +854,97 @@ describe('la faceta de dónde está', () => {
     expect(await f.nombreDe('casa:99999')).toBeNull();
     expect(await f.nombreDe('sitio:99999')).toBeNull();
     expect(await f.nombreDe('cualquiera')).toBeNull();
+  });
+
+  describe('la lista pasa a ser de copias', () => {
+    it('el mismo libro en dos estantes sale dos veces, con su sitio', async () => {
+      // Es la razón de todo esto: con una lista de ediciones, la copia del
+      // segundo estante no tiene dónde mostrarse.
+      const { casa, cien } = await conSitios();
+      const r = await ejemplaresFiltrados(uno('localizacion', `casa:${casa.id}`));
+
+      const suyas = r.filter((x) => x.edicionId === cien!.edicionId);
+      expect(suyas).toHaveLength(2);
+      expect(suyas.map((x) => x.sitioNombre).sort()).toEqual(['estante 1', 'estante 2']);
+      expect(suyas.every((x) => x.localizacionNombre === 'Casa')).toBe(true);
+      // Y son renglones distintos de verdad, no el mismo repetido.
+      expect(new Set(suyas.map((x) => x.ejemplarId)).size).toBe(2);
+    });
+
+    it('filtrando por un estante trae SOLO la copia de ese estante', async () => {
+      // El `exists` sobre la edición dice qué ediciones entran; hace falta
+      // además acotar la copia, o saldría también la del otro estante porque su
+      // edición cumple.
+      const { estante1, cien } = await conSitios();
+      const r = await ejemplaresFiltrados(uno('localizacion', `sitio:${estante1.id}`));
+      expect(r).toHaveLength(1);
+      expect(r[0].edicionId).toBe(cien!.edicionId);
+      expect(r[0].sitioNombre).toBe('estante 1');
+    });
+
+    it('cuenta copias y no ediciones, para que la paginación cierre', async () => {
+      const { casa, estante1 } = await conSitios();
+      // En la casa hay 3 copias (Cien años en dos estantes, Rayuela en uno)
+      // sobre 2 ediciones.
+      expect(await contarEjemplaresFiltrados(uno('localizacion', `casa:${casa.id}`))).toBe(3);
+      expect(await contarFiltradas(uno('localizacion', `casa:${casa.id}`))).toBe(2);
+      expect(await contarEjemplaresFiltrados(uno('localizacion', `sitio:${estante1.id}`))).toBe(1);
+    });
+
+    it('no trae digitales ni copias sin sitio', async () => {
+      const { casa } = await conSitios();
+      const r = await ejemplaresFiltrados(uno('localizacion', `casa:${casa.id}`));
+      expect(r.every((x) => x.tieneFisico)).toBe(true);
+      expect(r.every((x) => x.sitioNombre !== null)).toBe(true);
+    });
+
+    it('un valor ilegible no amplía la lista de copias', async () => {
+      await conSitios();
+      expect(await ejemplaresFiltrados(uno('localizacion', 'cualquiera'))).toEqual([]);
+      expect(await contarEjemplaresFiltrados(uno('localizacion', 'sitio:abc'))).toBe(0);
+    });
+
+    it('se combina con otra faceta', async () => {
+      const { casa, cien } = await conSitios();
+      const [t] = await db.select().from(tag).where(eq(tag.nombre, 'Realismo mágico'));
+      const r = await ejemplaresFiltrados([
+        { campo: 'localizacion', valor: `casa:${casa.id}` },
+        { campo: 'etiqueta', valor: String(t!.id) }
+      ]);
+      // Las dos copias de Cien años, y ninguna de Rayuela.
+      expect(r).toHaveLength(2);
+      expect(r.every((x) => x.edicionId === cien!.edicionId)).toBe(true);
+    });
+
+    it('la pantalla entera cambia de unidad, y solo con este filtro puesto', async () => {
+      // El branch que decide entre copias y ediciones vive en
+      // `pantallaExplorar`: probar solo las consultas lo dejaría sin cubrir.
+      const { casa, cien } = await conSitios();
+
+      const porCopia = await pantallaExplorar(
+        'localizacion', `casa:${casa.id}`, new URL('http://x/explorar/localizacion'));
+      expect(porCopia.total).toBe(3);
+      expect(porCopia.libros.filter((l) => l.edicionId === cien!.edicionId)).toHaveLength(2);
+      expect(porCopia.libros.every((l) => 'sitioNombre' in l)).toBe(true);
+
+      // Y sin el filtro sigue siendo una lista de ediciones: las otras seis
+      // facetas no cambian de unidad.
+      const porEdicion = await pantallaExplorar(
+        'idioma', 'spa', new URL('http://x/explorar/idioma'));
+      expect(porEdicion.libros.every((l) => !('sitioNombre' in l))).toBe(true);
+      expect(new Set(porEdicion.libros.map((l) => l.edicionId)).size)
+        .toBe(porEdicion.libros.length);
+    });
+
+    it('pagina sin repetir ni perder copias', async () => {
+      const { casa } = await conSitios();
+      const p1 = await ejemplaresFiltrados(
+        uno('localizacion', `casa:${casa.id}`), { limite: 2, desplazamiento: 0 });
+      const p2 = await ejemplaresFiltrados(
+        uno('localizacion', `casa:${casa.id}`), { limite: 2, desplazamiento: 2 });
+      const ids = [...p1, ...p2].map((x) => x.ejemplarId);
+      expect(ids).toHaveLength(3);
+      expect(new Set(ids).size).toBe(3);
+    });
   });
 });

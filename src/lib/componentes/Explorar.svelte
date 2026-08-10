@@ -214,9 +214,22 @@
           : 'Todavía no hay ningún libro en el catálogo.'}
       </p>
     {:else}
+      <!--
+        La clave es el EJEMPLAR cuando la lista es de copias: con un filtro de
+        localización, el mismo título sale una vez por estante y `edicionId`
+        estaría repetido. Cae en `edicionId` para las otras seis facetas, donde
+        la unidad sigue siendo la edición.
+      -->
       <ul class="rejilla">
-        {#each datos.libros as libro (libro.edicionId)}
-          <li><FichaLibro {libro} resena={libro.resena} /></li>
+        {#each datos.libros as libro ('ejemplarId' in libro ? `e${libro.ejemplarId}` : libro.edicionId)}
+          <li>
+            <FichaLibro {libro} resena={libro.resena} />
+            {#if 'sitioNombre' in libro}
+              <!-- Qué copia es ésta, que es lo único que la distingue de la de
+                   al lado cuando el mismo libro sale dos veces. -->
+              <p class="subtitulo">{libro.localizacionNombre} · {libro.sitioNombre}</p>
+            {/if}
+          </li>
         {/each}
       </ul>
     {/if}
