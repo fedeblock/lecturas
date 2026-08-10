@@ -307,5 +307,7 @@
 	"listas_crear": "Crear",
 	"listas_crear_lista": "Crear lista",
 	"listas_familiar": "Familiar",
-	"listas_privada": "Privada"
+	"listas_privada": "Privada",
+	"inicio_resumen": "{obras} obras · {fisicos} físicos · {ebooks} ebooks",
+	"progreso_pagina_de": "pág. {n} de {total}"
 }

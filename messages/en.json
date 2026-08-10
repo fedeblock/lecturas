@@ -307,5 +307,7 @@
 	"listas_crear": "Create",
 	"listas_crear_lista": "Create list",
 	"listas_familiar": "Household",
-	"listas_privada": "Private"
+	"listas_privada": "Private",
+	"inicio_resumen": "{obras} works · {fisicos} print · {ebooks} ebooks",
+	"progreso_pagina_de": "p. {n} of {total}"
 }

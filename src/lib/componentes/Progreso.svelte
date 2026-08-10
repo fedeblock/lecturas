@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '$lib/paraglide/messages.js';
   /**
    * El único gráfico que se permite el sistema: una raya de 3px.
    *
@@ -21,7 +22,9 @@
 
   const v = $derived(Math.max(0, Math.min(100, Math.round(pct))));
   const etiqueta = $derived(
-    paginas ? `pág. ${Math.round((v / 100) * paginas)} de ${paginas}` : `${v}%`
+    paginas
+      ? m.progreso_pagina_de({ n: Math.round((v / 100) * paginas), total: paginas })
+      : `${v}%`
   );
 </script>
 

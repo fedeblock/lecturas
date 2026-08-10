@@ -31,7 +31,7 @@
   <div class="titulo">
     <h1>{m.inicio_saludo({ nombre: data.usuario?.nombre ?? '' })}</h1>
     <p class="bajada dato">
-      {data.resumen.obras} obras · {data.resumen.fisicos} físicos · {data.resumen.ebooks} ebooks
+      {m.inicio_resumen({ obras: data.resumen.obras, fisicos: data.resumen.fisicos, ebooks: data.resumen.ebooks })}
     </p>
   </div>
 </div>
