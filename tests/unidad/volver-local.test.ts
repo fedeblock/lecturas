@@ -1,19 +1,22 @@
 import { describe, it, expect } from 'vitest';
 
+import { destinoLocal as destinoDe } from '../../src/lib/server/volver';
+
 /**
- * La guarda de `volver` del endpoint del tema, copiada tal cual.
+ * La guarda de `volver`, que ahora comparten los endpoints del tema y del idioma.
  *
  * Se prueba la EXPRESIÓN y no el endpoint porque lo que falló es la expresión:
  * `startsWith('//')` tapaba una de las dos formas de escribir un destino externo
  * con una sola barra inicial y dejaba pasar la otra. Un test de integración del
  * endpoint no distingue «la guarda es correcta» de «SvelteKit rechazó el POST».
+ *
+ * Estaba COPIADA acá, y era deliberado mientras el original vivía dentro del
+ * endpoint del tema y no se podía importar sin arrastrar SvelteKit. Con la
+ * guarda en `$lib/server/volver` la copia ya no compra nada y sí puede quedarse
+ * vieja, así que esto importa la de verdad.
  */
-function destinoDe(pedido: string): string {
-  const externo = /^[/\\]{2}/.test(pedido);
-  return pedido.startsWith('/') && !externo ? pedido : '/';
-}
 
-describe('a dónde vuelve el cambio de tema', () => {
+describe('a dónde vuelve un selector', () => {
   it('acepta una ruta local', () => {
     expect(destinoDe('/')).toBe('/');
     expect(destinoDe('/perfil')).toBe('/perfil');

@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { cambiarTema } from '$lib/server/perfil';
+import { destinoLocal } from '$lib/server/volver';
 import type { RequestHandler } from './$types';
 
 /**
@@ -24,26 +25,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const datos = await request.formData();
   await cambiarTema(locals.usuario.id, String(datos.get('tema') ?? ''));
 
-  // A dónde volver. Se exige una ruta LOCAL: sin esta comprobación, un formulario
-  // fabricado con `volver=https://otro-sitio` convertiría este endpoint en un
-  // redirector abierto.
-  //
-  // Hay que descartar DOS formas de escribir un destino externo con una sola barra
-  // inicial, y la comprobación original solo tapaba la primera:
-  //
-  //   - `//host` es una URL relativa al protocolo, y el navegador la trata como
-  //     externa.
-  //   - `/\host` también: el parseo de URL de WHATWG trata la contrabarra como una
-  //     barra para los esquemas especiales, así que pasa al estado de autoridad
-  //     igual. Comprobado con Node — `new URL('/\\evil.com', 'https://servidor:3000/')`
-  //     da `https://evil.com/`. Es el mismo agujero escrito distinto.
-  //
-  // Llegar acá exige sesión válida y pasar la comprobación de mismo origen de
-  // SvelteKit, así que no era explotable desde la página de un tercero. Era una
-  // guarda incompleta respecto de lo que ella misma dice hacer.
-  const pedido = String(datos.get('volver') ?? '/');
-  const externo = /^[/\\]{2}/.test(pedido);
-  const destino = pedido.startsWith('/') && !externo ? pedido : '/';
-
-  redirect(303, destino);
+  // A dónde volver, comprobado en `$lib/server/volver`: el porqué de la guarda
+  // está escrito ahí, y ahí lo comparte con el endpoint del idioma.
+  redirect(303, destinoLocal(String(datos.get('volver') ?? '/')));
 };

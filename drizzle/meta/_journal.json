@@ -253,6 +253,13 @@
       "when": 1786190000000,
       "tag": "0035_origen-de-tags",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1786280000000,
+      "tag": "0036_idioma-de-la-interfaz",
+      "breakpoints": true
     }
   ]
 }

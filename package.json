@@ -7,7 +7,9 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
-    "prepare": "svelte-kit sync || echo ''",
+    "prepare": "npm run i18n:compilar && (svelte-kit sync || echo '')",
+    "i18n:compilar": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --emit-ts-declarations --strategy custom-usuario preferredLanguage baseLocale",
+    "i18n:pendientes": "node scripts/i18n-pendientes.mjs",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "test": "vitest run",
@@ -33,6 +35,7 @@
     "node": ">=24.0.0"
   },
   "devDependencies": {
+    "@inlang/paraglide-js": "^2.23.2",
     "@playwright/test": "^1.62.0",
     "@sveltejs/adapter-node": "^5.5.7",
     "@sveltejs/kit": "^2.63.0",

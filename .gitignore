@@ -19,6 +19,13 @@ Thumbs.db
 !.env.example
 !.env.test
 
+# Los mensajes compilados. Se derivan de `messages/*.json` igual que
+# `.svelte-kit` se deriva de `src/`: versionarlos produciría conflictos de merge
+# en archivos que nadie edita a mano. Los regenera `npm run prepare`, que corre
+# solo después de `npm install` — por eso el paso está ahí y no solo en el plugin
+# de Vite: `npm ci && vitest` tiene que funcionar sin levantar Vite.
+/src/lib/paraglide
+
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*

@@ -19,6 +19,26 @@ export const rolUsuario = pgEnum('rol_usuario', ['admin', 'miembro']);
 export const temaUsuario = pgEnum('tema_usuario', ['sistema', 'dia', 'noche']);
 
 /**
+ * En qué idioma ve la interfaz esta cuenta.
+ *
+ * La columna es NULLABLE y el nulo NO es un hueco: significa «seguí al
+ * navegador», que es lo mismo que `sistema` significa para el tema. La forma es
+ * distinta —allá un miembro del enum, acá la ausencia— y la razón es mecánica:
+ * la cadena de estrategias de Paraglide avanza al siguiente eslabón cuando
+ * `getLocale` devuelve `undefined`, así que un nulo cae solo en
+ * `preferredLanguage`. Un tercer valor `'navegador'` obligaría a traducirlo a
+ * `undefined` en el camino, que es un adaptador para no tener un nulo.
+ *
+ * Está en la base por el mismo motivo que el tema: la elección sigue a la
+ * persona entre dispositivos, y el servidor puede emitir `<html lang>` correcto
+ * en la primera respuesta.
+ *
+ * Nombra el idioma de la INTERFAZ. Los títulos, las sinopsis y las etiquetas del
+ * catálogo se muestran siempre en su idioma original, como ya dice `idiomas.ts`.
+ */
+export const idiomaUsuario = pgEnum('idioma_usuario', ['es', 'en']);
+
+/**
  * Una localización: el sitio del mundo donde hay libros de esta biblioteca.
  *
  * Se llamaba `hogar` y el nombre mentía por lo estrecho: los valores reales son
@@ -58,6 +78,8 @@ export const usuario = pgTable('usuario', {
   /** Dos líneas sobre quién es, para la capa social. Opcional y en su idioma. */
   bio: text('bio'),
   tema: temaUsuario('tema').notNull().default('sistema'),
+  /** Nulo = seguí al navegador. Ver `idiomaUsuario`, arriba. */
+  idioma: idiomaUsuario('idioma'),
   creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow()
 }, (t) => [uniqueIndex('usuario_email_uq').on(t.email)]);
 

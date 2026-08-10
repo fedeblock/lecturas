@@ -28,6 +28,14 @@ import { MINIMO_PASSWORD } from './admin/usuarios';
 export const TEMAS = ['sistema', 'dia', 'noche'] as const;
 export type Tema = (typeof TEMAS)[number];
 
+/**
+ * Los dos idiomas de la interfaz. El nulo —«seguí al navegador»— no está acá:
+ * es la ausencia de elección, no una tercera opción del enum. Ver
+ * `schema/auth.ts`.
+ */
+export const IDIOMAS = ['es', 'en'] as const;
+export type Idioma = (typeof IDIOMAS)[number];
+
 /** Tope del texto libre de la bio. Dos o tres líneas, no una biografía. */
 export const MAXIMO_BIO = 280;
 
@@ -43,6 +51,8 @@ export type Perfil = {
   avatar: string | null;
   bio: string | null;
   tema: Tema;
+  /** Nulo = sigue al navegador; no es «sin datos». */
+  idioma: Idioma | null;
   creado: Date;
   terminados: number;
   leyendo: number;
@@ -60,7 +70,7 @@ export type Perfil = {
 export async function verPerfil(usuarioId: number): Promise<Perfil | null> {
   const filas = await db.execute(sql`
     select
-      u.id, u.nombre, u.email, u.rol, u.avatar, u.bio, u.tema, u.creado,
+      u.id, u.nombre, u.email, u.rol, u.avatar, u.bio, u.tema, u.idioma, u.creado,
       h.nombre as "localizacionNombre",
       (select count(*) from lectura l
         where l.usuario_id = u.id and l.estado = 'terminado') as terminados,
@@ -86,6 +96,7 @@ export async function verPerfil(usuarioId: number): Promise<Perfil | null> {
     avatar: f.avatar === null ? null : String(f.avatar),
     bio: f.bio === null ? null : String(f.bio),
     tema: f.tema as Tema,
+    idioma: f.idioma === null ? null : (f.idioma as Idioma),
     creado: new Date(f.creado as string),
     terminados: Number(f.terminados),
     leyendo: Number(f.leyendo),
@@ -194,6 +205,26 @@ export async function cambiarTema(usuarioId: number, valor: string) {
   const tema: Tema = (TEMAS as readonly string[]).includes(valor) ? (valor as Tema) : 'sistema';
   await db.update(usuario).set({ tema }).where(eq(usuario.id, usuarioId));
   return tema;
+}
+
+/**
+ * Elige en qué idioma ve la interfaz esta cuenta.
+ *
+ * Misma tolerancia que `cambiarTema` y por la misma razón: un valor que no está
+ * en la lista viene de un formulario retocado a mano, no de alguien que se
+ * equivocó, así que se cae al comportamiento por defecto en vez de devolver un
+ * error que nadie puede corregir.
+ *
+ * Acá ese defecto es NULO, o sea seguir al navegador. Es la única salida sensata
+ * si alguien queda atrapado en un idioma que no entiende: el botón «Como el
+ * navegador» manda exactamente esto.
+ */
+export async function cambiarIdioma(usuarioId: number, valor: string) {
+  const idioma: Idioma | null = (IDIOMAS as readonly string[]).includes(valor)
+    ? (valor as Idioma)
+    : null;
+  await db.update(usuario).set({ idioma }).where(eq(usuario.id, usuarioId));
+  return idioma;
 }
 
 /**

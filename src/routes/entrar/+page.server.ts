@@ -4,6 +4,11 @@ import { db } from '$lib/server/db';
 import { usuario } from '$lib/server/db/schema';
 import { verificarPassword, hashSenuelo } from '$lib/server/auth/password';
 import { crearSesion, COOKIE_SESION, cookieSegura } from '$lib/server/auth/session';
+// El mensaje se resuelve acá y no en la plantilla porque el error viaja en el
+// `fail`, ya redactado. El middleware tiene el idioma puesto para este pedido,
+// así que `m.*()` en el servidor devuelve el del usuario que está entrando —o
+// el de su navegador, que en `/entrar` es lo único que hay.
+import { m } from '$lib/paraglide/messages.js';
 import type { Actions } from './$types';
 
 export const actions: Actions = {
@@ -13,7 +18,7 @@ export const actions: Actions = {
     const password = String(datos.get('password') ?? '');
 
     if (!email || !password) {
-      return fail(400, { error: 'Completá el email y la contraseña.', email });
+      return fail(400, { error: m.entrar_error_faltan_datos(), email });
     }
 
     const [u] = await db.select().from(usuario).where(eq(usuario.email, email)).limit(1);
@@ -26,7 +31,7 @@ export const actions: Actions = {
     const passwordCorrecta = await verificarPassword(hashObjetivo, password);
 
     if (!u || !u.activo || !passwordCorrecta) {
-      return fail(400, { error: 'Email o contraseña incorrectos.', email });
+      return fail(400, { error: m.entrar_error_credenciales(), email });
     }
 
     const s = await crearSesion(u.id);

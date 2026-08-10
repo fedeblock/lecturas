@@ -1,5 +1,6 @@
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { defineConfig, loadEnv } from 'vite';
 
 export default defineConfig(({ mode }) => {
@@ -31,6 +32,26 @@ export default defineConfig(({ mode }) => {
 			allowedHosts: ['.ts.net']
 		},
 		plugins: [
+			// El idioma se resuelve en el servidor y ninguna estrategia mira la URL:
+			// la app entera está detrás de sesión, así que el idioma en el path no
+			// compra ni SEO ni enlaces compartibles, y obligaría a tocar cada href.
+			//
+			// `custom-usuario` lee `usuario.idioma` de la base —ver `hooks.server.ts`—
+			// y devuelve `undefined` cuando la columna está en nulo, que es lo que
+			// hace avanzar la cadena hasta `preferredLanguage`. Nulo significa
+			// «seguí al navegador», igual que `tema: 'sistema'` para la paleta.
+			// OJO: la cadena está repetida en el script `i18n:compilar` de
+			// package.json, que es el que corre en `prepare` para que `vitest` y
+			// `svelte-check` encuentren los mensajes sin levantar Vite. Paraglide no
+			// tiene un archivo de configuración compartido para esto, y si las dos
+			// listas se separan la app compila la cadena del último que haya
+			// corrido. Se cambian juntas.
+			paraglideVitePlugin({
+				project: './project.inlang',
+				outdir: './src/lib/paraglide',
+				emitTsDeclarations: true,
+				strategy: ['custom-usuario', 'preferredLanguage', 'baseLocale']
+			}),
 			sveltekit({
 				compilerOptions: {
 					// Force runes mode for the project, except for libraries. Can be removed in svelte 6.

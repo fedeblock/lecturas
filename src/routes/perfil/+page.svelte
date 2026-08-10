@@ -3,6 +3,8 @@
   import Avatar from '$lib/componentes/Avatar.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import SelectorTema from '$lib/componentes/SelectorTema.svelte';
+  import SelectorIdioma from '$lib/componentes/SelectorIdioma.svelte';
+  import { m } from '$lib/paraglide/messages.js';
   import { untrack } from 'svelte';
   import type { PageProps } from './$types';
   import Aviso from '$lib/componentes/Aviso.svelte';
@@ -118,6 +120,17 @@
   lo quiere justo al abrir la app de noche; los dos mandan al mismo endpoint.
 -->
 <SelectorTema actual={perfil.tema} volver="/perfil" />
+
+<Rotulo>{m.perfil_idioma_rotulo()}</Rotulo>
+<p class="subtitulo">{m.perfil_idioma_bajada()}</p>
+
+<!--
+  Se guarda en la cuenta, igual que el tema y por el mismo motivo: la elección
+  sigue a la persona entre dispositivos. «Como el navegador» es el valor de
+  arranque de toda cuenta y también la salida para quien haya quedado en un
+  idioma que no entiende.
+-->
+<SelectorIdioma actual={perfil.idioma} volver="/perfil" />
 
 <Rotulo>Tu contraseña</Rotulo>
 {#if form?.errorPassword}<p class="error">{form.errorPassword}</p>{/if}

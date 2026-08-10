@@ -1,5 +1,7 @@
 import { redirect, type Handle } from '@sveltejs/kit';
 import { validarSesion, COOKIE_SESION } from '$lib/server/auth/session';
+import { anotarIdioma } from '$lib/server/idioma';
+import { paraglideMiddleware } from '$lib/paraglide/server';
 
 const RUTAS_PUBLICAS = ['/entrar'];
 
@@ -11,6 +13,12 @@ export const handle: Handle = async ({ event, resolve }) => {
   if (!event.locals.usuario && !RUTAS_PUBLICAS.includes(event.url.pathname)) {
     throw redirect(303, '/entrar');
   }
+
+  // El idioma de la cuenta, anotado ANTES de que el middleware resuelva. La
+  // estrategia `custom-usuario` lo va a buscar por este mismo `request`, y en
+  // nulo no anota nada: ahí decide el `Accept-Language`, que es lo único que
+  // hay en `/entrar`, donde todavía no hay cuenta.
+  anotarIdioma(event.request, event.locals.usuario?.idioma);
 
   // El tema elegido se emite en `<html>` DESDE EL SERVIDOR.
   //
@@ -28,7 +36,16 @@ export const handle: Handle = async ({ event, resolve }) => {
   const tema = event.locals.usuario?.tema;
   const atributo = tema === 'dia' || tema === 'noche' ? ` data-tema="${tema}"` : '';
 
-  return resolve(event, {
-    transformPageChunk: ({ html }) => html.replace('%tema%', atributo)
-  });
+  // `%lang%` viaja en el MISMO `transformPageChunk` que `%tema%`, y no en uno
+  // propio: SvelteKit admite un solo `resolve` por `handle`, y los dos
+  // marcadores están en la misma etiqueta `<html>` de `app.html`.
+  //
+  // Sin `%dir%`: español e inglés son los dos de izquierda a derecha, y un
+  // marcador que siempre vale `ltr` es ruido en la plantilla.
+  return paraglideMiddleware(event.request, ({ locale }) =>
+    resolve(event, {
+      transformPageChunk: ({ html }) =>
+        html.replace('%tema%', atributo).replace('%lang%', locale)
+    })
+  );
 };
