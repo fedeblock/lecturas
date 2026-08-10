@@ -346,10 +346,16 @@
                   Última de las tres porque es la más larga y la menos repetida:
                   «A Ana» y el estante son de una ojeada, la nota se lee.
                 -->
+                <!--
+                  Y la casa delante del sitio, no en su lugar: «estante 3» solo
+                  no dice a dónde ir, porque los nombres de sitio se repiten
+                  entre localizaciones. Un ejemplar sin sitio no muestra nada,
+                  igual que antes.
+                -->
                 <span class="subtitulo">
                   {[
                     ej.estado === 'prestado' && ej.prestadoA ? `A ${ej.prestadoA}` : null,
-                    ej.sitioNombre,
+                    [ej.localizacionNombre, ej.sitioNombre].filter(Boolean).join(' · ') || null,
                     ej.notaEjemplar
                   ].filter(Boolean).join(' · ')}
                 </span>

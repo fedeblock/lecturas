@@ -1,7 +1,8 @@
 import { eq, asc, and, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
-  obra, obraAutor, autor, edicion, ejemplar, sitio, prestamo, usuario, tag, edicionTag
+  obra, obraAutor, autor, edicion, ejemplar, sitio, localizacion, prestamo, usuario,
+  tag, edicionTag
 } from '../db/schema';
 import type { FormatoEjemplar } from '../calibre/leer-metadata';
 
@@ -12,6 +13,15 @@ export type EjemplarFicha = {
   estado: 'disponible' | 'prestado';
   propietarioId: number;
   sitioNombre: string | null;
+  /**
+   * En qué casa está el sitio. Null si el ejemplar no tiene sitio — y siempre
+   * en los digitales, que `ejemplar_digital_ck` obliga a no tenerlo.
+   *
+   * Va junto al sitio y no en su lugar: «estante 3» solo no alcanza para ir a
+   * buscarlo, porque los nombres de sitio se repiten entre localizaciones. Es
+   * el mismo motivo por el que existe `porLocalizacion` en `$lib/localizaciones`.
+   */
+  localizacionNombre: string | null;
   /**
    * Por qué existe ESTA copia y no la de al lado.
    *
@@ -121,6 +131,7 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
           estado: ejemplar.estado,
           propietarioId: ejemplar.propietarioId,
           sitioNombre: sitio.nombre,
+          localizacionNombre: localizacion.nombre,
           notaEjemplar: ejemplar.notaEjemplar,
           retiradoEn: ejemplar.retiradoEn,
           formatos: ejemplar.formatos,
@@ -135,6 +146,9 @@ export async function obtenerFicha(obraId: number): Promise<Ficha | null> {
         })
         .from(ejemplar)
         .leftJoin(sitio, eq(sitio.id, ejemplar.sitioId))
+        // Encadenado al anterior y también `left`: sin sitio no hay
+        // localización, y el ejemplar tiene que salir igual.
+        .leftJoin(localizacion, eq(localizacion.id, sitio.localizacionId))
         .leftJoin(prestamo, and(eq(prestamo.ejemplarId, ejemplar.id), isNull(prestamo.hasta)))
         .leftJoin(usuario, eq(usuario.id, prestamo.aUsuarioId))
         .where(inArray(ejemplar.edicionId, edicionIds))

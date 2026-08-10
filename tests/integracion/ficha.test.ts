@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../../src/lib/server/db';
-import { obra, edicion, autor, obraAutor, tag, edicionTag } from '../../src/lib/server/db/schema';
+import {
+  obra, edicion, autor, obraAutor, tag, edicionTag,
+  ejemplar, sitio, localizacion, usuario
+} from '../../src/lib/server/db/schema';
 import { obtenerFicha } from '../../src/lib/server/catalogo/ficha';
 import { limpiarTablas } from '../ayudas/db';
 
@@ -15,6 +18,17 @@ async function sembrarObraConAutor() {
     obraId: o.id, titulo: 'Rayuela', tituloNorm: 'rayuela', idioma: 'spa'
   }).returning();
   return { obraId: o.id, edicionId: e.id, autorId: a.id };
+}
+
+/** Un dueño para los ejemplares, con su localización. Devuelve los dos ids. */
+async function sembrarPropietarioEn(nombreLocalizacion: string) {
+  const [donde] = await db.insert(localizacion)
+    .values({ nombre: nombreLocalizacion }).returning();
+  const [u] = await db.insert(usuario).values({
+    nombre: 'Fede', email: `fede-${nombreLocalizacion}@example.test`,
+    hashPassword: 'x', rol: 'admin', localizacionId: donde.id
+  }).returning();
+  return { propietarioId: u.id, localizacionId: donde.id };
 }
 
 async function etiquetar(edicionId: number, nombres: string[]) {
@@ -104,5 +118,51 @@ describe('obtenerFicha', () => {
     const en = ficha!.ediciones.find((e) => e.idioma === 'eng')!;
     expect(es.etiquetas.map((t) => t.nombre)).toEqual(['Novela']);
     expect(en.etiquetas.map((t) => t.nombre)).toEqual(['Fiction']);
+  });
+
+  it('dice en qué localización está cada ejemplar físico, y no solo el sitio', async () => {
+    // «estante 3» sin la casa no alcanza para ir a buscarlo: los nombres de
+    // sitio se repiten entre localizaciones, que es la razón por la que existe
+    // `porLocalizacion`.
+    const { obraId, edicionId } = await sembrarObraConAutor();
+    const { propietarioId, localizacionId } = await sembrarPropietarioEn('Casa de mis padres');
+    const [donde] = await db.insert(sitio)
+      .values({ localizacionId, nombre: 'estante 3' }).returning();
+    await db.insert(ejemplar).values({
+      edicionId, propietarioId, tipo: 'fisico', sitioId: donde.id
+    });
+
+    const ficha = await obtenerFicha(obraId);
+    const [copia] = ficha!.ediciones.find((e) => e.id === edicionId)!.ejemplares;
+    expect(copia.sitioNombre).toBe('estante 3');
+    expect(copia.localizacionNombre).toBe('Casa de mis padres');
+  });
+
+  it('deja la localización en null en un ejemplar sin sitio', async () => {
+    // `sitio_id` es nullable y en producción no hay ninguno así, pero la
+    // columna lo admite: sin sitio no hay localización que inventarle.
+    const { obraId, edicionId } = await sembrarObraConAutor();
+    const { propietarioId } = await sembrarPropietarioEn('Casa');
+    await db.insert(ejemplar).values({ edicionId, propietarioId, tipo: 'fisico' });
+
+    const ficha = await obtenerFicha(obraId);
+    const [copia] = ficha!.ediciones.find((e) => e.id === edicionId)!.ejemplares;
+    expect(copia.sitioNombre).toBeNull();
+    expect(copia.localizacionNombre).toBeNull();
+  });
+
+  it('no le inventa localización a un ejemplar digital', async () => {
+    // `ejemplar_digital_ck` ya prohíbe que un digital tenga sitio, así que esto
+    // no puede ser de otra manera. Se afirma igual: es la garantía sobre la que
+    // se apoya que el filtro por localización los deje a todos afuera.
+    const { obraId, edicionId } = await sembrarObraConAutor();
+    const { propietarioId } = await sembrarPropietarioEn('Casa');
+    await db.insert(ejemplar).values({
+      edicionId, propietarioId, tipo: 'digital', calibreBookId: 1
+    });
+
+    const ficha = await obtenerFicha(obraId);
+    const [copia] = ficha!.ediciones.find((e) => e.id === edicionId)!.ejemplares;
+    expect(copia.localizacionNombre).toBeNull();
   });
 });
