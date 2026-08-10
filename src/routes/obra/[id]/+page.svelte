@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { fecha, cifra } from '$lib/formatos';
+  import { m } from '$lib/paraglide/messages.js';
+  import { fecha, cifra, decimal } from '$lib/formatos';
   import Lomo from '$lib/componentes/Lomo.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import Antiguedad from '$lib/componentes/Antiguedad.svelte';
@@ -765,7 +766,7 @@
 
     {#if recepcion.valoracion !== null}
       <p class="valoracion">
-        <strong>{recepcion.valoracion.toFixed(2).replace('.', ',')}</strong>
+        <strong>{decimal(recepcion.valoracion, 2)}</strong>
         <!-- Con `join` y no con un `{#if}` suelto: Svelte recorta el espacio del
              principio de un bloque condicional y el punto medio quedaba pegado
              a la palabra («valoraciones· 1.520 reseñas»). Es la misma trampa
@@ -836,9 +837,9 @@
       <Estrellas
         valor={data.promedio.media}
         tamano="control"
-        etiqueta="{data.promedio.media.toFixed(1)} de 5 en esta casa"
+        etiqueta={m.obra_puntaje_casa({ media: decimal(data.promedio.media) })}
       />
-      <strong>{data.promedio.media.toFixed(1).replace('.', ',')}</strong>
+      <strong>{decimal(data.promedio.media)}</strong>
       <span class="dato">
         de {data.promedio.cuantas}
         {data.promedio.cuantas === 1 ? 'reseña' : 'reseñas'} en esta casa

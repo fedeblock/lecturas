@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "prepare": "npm run i18n:compilar && (svelte-kit sync || echo '')",
-    "i18n:compilar": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --emit-ts-declarations --strategy custom-usuario preferredLanguage baseLocale",
+    "i18n:compilar": "rm -rf ./src/lib/paraglide && paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --emit-ts-declarations --strategy custom-usuario preferredLanguage baseLocale",
     "i18n:pendientes": "node scripts/i18n-pendientes.mjs",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",

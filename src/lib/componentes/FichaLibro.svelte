@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { decimal } from '$lib/formatos';
   import { m } from '$lib/paraglide/messages.js';
   import Lomo from './Lomo.svelte';
   import Progreso from './Progreso.svelte';
@@ -64,7 +65,7 @@
   // Una cifra, no dos decimales: «4,2» y no «4,20». Con tres reseñas en una casa
   // el segundo decimal es ruido, y el promedio ya se dibuja además con el
   // relleno fraccionario de las estrellas.
-  const media = $derived(resena ? resena.media.toFixed(1).replace('.', ',') : '');
+  const media = $derived(resena ? decimal(resena.media) : '');
 </script>
 
 <!--

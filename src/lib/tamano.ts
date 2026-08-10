@@ -1,3 +1,5 @@
+import { decimal } from '$lib/formatos';
+
 const KB = 1024;
 const MB = KB * 1024;
 
@@ -14,5 +16,5 @@ export function formatearTamano(bytes: number | null | undefined): string | null
   if (!bytes || bytes <= 0) return null;
   if (bytes < KB) return `${bytes} B`;
   if (bytes < MB) return `${Math.round(bytes / KB)} KB`;
-  return `${(bytes / MB).toFixed(1).replace('.', ',')} MB`;
+  return `${decimal(bytes / MB)} MB`;
 }

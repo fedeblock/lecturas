@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { fecha as formatearFecha } from '$lib/formatos';
+  import { fecha as formatearFecha, decimal } from '$lib/formatos';
   import Avatar from '$lib/componentes/Avatar.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import type { PageProps } from './$types';
@@ -75,7 +75,7 @@
         <li><strong>{u.pendientes}</strong> pendientes</li>
         <li><strong>{u.abandonados}</strong> abandonados</li>
         <li>
-          <strong>{u.valoracionMedia === null ? '—' : u.valoracionMedia.toFixed(1)}</strong>
+          <strong>{u.valoracionMedia === null ? '—' : decimal(u.valoracionMedia)}</strong>
           valoración media
         </li>
         <!-- Solo el número: el contenido de una nota privada no sale de acá. -->

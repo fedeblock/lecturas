@@ -5,28 +5,46 @@
  * desde el primer commit se termina desactivando y deja de mirarse. Sale con
  * código 0 siempre. Pasa a ser barrera cuando el barrido termine.
  *
- * Y es una APROXIMACIÓN, con dos sesgos que conviene tener presentes al leer el
- * número:
+ * Busca TEXTO VISIBLE, no acentos. La primera versión de este script contaba
+ * líneas con acento y se perdía «Al azar», «obras», «ebooks», «Guardar» y
+ * «Prestar» —cadenas sin un solo acento— así que decía «hecho» de pantallas que
+ * seguían medio en castellano. Se descubrió mirando una captura, no leyendo el
+ * número.
  *
- *  - Descuenta comentarios, pero no distingue una cadena visible de un
- *    identificador en castellano. Este código nombra sus cosas en castellano
- *    —`rotuloCorto`, `añadido`— así que algo de lo que cuenta no es texto de
- *    interfaz.
- *  - Busca acentos, ñ y signos de apertura. Una cadena como «Al azar» no lleva
- *    ninguno y no la ve.
+ * Lo que mira ahora:
  *
- * El segundo sesgo pesa más que el primero: el número es un PISO. Contando a
- * mano `Explorar.svelte` salieron 23 cadenas donde esto detecta 10.
+ *  - Nodos de texto entre etiquetas, sin llaves de Svelte.
+ *  - Atributos que una persona lee: `aria-label`, `placeholder`, `title`, `alt`.
+ *  - Literales entrecomillados dentro de expresiones y de `.ts`.
+ *
+ * Sigue siendo una aproximación por dos lados. Sobrecuenta: este código nombra
+ * sus cosas en castellano, así que algún literal que cuenta es un identificador
+ * y no texto de interfaz. Y subcuenta lo que se arma por concatenación. El
+ * número orienta; la lista de archivos es lo que se usa.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const RAIZ = new URL('../src/', import.meta.url).pathname;
-const ACENTO = /[áéíóúñ¿¡ÁÉÍÓÚÑ]/;
 
 // Lo generado por Paraglide no se cuenta: los mensajes en castellano viven ahí
 // a propósito, es el catálogo compilado.
 const FUERA = new Set(['paraglide']);
+
+// Lo que no es texto para nadie.
+//
+// Las dos primeras reglas se ganaron a pulso: sin ellas el contador marcaba 28
+// cadenas en `+layout.svelte`, que está migrado entero, y las 28 eran rutas
+// (`/prestamos`) y especificadores de módulo (`@fontsource/...`). Un contador
+// que grita sobre archivos limpios se deja de mirar igual que uno que calla.
+const NO_ES_TEXTO = [
+  /^[a-z0-9_-]+$/i, // una sola palabra suelta en minúscula: clave o clase
+  /[/\\]/, // cualquier ruta o especificador de módulo
+  /^[@$.#]/, // `@fontsource`, `$lib`, `./algo`, `#ancla`
+  /\.[a-z]{2,4}$/ // termina en extensión de archivo
+];
+
+const esTexto = (s) => !NO_ES_TEXTO.some((r) => r.test(s.trim()));
 
 function archivos(dir) {
   const salida = [];
@@ -39,30 +57,65 @@ function archivos(dir) {
   return salida;
 }
 
-function sinComentarios(texto) {
-  return texto
+/** Las cadenas candidatas de un archivo, sin repetir. */
+function cadenasDe(texto, esSvelte) {
+  let t = texto
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
+  if (esSvelte) t = t.replace(/<style>[\s\S]*?<\/style>/g, '');
+
+  const salida = new Set();
+
+  for (const [, , valor] of t.matchAll(/\b(aria-label|placeholder|title|alt)="([^"{}]+)"/g)) {
+    if (esTexto(valor)) salida.add(valor.trim());
+  }
+
+  if (esSvelte) {
+    for (const [, crudo] of t.matchAll(/>([^<>{}]+)</g)) {
+      const limpio = crudo.replace(/\s+/g, ' ').trim();
+      // Dos letras seguidas: descarta separadores como «·» y las flechas.
+      if (limpio.length > 1 && /[A-Za-zÁÉÍÓÚÑáéíóúñ]{2}/.test(limpio) && esTexto(limpio))
+        salida.add(limpio);
+    }
+  }
+
+  for (const [, comilla] of t.matchAll(/'([^'\n]{4,})'/g)) {
+    if (/[A-Za-zÁÉÍÓÚÑáéíóúñ]{3}/.test(comilla) && esTexto(comilla)) salida.add(comilla);
+  }
+
+  return salida;
 }
 
 const pendientes = [];
 let total = 0;
 
 for (const ruta of archivos(RAIZ)) {
-  const lineas = sinComentarios(readFileSync(ruta, 'utf8'))
-    .split('\n')
-    .filter((l) => ACENTO.test(l)).length;
-  if (lineas === 0) continue;
-  pendientes.push([relative(RAIZ, ruta), lineas]);
-  total += lineas;
+  const cadenas = cadenasDe(readFileSync(ruta, 'utf8'), ruta.endsWith('.svelte'));
+  if (cadenas.size === 0) continue;
+  pendientes.push([relative(RAIZ, ruta), cadenas.size]);
+  total += cadenas.size;
 }
 
 pendientes.sort((a, b) => b[1] - a[1]);
 
-console.log(`${pendientes.length} archivos con castellano incrustado, ${total} líneas (piso).`);
+console.log(`${pendientes.length} archivos con castellano incrustado, ~${total} cadenas.`);
 console.log('');
-for (const [ruta, n] of pendientes.slice(0, 15)) {
+for (const [ruta, n] of pendientes.slice(0, 20)) {
   console.log(`  ${String(n).padStart(4)}  ${ruta}`);
 }
-if (pendientes.length > 15) console.log(`  … y ${pendientes.length - 15} archivos más.`);
+if (pendientes.length > 20) console.log(`  … y ${pendientes.length - 20} archivos más.`);
+console.log('');
+console.log('Para ver las cadenas de un archivo:');
+console.log('  node scripts/i18n-pendientes.mjs --ver <ruta>');
+
+// `--ver` imprime las cadenas de un archivo, que es lo que se necesita para
+// migrarlo: el número de arriba dice cuánto falta, no qué falta.
+const i = process.argv.indexOf('--ver');
+if (i !== -1 && process.argv[i + 1]) {
+  const ruta = process.argv[i + 1];
+  console.log('');
+  for (const c of [...cadenasDe(readFileSync(ruta, 'utf8'), ruta.endsWith('.svelte'))].sort()) {
+    console.log('  ' + c);
+  }
+}

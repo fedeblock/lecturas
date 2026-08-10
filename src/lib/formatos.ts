@@ -35,6 +35,24 @@ export function cifra(n: number): string {
 }
 
 /**
+ * «4,2» en castellano, «4.2» en inglés.
+ *
+ * Existe porque el separador decimal estaba escrito a mano en cinco sitios como
+ * `toFixed(1).replace('.', ',')`, y esa forma es invisible para cualquier
+ * búsqueda de `es-AR` o de `Intl`: el barrido de formatos no la encontró, y en
+ * inglés las cinco decían «4,2».
+ *
+ * `minimumFractionDigits` además de `maximum`: sin él, `4.0` sale «4» y la media
+ * de una casa quedaría con una cifra menos que la de al lado.
+ */
+export function decimal(n: number, digitos = 1): string {
+  return n.toLocaleString(etiquetaLocal(), {
+    minimumFractionDigits: digitos,
+    maximumFractionDigits: digitos
+  });
+}
+
+/**
  * Una fecha en el idioma activo.
  *
  * Las OPCIONES siguen siendo de quien llama —hay al menos cinco formas distintas

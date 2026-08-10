@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { m } from '$lib/paraglide/messages.js';
-  import { fecha as formatearFecha } from '$lib/formatos';
+  import { fecha as formatearFecha, decimal } from '$lib/formatos';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import Actividad from '$lib/componentes/Actividad.svelte';
   import Progreso from '$lib/componentes/Progreso.svelte';
@@ -112,10 +112,13 @@
                 <a class="resenas-leyendo" href="/obra/{l.obraId}#resenas">
                   <Estrellas
                     valor={l.resena.media}
-                    etiqueta="Reseñas de la casa: {l.resena.media.toFixed(1)} de 5"
+                    etiqueta={m.ficha_resenas_casa({
+                      media: decimal(l.resena.media),
+                      cuantas: m.ficha_resenas({ cantidad: l.resena.cuantas })
+                    })}
                   />
                   <span class="conteo"
-                    >{l.resena.media.toFixed(1).replace('.', ',')} · {l.resena.cuantas}</span>
+                    >{decimal(l.resena.media)} · {l.resena.cuantas}</span>
                 </a>
               {/if}
               <!-- Un libro solo físico no tiene lector: `AccionesLector` no
