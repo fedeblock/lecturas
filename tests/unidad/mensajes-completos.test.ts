@@ -1,5 +1,21 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+/**
+ * Todo `src/`, menos lo generado por Paraglide: ahí los mensajes aparecen por
+ * definición y cualquier clave parecería viva.
+ */
+function archivosDeSrc(dir = new URL('../../src/', import.meta.url).pathname): string[] {
+  const salida: string[] = [];
+  for (const entrada of readdirSync(dir)) {
+    if (entrada === 'paraglide') continue;
+    const ruta = join(dir, entrada);
+    if (statSync(ruta).isDirectory()) salida.push(...archivosDeSrc(ruta));
+    else if (/\.(svelte|ts)$/.test(entrada)) salida.push(ruta);
+  }
+  return salida;
+}
 
 /**
  * Las dos tablas de mensajes dicen lo mismo, con otras palabras.
@@ -32,6 +48,29 @@ describe('el catálogo de mensajes', () => {
     // que se renombró en el origen y quedó huérfana. No la ve nadie y no se
     // borra nunca.
     expect(en.filter((k) => !es.includes(k))).toEqual([]);
+  });
+
+  it('ninguna clave quedó sin usar', () => {
+    /*
+      El otro lado del problema, y el que no avisa nadie: reescribir una frase
+      deja su clave vieja en las dos tablas, traducida y muerta. Paraglide no se
+      queja —una clave sin llamador es perfectamente válida— y con novecientas
+      cadenas por delante el catálogo se llena de fósiles que igual hay que
+      traducir cada vez que alguien repasa el inglés.
+
+      Aparecieron dos en un solo archivo: `obra_en_todas_tus_listas` y
+      `obra_borrar_vuelta_pierde_nota`, las dos superadas por una frase con
+      variantes de plural.
+
+      Se busca `m.<clave>(` porque así es como se llaman siempre: el catálogo se
+      importa como `m` en los ciento y pico de sitios que lo usan.
+    */
+    const fuente = archivosDeSrc()
+      .map((f) => readFileSync(f, 'utf8'))
+      .join('\n');
+
+    const muertas = es.filter((clave) => !fuente.includes(`m.${clave}(`));
+    expect(muertas, `claves sin llamador:\n${muertas.join('\n')}`).toEqual([]);
   });
 
   it('ninguna traducción quedó igual que el original por descuido', () => {

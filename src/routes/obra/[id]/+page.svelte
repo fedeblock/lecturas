@@ -1407,9 +1407,9 @@
     <Rotulo contador={data.vueltas.length}>{m.obra_quien_lo_leyo()}</Rotulo>
     {#if form && 'vueltaBorrada' in form && form.vueltaBorrada}
       <Aviso clave={form}>
-        Vuelta borrada{form.vueltaBorrada.notas > 0
-          ? `, con ${form.vueltaBorrada.notas === 1 ? 'su nota' : `sus ${form.vueltaBorrada.notas} notas`}`
-          : ''}.
+        {form.vueltaBorrada.notas > 0
+          ? m.obra_vuelta_borrada({ cantidad: form.vueltaBorrada.notas })
+          : m.obra_vuelta_borrada_sola()}
       </Aviso>
     {/if}
 
@@ -1455,7 +1455,7 @@
                 <input type="hidden" name="lecturaId" value={v.lecturaId} />
                 {#if v.notas > 0 && confirmando === v.lecturaId}
                   <button type="submit" class="peligro chico">
-                    Borrar con {v.notas === 1 ? 'su nota' : `sus ${v.notas} notas`}
+                    {m.obra_borrar_con_notas({ cantidad: v.notas })}
                   </button>
                 {:else if v.notas > 0}
                   <button

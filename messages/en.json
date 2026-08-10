@@ -530,14 +530,12 @@
 	"obra_quien_lo_leyo": "Who has read it",
 	"obra_nadie_lo_leyo": "Nobody at home has read it yet.",
 	"obra_borrar_vuelta": "Delete this round",
-	"obra_borrar_vuelta_pierde_nota": "loses your note",
 	"obra_en_listas": "On lists",
 	"obra_sin_listas_esta": "It isn't on any list.",
 	"obra_sin_listas_propias": "You don't have any lists yet.",
 	"obra_crea_la_primera": "Create the first one",
 	"obra_crea_otra": "Create another",
 	"obra_si_queres_sumarlo": "if you want to add it to more.",
-	"obra_en_todas_tus_listas": "It's already on all your lists.",
 	"obra_elegir_lista": "Pick a list",
 	"obra_agregar": "Add",
 	"obra_recomendar": "Recommend",
@@ -604,5 +602,36 @@
 	],
 	"obra_serie": "Series: {titulo}",
 	"obra_serie_pos": "Series: {titulo}, #{n}",
-	"obra_nota_pagina": "p. {n}"
+	"obra_nota_pagina": "p. {n}",
+	"obra_vuelta_borrada": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Round deleted, along with its note.",
+				"cuantos=other": "Round deleted, along with its {cantidad} notes."
+			}
+		}
+	],
+	"obra_vuelta_borrada_sola": "Round deleted.",
+	"obra_borrar_con_notas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Delete with its note",
+				"cuantos=other": "Delete with its {cantidad} notes"
+			}
+		}
+	]
 }

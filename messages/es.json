@@ -530,14 +530,12 @@
 	"obra_quien_lo_leyo": "Quién lo leyó",
 	"obra_nadie_lo_leyo": "Todavía no lo leyó nadie de la casa.",
 	"obra_borrar_vuelta": "Borrar esta vuelta",
-	"obra_borrar_vuelta_pierde_nota": "pierde tu nota",
 	"obra_en_listas": "En listas",
 	"obra_sin_listas_esta": "No está en ninguna lista.",
 	"obra_sin_listas_propias": "No tenés listas todavía.",
 	"obra_crea_la_primera": "Creá la primera",
 	"obra_crea_otra": "Creá otra",
 	"obra_si_queres_sumarlo": "si querés sumarlo a más.",
-	"obra_en_todas_tus_listas": "Ya está en todas tus listas.",
 	"obra_elegir_lista": "Elegir lista",
 	"obra_agregar": "Agregar",
 	"obra_recomendar": "Recomendar",
@@ -604,5 +602,36 @@
 	],
 	"obra_serie": "Serie: {titulo}",
 	"obra_serie_pos": "Serie: {titulo}, #{n}",
-	"obra_nota_pagina": "pág. {n}"
+	"obra_nota_pagina": "pág. {n}",
+	"obra_vuelta_borrada": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Vuelta borrada, con su nota.",
+				"cuantos=other": "Vuelta borrada, con sus {cantidad} notas."
+			}
+		}
+	],
+	"obra_vuelta_borrada_sola": "Vuelta borrada.",
+	"obra_borrar_con_notas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Borrar con su nota",
+				"cuantos=other": "Borrar con sus {cantidad} notas"
+			}
+		}
+	]
 }

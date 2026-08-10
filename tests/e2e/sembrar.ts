@@ -37,7 +37,7 @@ export async function sembrarE2E() {
   for (const [nombre, email] of [
     ['Paleta', 'paleta@ejemplo.com'],
     ['Riel', 'riel@ejemplo.com'],
-    ['Idioma', 'idioma@ejemplo.com']
+    ['Lang', 'idioma@ejemplo.com']
   ]) {
     await db.insert(usuario).values({
       nombre, email,

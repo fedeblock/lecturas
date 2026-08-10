@@ -125,6 +125,84 @@ test('traducir un rótulo no deja al riel sin estilos', async ({ page }) => {
   expect(medidas.ancho).toBeLessThan(400);
 });
 
+/*
+  Las pantallas que el spec da por traducidas, recorridas en inglés.
+
+  Existe porque TODAS las demás garantías miran para otro lado. `svelte-check` no
+  ve texto. Las 140 pruebas en castellano demuestran que el castellano no cambió,
+  que no es lo mismo que el inglés esté completo. Y el contador
+  (`npm run i18n:pendientes`) ya mintió tres veces de tres formas distintas —
+  buscaba acentos, descartaba palabras capitalizadas, y su regex de comentarios
+  se comía plantilla— y las tres se descubrieron mirando una captura.
+
+  Sobre todo, hay una clase que el contador NO PUEDE ver por construcción: el
+  texto pegado a una expresión de Svelte, como `· {paginas} pág.{/if}`, que no
+  queda entre dos etiquetas ni entre comillas. Esa clase se encontró a mano con
+  un grep de «pág.», y sigue suelta en los archivos que faltan.
+
+  Se mira el ARMAZÓN y no el contenido: los títulos, los autores y las notas son
+  datos de la biblioteca y están en castellano a propósito —es lo que dice
+  `idiomas.ts`—. Por eso las palabras que se buscan son de interfaz, y el texto
+  se toma de los roles que forman la interfaz.
+*/
+const PANTALLAS = [
+  '/',
+  '/explorar/etiqueta',
+  '/buscar',
+  '/lecturas',
+  '/listas',
+  '/prestamos',
+  '/sitios',
+  '/obra/1'
+];
+
+/*
+  Dos listas, y la distinción no es cosmética.
+
+  Las EXACTAS son etiquetas de una palabra, y una palabra suelta también puede
+  ser un dato: «Editorial del Sur» es una editorial de verdad y «Lang» es el
+  nombre de una cuenta. Se exige que el texto del elemento SEA la palabra, no que
+  la contenga. La primera versión de esta prueba señalaba las dos como fugas.
+
+  Las FRASES no pueden ser un dato de esta biblioteca en ningún caso, así que se
+  buscan en cualquier posición: es lo que atrapa el texto pegado a una expresión
+  —«312 pág.»— que es justo lo que el contador no puede ver.
+*/
+const EXACTAS = new Set([
+  'Guardar', 'Cancelar', 'Borrar', 'Prestar', 'Devolver', 'Mover', 'Buscar',
+  'Agregar', 'Crear', 'Renombrar', 'Nombre', 'Idioma', 'Editorial', 'Año',
+  'Páginas', 'Portada', 'Sitios', 'Reseñas', 'Notas', 'Ejemplares', 'Formato',
+  'Título', 'Autores', 'Sinopsis', 'Leyendo', 'Pendiente', 'Terminado'
+]);
+
+const FRASES =
+  /\b(pág\.|Todavía|Ningún libro|No hay|No queda|Quién lo|Dónde está|Al azar|Anterior|Siguiente)\b/;
+
+test('ninguna pantalla migrada filtra castellano en su armazón', async ({ page }) => {
+  await entrarEnIngles(page);
+
+  const fugas: string[] = [];
+
+  for (const ruta of PANTALLAS) {
+    await page.goto(ruta);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    // Botones, enlaces, encabezados y etiquetas: la interfaz, sin el contenido.
+    const textos = await page
+      .locator('button, a, h1, h2, h3, label, th, summary, legend, option')
+      .allInnerTexts();
+
+    for (const texto of textos) {
+      const limpio = texto.replace(/\s+/g, ' ').trim();
+      if (EXACTAS.has(limpio)) { fugas.push(`${ruta} · «${limpio}» (etiqueta)`); continue; }
+      const frase = FRASES.exec(limpio);
+      if (frase) fugas.push(`${ruta} · «${limpio.slice(0, 60)}» (${frase[0]})`);
+    }
+  }
+
+  expect(fugas, `castellano en el armazón:\n${fugas.join('\n')}`).toEqual([]);
+});
+
 test('el cliente no contradice al servidor al hidratar', async ({ page }) => {
   /*
     La hidratación es donde se vería que `hooks.client.ts` llegó tarde: el
