@@ -1,4 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
+import { FACETAS } from '../../src/lib/server/explorar/facetas';
+
+// Del registro y no escrito a mano: este número ya quedó viejo una vez, al
+// entrar la séptima faceta, y lo que la prueba defiende no es cuántas hay sino
+// que se repartan en horizontal.
+const CUANTAS = FACETAS.length;
 
 async function entrar(page: Page) {
   await page.goto('/entrar');
@@ -26,8 +32,8 @@ test('las facetas se reparten en horizontal', async ({ page }) => {
         recorta: n.scrollWidth > n.clientWidth + 1
       };
     });
-    expect(m.opciones, `faltan facetas a ${ancho}px`).toBe(6);
-    // El defecto era UNA columna: seis facetas apiladas en vertical, porque el
+    expect(m.opciones, `faltan facetas a ${ancho}px`).toBe(CUANTAS);
+    // El defecto era UNA columna: las facetas apiladas en vertical, porque el
     // control vivía dentro de `.acciones`, que se encoge al contenido. La regla
     // es que nunca haya una opción por fila.
     expect(m.filas, `las facetas se apilaron en vertical a ${ancho}px`).toBeLessThan(m.opciones);

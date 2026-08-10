@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { FACETAS } from '../../src/lib/server/explorar/facetas';
 
 /**
  * Este fichero entra con su PROPIA cuenta, no con la de Fede.
@@ -240,9 +241,9 @@ test('el selector de tema entra sin deslizarse, hasta a 320px', async ({ page })
     .evaluate((n) => getComputedStyle(n).fontSize)).toBe('11px');
 });
 
-test('las seis facetas de Explorar se ven todas, sin deslizarse, hasta a 320px', async ({ page }) => {
+test('las facetas de Explorar se ven todas, sin deslizarse, hasta a 320px', async ({ page }) => {
   // El mismo defecto que tenían el estado de lectura y el selector de tema, en el
-  // control con MÁS opciones de todos: seis. `.segmentado` se desliza, y a 390px
+  // control con MÁS opciones de todos. `.segmentado` se desliza, y a 390px
   // entran tres — Editorial, Año e Idioma quedaban fuera de la vista. Una faceta
   // que no se ve es una faceta que no existe.
   await entrar(page);
@@ -257,7 +258,9 @@ test('las seis facetas de Explorar se ven todas, sin deslizarse, hasta a 320px',
 
     const caja = (await control.boundingBox())!;
     const opciones = await control.getByRole('link').all();
-    expect(opciones).toHaveLength(6);
+    // Del registro y no clavado: el 6 quedó viejo al entrar la séptima faceta,
+    // y lo que esta prueba defiende es que se vean TODAS, sean las que sean.
+    expect(opciones).toHaveLength(FACETAS.length);
     for (const o of opciones) {
       const c = (await o.boundingBox())!;
       expect(c.width, `una faceta quedó sin ancho a ${ancho}px`).toBeGreaterThan(20);
