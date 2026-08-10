@@ -1,6 +1,7 @@
 <script lang="ts">
   import FichaLibro from '$lib/componentes/FichaLibro.svelte';
   import { nombreDeIdioma } from '$lib/idiomas';
+  import { porLocalizacion } from '$lib/localizaciones';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -9,7 +10,7 @@
   // atrás desde un resultado, el formulario tiene que mostrar con qué se
   // filtró, no esconderlo.
   const usaAvanzada = $derived(
-    Boolean(data.filtros.formato || data.filtros.idioma ||
+    Boolean(data.donde || data.filtros.formato || data.filtros.idioma ||
       data.filtros.anioDesde || data.filtros.anioHasta)
   );
 </script>
@@ -62,6 +63,40 @@
         <option value="digital" selected={data.filtros.formato === 'digital'}>Ebook</option>
       </select>
     </div>
+
+    <!--
+      Dónde está, para los de papel.
+
+      La casa entera y cada uno de sus estantes son opciones hermanas del mismo
+      desplegable, agrupadas con `<optgroup>` porque «estante 3» se repite entre
+      casas — el motivo por el que existe `porLocalizacion`.
+
+      Elegir cualquiera fuerza «Físico» en el servidor: solo un ejemplar físico
+      tiene sitio.
+
+      Solo aparece si hay algún sitio cargado: sin ninguno, el desplegable
+      ofrecería «Todas» y nada más.
+    -->
+    {#if data.sitios.length > 0}
+      <div class="campo">
+        <label for="donde">Dónde está</label>
+        <select id="donde" name="donde">
+          <option value="">Todas</option>
+          {#each porLocalizacion(data.sitios) as casa (casa.id)}
+            <option value="casa:{casa.id}" selected={data.donde === `casa:${casa.id}`}>
+              {casa.nombre}
+            </option>
+            <optgroup label={casa.nombre}>
+              {#each casa.dentro as s (s.id)}
+                <option value="sitio:{s.id}" selected={data.donde === `sitio:${s.id}`}>
+                  {s.nombre}
+                </option>
+              {/each}
+            </optgroup>
+          {/each}
+        </select>
+      </div>
+    {/if}
 
     <div class="campo">
       <label for="idioma">Idioma</label>

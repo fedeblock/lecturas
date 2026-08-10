@@ -22,6 +22,20 @@ export type Filtros = {
   anioDesde?: number;
   anioHasta?: number;
   formato?: 'fisico' | 'digital';
+  /**
+   * Dónde está el ejemplar. Uno de los dos, nunca los dos: el selector es un
+   * único desplegable donde la casa entera y cada uno de sus sitios son
+   * opciones hermanas.
+   *
+   * **No son campos del lenguaje de consulta**, a diferencia de los de arriba:
+   * viajan por la URL y `componerConsulta` no los emite. La consecuencia es que
+   * la «consulta equivalente» no los lleva y copiar ese texto pierde el filtro
+   * —copiar la URL no—. Es deliberado: meterlos en el lenguaje obligaría a
+   * resolver nombres con espacios y comillas contra dos tablas, para un filtro
+   * que hoy alcanza a 7 ejemplares.
+   */
+  localizacionId?: number;
+  sitioId?: number;
 };
 
 /**

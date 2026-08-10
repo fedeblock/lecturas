@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
-import { localizacion, usuario, ejemplar } from '../../src/lib/server/db/schema';
+import { localizacion, usuario, ejemplar, sitio, edicion } from '../../src/lib/server/db/schema';
 import { resolver, altaLibro, type LibroEntrante } from '../../src/lib/server/catalogo/resolver';
 import { buscarTexto } from '../../src/lib/server/busqueda/texto';
 import { analizarConsulta } from '../../src/lib/server/busqueda/consulta';
@@ -268,5 +269,103 @@ describe('búsqueda con filtros', () => {
   it('sin texto y sin filtros no devuelve el catálogo entero', async () => {
     await biblioteca();
     expect(await buscarTexto('', { filtros: { texto: '' } })).toEqual([]);
+  });
+
+  describe('acotar por dónde está', () => {
+    /**
+     * Dos casas con un estante cada una, y Cien años en la primera. Rayuela
+     * queda con un físico SIN sitio, que es el caso que en producción no existe
+     * —los 7 tienen— y que sin embargo la columna admite.
+     */
+    async function conSitios() {
+      const { u, cien } = await biblioteca();
+      const [casa] = await db.select().from(localizacion).where(eq(localizacion.nombre, 'Casa'));
+      const [padres] = await db.insert(localizacion)
+        .values({ nombre: 'Casa de mis padres' }).returning();
+      const [estante] = await db.insert(sitio)
+        .values({ localizacionId: casa!.id, nombre: 'estante 3' }).returning();
+      const [living] = await db.insert(sitio)
+        .values({ localizacionId: padres.id, nombre: 'living' }).returning();
+
+      await db.update(ejemplar).set({ sitioId: estante.id })
+        .where(eq(ejemplar.edicionId, cien!.edicionId));
+
+      return { u, cien, casa: casa!, padres, estante, living };
+    }
+
+    it('encuentra por localización mirando los ejemplares', async () => {
+      const { casa } = await conSitios();
+      const r = await buscarTexto('', {
+        filtros: { texto: '', formato: 'fisico', localizacionId: casa.id }
+      });
+      expect(r.map((x) => x.titulo)).toEqual(['Cien años de soledad']);
+    });
+
+    it('baja hasta el sitio', async () => {
+      const { estante, living } = await conSitios();
+      const enEstante = await buscarTexto('', {
+        filtros: { texto: '', formato: 'fisico', sitioId: estante.id }
+      });
+      expect(enEstante.map((x) => x.titulo)).toEqual(['Cien años de soledad']);
+
+      const enLiving = await buscarTexto('', {
+        filtros: { texto: '', formato: 'fisico', sitioId: living.id }
+      });
+      expect(enLiving).toEqual([]);
+    });
+
+    it('no devuelve nada de una localización vacía', async () => {
+      const { padres } = await conSitios();
+      const r = await buscarTexto('', {
+        filtros: { texto: '', formato: 'fisico', localizacionId: padres.id }
+      });
+      expect(r).toEqual([]);
+    });
+
+    it('deja afuera los digitales, que no están en ninguna casa', async () => {
+      // Dune tiene ejemplar digital y ninguno físico. `ejemplar_digital_ck` le
+      // prohíbe tener sitio, así que ninguna localización puede reclamarlo.
+      const { casa } = await conSitios();
+      const r = await buscarTexto('', { filtros: { texto: '', localizacionId: casa.id } });
+      expect(r.map((x) => x.titulo)).not.toContain('Dune');
+    });
+
+    it('deja afuera un físico sin sitio', async () => {
+      const { u } = await conSitios();
+      const [rayuela] = await db.select().from(edicion)
+        .where(eq(edicion.titulo, 'Rayuela'));
+      await db.insert(ejemplar).values({
+        edicionId: rayuela!.id, propietarioId: u.id, tipo: 'fisico'
+      });
+
+      const todas = await Promise.all(
+        (await db.select().from(localizacion)).map((l) =>
+          buscarTexto('', { filtros: { texto: '', localizacionId: l.id } }))
+      );
+      expect(todas.flat().map((x) => x.titulo)).not.toContain('Rayuela');
+    });
+
+    it('un ejemplar prestado sigue estando en su sitio', async () => {
+      // No se le quita de las manos a quien lo tiene, pero el estante al que va
+      // a volver sigue siendo el suyo.
+      const { casa, cien } = await conSitios();
+      await db.update(ejemplar).set({ estado: 'prestado' })
+        .where(eq(ejemplar.edicionId, cien!.edicionId));
+
+      const r = await buscarTexto('', { filtros: { texto: '', localizacionId: casa.id } });
+      expect(r.map((x) => x.titulo)).toEqual(['Cien años de soledad']);
+    });
+
+    it('un ejemplar retirado ya no está en ningún lado', async () => {
+      // `ejemplar_retirado_ck` obliga a soltar el sitio al retirar —por eso el
+      // update pone las dos cosas—, y de ahí sale gratis que el filtro no lo
+      // encuentre: no hay un `retirado_en is null` en la consulta.
+      const { casa, cien } = await conSitios();
+      await db.update(ejemplar).set({ retiradoEn: new Date(), sitioId: null })
+        .where(eq(ejemplar.edicionId, cien!.edicionId));
+
+      const r = await buscarTexto('', { filtros: { texto: '', localizacionId: casa.id } });
+      expect(r).toEqual([]);
+    });
   });
 });

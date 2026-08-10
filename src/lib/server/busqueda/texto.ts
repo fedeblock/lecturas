@@ -74,6 +74,38 @@ function condicionesDe(f: Filtros): SQL[] {
     )`);
   }
 
+  /*
+    Y dónde está, que es lo mismo un escalón más abajo: del ejemplar al sitio.
+
+    **No hace falta excluir los retirados a mano.** `ejemplar_retirado_ck` ya
+    exige que un ejemplar dado de baja tenga `sitio_id` nulo —su comentario dice
+    justamente «no dejar un ejemplar retirado ocupando sitio en Living, estante
+    3»—, así que colgarse del sitio los deja fuera solo. Un `retirado_en is
+    null` acá sería una segunda copia de esa regla, que es la manera de que las
+    dos se separen algún día.
+
+    Un ejemplar PRESTADO sí entra: el estante al que va a volver sigue siendo el
+    suyo, y la ficha ya lo cuenta así.
+
+    Sin `sitio_id` no cae en ninguna localización, ni siquiera en la de su
+    dueño. Es el caso que la columna admite y que hoy no existe en producción,
+    donde los 7 físicos tienen sitio.
+
+    Los digitales no pueden entrar nunca: `ejemplar_digital_ck` les prohíbe
+    tener sitio.
+  */
+  if (f.sitioId !== undefined) {
+    cs.push(sql`exists (
+      select 1 from ejemplar ej3
+      where ej3.edicion_id = e.id and ej3.sitio_id = ${f.sitioId}
+    )`);
+  } else if (f.localizacionId !== undefined) {
+    cs.push(sql`exists (
+      select 1 from ejemplar ej3 join sitio s3 on s3.id = ej3.sitio_id
+      where ej3.edicion_id = e.id and s3.localizacion_id = ${f.localizacionId}
+    )`);
+  }
+
   return cs;
 }
 export async function buscarTexto(
