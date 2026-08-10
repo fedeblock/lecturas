@@ -7,8 +7,12 @@
   // Solo los pesos que el sistema declara: 400/500/600/700 en la interfaz,
   // 400/500/600 en el catálogo. Literata es variable, así que un fichero
   // cubre 400..700, más la cursiva, que existe solo para los estados vacíos.
+  //
+  // NO METER IMPORTS DE JAVASCRIPT EN MEDIO DE ESTA LISTA. El orden de estos
+  // imports es el orden en que Vite emite el CSS, y `../app.css` tiene que
+  // quedar al final: un módulo intercalado reordena la cascada y el riel se
+  // queda sin sus estilos. Pasó, y se ve en el acto.
   import '@fontsource-variable/literata';
-  import { m } from '$lib/paraglide/messages.js';
   import '@fontsource-variable/literata/wght-italic.css';
   import '@fontsource/ibm-plex-sans/400.css';
   import '@fontsource/ibm-plex-sans/500.css';
@@ -18,6 +22,7 @@
   import '@fontsource/ibm-plex-mono/500.css';
   import '@fontsource/ibm-plex-mono/600.css';
   import '../app.css';
+  import { m } from '$lib/paraglide/messages.js';
   import { page } from '$app/state';
   import InterruptorTema from '$lib/componentes/InterruptorTema.svelte';
   import type { LayoutProps } from './$types';
@@ -59,7 +64,19 @@
          vive arriba del inicio, que es donde se lo necesita estando de pie
          frente al estante. Admin tampoco: es para una persona y de vez en
          cuando, así que queda como enlace en la cabecera del inicio. -->
-    <nav aria-label={m.nav_principal()}>
+    <!--
+      La clase `principal` es de dónde CUELGA EL CSS, y no un adorno: `app.css`
+      estilaba este riel entero con `nav[aria-label='Principal']`, o sea colgado
+      del texto castellano de una etiqueta de accesibilidad. Al traducir esa
+      etiqueta a «Main», los veintidós selectores dejaron de coincidir y el riel
+      apareció sin un solo estilo. Se vio en el acto y no lo atrapó ninguna
+      prueba: las de e2e miran roles y texto, no si algo tiene estilos.
+
+      El `aria-label` se queda porque hace falta —hay dos `nav` en la página— y
+      ahora es lo que dice ser: un rótulo para lectores de pantalla, traducible,
+      sin nada más colgando de él.
+    -->
+    <nav class="principal" aria-label={m.nav_principal()}>
       <!-- La marca y los secundarios están ocultos en el teléfono y aparecen
            en el riel a partir de 60rem: ahí sobra sitio y esconderlos sería
            desperdicio. Se emiten siempre para no depender de JavaScript ni

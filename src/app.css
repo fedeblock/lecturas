@@ -1782,7 +1782,7 @@ a.filtro { text-decoration: none; }
 /* La nav es texto, cuatro destinos y nada más: el sistema no tiene iconos. La
    pestaña activa se marca con un filete de acento, como la lengüeta de un
    fichero, y además con tinta plena y peso — el color nunca va solo. */
-nav[aria-label='Principal'] {
+nav.principal {
   grid-row: 2;
   grid-column: 1;
   display: flex;
@@ -1794,7 +1794,7 @@ nav[aria-label='Principal'] {
   border-top: var(--borde);
 }
 
-nav[aria-label='Principal'] a {
+nav.principal a {
   flex: 1;
   display: flex;
   align-items: center;
@@ -1814,8 +1814,8 @@ nav[aria-label='Principal'] a {
   transition: var(--transicion-props);
 }
 
-nav[aria-label='Principal'] a.activo,
-nav[aria-label='Principal'] a[aria-current='page'] {
+nav.principal a.activo,
+nav.principal a[aria-current='page'] {
   border-top-color: var(--acento);
   color: var(--texto-cuerpo);
   font-weight: var(--peso-semi);
@@ -1824,13 +1824,13 @@ nav[aria-label='Principal'] a[aria-current='page'] {
 /* En el teléfono la barra son solo los cuatro destinos más la lupa: ni marca,
    ni campo de búsqueda, ni enlaces de segunda. Aparecen en el riel, donde hay
    sitio de sobra. */
-nav[aria-label='Principal'] .marca,
-nav[aria-label='Principal'] .buscador-nav,
-nav[aria-label='Principal'] .secundarios,
+nav.principal .marca,
+nav.principal .buscador-nav,
+nav.principal .secundarios,
 /* `solo-riel` es un destino que en la barra del teléfono NO cabe: son cinco
    palabras más la lupa, y a 320px ya se recortaba la más larga. En un móvil se
    llega por el bloque «Además» del inicio, que existe para eso. */
-nav[aria-label='Principal'] .solo-riel {
+nav.principal .solo-riel {
   display: none;
 }
 
@@ -1838,7 +1838,7 @@ nav[aria-label='Principal'] .solo-riel {
    Lucide como la sustitución coherente si alguna vez hacía falta — esta es esa
    vez. Solo existe en el teléfono: en el riel hay sitio para el campo entero,
    y una lupa que abre otra pantalla sería un paso de más. */
-nav[aria-label='Principal'] .lupa {
+nav.principal .lupa {
   flex: 0 0 auto;
   min-width: var(--toque-min);
 }
@@ -1856,7 +1856,7 @@ nav[aria-label='Principal'] .lupa {
     padding: var(--espacio-10) var(--espacio-10) calc(var(--espacio-10) * 2);
   }
 
-  nav[aria-label='Principal'] {
+  nav.principal {
     grid-row: 1;
     grid-column: 1;
     width: var(--ancho-rail);
@@ -1869,7 +1869,7 @@ nav[aria-label='Principal'] .lupa {
     overflow-y: auto;
   }
 
-  nav[aria-label='Principal'] a {
+  nav.principal a {
     flex: none;
     justify-content: flex-start;
     min-height: var(--toque-min);
@@ -1881,20 +1881,20 @@ nav[aria-label='Principal'] .lupa {
     font-size: var(--texto-secundario);
   }
 
-  nav[aria-label='Principal'] a:hover {
+  nav.principal a:hover {
     background: var(--superficie-hundida);
   }
 
   /* El destino elegido lleva fondo hundido además del filete: en un riel de
      seis palabras, 2px a la izquierda es poca señal. */
-  nav[aria-label='Principal'] a.activo,
-  nav[aria-label='Principal'] a[aria-current='page'] {
+  nav.principal a.activo,
+  nav.principal a[aria-current='page'] {
     border-top-color: transparent;
     border-left-color: var(--acento);
     background: var(--superficie-hundida);
   }
 
-  nav[aria-label='Principal'] .lupa { display: none; }
+  nav.principal .lupa { display: none; }
 
   /* El índice queda pegado arriba mientras se barren los resultados: es lo que
      permite saltar de «Filosofía» a «Psicoanálisis» sin volver atrás. Solo con
@@ -1912,18 +1912,18 @@ nav[aria-label='Principal'] .lupa {
 
   /* El campo de búsqueda del riel. `form` es una columna en este sistema, así
      que acá se pisa: es un solo campo y no necesita apilarse. */
-  nav[aria-label='Principal'] .buscador-nav {
+  nav.principal .buscador-nav {
     display: block;
     padding: 0 var(--espacio) var(--espacio-6);
   }
 
-  nav[aria-label='Principal'] .buscador-nav input {
+  nav.principal .buscador-nav input {
     width: 100%;
     min-height: var(--toque-min);
     font-size: var(--texto-menor);
   }
 
-  nav[aria-label='Principal'] .marca {
+  nav.principal .marca {
     display: block;
     padding: 0 var(--espacio) var(--espacio-6);
     font-family: var(--fuente-titulo);
@@ -1938,14 +1938,14 @@ nav[aria-label='Principal'] .lupa {
      compone el nombre, y el mismo tratamiento que la pantalla de acceso. No es un
      logotipo —el sistema no tiene ninguno—, es el nombre en la tipografía del
      producto con una jerarquía dentro. */
-  nav[aria-label='Principal'] .marca .block {
+  nav.principal .marca .block {
     font-weight: var(--peso-normal);
     color: var(--texto-apagado);
   }
 
   /* Sitios y Admin no son pestañas —una es ocasional, la otra es para una
      persona— pero en un riel hay sitio y esconderlas sería desperdicio. */
-  nav[aria-label='Principal'] .secundarios {
+  nav.principal .secundarios {
     display: flex;
     flex-direction: column;
     margin-top: auto;
@@ -1953,9 +1953,9 @@ nav[aria-label='Principal'] .lupa {
     border-top: var(--borde);
   }
 
-  nav[aria-label='Principal'] .secundarios a { font-size: var(--texto-menor); }
+  nav.principal .secundarios a { font-size: var(--texto-menor); }
 
-  nav[aria-label='Principal'] .solo-riel { display: flex; }
+  nav.principal .solo-riel { display: flex; }
 
   /* Con riel, la ficha de obra se abre en dos columnas y la sinopsis RECUPERA su
      medida de lectura: acá el hueco a su derecha no es hueco, es la columna de

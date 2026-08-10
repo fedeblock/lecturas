@@ -89,6 +89,42 @@ test('con la cuenta en castellano, el navegador en inglés pierde', async ({ pag
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
+test('traducir un rótulo no deja al riel sin estilos', async ({ page }) => {
+  /*
+    Esto pasó, y es el defecto más caro que produjo la traducción.
+
+    `app.css` estilaba el riel entero con `nav[aria-label='Principal']`: veintidós
+    selectores colgados del TEXTO CASTELLANO de una etiqueta de accesibilidad. Al
+    traducirla a «Main» dejaron de coincidir todos a la vez, y el riel apareció
+    como una lista de enlaces sueltos arriba a la izquierda. En castellano se
+    seguía viendo perfecto, así que ninguna de las 144 pruebas existentes lo vio:
+    todas miran roles y texto, y ninguna mira si algo tiene estilos.
+
+    Se comprueba una propiedad que SOLO puede venir de esas reglas —el ancho fijo
+    del riel y su columna en la rejilla—, no que la clase exista: que la clase
+    esté puesta no prueba que el CSS la use.
+  */
+  await entrarEnIngles(page);
+  await page.setViewportSize({ width: 1400, height: 900 });
+
+  const riel = page.locator('nav.principal');
+  await expect(riel).toBeVisible();
+
+  const medidas = await riel.evaluate((n) => {
+    const cs = getComputedStyle(n);
+    return {
+      gridColumn: cs.gridColumn,
+      flexDirection: cs.flexDirection,
+      ancho: n.getBoundingClientRect().width
+    };
+  });
+
+  expect(medidas.flexDirection).toBe('column');
+  expect(medidas.gridColumn).toContain('1');
+  // El riel es una columna angosta, no una fila que ocupa la pantalla.
+  expect(medidas.ancho).toBeLessThan(400);
+});
+
 test('el cliente no contradice al servidor al hidratar', async ({ page }) => {
   /*
     La hidratación es donde se vería que `hooks.client.ts` llegó tarde: el
