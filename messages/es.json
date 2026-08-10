@@ -1,17 +1,14 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-
 	"entrar_titulo": "Entrar",
 	"entrar_campo_email": "Email",
 	"entrar_campo_clave": "Contraseña",
 	"entrar_boton": "Entrar",
 	"entrar_error_faltan_datos": "Completá el email y la contraseña.",
 	"entrar_error_credenciales": "Email o contraseña incorrectos.",
-
 	"perfil_idioma_rotulo": "Idioma",
 	"perfil_idioma_bajada": "En qué idioma ves la aplicación. Se guarda en tu cuenta, así que te sigue del teléfono a la computadora. Los títulos y las descripciones de los libros no se traducen: se muestran siempre en el idioma en que están escritos.",
 	"perfil_idioma_navegador": "Como el navegador",
-
 	"actividad_alta": "{sujeto} agregó {objeto}",
 	"actividad_baja": "{sujeto} dio de baja {objeto}",
 	"actividad_pendiente": "{sujeto} puso en pendientes {objeto}",
@@ -25,7 +22,6 @@
 	"actividad_presto": "{sujeto} le prestó {objeto} a {destino}",
 	"actividad_devolvio": "{sujeto} recuperó {objeto} de {destino}",
 	"actividad_recomendo": "{sujeto} recomendó {objeto} a {destino}",
-
 	"inicio_saludo": "Buenas, {nombre}",
 	"inicio_leyendo": "Leyendo ahora",
 	"inicio_leyendo_vacio": "No estás leyendo nada ahora mismo.",
@@ -48,7 +44,6 @@
 	"inicio_ademas_admin": "Administración →",
 	"inicio_como_se_ve": "Cómo se ve",
 	"inicio_tema_bajada": "«Como el sistema» sigue el ajuste de tu teléfono y se pone oscuro cuando él lo hace. Las otras dos lo fijan.",
-
 	"nav_principal": "Principal",
 	"nav_buscar": "Buscar",
 	"nav_inicio": "Inicio",
@@ -59,7 +54,6 @@
 	"nav_obra_nueva": "Agregar un libro",
 	"nav_tu_cuenta": "Tu cuenta",
 	"nav_admin": "Admin",
-
 	"buscar_titulo": "Buscar",
 	"buscar_bajada_antes": "Para cuando ya sabés qué querés: título, autor, editorial o una palabra de la sinopsis. Si no sabés, el camino es",
 	"buscar_bajada_enlace": "Explorar",
@@ -81,18 +75,21 @@
 	"buscar_hasta": "hasta",
 	"buscar_ayuda_prefijos": "También se puede escribir directo en la caja de arriba:",
 	"buscar_ayuda_idiomas": "Funcionan en español y en inglés.",
-
 	"buscar_resultados": [
 		{
-			"declarations": ["input cantidad", "local cuantos = cantidad: plural"],
-			"selectors": ["cuantos"],
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
 			"match": {
 				"cuantos=one": "{cantidad} resultado",
 				"cuantos=other": "{cantidad} resultados"
 			}
 		}
 	],
-
 	"explorar_titulo": "Explorar",
 	"explorar_bajada": "Hojear el catálogo sin buscar nada en particular. El índice angosta los libros del costado, y lo que se elige se suma.",
 	"explorar_filtrando_por": "Filtrando por {cuantos} {plural}",
@@ -115,18 +112,21 @@
 	"explorar_agregar_al_filtro": "Agregar {valor} al filtro",
 	"explorar_vacio_con_filtros": "No queda ningún libro con estos filtros. Sacá alguno y volvé a mirar.",
 	"explorar_vacio_sin_catalogo": "Todavía no hay ningún libro en el catálogo.",
-
 	"explorar_libros": [
 		{
-			"declarations": ["input cantidad", "local cuantos = cantidad: plural"],
-			"selectors": ["cuantos"],
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
 			"match": {
 				"cuantos=one": "{texto} libro",
 				"cuantos=other": "{texto} libros"
 			}
 		}
 	],
-
 	"idioma_spa": "Español",
 	"idioma_eng": "Inglés",
 	"idioma_fra": "Francés",
@@ -141,7 +141,6 @@
 	"idioma_lat": "Latín",
 	"idioma_grc": "Griego antiguo",
 	"idioma_und": "Sin determinar",
-
 	"faceta_titulo_largo": "Por título",
 	"faceta_titulo_corto": "Título",
 	"faceta_titulo_plural": "títulos",
@@ -163,15 +162,57 @@
 	"faceta_localizacion_largo": "Por dónde está",
 	"faceta_localizacion_corto": "Dónde está",
 	"faceta_localizacion_plural": "lugares",
-
 	"actividad_rafaga": [
 		{
-			"declarations": ["input cantidad", "local cuantos = cantidad: plural"],
-			"selectors": ["cuantos"],
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
 			"match": {
 				"cuantos=one": "{texto} libro",
 				"cuantos=other": "{texto} libros"
 			}
 		}
-	]
+	],
+	"error_sesion_caducada": "Sesión caducada.",
+	"error_obra_invalida": "Obra inválida.",
+	"error_edicion_invalida": "Edición inválida.",
+	"error_ejemplar_invalido": "Ejemplar inválido.",
+	"error_lectura_invalida": "Lectura inválida.",
+	"error_prestamo_invalido": "Préstamo inválido.",
+	"error_lista_u_obra_invalida": "Lista u obra inválida.",
+	"error_ejemplar_o_sitio_invalidos": "Ejemplar o sitio inválidos.",
+	"error_edicion_o_fecha_invalidas": "Edición o fecha inválidas.",
+	"error_obra_o_destinatario_invalidos": "Obra o destinatario inválidos.",
+	"obra_no_encontrada": "No encontramos ese libro.",
+	"obra_error_guardar_ficha": "No se pudo guardar la ficha.",
+	"obra_error_guardar_portada": "No se pudo guardar la portada.",
+	"obra_error_guardar_resena": "No se pudo guardar la reseña.",
+	"obra_error_guardar_nota": "No se pudo guardar la nota.",
+	"obra_error_actualizar": "No se pudo actualizar.",
+	"obra_error_aplicar": "No se pudo aplicar.",
+	"obra_error_releer": "No se pudo releer.",
+	"obra_error_quitar": "No se pudo quitar.",
+	"obra_error_borrar": "No se pudo borrar.",
+	"obra_error_cambiar_fecha": "No se pudo cambiar la fecha.",
+	"obra_error_enriquecer": "No se pudo enriquecer.",
+	"obra_error_recomendar": "No se pudo recomendar.",
+	"obra_error_agregar_lista": "No se pudo agregar a la lista.",
+	"obra_error_quitar_lista": "No se pudo quitar de la lista.",
+	"obra_error_prestar": "No se pudo prestar el ejemplar.",
+	"obra_error_devolver": "No se pudo devolver el ejemplar.",
+	"obra_error_mover": "No se pudo mover el ejemplar.",
+	"obra_error_pasar": "No se pudo pasar el ejemplar.",
+	"obra_error_dar_de_baja": "No se pudo dar de baja.",
+	"obra_error_borrar_prestamo": "No se pudo borrar el préstamo.",
+	"obra_error_estado_invalido": "Estado de lectura inválido.",
+	"obra_error_sin_lectura_abierta": "No hay una lectura en curso para actualizar.",
+	"obra_error_progreso_rango": "El progreso debe ser un entero entre 0 y 100.",
+	"obra_error_isbn_vacio": "Escribí un ISBN para buscar sus datos.",
+	"obra_error_isbn_desconocido": "Ningún proveedor conoce ese ISBN. Se vuelve a intentar solo más adelante.",
+	"obra_error_propuesta_caducada": "La propuesta caducó. Buscá de nuevo.",
+	"obra_error_sin_imagen": "Elegí una imagen."
 }

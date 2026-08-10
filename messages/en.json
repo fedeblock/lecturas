@@ -1,17 +1,14 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-
 	"entrar_titulo": "Sign in",
 	"entrar_campo_email": "Email",
 	"entrar_campo_clave": "Password",
 	"entrar_boton": "Sign in",
 	"entrar_error_faltan_datos": "Fill in your email and password.",
 	"entrar_error_credenciales": "Wrong email or password.",
-
 	"perfil_idioma_rotulo": "Language",
 	"perfil_idioma_bajada": "What language you see the app in. It's saved to your account, so it follows you from your phone to your computer. Book titles and descriptions aren't translated: they always show up in whatever language they were written in.",
 	"perfil_idioma_navegador": "Follow my browser",
-
 	"actividad_alta": "{sujeto} added {objeto}",
 	"actividad_baja": "{sujeto} took {objeto} off the shelf",
 	"actividad_pendiente": "{sujeto} put {objeto} on their to-read list",
@@ -25,7 +22,6 @@
 	"actividad_presto": "{sujeto} lent {objeto} to {destino}",
 	"actividad_devolvio": "{sujeto} got {objeto} back from {destino}",
 	"actividad_recomendo": "{sujeto} recommended {objeto} to {destino}",
-
 	"inicio_saludo": "Hello, {nombre}",
 	"inicio_leyendo": "Reading now",
 	"inicio_leyendo_vacio": "You aren't reading anything right now.",
@@ -48,7 +44,6 @@
 	"inicio_ademas_admin": "Administration →",
 	"inicio_como_se_ve": "How it looks",
 	"inicio_tema_bajada": "«Follow the system» tracks your phone's setting and goes dark when it does. The other two pin it.",
-
 	"nav_principal": "Main",
 	"nav_buscar": "Search",
 	"nav_inicio": "Home",
@@ -59,7 +54,6 @@
 	"nav_obra_nueva": "Add a book",
 	"nav_tu_cuenta": "Your account",
 	"nav_admin": "Admin",
-
 	"buscar_titulo": "Search",
 	"buscar_bajada_antes": "For when you already know what you want: title, author, publisher, or a word from the blurb. If you don't know yet, the way in is",
 	"buscar_bajada_enlace": "Browse",
@@ -81,18 +75,21 @@
 	"buscar_hasta": "to",
 	"buscar_ayuda_prefijos": "You can also type it straight into the box above:",
 	"buscar_ayuda_idiomas": "They work in Spanish and in English.",
-
 	"buscar_resultados": [
 		{
-			"declarations": ["input cantidad", "local cuantos = cantidad: plural"],
-			"selectors": ["cuantos"],
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
 			"match": {
 				"cuantos=one": "{cantidad} result",
 				"cuantos=other": "{cantidad} results"
 			}
 		}
 	],
-
 	"explorar_titulo": "Browse",
 	"explorar_bajada": "Leaf through the catalogue without looking for anything in particular. The index narrows the books beside it, and what you pick adds up.",
 	"explorar_filtrando_por": "Filtering by {cuantos} {plural}",
@@ -115,18 +112,21 @@
 	"explorar_agregar_al_filtro": "Add {valor} to the filter",
 	"explorar_vacio_con_filtros": "No books left with these filters. Drop one and look again.",
 	"explorar_vacio_sin_catalogo": "There aren't any books in the catalogue yet.",
-
 	"explorar_libros": [
 		{
-			"declarations": ["input cantidad", "local cuantos = cantidad: plural"],
-			"selectors": ["cuantos"],
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
 			"match": {
 				"cuantos=one": "{texto} book",
 				"cuantos=other": "{texto} books"
 			}
 		}
 	],
-
 	"idioma_spa": "Spanish",
 	"idioma_eng": "English",
 	"idioma_fra": "French",
@@ -141,7 +141,6 @@
 	"idioma_lat": "Latin",
 	"idioma_grc": "Ancient Greek",
 	"idioma_und": "Not determined",
-
 	"faceta_titulo_largo": "By title",
 	"faceta_titulo_corto": "Title",
 	"faceta_titulo_plural": "titles",
@@ -163,15 +162,57 @@
 	"faceta_localizacion_largo": "By where it is",
 	"faceta_localizacion_corto": "Where it is",
 	"faceta_localizacion_plural": "places",
-
 	"actividad_rafaga": [
 		{
-			"declarations": ["input cantidad", "local cuantos = cantidad: plural"],
-			"selectors": ["cuantos"],
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
 			"match": {
 				"cuantos=one": "{texto} book",
 				"cuantos=other": "{texto} books"
 			}
 		}
-	]
+	],
+	"error_sesion_caducada": "Your session expired.",
+	"error_obra_invalida": "Invalid work.",
+	"error_edicion_invalida": "Invalid edition.",
+	"error_ejemplar_invalido": "Invalid copy.",
+	"error_lectura_invalida": "Invalid read.",
+	"error_prestamo_invalido": "Invalid loan.",
+	"error_lista_u_obra_invalida": "Invalid list or work.",
+	"error_ejemplar_o_sitio_invalidos": "Invalid copy or shelf.",
+	"error_edicion_o_fecha_invalidas": "Invalid edition or date.",
+	"error_obra_o_destinatario_invalidos": "Invalid work or recipient.",
+	"obra_no_encontrada": "We couldn't find that book.",
+	"obra_error_guardar_ficha": "The details couldn't be saved.",
+	"obra_error_guardar_portada": "The cover couldn't be saved.",
+	"obra_error_guardar_resena": "The review couldn't be saved.",
+	"obra_error_guardar_nota": "The note couldn't be saved.",
+	"obra_error_actualizar": "That couldn't be updated.",
+	"obra_error_aplicar": "That couldn't be applied.",
+	"obra_error_releer": "That couldn't be started again.",
+	"obra_error_quitar": "That couldn't be removed.",
+	"obra_error_borrar": "That couldn't be deleted.",
+	"obra_error_cambiar_fecha": "The date couldn't be changed.",
+	"obra_error_enriquecer": "The details couldn't be filled in.",
+	"obra_error_recomendar": "That couldn't be recommended.",
+	"obra_error_agregar_lista": "That couldn't be added to the list.",
+	"obra_error_quitar_lista": "That couldn't be removed from the list.",
+	"obra_error_prestar": "The copy couldn't be lent.",
+	"obra_error_devolver": "The copy couldn't be returned.",
+	"obra_error_mover": "The copy couldn't be moved.",
+	"obra_error_pasar": "The copy couldn't be handed over.",
+	"obra_error_dar_de_baja": "The copy couldn't be taken off the shelf.",
+	"obra_error_borrar_prestamo": "The loan couldn't be deleted.",
+	"obra_error_estado_invalido": "Invalid reading state.",
+	"obra_error_sin_lectura_abierta": "There's no read in progress to update.",
+	"obra_error_progreso_rango": "Progress has to be a whole number between 0 and 100.",
+	"obra_error_isbn_vacio": "Type an ISBN to look up its details.",
+	"obra_error_isbn_desconocido": "No provider knows that ISBN. It will try again on its own later.",
+	"obra_error_propuesta_caducada": "That suggestion expired. Search again.",
+	"obra_error_sin_imagen": "Pick an image."
 }

@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { eq, asc } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { usuario, type EstadoLectura, type Visibilidad } from '$lib/server/db/schema';
@@ -51,10 +52,10 @@ function pctValido(valor: FormDataEntryValue | null): number | null {
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   const obraId = idPositivo(params.id);
-  if (obraId === null) error(400, 'Obra inválida.');
+  if (obraId === null) error(400, m.error_obra_invalida());
 
   const ficha = await obtenerFicha(obraId);
-  if (!ficha) error(404, 'No encontramos ese libro.');
+  if (!ficha) error(404, m.obra_no_encontrada());
 
   const u = locals.usuario!;
 
@@ -183,10 +184,10 @@ function enteroDe(valor: FormDataEntryValue | null): number | null {
 
 export const actions: Actions = {
   editarFicha: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const edicionId = idPositivo(datos.get('edicionId'));
-    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+    if (edicionId === null) return fail(400, { error: m.error_edicion_invalida() });
 
     try {
       await editarEdicion(edicionId, {
@@ -203,7 +204,7 @@ export const actions: Actions = {
         sinopsis: String(datos.get('sinopsis') ?? '')
       });
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la ficha.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_guardar_ficha() });
     }
   },
 
@@ -213,10 +214,10 @@ export const actions: Actions = {
    * debería ganar por defecto.
    */
   buscarIsbn: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const edicionId = idPositivo(datos.get('edicionId'));
-    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+    if (edicionId === null) return fail(400, { error: m.error_edicion_invalida() });
 
     // El ISBN puede venir escrito en el momento: exigir guardarlo primero
     // obligaba a dos pasos para lo que es uno solo, y las fichas que más
@@ -225,7 +226,7 @@ export const actions: Actions = {
     const escrito = normalizarIsbn(String(datos.get('isbn') ?? ''));
     const isbn = escrito ?? (await isbnDe(edicionId));
     if (!isbn) {
-      return fail(400, { desde: 'isbn', error: 'Escribí un ISBN para buscar sus datos.' });
+      return fail(400, { desde: 'isbn', error: m.obra_error_isbn_vacio() });
     }
 
     const encontrado = await buscarMetadatosPorIsbn(isbn);
@@ -243,10 +244,10 @@ export const actions: Actions = {
 
   /** Aplica lo confirmado. Revalida contra el ISBN guardado, no contra el enviado. */
   aplicarIsbn: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const edicionId = idPositivo(datos.get('edicionId'));
-    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+    if (edicionId === null) return fail(400, { error: m.error_edicion_invalida() });
 
     // El ISBN de la propuesta viaja con ella: puede no estar guardado todavía,
     // porque `buscarIsbn` acepta uno escrito en el momento.
@@ -254,7 +255,7 @@ export const actions: Actions = {
     const propuesta = isbn
       ? resultadoDeConfirmacion(String(datos.get('serializado') ?? ''), isbn)
       : null;
-    if (!propuesta) return fail(400, { error: 'La propuesta caducó. Buscá de nuevo.' });
+    if (!propuesta) return fail(400, { error: m.obra_error_propuesta_caducada() });
 
     try {
       await aplicarPropuestaAEdicion(edicionId, {
@@ -276,20 +277,20 @@ export const actions: Actions = {
         if (nombre) await ponerPortadaExterna(edicionId, nombre);
       }
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo aplicar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_aplicar() });
     }
   },
 
   /** Sube una portada propia. Mismo endurecimiento que la imagen de una lista. */
   portadaPropia: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const edicionId = idPositivo(datos.get('edicionId'));
-    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+    if (edicionId === null) return fail(400, { error: m.error_edicion_invalida() });
 
     const fichero = datos.get('portada');
     if (!(fichero instanceof File) || fichero.size === 0) {
-      return fail(400, { error: 'Elegí una imagen.' });
+      return fail(400, { error: m.obra_error_sin_imagen() });
     }
 
     try {
@@ -301,34 +302,34 @@ export const actions: Actions = {
       const nombre = await guardarImagenSubida(fichero, directorioPortadas(), { bytesNombre: 32 });
       await ponerPortadaExterna(edicionId, nombre);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la portada.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_guardar_portada() });
     }
   },
 
   marcarLectura: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const edicionId = idPositivo(datos.get('edicionId'));
     const estado = String(datos.get('estado'));
 
     if (edicionId === null || !ESTADOS_LECTURA.includes(estado as EstadoLectura)) {
-      return fail(400, { error: 'Estado de lectura inválido.' });
+      return fail(400, { error: m.obra_error_estado_invalido() });
     }
 
     try {
       await marcarEstado(locals.usuario.id, edicionId, estado as EstadoLectura);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo actualizar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_actualizar() });
     }
   },
 
   progreso: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const edicionId = idPositivo(datos.get('edicionId'));
 
     const abierta = edicionId !== null ? await lecturaAbierta(locals.usuario.id, edicionId) : null;
-    if (!abierta) return fail(400, { error: 'No hay una lectura en curso para actualizar.' });
+    if (!abierta) return fail(400, { error: m.obra_error_sin_lectura_abierta() });
 
     // Dos formas de decir lo mismo, y la pantalla ofrece la que se pueda: la PÁGINA
     // cuando la edición sabe cuántas tiene —es como lo cuenta quien tiene el libro en
@@ -342,18 +343,18 @@ export const actions: Actions = {
         );
         return { progresoPuesto: true };
       } catch (e) {
-        return fail(400, { error: e instanceof Error ? e.message : 'No se pudo actualizar.' });
+        return fail(400, { error: e instanceof Error ? e.message : m.obra_error_actualizar() });
       }
     }
 
     const pct = pctValido(datos.get('pct'));
-    if (pct === null) return fail(400, { error: 'El progreso debe ser un entero entre 0 y 100.' });
+    if (pct === null) return fail(400, { error: m.obra_error_progreso_rango() });
 
     try {
       await actualizarProgreso(abierta.id, locals.usuario.id, pct);
       return { progresoPuesto: true };
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo actualizar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_actualizar() });
     }
   },
 
@@ -365,15 +366,15 @@ export const actions: Actions = {
    * es lo que arregló el duplicado — ver el aviso de `marcarEstado`.
    */
   releer: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const edicionId = idPositivo((await request.formData()).get('edicionId'));
-    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+    if (edicionId === null) return fail(400, { error: m.error_edicion_invalida() });
 
     try {
       await releer(locals.usuario.id, edicionId);
       return { relecturaEmpezada: true };
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo releer.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_releer() });
     }
   },
 
@@ -385,15 +386,15 @@ export const actions: Actions = {
    * relectura. Ver el aviso de `marcarEstado`.
    */
   quitarLectura: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const edicionId = idPositivo((await request.formData()).get('edicionId'));
-    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+    if (edicionId === null) return fail(400, { error: m.error_edicion_invalida() });
 
     try {
       const perdido = await quitarEstado(locals.usuario.id, edicionId);
       return { estadoQuitado: perdido };
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo quitar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_quitar() });
     }
   },
 
@@ -409,15 +410,15 @@ export const actions: Actions = {
    * página, así que la guarda no es teoría.
    */
   borrarVuelta: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const lecturaId = idPositivo((await request.formData()).get('lecturaId'));
-    if (lecturaId === null) return fail(400, { error: 'Lectura inválida.' });
+    if (lecturaId === null) return fail(400, { error: m.error_lectura_invalida() });
 
     try {
       const perdido = await borrarVuelta(locals.usuario.id, lecturaId);
       return { vueltaBorrada: perdido };
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo borrar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_borrar() });
     }
   },
 
@@ -426,11 +427,11 @@ export const actions: Actions = {
    * defecto y falso muy a menudo: se cargan libros leídos hace años.
    */
   fechaFin: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const edicionId = idPositivo(datos.get('edicionId'));
     const fecha = String(datos.get('fin') ?? '');
-    if (edicionId === null || !fecha) return fail(400, { error: 'Edición o fecha inválidas.' });
+    if (edicionId === null || !fecha) return fail(400, { error: m.error_edicion_o_fecha_invalidas() });
 
     try {
       // `T12:00` y no la medianoche: un `new Date('2026-07-31')` se interpreta en UTC,
@@ -438,7 +439,7 @@ export const actions: Actions = {
       await fijarFin(locals.usuario.id, edicionId, new Date(`${fecha}T12:00:00`));
       return { fechaPuesta: true };
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo cambiar la fecha.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_cambiar_fecha() });
     }
   },
 
@@ -455,9 +456,9 @@ export const actions: Actions = {
    * acá sin ningún motivo.
    */
   puntuar: async ({ request, locals, params }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const obraId = idPositivo(params.id);
-    if (obraId === null) return fail(400, { error: 'Obra inválida.' });
+    if (obraId === null) return fail(400, { error: m.error_obra_invalida() });
 
     const datos = await request.formData();
     const puntaje = Number(datos.get('puntaje'));
@@ -467,7 +468,7 @@ export const actions: Actions = {
       await puntuar(locals.usuario, { obraId, puntaje, texto });
       return { resenaGuardada: true };
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la reseña.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_guardar_resena() });
     }
   },
 
@@ -477,16 +478,16 @@ export const actions: Actions = {
    * «no opiné» es la ausencia de fila y no un cero.
    */
   borrarResena: async ({ locals, params }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const obraId = idPositivo(params.id);
-    if (obraId === null) return fail(400, { error: 'Obra inválida.' });
+    if (obraId === null) return fail(400, { error: m.error_obra_invalida() });
 
     await borrarResena(locals.usuario, obraId);
     return { resenaBorrada: true };
   },
 
   nota: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const edicionId = idPositivo(datos.get('edicionId'));
     const texto = String(datos.get('texto') ?? '');
@@ -495,29 +496,29 @@ export const actions: Actions = {
       ? (visibilidadCruda as Visibilidad)
       : 'privada';
 
-    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+    if (edicionId === null) return fail(400, { error: m.error_edicion_invalida() });
 
     try {
       await escribirNota(locals.usuario.id, edicionId, texto, { visibilidad });
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la nota.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_guardar_nota() });
     }
   },
 
   mover: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const ejemplarId = idPositivo(datos.get('ejemplarId'));
     const sitioId = idPositivo(datos.get('sitioId'));
 
     if (ejemplarId === null || sitioId === null) {
-      return fail(400, { error: 'Ejemplar o sitio inválidos.' });
+      return fail(400, { error: m.error_ejemplar_o_sitio_invalidos() });
     }
 
     try {
       await moverEjemplar(locals.usuario, ejemplarId, sitioId);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo mover el ejemplar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_mover() });
     }
   },
 
@@ -532,14 +533,14 @@ export const actions: Actions = {
    * borramos» y «lo retiramos, y su registro sigue» no son la misma noticia.
    */
   darDeBaja: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const ejemplarId = idPositivo((await request.formData()).get('ejemplarId'));
-    if (ejemplarId === null) return fail(400, { error: 'Ejemplar inválido.' });
+    if (ejemplarId === null) return fail(400, { error: m.error_ejemplar_invalido() });
 
     try {
       return { baja: await darDeBajaEjemplar(locals.usuario, ejemplarId) };
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo dar de baja.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_dar_de_baja() });
     }
   },
 
@@ -551,12 +552,12 @@ export const actions: Actions = {
    * algo distinto de lo que se está mirando.
    */
   recomendar: async ({ request, locals, params }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const obraId = idPositivo(params.id);
     const aUsuarioId = idPositivo(datos.get('aUsuarioId'));
     if (obraId === null || aUsuarioId === null) {
-      return fail(400, { error: 'Obra o destinatario inválidos.' });
+      return fail(400, { error: m.error_obra_o_destinatario_invalidos() });
     }
 
     try {
@@ -565,7 +566,7 @@ export const actions: Actions = {
       });
       return { recomendado: aQuien };
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo recomendar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_recomendar() });
     }
   },
 
@@ -586,30 +587,30 @@ export const actions: Actions = {
    * sería más maquinaria que la que hace falta.
    */
   enriquecer: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const edicionId = idPositivo(datos.get('edicionId'));
-    if (edicionId === null) return fail(400, { error: 'Edición inválida.' });
+    if (edicionId === null) return fail(400, { error: m.error_edicion_invalida() });
 
     try {
       const r = await enriquecerEdicion(edicionId);
       if (r.estado === 'enriquecida') return { enriquecida: true };
       if (r.estado === 'sin-datos') {
         return fail(404, {
-          error: 'Ningún proveedor conoce ese ISBN. Se vuelve a intentar solo más adelante.'
+          error: m.obra_error_isbn_desconocido()
         });
       }
-      return fail(400, { error: r.motivo ?? 'No se pudo enriquecer.' });
+      return fail(400, { error: r.motivo ?? m.obra_error_enriquecer() });
     } catch (e) {
-      return fail(500, { error: e instanceof Error ? e.message : 'No se pudo enriquecer.' });
+      return fail(500, { error: e instanceof Error ? e.message : m.obra_error_enriquecer() });
     }
   },
 
   prestar: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const ejemplarId = idPositivo(datos.get('ejemplarId'));
-    if (ejemplarId === null) return fail(400, { error: 'Ejemplar inválido.' });
+    if (ejemplarId === null) return fail(400, { error: m.error_ejemplar_invalido() });
 
     // idPositivo exige > 0, así que un destino vacío o inválido da null en
     // vez del 0 que dejaría pasar `Number('')`: sin esto, un 0 llegaría a la
@@ -621,20 +622,20 @@ export const actions: Actions = {
     try {
       await prestar(locals.usuario, ejemplarId, { usuarioId, texto }, nota);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo prestar el ejemplar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_prestar() });
     }
   },
 
   devolver: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const ejemplarId = idPositivo(datos.get('ejemplarId'));
-    if (ejemplarId === null) return fail(400, { error: 'Ejemplar inválido.' });
+    if (ejemplarId === null) return fail(400, { error: m.error_ejemplar_invalido() });
 
     try {
       await devolver(locals.usuario, ejemplarId);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo devolver el ejemplar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_devolver() });
     }
   },
 
@@ -642,10 +643,10 @@ export const actions: Actions = {
   // que hace la pantalla de préstamos: el servicio es el que sabe cómo, acá solo
   // se leen los campos.
   traspasar: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const ejemplarId = idPositivo(datos.get('ejemplarId'));
-    if (ejemplarId === null) return fail(400, { error: 'Ejemplar inválido.' });
+    if (ejemplarId === null) return fail(400, { error: m.error_ejemplar_invalido() });
 
     try {
       await traspasar(
@@ -658,56 +659,56 @@ export const actions: Actions = {
         String(datos.get('nota') ?? '') || undefined
       );
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo pasar el ejemplar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_pasar() });
     }
   },
 
   // Borra un préstamo del historial. Para el error de carga, no para cerrar uno.
   borrarPrestamo: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const prestamoId = idPositivo(datos.get('prestamoId'));
-    if (prestamoId === null) return fail(400, { error: 'Préstamo inválido.' });
+    if (prestamoId === null) return fail(400, { error: m.error_prestamo_invalido() });
 
     try {
       await borrarPrestamo(locals.usuario, prestamoId);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo borrar el préstamo.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_borrar_prestamo() });
     }
   },
 
   quitarLista: async ({ request, locals, params }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const listaId = idPositivo(datos.get('listaId'));
     const obraId = idPositivo(params.id);
 
     if (listaId === null || obraId === null) {
-      return fail(400, { error: 'Lista u obra inválida.' });
+      return fail(400, { error: m.error_lista_u_obra_invalida() });
     }
 
     try {
       await quitarDeLista(locals.usuario, listaId, obraId);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo quitar de la lista.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_quitar_lista() });
     }
   },
 
   agregarLista: async ({ request, locals, params }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const listaId = idPositivo(datos.get('listaId'));
     const obraId = idPositivo(params.id);
     const comentario = String(datos.get('comentario') ?? '').trim() || undefined;
 
     if (listaId === null || obraId === null) {
-      return fail(400, { error: 'Lista u obra inválida.' });
+      return fail(400, { error: m.error_lista_u_obra_invalida() });
     }
 
     try {
       await agregarALista(locals.usuario, listaId, obraId, comentario);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo agregar a la lista.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_agregar_lista() });
     }
   }
 };
