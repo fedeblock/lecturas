@@ -390,17 +390,26 @@ async function reconciliarTags(
       toco = true;
     }
 
+    // Agrupados por edición y no de a uno: la primera corrida sobre la
+    // biblioteca real borra 793 vínculos, y de a uno son 793 idas y vueltas
+    // dentro de la misma transacción.
+    const aDesmarcar: number[] = [];
+    const aBorrar: number[] = [];
     for (const fila of guardados) {
       if (!fila.deCalibre || deberia.has(fila.nombre)) continue;
-      const clave = and(
-        eq(edicionTag.edicionId, edicionId), eq(edicionTag.tagId, fila.tagId)
-      );
-      if (fila.deEnriquecimiento || fila.deUsuario) {
-        await ejecutor.update(edicionTag).set({ deCalibre: false }).where(clave);
-        continue;
-      }
-      await ejecutor.delete(edicionTag).where(clave);
-      cambio.borrados++;
+      if (fila.deEnriquecimiento || fila.deUsuario) aDesmarcar.push(fila.tagId);
+      else aBorrar.push(fila.tagId);
+    }
+    if (aDesmarcar.length > 0) {
+      await ejecutor.update(edicionTag).set({ deCalibre: false }).where(and(
+        eq(edicionTag.edicionId, edicionId), inArray(edicionTag.tagId, aDesmarcar)
+      ));
+    }
+    if (aBorrar.length > 0) {
+      await ejecutor.delete(edicionTag).where(and(
+        eq(edicionTag.edicionId, edicionId), inArray(edicionTag.tagId, aBorrar)
+      ));
+      cambio.borrados += aBorrar.length;
       toco = true;
     }
 

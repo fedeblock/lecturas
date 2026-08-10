@@ -18,15 +18,34 @@ const COLUMNA = {
 } as const;
 
 /**
+ * Las fuentes en las que hay una persona decidiendo. `de_usuario` es la
+ * protección más fuerte del modelo —nada la retira automáticamente— así que se
+ * da por lista explícita y no por descarte.
+ *
+ * `LibroEntrante.fuente` no se puede tipar como unión de literales: dos de sus
+ * productores —`confirmacion.ts` y `revision.ts`— lo deserializan de un payload
+ * JSON guardado, así que el compilador no tendría nada que comprobar. La
+ * garantía tiene que ser de ejecución, y este es el sitio.
+ */
+const FUENTES_DE_PERSONA = new Set(['csv', 'manual', 'scan-sin-metadata']);
+
+/**
  * El origen que le corresponde a un alta según de dónde vino el libro.
  *
- * Solo la lectura de la biblioteca de Calibre (`leer-metadata.ts`) produce
- * tags que Calibre puede después retirar. Todo lo demás —el importador CSV, la
- * ingesta de escaneos, el alta manual— es trabajo de una persona, y se protege
- * como tal.
+ * Solo la lectura de la biblioteca de Calibre (`leer-metadata.ts`) produce tags
+ * que Calibre puede después retirar.
+ *
+ * Lo que no es ni Calibre ni una persona cae en `enriquecimiento`, y no en
+ * `usuario` por descarte: por `altaLibro` pasan también las altas confirmadas
+ * desde un proveedor bibliográfico, que llegan con `fuente: 'google-books'`,
+ * `'open-library'`, `'inventaire'` o `'goodreads'` (`confirmacion.ts:36`). Hoy
+ * ninguna trae tags —`resultadoDeConfirmacion` no los copia— así que esto no
+ * cambia ni un vínculo; el día que los traiga, quedarían marcados como escritos
+ * a mano y ni Calibre ni el enriquecimiento podrían volver a tocarlos.
  */
 export function origenDeFuente(fuente: string): OrigenTag {
-  return fuente === 'calibre' ? 'calibre' : 'usuario';
+  if (fuente === 'calibre') return 'calibre';
+  return FUENTES_DE_PERSONA.has(fuente) ? 'usuario' : 'enriquecimiento';
 }
 
 /** Acepta tanto `db` como una transacción. */
