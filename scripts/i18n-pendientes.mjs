@@ -64,13 +64,33 @@ function archivos(dir) {
   return salida;
 }
 
-/** Las cadenas candidatas de un archivo, sin repetir. */
+/** Comentarios de JavaScript fuera, para no confundirlos con texto. */
+const sinComentariosJs = (s) =>
+  s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+/**
+ * Las cadenas candidatas de un archivo, sin repetir.
+ *
+ * Los comentarios se quitan POR ZONA y no de una pasada sobre el archivo entero,
+ * y esa separación se ganó a pulso: aplicar el regex de comentarios de bloque a
+ * todo un `.svelte` encuentra un `/*` en el marcado y corre hasta el `*` `/`
+ * siguiente, cientos de líneas más abajo, llevándose plantilla por delante. En
+ * la ficha de obra se comió el bloque «Tu lectura» entero y el contador la daba
+ * por limpia mientras la pantalla mostraba castellano.
+ */
 function cadenasDe(texto, esSvelte) {
-  let t = texto
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '');
-  if (esSvelte) t = t.replace(/<style>[\s\S]*?<\/style>/g, '');
+  let t;
+  if (esSvelte) {
+    // El estilo se va entero, con sus comentarios adentro. El script se limpia
+    // como JavaScript. La plantilla solo pierde sus comentarios HTML.
+    const sinEstilo = texto.replace(/<style>[\s\S]*?<\/style>/g, '');
+    const script = /<script[^>]*>[\s\S]*?<\/script>/.exec(sinEstilo);
+    const plantilla = sinEstilo.replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
+    t = (script ? sinComentariosJs(script[0]) : '') + '\n' +
+      plantilla.replace(/<!--[\s\S]*?-->/g, '');
+  } else {
+    t = sinComentariosJs(texto);
+  }
 
   const salida = new Set();
 

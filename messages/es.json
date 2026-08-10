@@ -515,5 +515,94 @@
 				"cuantos=other": "{cantidad} notas"
 			}
 		}
-	]
+	],
+	"obra_tu_lectura": "Tu lectura",
+	"obra_estado_quitado": "Estado quitado.",
+	"obra_quitar_mi_estado": "Quitar mi estado",
+	"obra_progreso_pct": "Progreso (%)",
+	"obra_voy_en_la_pagina": "Voy en la página",
+	"obra_progreso_ayuda": "Para anotar la página en vez del porcentaje, poné el total de páginas de esta edición en «Editar la ficha», más abajo.",
+	"obra_lo_termine_el": "Lo terminé el",
+	"obra_lo_deje_el": "Lo dejé el",
+	"obra_releer": "Releer",
+	"obra_releer_ayuda": "Empieza otra vuelta y guarda esta.",
+	"obra_relectura_empezada": "Otra vuelta. La anterior queda guardada.",
+	"obra_quien_lo_leyo": "Quién lo leyó",
+	"obra_nadie_lo_leyo": "Todavía no lo leyó nadie de la casa.",
+	"obra_borrar_vuelta": "Borrar esta vuelta",
+	"obra_borrar_vuelta_pierde_nota": "pierde tu nota",
+	"obra_en_listas": "En listas",
+	"obra_sin_listas_esta": "No está en ninguna lista.",
+	"obra_sin_listas_propias": "No tenés listas todavía.",
+	"obra_crea_la_primera": "Creá la primera",
+	"obra_crea_otra": "Creá otra",
+	"obra_si_queres_sumarlo": "si querés sumarlo a más.",
+	"obra_en_todas_tus_listas": "Ya está en todas tus listas.",
+	"obra_elegir_lista": "Elegir lista",
+	"obra_agregar": "Agregar",
+	"obra_recomendar": "Recomendar",
+	"obra_recomendar_a_alguien": "Recomendárselo a alguien",
+	"obra_a_quien_recomendas": "¿A quién se lo recomendás?",
+	"obra_por_que": "Por qué",
+	"obra_recomendar_ejemplo": "Te va a gustar el desierto",
+	"obra_recomendar_ayuda": "Aparece en su inicio, con tu comentario, hasta que lo marque como visto.",
+	"obra_nueva_nota": "Nueva nota",
+	"obra_anotar_algo": "Anotar algo",
+	"obra_guardar_nota": "Guardar nota",
+	"obra_quien_la_ve": "Quién la ve",
+	"obra_solo_yo": "Solo yo",
+	"obra_toda_la_familia": "Toda la familia",
+	"obra_subir_portada": "Subir portada",
+	"obra_portada_ayuda": "Se guarda reducida, aparte de la biblioteca de Calibre.",
+	"obra_paginas_abrev": "{n} pág.",
+	"obra_borrar_vuelta_y_notas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Borrar esta vuelta y su nota",
+				"cuantos=other": "Borrar esta vuelta y sus {cantidad} notas"
+			}
+		}
+	],
+	"obra_quitar_estado_ayuda": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "El libro vuelve a no tener estado tuyo, y se pierde tu nota. Tu reseña queda: no cuelga de la lectura. No se puede deshacer.",
+				"cuantos=other": "El libro vuelve a no tener estado tuyo, y se pierden tus {cantidad} notas. Tu reseña queda: no cuelga de la lectura. No se puede deshacer."
+			}
+		}
+	],
+	"obra_ya_en_todas_listas": "Ya está en todas tus listas.",
+	"obra_de_n_valoraciones": "de {n} valoraciones",
+	"obra_n_resenas_goodreads": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{texto} reseña",
+				"cuantos=other": "{texto} reseñas"
+			}
+		}
+	],
+	"obra_serie": "Serie: {titulo}",
+	"obra_serie_pos": "Serie: {titulo}, #{n}",
+	"obra_nota_pagina": "pág. {n}"
 }

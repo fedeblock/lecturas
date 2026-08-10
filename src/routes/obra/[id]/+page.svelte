@@ -301,7 +301,7 @@
         <a href="/explorar/idioma/{principal.idioma}">{nombreDeIdioma(principal.idioma)}</a>{#if principal.anio}
           · <a href="/explorar/anio/{principal.anio}">{principal.anio}</a>{/if}{#if principal.editorial}
           · <a href="/explorar/editorial/{encodeURIComponent(principal.editorial)}">{principal.editorial}</a>{/if}{#if principal.paginas}
-          · {principal.paginas} pág.{/if}
+          · {m.obra_paginas_abrev({ n: principal.paginas })}{/if}
       </p>
     {/if}
 
@@ -769,8 +769,10 @@
              que ya se documentó en la línea de metadatos del perfil. -->
         <span class="dato">
           {[
-            `de ${cifra(recepcion.valoraciones)} valoraciones`,
-            recepcion.resenas > 0 ? `${cifra(recepcion.resenas)} reseñas` : null
+            m.obra_de_n_valoraciones({ n: cifra(recepcion.valoraciones) }),
+            recepcion.resenas > 0
+              ? m.obra_n_resenas_goodreads({ cantidad: recepcion.resenas, texto: cifra(recepcion.resenas) })
+              : null
           ].filter(Boolean).join(' · ')}
         </span>
       </p>
@@ -792,9 +794,11 @@
       <p class="dato">
         {[
           recepcion.serieTitulo
-            ? `Serie: ${recepcion.serieTitulo}${recepcion.seriePosicion ? `, #${recepcion.seriePosicion}` : ''}`
+            ? recepcion.seriePosicion
+              ? m.obra_serie_pos({ titulo: recepcion.serieTitulo, n: recepcion.seriePosicion })
+              : m.obra_serie({ titulo: recepcion.serieTitulo })
             : null,
-          recepcion.paginas ? `${recepcion.paginas} pág.` : null
+          recepcion.paginas ? m.obra_paginas_abrev({ n: recepcion.paginas }) : null
         ].filter(Boolean).join(' · ')}
       </p>
     {/if}
@@ -997,7 +1001,7 @@
       {#if varias}
         <Rotulo>{rotuloEdicion(e.idioma)}</Rotulo>
         <p class="subtitulo dato">
-          {[e.anio, e.editorial, e.paginas ? `${e.paginas} pág.` : null]
+          {[e.anio, e.editorial, e.paginas ? m.obra_paginas_abrev({ n: e.paginas }) : null]
             .filter(Boolean).join(' · ')}
         </p>
         {#if i > 0 && e.sinopsis}<p class="sinopsis">{e.sinopsis}</p>{/if}
@@ -1043,7 +1047,7 @@
             <li class="tarjeta nota">
               <p class="texto-nota">{n.texto}</p>
               <span class="sello">{n.visibilidad === 'familia' ? m.obra_nota_familia() : m.obra_nota_privada()}</span>
-              {#if n.pagina}<span class="sello">pág. {n.pagina}</span>{/if}
+              {#if n.pagina}<span class="sello">{m.obra_nota_pagina({ n: n.pagina })}</span>{/if}
             </li>
           {/each}
         </ul>
@@ -1070,7 +1074,7 @@
              de la pantalla junto. -->
         {#if editandoFicha !== e.id}
           <p class="subtitulo dato">
-            {[e.editorial, e.anio, e.paginas ? `${e.paginas} pág.` : null, e.idioma,
+            {[e.editorial, e.anio, e.paginas ? m.obra_paginas_abrev({ n: e.paginas }) : null, e.idioma,
               e.isbn13 ? `ISBN ${e.isbn13}` : null].filter(Boolean).join(' · ')}
           </p>
         {/if}
@@ -1184,30 +1188,30 @@
               <label for="portada-{e.id}">{m.obra_campo_portada()}</label>
               <input id="portada-{e.id}" name="portada" type="file" accept="image/*" />
               <span class="subtitulo">
-                Se guarda reducida, aparte de la biblioteca de Calibre.
+                {m.obra_portada_ayuda()}
               </span>
             </div>
-            <button type="submit" class="secundario">Subir portada</button>
+            <button type="submit" class="secundario">{m.obra_subir_portada()}</button>
           </form>
         {/if}
       {/if}
 
       <details>
-        <summary>Anotar algo</summary>
+        <summary>{m.obra_anotar_algo()}</summary>
         <form method="POST" action="?/nota" use:enhance>
           <input type="hidden" name="edicionId" value={e.id} />
           <div class="campo">
-            <label for="texto-nota-{e.id}">Nueva nota</label>
+            <label for="texto-nota-{e.id}">{m.obra_nueva_nota()}</label>
             <textarea id="texto-nota-{e.id}" name="texto" required></textarea>
           </div>
           <div class="campo">
-            <label for="visibilidad-{e.id}">Quién la ve</label>
+            <label for="visibilidad-{e.id}">{m.obra_quien_la_ve()}</label>
             <select id="visibilidad-{e.id}" name="visibilidad">
-              <option value="privada">Solo yo</option>
-              <option value="familia">Toda la familia</option>
+              <option value="privada">{m.obra_solo_yo()}</option>
+              <option value="familia">{m.obra_toda_la_familia()}</option>
             </select>
           </div>
-          <button type="submit">Guardar nota</button>
+          <button type="submit">{m.obra_guardar_nota()}</button>
         </form>
       </details>
     </section>
@@ -1215,7 +1219,7 @@
   </div>
 
   <aside class="tu-lectura">
-    <Rotulo>Tu lectura</Rotulo>
+    <Rotulo>{m.obra_tu_lectura()}</Rotulo>
     {#each data.ficha.ediciones as e (e.id)}
       <!-- Mi lectura de esta edición y qué se perdería al quitarla. Van acá arriba
            porque `{@const}` tiene que ser hijo directo de un bloque, no de un `<div>`.
@@ -1275,26 +1279,23 @@
                el aviso, que es el patrón del producto para todo lo destructivo. Las
                notas se van con la lectura porque `nota.lectura_id` es `cascade`. -->
           <details>
-            <summary>Quitar mi estado</summary>
+            <summary>{m.obra_quitar_mi_estado()}</summary>
             <p class="subtitulo">
-              El libro vuelve a no tener estado tuyo, y se {misNotas === 1
-                ? 'pierde tu nota'
-                : `pierden tus ${misNotas} notas`}. Tu reseña queda: no cuelga de
-              la lectura. No se puede deshacer.
+              {m.obra_quitar_estado_ayuda({ cantidad: misNotas })}
             </p>
             <form method="POST" action="?/quitarLectura" use:enhance>
               <input type="hidden" name="edicionId" value={e.id} />
-              <button type="submit" class="peligro">Quitar mi estado</button>
+              <button type="submit" class="peligro">{m.obra_quitar_mi_estado()}</button>
             </form>
           </details>
         {/if}
 
         {#if form && 'estadoQuitado' in form && form.estadoQuitado}
-          <Aviso clave={form}>Estado quitado.</Aviso>
+          <Aviso clave={form}>{m.obra_estado_quitado()}</Aviso>
         {/if}
 
         {#if form && 'relecturaEmpezada' in form && form.relecturaEmpezada}
-          <Aviso clave={form}>Otra vuelta. La anterior queda guardada.</Aviso>
+          <Aviso clave={form}>{m.obra_relectura_empezada()}</Aviso>
         {/if}
 
         {#if data.lecturas[e.id]?.estado === 'leyendo'}
@@ -1310,7 +1311,7 @@
             -->
             {#if e.paginas}
               <input type="hidden" name="totalPaginas" value={e.paginas} />
-              <label for="pagina-{e.id}">Voy en la página</label>
+              <label for="pagina-{e.id}">{m.obra_voy_en_la_pagina()}</label>
               <input
                 id="pagina-{e.id}"
                 name="pagina"
@@ -1322,7 +1323,7 @@
               />
               <span class="subtitulo dato">de {e.paginas}</span>
             {:else}
-              <label for="pct-{e.id}">Progreso (%)</label>
+              <label for="pct-{e.id}">{m.obra_progreso_pct()}</label>
               <input
                 id="pct-{e.id}"
                 name="pct"
@@ -1333,12 +1334,11 @@
                 value={data.lecturas[e.id]?.progresoPct ?? 0}
               />
             {/if}
-            <button type="submit" class="secundario">Guardar</button>
+            <button type="submit" class="secundario">{m.accion_guardar()}</button>
           </form>
           {#if !e.paginas}
             <p class="subtitulo">
-              Para anotar la página en vez del porcentaje, poné el total de páginas de
-              esta edición en «Editar la ficha», más abajo.
+              {m.obra_progreso_ayuda()}
             </p>
           {/if}
         {/if}
@@ -1362,7 +1362,7 @@
             <form method="POST" action="?/fechaFin" class="en-linea" use:enhance>
               <input type="hidden" name="edicionId" value={e.id} />
               <label for="fin-{e.id}">
-                {mia.estado === 'terminado' ? 'Lo terminé el' : 'Lo dejé el'}
+                {mia.estado === 'terminado' ? m.obra_lo_termine_el() : m.obra_lo_deje_el()}
               </label>
               <input
                 id="fin-{e.id}"
@@ -1372,7 +1372,7 @@
                 value={new Date(mia.fin).toISOString().slice(0, 10)}
                 max={new Date().toISOString().slice(0, 10)}
               />
-              <button type="submit" class="secundario">Guardar</button>
+              <button type="submit" class="secundario">{m.accion_guardar()}</button>
             </form>
           {/if}
 
@@ -1385,8 +1385,8 @@
           -->
           <form method="POST" action="?/releer" class="en-linea" use:enhance>
             <input type="hidden" name="edicionId" value={e.id} />
-            <button type="submit" class="secundario">Releer</button>
-            <span class="subtitulo">Empieza otra vuelta y guarda esta.</span>
+            <button type="submit" class="secundario">{m.obra_releer()}</button>
+            <span class="subtitulo">{m.obra_releer_ayuda()}</span>
           </form>
         {/if}
       </div>
@@ -1404,7 +1404,7 @@
       persona sobre la OBRA, así que quien tiene dos vueltas muestra el mismo
       puntaje en las dos — es una sola reseña, la del libro y no la de la vuelta.
     -->
-    <Rotulo contador={data.vueltas.length}>Quién lo leyó</Rotulo>
+    <Rotulo contador={data.vueltas.length}>{m.obra_quien_lo_leyo()}</Rotulo>
     {#if form && 'vueltaBorrada' in form && form.vueltaBorrada}
       <Aviso clave={form}>
         Vuelta borrada{form.vueltaBorrada.notas > 0
@@ -1414,7 +1414,7 @@
     {/if}
 
     {#if data.vueltas.length === 0}
-      <p class="vacio">Todavía no lo leyó nadie de la casa.</p>
+      <p class="vacio">{m.obra_nadie_lo_leyo()}</p>
     {:else}
       <ul class="lista-simple vueltas">
         {#each data.vueltas as v (v.lecturaId)}
@@ -1461,13 +1461,11 @@
                   <button
                     type="button"
                     class="quitar"
-                    aria-label="Borrar esta vuelta y {v.notas === 1
-                      ? 'su nota'
-                      : `sus ${v.notas} notas`}"
+                    aria-label={m.obra_borrar_vuelta_y_notas({ cantidad: v.notas })}
                     onclick={() => (confirmando = v.lecturaId)}
                   >×</button>
                 {:else}
-                  <button type="submit" class="quitar" aria-label="Borrar esta vuelta">×</button>
+                  <button type="submit" class="quitar" aria-label={m.obra_borrar_vuelta()}>×</button>
                 {/if}
               </form>
             {/if}
@@ -1478,9 +1476,9 @@
 
     <!-- Se podía agregar un libro a una lista y después, desde el libro, no
          había forma de saberlo. -->
-    <Rotulo contador={data.enListas.length}>En listas</Rotulo>
+    <Rotulo contador={data.enListas.length}>{m.obra_en_listas()}</Rotulo>
     {#if data.enListas.length === 0}
-      <p class="vacio">No está en ninguna lista.</p>
+      <p class="vacio">{m.obra_sin_listas_esta()}</p>
     {:else}
       <div class="etiquetas">
         {#each data.enListas as l (l.id)}
@@ -1503,22 +1501,22 @@
            hay que DECIRLO y ofrecer la salida. Antes acá no se renderizaba
            nada y la opción de agregar simplemente desaparecía. -->
       {#if data.enListas.length === 0}
-        <p class="vacio">No tenés listas todavía. <a href="/listas">Creá la primera</a>.</p>
+        <p class="vacio">{m.obra_sin_listas_propias()} <a href="/listas">{m.obra_crea_la_primera()}</a>.</p>
       {:else}
         <p class="vacio">
-          Ya está en todas tus listas. <a href="/listas">Creá otra</a> si querés sumarlo a más.
+          {m.obra_ya_en_todas_listas()} <a href="/listas">{m.obra_crea_otra()}</a> {m.obra_si_queres_sumarlo()}
         </p>
       {/if}
     {:else}
       <!-- El desplegable ofrece solo las que faltan: agregar dos veces la
            misma obra no hace nada, y ofrecerlo confunde. -->
       <form method="POST" action="?/agregarLista" class="en-linea" use:enhance>
-        <select name="listaId" aria-label="Elegir lista">
+        <select name="listaId" aria-label={m.obra_elegir_lista()}>
           {#each data.listas as l (l.id)}
             <option value={l.id}>{l.nombre}</option>
           {/each}
         </select>
-        <button type="submit" class="secundario">Agregar</button>
+        <button type="submit" class="secundario">{m.obra_agregar()}</button>
       </form>
     {/if}
 
@@ -1539,7 +1537,7 @@
          el CTA de dar de alta una cuenta pertenece a Admin, no a la ficha de un
          libro. Quien administra ya sabe dónde se crean. -->
     {#if data.destinatarios.length > 0}
-      <Rotulo>Recomendar</Rotulo>
+      <Rotulo>{m.obra_recomendar()}</Rotulo>
       <!-- La confirmación dice A QUIÉN, y no solo «listo»: el desplegable puede
            tener veinte nombres y equivocarse de persona es el error probable. -->
       {#if form && 'recomendado' in form && form.recomendado}
@@ -1547,9 +1545,9 @@
       {/if}
 
       <details>
-        <summary>Recomendárselo a alguien</summary>
+        <summary>{m.obra_recomendar_a_alguien()}</summary>
         <p class="subtitulo">
-          Aparece en su inicio, con tu comentario, hasta que lo marque como visto.
+          {m.obra_recomendar_ayuda()}
         </p>
         <form method="POST" action="?/recomendar" use:enhance>
           <div class="campo">
@@ -1558,7 +1556,7 @@
                  controles distintos con el mismo nombre accesible se anuncian
                  igual, y quien navega con teclado o lector de pantalla no puede
                  saber cuál es cuál. -->
-            <label for="recomendar-a">¿A quién se lo recomendás?</label>
+            <label for="recomendar-a">{m.obra_a_quien_recomendas()}</label>
             <!-- Agrupado por localización: «Ana» de una casa y «Ana» de otra son
                  dos personas. A diferencia de prestar, acá se ofrecen TODAS las
                  cuentas — un libro físico se da en la mano, una recomendación
@@ -1574,7 +1572,7 @@
             </select>
           </div>
           <div class="campo">
-            <label for="recomendar-mensaje">Por qué</label>
+            <label for="recomendar-mensaje">{m.obra_por_que()}</label>
             <!-- Obligatorio: sin motivo, esto no da nada que el enlace no diera
                  gratis. Es lo que la ficha del inicio dibuja entre comillas. -->
             <input
@@ -1582,11 +1580,11 @@
               name="mensaje"
               type="text"
               maxlength="500"
-              placeholder="Te va a gustar el desierto"
+              placeholder={m.obra_recomendar_ejemplo()}
               required
             />
           </div>
-          <button type="submit" class="secundario">Recomendar</button>
+          <button type="submit" class="secundario">{m.obra_recomendar()}</button>
         </form>
       </details>
     {/if}

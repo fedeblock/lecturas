@@ -515,5 +515,94 @@
 				"cuantos=other": "{cantidad} notes"
 			}
 		}
-	]
+	],
+	"obra_tu_lectura": "Your reading",
+	"obra_estado_quitado": "State removed.",
+	"obra_quitar_mi_estado": "Remove my state",
+	"obra_progreso_pct": "Progress (%)",
+	"obra_voy_en_la_pagina": "I'm on page",
+	"obra_progreso_ayuda": "To note the page instead of the percentage, put this edition’s page count in “Edit details”, below.",
+	"obra_lo_termine_el": "I finished it on",
+	"obra_lo_deje_el": "I stopped on",
+	"obra_releer": "Read again",
+	"obra_releer_ayuda": "Starts another round and keeps this one.",
+	"obra_relectura_empezada": "Another round. The previous one is kept.",
+	"obra_quien_lo_leyo": "Who has read it",
+	"obra_nadie_lo_leyo": "Nobody at home has read it yet.",
+	"obra_borrar_vuelta": "Delete this round",
+	"obra_borrar_vuelta_pierde_nota": "loses your note",
+	"obra_en_listas": "On lists",
+	"obra_sin_listas_esta": "It isn't on any list.",
+	"obra_sin_listas_propias": "You don't have any lists yet.",
+	"obra_crea_la_primera": "Create the first one",
+	"obra_crea_otra": "Create another",
+	"obra_si_queres_sumarlo": "if you want to add it to more.",
+	"obra_en_todas_tus_listas": "It's already on all your lists.",
+	"obra_elegir_lista": "Pick a list",
+	"obra_agregar": "Add",
+	"obra_recomendar": "Recommend",
+	"obra_recomendar_a_alguien": "Recommend it to someone",
+	"obra_a_quien_recomendas": "Who are you recommending it to?",
+	"obra_por_que": "Why",
+	"obra_recomendar_ejemplo": "You're going to like the desert",
+	"obra_recomendar_ayuda": "It shows up on their home page, with your comment, until they mark it as seen.",
+	"obra_nueva_nota": "New note",
+	"obra_anotar_algo": "Note something down",
+	"obra_guardar_nota": "Save note",
+	"obra_quien_la_ve": "Who sees it",
+	"obra_solo_yo": "Only me",
+	"obra_toda_la_familia": "The whole household",
+	"obra_subir_portada": "Upload cover",
+	"obra_portada_ayuda": "It is saved scaled down, separate from the Calibre library.",
+	"obra_paginas_abrev": "{n} pp.",
+	"obra_borrar_vuelta_y_notas": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Delete this round and its note",
+				"cuantos=other": "Delete this round and its {cantidad} notes"
+			}
+		}
+	],
+	"obra_quitar_estado_ayuda": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "The book goes back to having no state from you, and your note is lost. Your review stays: it does not hang off the read. This cannot be undone.",
+				"cuantos=other": "The book goes back to having no state from you, and your {cantidad} notes are lost. Your review stays: it does not hang off the read. This cannot be undone."
+			}
+		}
+	],
+	"obra_ya_en_todas_listas": "It's already on all your lists.",
+	"obra_de_n_valoraciones": "out of {n} ratings",
+	"obra_n_resenas_goodreads": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{texto} review",
+				"cuantos=other": "{texto} reviews"
+			}
+		}
+	],
+	"obra_serie": "Series: {titulo}",
+	"obra_serie_pos": "Series: {titulo}, #{n}",
+	"obra_nota_pagina": "p. {n}"
 }
