@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '../db';
 import { analizarDonde } from '$lib/localizaciones';
+import { m } from '$lib/paraglide/messages.js';
 import {
   inicialesDeTitulo, inicialesDeAutor, inicialesDeEditorial,
   autoresPorInicial, editorialesPorInicial, etiquetasPorFrecuencia,
@@ -29,16 +30,30 @@ export type ClaveFaceta =
  */
 export type Faceta = {
   clave: ClaveFaceta;
-  /** Cómo se lee en el hub: «Por autor». */
-  rotulo: string;
-  /** Cómo se lee como título de su índice: «Autor». */
-  rotuloCorto: string;
   /**
-   * El plural, escrito a mano. No se deriva pegándole una «s» al rótulo: eso da
-   * «autors» y «editorials». El español no tiene una regla que un `+ 's'` cubra,
-   * y esto es texto que se le muestra a una persona.
+   * Cómo se lee en el hub: «Por autor».
+   *
+   * LOS TRES CAMPOS DE TEXTO SON GETTERS, no cadenas guardadas, y eso importa
+   * más de lo que parece. `FACETAS` es una constante de módulo: se evalúa una
+   * sola vez, cuando el primer pedido importa este archivo. Con el texto puesto
+   * ahí, el idioma de ese primer pedido quedaría congelado para todos los
+   * demás, y el fallo sería intermitente, dependiente del orden de arranque del
+   * servidor y no reproducible en desarrollo.
+   *
+   * Con getters, cada acceso resuelve el mensaje en el idioma del pedido en
+   * curso. El tipo sigue siendo `string`, así que ni `pantalla.ts` ni las rutas
+   * ni `DatosExplorar` se enteran: `f.rotuloCorto` se escribe igual que antes.
    */
-  plural: string;
+  readonly rotulo: string;
+  /** Cómo se lee como título de su índice: «Autor». Getter, ver `rotulo`. */
+  readonly rotuloCorto: string;
+  /**
+   * El plural, escrito a mano en cada idioma. No se deriva pegándole una «s» al
+   * rótulo: eso da «autors» y «editorials». El castellano no tiene una regla que
+   * un `+ 's'` cubra —y el inglés tampoco del todo—, y esto es texto que se le
+   * muestra a una persona. Getter, ver `rotulo`.
+   */
+  readonly plural: string;
   /** Si su índice se navega con la fila de letras A-Z. */
   porInicial: boolean;
   /** El campo con el que `edicionesPor` filtra. */
@@ -77,9 +92,9 @@ const SIN_ENTRADAS = async (): Promise<EntradaIndice[]> => [];
 export const FACETAS: Faceta[] = [
   {
     clave: 'titulo',
-    rotulo: 'Por título',
-    rotuloCorto: 'Título',
-    plural: 'títulos',
+    get rotulo() { return m.faceta_titulo_largo(); },
+    get rotuloCorto() { return m.faceta_titulo_corto(); },
+    get plural() { return m.faceta_titulo_plural(); },
     porInicial: true,
     campo: 'inicialTitulo',
     total: () => unaCifra(sql`select count(*) as n from edicion`),
@@ -98,9 +113,9 @@ export const FACETAS: Faceta[] = [
   },
   {
     clave: 'autor',
-    rotulo: 'Por autor',
-    rotuloCorto: 'Autor',
-    plural: 'autores',
+    get rotulo() { return m.faceta_autor_largo(); },
+    get rotuloCorto() { return m.faceta_autor_corto(); },
+    get plural() { return m.faceta_autor_plural(); },
     porInicial: true,
     campo: 'autor',
     total: () => unaCifra(sql`
@@ -118,9 +133,9 @@ export const FACETAS: Faceta[] = [
   },
   {
     clave: 'etiqueta',
-    rotulo: 'Por etiqueta',
-    rotuloCorto: 'Etiqueta',
-    plural: 'etiquetas',
+    get rotulo() { return m.faceta_etiqueta_largo(); },
+    get rotuloCorto() { return m.faceta_etiqueta_corto(); },
+    get plural() { return m.faceta_etiqueta_plural(); },
     porInicial: false,
     campo: 'etiqueta',
     total: () => unaCifra(sql`
@@ -137,9 +152,9 @@ export const FACETAS: Faceta[] = [
   },
   {
     clave: 'editorial',
-    rotulo: 'Por editorial',
-    rotuloCorto: 'Editorial',
-    plural: 'editoriales',
+    get rotulo() { return m.faceta_editorial_largo(); },
+    get rotuloCorto() { return m.faceta_editorial_corto(); },
+    get plural() { return m.faceta_editorial_plural(); },
     porInicial: true,
     campo: 'editorial',
     total: () => unaCifra(sql`
@@ -160,9 +175,9 @@ export const FACETAS: Faceta[] = [
   },
   {
     clave: 'anio',
-    rotulo: 'Por año',
-    rotuloCorto: 'Año',
-    plural: 'años',
+    get rotulo() { return m.faceta_anio_largo(); },
+    get rotuloCorto() { return m.faceta_anio_corto(); },
+    get plural() { return m.faceta_anio_plural(); },
     porInicial: false,
     campo: 'anio',
     total: () => unaCifra(sql`select count(distinct anio) as n from edicion where anio is not null`),
@@ -179,9 +194,9 @@ export const FACETAS: Faceta[] = [
   },
   {
     clave: 'idioma',
-    rotulo: 'Por idioma',
-    rotuloCorto: 'Idioma',
-    plural: 'idiomas',
+    get rotulo() { return m.faceta_idioma_largo(); },
+    get rotuloCorto() { return m.faceta_idioma_corto(); },
+    get plural() { return m.faceta_idioma_plural(); },
     porInicial: false,
     campo: 'idioma',
     total: () => unaCifra(sql`select count(distinct idioma) as n from edicion`),
@@ -196,9 +211,9 @@ export const FACETAS: Faceta[] = [
   },
   {
     clave: 'localizacion',
-    rotulo: 'Por dónde está',
-    rotuloCorto: 'Dónde está',
-    plural: 'lugares',
+    get rotulo() { return m.faceta_localizacion_largo(); },
+    get rotuloCorto() { return m.faceta_localizacion_corto(); },
+    get plural() { return m.faceta_localizacion_plural(); },
     // Tres casas no necesitan una fila de letras.
     porInicial: false,
     campo: 'localizacion',

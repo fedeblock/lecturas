@@ -8,8 +8,10 @@
    * roadmap (líneas 535-539).
    */
   import Avatar from './Avatar.svelte';
+  import FraseActividad from './FraseActividad.svelte';
   import { diasEntre, haceCuanto } from '$lib/tiempo';
-  import { cifra, fraseDe } from '$lib/actividad-frase';
+  import { fraseDe } from '$lib/actividad-frase';
+  import { cifra } from '$lib/formatos';
   import type { Evento } from '$lib/actividad-tipos';
 
   let {
@@ -26,6 +28,19 @@
       texto: e.extra.aTexto as string | null
     };
   }
+
+  /**
+   * Si hay algo que poner en el hueco del destino.
+   *
+   * Un ítem de lista siempre lo tiene —es la lista—. Un préstamo o una
+   * recomendación lo tienen en una de sus dos formas, cuenta o texto suelto, y
+   * `prestamo_destinatario_ck` solo exige una de las dos. Sin ninguna, el hueco
+   * no se dibuja: ver `FraseActividad`, que explica en qué queda la frase.
+   */
+  function hayDestino(e: Evento, a: ReturnType<typeof destinatario>): boolean {
+    if (e.tipo === 'lista_item') return true;
+    return Boolean((a.id && a.nombre) || a.texto);
+  }
 </script>
 
 <ul class="muro">
@@ -40,24 +55,30 @@
       {/if}
 
       <!--
-        La frase va en UN solo renglón y con separadores explícitos `{' '}`.
+        La frase la ARMA EL MENSAJE, no esta plantilla. Acá solo se dice qué
+        marcado va en cada hueco; el orden de los huecos, el verbo y la
+        preposición vienen del catálogo, que es lo que permite que el inglés
+        diga «got Dune back from Tomás» sin que este archivo lo sepa.
 
-        Los espacios del sangrado no sirven: Svelte recorta el blanco que queda
-        pegado al borde de un bloque, así que «{verbo}{#if objeto}» con el objeto
-        en la línea siguiente sale «AbandonóInsurgent». Y un comentario HTML en
-        medio del flujo se lleva por delante el blanco de alrededor, que es como
-        empezó este defecto. `{' '}` es un nodo de texto de verdad y no depende de
-        cómo esté sangrado el fichero.
-
-        El DESTINO lleva la preposición que decide `fraseDe` y no esta plantilla:
-        se presta y se recomienda A alguien, se recupera DE alguien, y un ítem va
-        A una lista. Con un «a» fijo el muro decía «recuperó Dune a Tomás».
+        Antes se concatenaba por posición y la preposición la elegía `fraseDe`,
+        con un comentario explicando que se recupera DE alguien y se presta A
+        alguien. Esa regla no se perdió: se mudó adentro de cada frase, donde no
+        se puede aplicar a la frase equivocada.
 
         Un préstamo tiene DOS formas de destinatario y las dos se dibujan:
         `prestamo_destinatario_ck` solo exige una, así que atender solo la de
         cuenta dejaría los préstamos a gente de fuera con el nombre en blanco.
       -->
-      <p>{#if mostrarActor}<a href="/perfil/{e.actorId}">{e.actorNombre}</a>{' '}{/if}{f.verbo}{#if f.objeto}{' '}{#if f.href}<a href={f.href}>{f.objeto}</a>{:else}<strong>{f.objeto}</strong>{/if}{/if}{#if f.preposicion}{' '}{f.preposicion}{' '}{#if e.tipo === 'lista_item'}<a href="/listas/{e.extra.listaId}">{e.extra.lista}</a>{:else if a.id && a.nombre}<a href="/perfil/{a.id}">{a.nombre}</a>{:else if a.texto}{a.texto}{/if}{/if}</p>
+      {#snippet elSujeto()}<a href="/perfil/{e.actorId}">{e.actorNombre}</a>{/snippet}
+      {#snippet elObjeto()}{#if f.href}<a href={f.href}>{f.objeto}</a>{:else}<strong>{f.objeto}</strong>{/if}{/snippet}
+      {#snippet elDestino()}{#if e.tipo === 'lista_item'}<a href="/listas/{e.extra.listaId}">{e.extra.lista}</a>{:else if a.id && a.nombre}<a href="/perfil/{a.id}">{a.nombre}</a>{:else}{a.texto}{/if}{/snippet}
+
+      <p><FraseActividad
+        plantilla={f.plantilla}
+        sujeto={mostrarActor ? elSujeto : undefined}
+        objeto={f.objeto === null ? undefined : elObjeto}
+        destino={hayDestino(e, a) ? elDestino : undefined}
+      /></p>
 
       <time datetime={e.fecha.toISOString()}>{haceCuanto(diasEntre(e.fecha))}</time>
 

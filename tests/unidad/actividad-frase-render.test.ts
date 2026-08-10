@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render } from 'svelte/server';
 import Actividad from '../../src/lib/componentes/Actividad.svelte';
+import { overwriteGetLocale } from '../../src/lib/paraglide/runtime';
 import type { Evento, TipoEvento } from '../../src/lib/actividad-tipos';
 
 /**
@@ -67,6 +68,42 @@ describe('la frase renderizada', () => {
       tipo: 'lista_item', titulo: 'Leal', extra: { lista: 'Para el verano', listaId: 3 }
     }), false);
     expect(f).toBe('agregó Leal a Para el verano');
+  });
+
+  /*
+    El inglés, que es el motivo por el que la frase dejó de armarse por partes.
+
+    Con el armado anterior —sujeto + verbo + objeto + preposición + destino— una
+    traducción pieza a pieza habría dado «got back Insurgent from Tomás Rey»: el
+    inglés parte el verbo en dos y mete el objeto en el medio, y la plantilla no
+    tenía dónde decirlo. Ahora el orden viene del mensaje, así que esto es lo que
+    demuestra que el cambio compró algo.
+  */
+  describe('en inglés', () => {
+    beforeEach(() => overwriteGetLocale(() => 'en'));
+    afterEach(() => overwriteGetLocale(() => 'es'));
+
+    it('parte el verbo y mete el objeto en el medio', () => {
+      const f = frase(ev({
+        tipo: 'devolvio', titulo: 'El círculo oscuro',
+        extra: { aUsuarioId: 9, aNombre: 'Tomás Rey', aTexto: null }
+      }), false);
+      expect(f).toBe('got El círculo oscuro back from Tomás Rey');
+    });
+
+    it('y el título del libro NO se traduce', () => {
+      // Es la línea que separa interfaz de contenido, y conviene tenerla fijada:
+      // el muro habla en inglés de un libro que sigue llamándose como se llama.
+      expect(frase(ev({ tipo: 'abandono' }), false)).toBe('gave up on Insurgent');
+    });
+
+    it('tampoco pega dos trozos', () => {
+      const f = frase(ev({
+        tipo: 'presto', titulo: 'Where Late the Sweet Birds Sang',
+        extra: { aUsuarioId: null, aNombre: null, aTexto: 'the neighbour upstairs' }
+      }));
+      expect(f).toBe('Marina Suárez lent Where Late the Sweet Birds Sang to the neighbour upstairs');
+    });
   });
 
   it('ningún tipo pega dos trozos ni deja un espacio suelto', () => {

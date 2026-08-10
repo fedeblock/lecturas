@@ -10,5 +10,52 @@
 
 	"perfil_idioma_rotulo": "Language",
 	"perfil_idioma_bajada": "What language you see the app in. It's saved to your account, so it follows you from your phone to your computer. Book titles and descriptions aren't translated: they always show up in whatever language they were written in.",
-	"perfil_idioma_navegador": "Follow my browser"
+	"perfil_idioma_navegador": "Follow my browser",
+
+	"actividad_alta": "{sujeto} added {objeto}",
+	"actividad_baja": "{sujeto} took {objeto} off the shelf",
+	"actividad_pendiente": "{sujeto} put {objeto} on their to-read list",
+	"actividad_empezo": "{sujeto} started reading {objeto}",
+	"actividad_termino": "{sujeto} finished {objeto}",
+	"actividad_abandono": "{sujeto} gave up on {objeto}",
+	"actividad_resena": "{sujeto} reviewed {objeto}",
+	"actividad_nota": "{sujeto} took a note on {objeto}",
+	"actividad_lista": "{sujeto} put together the list {objeto}",
+	"actividad_lista_item": "{sujeto} added {objeto} to {destino}",
+	"actividad_presto": "{sujeto} lent {objeto} to {destino}",
+	"actividad_devolvio": "{sujeto} got {objeto} back from {destino}",
+	"actividad_recomendo": "{sujeto} recommended {objeto} to {destino}",
+
+	"faceta_titulo_largo": "By title",
+	"faceta_titulo_corto": "Title",
+	"faceta_titulo_plural": "titles",
+	"faceta_autor_largo": "By author",
+	"faceta_autor_corto": "Author",
+	"faceta_autor_plural": "authors",
+	"faceta_etiqueta_largo": "By tag",
+	"faceta_etiqueta_corto": "Tag",
+	"faceta_etiqueta_plural": "tags",
+	"faceta_editorial_largo": "By publisher",
+	"faceta_editorial_corto": "Publisher",
+	"faceta_editorial_plural": "publishers",
+	"faceta_anio_largo": "By year",
+	"faceta_anio_corto": "Year",
+	"faceta_anio_plural": "years",
+	"faceta_idioma_largo": "By language",
+	"faceta_idioma_corto": "Language",
+	"faceta_idioma_plural": "languages",
+	"faceta_localizacion_largo": "By where it is",
+	"faceta_localizacion_corto": "Where it is",
+	"faceta_localizacion_plural": "places",
+
+	"actividad_rafaga": [
+		{
+			"declarations": ["input cantidad", "local cuantos = cantidad: plural"],
+			"selectors": ["cuantos"],
+			"match": {
+				"cuantos=one": "{texto} book",
+				"cuantos=other": "{texto} books"
+			}
+		}
+	]
 }
