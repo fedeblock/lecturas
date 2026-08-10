@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { m } from '$lib/paraglide/messages.js';
   import { fecha as formatearFecha } from '$lib/formatos';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import Actividad from '$lib/componentes/Actividad.svelte';
@@ -28,7 +29,7 @@
      contesta «¿de qué tamaño es esto?» antes de tocar nada. -->
 <div class="cabecera-pantalla">
   <div class="titulo">
-    <h1>Buenas, {data.usuario?.nombre}</h1>
+    <h1>{m.inicio_saludo({ nombre: data.usuario?.nombre ?? '' })}</h1>
     <p class="bajada dato">
       {data.resumen.obras} obras · {data.resumen.fisicos} físicos · {data.resumen.ebooks} ebooks
     </p>
@@ -42,17 +43,17 @@
   <input
     name="q"
     type="search"
-    placeholder="Título, autor o palabra de la sinopsis"
+    placeholder={m.buscar_placeholder()}
     autocomplete="off"
-    aria-label="Buscar libros"
+    aria-label={m.buscar_aria_campo()}
   />
-  <button type="submit">Buscar</button>
+  <button type="submit">{m.buscar_boton()}</button>
 </form>
 
 <!-- 1. ¿En qué iba? -->
-<Rotulo contador={data.leyendo.length}>Leyendo ahora</Rotulo>
+<Rotulo contador={data.leyendo.length}>{m.inicio_leyendo()}</Rotulo>
 {#if data.leyendo.length === 0}
-  <p class="vacio">No estás leyendo nada ahora mismo.</p>
+  <p class="vacio">{m.inicio_leyendo_vacio()}</p>
 {:else}
   <ul class="lista-simple">
     {#each data.leyendo as l (l.edicionId)}
@@ -144,7 +145,7 @@
   dentro de un `<a>` es anidamiento inválido, y además tocarlo abriría el libro.
 -->
 {#if data.recomendaciones.length > 0}
-  <Rotulo contador={data.recomendaciones.length}>Te recomendaron</Rotulo>
+  <Rotulo contador={data.recomendaciones.length}>{m.inicio_recomendaciones()}</Rotulo>
   <ul class="rejilla angosta">
     {#each data.recomendaciones as r (r.id)}
       <li>
@@ -172,10 +173,10 @@
           <p class="nota-recomendacion">«{r.mensaje}»</p>
 
           <div class="fila">
-            <span class="subtitulo dato">De {r.de}</span>
+            <span class="subtitulo dato">{m.inicio_recomendacion_de({ quien: r.de })}</span>
             <form method="POST" action="?/vista" use:enhance>
               <input type="hidden" name="recomendacionId" value={r.id} />
-              <button type="submit" class="secundario">Visto</button>
+              <button type="submit" class="secundario">{m.inicio_recomendacion_visto()}</button>
             </form>
           </div>
         </div>
@@ -190,18 +191,18 @@
   contador={data.totalPrestamos === 0 ? 0 : null}
   accionHref={data.totalPrestamos ? '/prestamos' : null}
   accionTexto={data.totalPrestamos ? 'Ver todos →' : null}
->Prestado ahora</Rotulo>
+>{m.inicio_prestado()}</Rotulo>
 {#if data.totalPrestamos === 0}
-  <p class="vacio">Todo está en casa.</p>
+  <p class="vacio">{m.inicio_prestado_vacio()}</p>
 {:else}
   <div>
     {#each data.prestamosAbiertos as p (p.prestamoId)}
       <div class="fila fila-prestamo">
         <span>
           <strong class="titulo-prestamo">{p.titulo}</strong>
-          <span class="subtitulo">A {p.aUsuario ?? p.aTexto} · desde {fecha(p.desde)}</span>
+          <span class="subtitulo">{m.inicio_prestado_a({ quien: p.aUsuario ?? p.aTexto ?? '', cuando: fecha(p.desde) })}</span>
         </span>
-        <span class="sello prestado">Prestado</span>
+        <span class="sello prestado">{m.inicio_sello_prestado()}</span>
       </div>
     {/each}
   </div>
@@ -210,7 +211,7 @@
 <!-- 4. No sé qué leer. Los temas son, según §6, el activo más desaprovechado
      del catálogo: van crudos de Calibre, con el ruido que eso trae. -->
 <!-- Directo a la faceta, no a /explorar, que ya solo redirige. -->
-<Rotulo accionHref="/explorar/etiqueta" accionTexto="Explorar →">Temas</Rotulo>
+<Rotulo accionHref="/explorar/etiqueta" accionTexto={m.inicio_temas_accion()}>{m.inicio_temas()}</Rotulo>
 <div class="temas">
   {#each data.temas as t (t.id)}
     <a class="tema" href="/explorar/etiqueta/{t.id}">
@@ -219,9 +220,9 @@
   {/each}
 </div>
 
-<Rotulo contador={data.terminados.length}>Terminado este año</Rotulo>
+<Rotulo contador={data.terminados.length}>{m.inicio_terminados()}</Rotulo>
 {#if data.terminados.length === 0}
-  <p class="vacio">Todavía no terminaste ningún libro este año.</p>
+  <p class="vacio">{m.inicio_terminados_vacio()}</p>
 {:else}
   <!-- Sin leyenda: el estante se explica solo. Que una tapa se vea de frente y un
        lomo de canto no hace falta decirlo — es lo que hace un estante. -->
@@ -243,7 +244,7 @@
   —«¿qué pasó?»— y no la primera.
 -->
 {#if data.actividad.length > 0}
-  <Rotulo>En BlockReads</Rotulo>
+  <Rotulo>{m.inicio_muro()}</Rotulo>
   <Actividad eventos={data.actividad} />
 {/if}
 
@@ -264,15 +265,15 @@
   con su flecha— y no como un menú aparte.
 -->
 <div class="solo-sin-riel">
-  <Rotulo>Además</Rotulo>
+  <Rotulo>{m.inicio_ademas()}</Rotulo>
   <ul class="lista-simple menu-inicio">
   <!-- Escanear ya no está acá: es otra forma de agregar un libro, así que vive
        dentro de «Agregar un libro» y no como una función paralela. -->
-  <li><a href="/obra/nueva">Agregar un libro, a mano o con la cámara →</a></li>
-  <li><a href="/sitios">Sitios: los estantes y cajas de tu casa →</a></li>
-  <li><a href="/perfil">Tu cuenta: avatar, nombre y contraseña →</a></li>
+  <li><a href="/obra/nueva">{m.inicio_ademas_libro()}</a></li>
+  <li><a href="/sitios">{m.inicio_ademas_sitios()}</a></li>
+  <li><a href="/perfil">{m.inicio_ademas_cuenta()}</a></li>
     {#if data.usuario?.rol === 'admin'}
-      <li><a href="/admin">Administración →</a></li>
+      <li><a href="/admin">{m.inicio_ademas_admin()}</a></li>
     {/if}
   </ul>
 
@@ -281,10 +282,9 @@
   al abrir la app de noche, y hacer dos toques para llegar a una preferencia que
   se usa a diario es un toque de más.
 -->
-  <Rotulo>Cómo se ve</Rotulo>
+  <Rotulo>{m.inicio_como_se_ve()}</Rotulo>
   <p class="subtitulo">
-    «Como el sistema» sigue el ajuste de tu teléfono y se pone oscuro cuando él lo
-    hace. Las otras dos lo fijan.
+    {m.inicio_tema_bajada()}
   </p>
   {#if data.usuario}
     <SelectorTema actual={data.usuario.tema} volver="/" />
