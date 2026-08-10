@@ -159,7 +159,8 @@ const PANTALLAS = [
   '/importar',
   '/escanear',
   '/admin',
-  '/admin/localizaciones'
+  '/admin/localizaciones',
+  '/admin/usuarios'
 ];
 
 /*

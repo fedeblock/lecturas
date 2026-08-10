@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { m } from '$lib/paraglide/messages.js';
   import { fecha as formatearFecha, decimal } from '$lib/formatos';
   import Avatar from '$lib/componentes/Avatar.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
@@ -21,34 +22,31 @@
   const admins = $derived(activas.filter((u) => u.rol === 'admin'));
 </script>
 
-<svelte:head><title>Cuentas · Administración · BlockReads</title></svelte:head>
+<svelte:head><title>{m.admin_cuentas()} · {m.admin_titulo()} · BlockReads</title></svelte:head>
 
-<p class="conteo"><a href="/admin">← Administración</a></p>
-<h1>Cuentas</h1>
+<p class="conteo"><a href="/admin">{m.admin_volver()}</a></p>
+<h1>{m.admin_cuentas()}</h1>
 <p class="subtitulo">
-  Dar de alta una cuenta es una decisión de confianza: quien entra ve todos los
-  libros de la casa, sus sitios y las notas marcadas como familiares.
+  {m.cuentas_bajada()}
 </p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
-{#if form?.creado}<Aviso clave={form}>Cuenta creada para {form.creado}.</Aviso>{/if}
-{#if form?.editado}<Aviso clave={form}>Datos guardados.</Aviso>{/if}
+{#if form?.creado}<Aviso clave={form}>{m.cuentas_creada({ nombre: form.creado })}</Aviso>{/if}
+{#if form?.editado}<Aviso clave={form}>{m.cuentas_datos_guardados()}</Aviso>{/if}
 {#if form?.passwordPuesta}
-  <Aviso clave={form}>Contraseña cambiada. Pasásela en mano: no queda escrita en ninguna parte.</Aviso>
+  <Aviso clave={form}>{m.cuentas_password_cambiada()}</Aviso>
 {/if}
 
 {#if admins.length === 1}
   <p class="subtitulo">
-    <strong>{admins[0].nombre}</strong> es la única cuenta de administración activa, así que
-    no se la puede bajar de rol ni desactivar. Nombrá a otra persona administradora primero.
+    <strong>{admins[0].nombre}</strong> {m.cuentas_unico_admin()}
   </p>
 {/if}
 <p class="subtitulo">
-  Y en ningún caso podés desactivar tu propia cuenta, ni habiendo otros administradores:
-  perderías el acceso en la petición siguiente. Que lo haga otro.
+  {m.cuentas_ni_la_propia()}
 </p>
 
-<Rotulo contador={data.usuarios.length}>Quién tiene cuenta</Rotulo>
+<Rotulo contador={data.usuarios.length}>{m.cuentas_quien_tiene()}</Rotulo>
 <ul class="lista-simple">
   {#each data.usuarios as u (u.id)}
     <li class="tarjeta" class:inactivo={!u.activo}>
@@ -61,29 +59,29 @@
           </span>
         </span>
         <span>
-          {#if u.rol === 'admin'}<span class="chip">Admin</span>{/if}
-          {#if !u.activo}<span class="chip">Sin acceso</span>{/if}
-          {#if u.id === data.yo}<span class="chip">Vos</span>{/if}
+          {#if u.rol === 'admin'}<span class="chip">{m.cuentas_chip_admin()}</span>{/if}
+          {#if !u.activo}<span class="chip">{m.cuentas_chip_sin_acceso()}</span>{/if}
+          {#if u.id === data.yo}<span class="chip">{m.cuentas_chip_vos()}</span>{/if}
         </span>
       </div>
 
       {#if u.bio}<p class="subtitulo bio">«{u.bio}»</p>{/if}
 
       <ul class="cifras">
-        <li><strong>{u.terminados}</strong> terminados</li>
-        <li><strong>{u.leyendo}</strong> leyendo</li>
-        <li><strong>{u.pendientes}</strong> pendientes</li>
-        <li><strong>{u.abandonados}</strong> abandonados</li>
+        <li><strong>{u.terminados}</strong> {m.cuentas_terminados()}</li>
+        <li><strong>{u.leyendo}</strong> {m.cuentas_leyendo()}</li>
+        <li><strong>{u.pendientes}</strong> {m.cuentas_pendientes()}</li>
+        <li><strong>{u.abandonados}</strong> {m.cuentas_abandonados()}</li>
         <li>
           <strong>{u.valoracionMedia === null ? '—' : decimal(u.valoracionMedia)}</strong>
-          valoración media
+          {m.cuentas_valoracion_media()}
         </li>
         <!-- Solo el número: el contenido de una nota privada no sale de acá. -->
-        <li><strong>{u.notas}</strong> notas</li>
+        <li><strong>{u.notas}</strong> {m.cuentas_notas()}</li>
       </ul>
 
       <p class="subtitulo">
-        Última actividad: {fecha(u.ultimaActividad)} · Cuenta creada: {fecha(u.creado)}
+        {m.cuentas_actividad({ ultima: fecha(u.ultimaActividad), creada: fecha(u.creado) })}
       </p>
 
       <!--
@@ -94,69 +92,65 @@
         un vistazo quién tiene cuenta.
       -->
       <details>
-        <summary>Cambiar algo de esta cuenta</summary>
+        <summary>{m.cuentas_cambiar_algo()}</summary>
 
         <div class="acciones">
           <form method="POST" action="?/editar" use:enhance>
             <input type="hidden" name="id" value={u.id} />
             <div class="campo">
-              <label for="nombre-{u.id}">Nombre</label>
+              <label for="nombre-{u.id}">{m.sitios_nombre()}</label>
               <input id="nombre-{u.id}" name="nombre" value={u.nombre} required />
             </div>
             <div class="campo">
               <label for="email-{u.id}">Email</label>
               <input id="email-{u.id}" name="email" type="email" value={u.email} required />
-              <small class="subtitulo">Es con lo que entra. Cambiarlo cambia su forma de entrar.</small>
+              <small class="subtitulo">{m.cuentas_email_ayuda()}</small>
             </div>
-            <button type="submit" class="secundario">Guardar nombre y email</button>
+            <button type="submit" class="secundario">{m.cuentas_guardar_nombre_email()}</button>
           </form>
 
           <form method="POST" action="?/rol" use:enhance>
             <input type="hidden" name="id" value={u.id} />
             <div class="campo">
-              <label for="rol-{u.id}">Rol</label>
+              <label for="rol-{u.id}">{m.cuentas_rol()}</label>
               <select id="rol-{u.id}" name="rol">
-                <option value="miembro" selected={u.rol === 'miembro'}>Miembro</option>
-                <option value="admin" selected={u.rol === 'admin'}>Administrador</option>
+                <option value="miembro" selected={u.rol === 'miembro'}>{m.cuentas_miembro()}</option>
+                <option value="admin" selected={u.rol === 'admin'}>{m.cuentas_administrador()}</option>
               </select>
               <small class="subtitulo">
-                Un administrador sincroniza Calibre, importa, resuelve duplicados y da de
-                alta a otras personas.
+                {m.cuentas_rol_ayuda()}
               </small>
             </div>
-            <button type="submit" class="secundario">Cambiar el rol</button>
+            <button type="submit" class="secundario">{m.cuentas_cambiar_rol()}</button>
           </form>
 
           <form method="POST" action="?/localizacion" use:enhance>
             <input type="hidden" name="id" value={u.id} />
             <div class="campo">
-              <label for="localizacion-{u.id}">Localización</label>
+              <label for="localizacion-{u.id}">{m.cuentas_localizacion()}</label>
               <select id="localizacion-{u.id}" name="localizacionId">
                 {#each data.localizaciones as h (h.id)}
                   <option value={h.id} selected={h.id === u.localizacionId}>{h.nombre}</option>
                 {/each}
               </select>
               <small class="subtitulo">
-                Mudar a alguien le cambia qué ejemplares ve y en qué sitios puede
-                guardarlos. No es cosmético.
+                {m.cuentas_mudar_ayuda()}
               </small>
             </div>
-            <button type="submit" class="secundario">Mudar de localización</button>
+            <button type="submit" class="secundario">{m.cuentas_mudar()}</button>
           </form>
 
           <form method="POST" action="?/password" use:enhance>
             <input type="hidden" name="id" value={u.id} />
             <div class="campo">
-              <label for="pass-{u.id}">Contraseña nueva</label>
+              <label for="pass-{u.id}">{m.cuentas_password_nueva()}</label>
               <input id="pass-{u.id}" name="password" type="password" minlength="8" required
                 autocomplete="new-password" />
               <small class="subtitulo">
-                Para cuando alguien la olvida: en esta casa no hay servidor de correo, así que
-                la recuperación es que vos pongas una y se la digas. No se le cierran las
-                sesiones que tenga abiertas.
+                {m.cuentas_password_ayuda()}
               </small>
             </div>
-            <button type="submit" class="secundario">Poner esta contraseña</button>
+            <button type="submit" class="secundario">{m.cuentas_poner_password()}</button>
           </form>
 
           <form method="POST" action="?/activar" use:enhance>
@@ -164,14 +158,13 @@
             <input type="hidden" name="activo" value={u.activo ? 'false' : 'true'} />
             <p class="subtitulo">
               {#if u.activo}
-                Desactivar corta el acceso en la petición siguiente y no borra nada: sus
-                lecturas, notas y ejemplares quedan como están.
+                {m.cuentas_desactivar_ayuda()}
               {:else}
-                Reactivar le devuelve el acceso con la misma contraseña que tenía.
+                {m.cuentas_reactivar_ayuda()}
               {/if}
             </p>
             <button type="submit" class={u.activo ? 'peligro' : 'secundario'}>
-              {u.activo ? 'Desactivar la cuenta' : 'Reactivar la cuenta'}
+              {u.activo ? m.cuentas_desactivar() : m.cuentas_reactivar()}
             </button>
           </form>
         </div>
@@ -180,11 +173,10 @@
   {/each}
 </ul>
 
-<Rotulo>Dar de alta</Rotulo>
+<Rotulo>{m.cuentas_dar_de_alta()}</Rotulo>
 {#if data.localizaciones.length === 0}
   <p class="vacio">
-    Todavía no hay ninguna localización, y una cuenta necesita una. Creá la primera en
-    «Localizaciones» y volvé acá.
+    {m.cuentas_sin_localizaciones()}
   </p>
 {:else}
   <!--
@@ -193,9 +185,9 @@
     Nombre» es ambiguo tanto para un lector de pantalla como para cualquiera
     que automatice la pantalla.
   -->
-  <form method="POST" action="?/crear" aria-label="Dar de alta una cuenta" use:enhance>
+  <form method="POST" action="?/crear" aria-label={m.cuentas_form_aria()} use:enhance>
     <div class="campo">
-      <label for="nombre">Nombre</label>
+      <label for="nombre">{m.sitios_nombre()}</label>
       <input id="nombre" name="nombre" value={rellenado('nombre')} required />
     </div>
 
@@ -205,14 +197,14 @@
     </div>
 
     <div class="campo">
-      <label for="password">Contraseña inicial</label>
+      <label for="password">{m.cuentas_password_inicial()}</label>
       <input id="password" name="password" type="password" minlength="8" required
         autocomplete="new-password" />
-      <small class="subtitulo">Al menos 8 caracteres. Se la pasás a la persona en mano.</small>
+      <small class="subtitulo">{m.cuentas_password_inicial_ayuda()}</small>
     </div>
 
     <div class="campo">
-      <label for="localizacionId">Localización</label>
+      <label for="localizacionId">{m.cuentas_localizacion()}</label>
       <select id="localizacionId" name="localizacionId" required>
         {#each data.localizaciones as h (h.id)}
           <option value={h.id}>{h.nombre}</option>
@@ -221,18 +213,17 @@
     </div>
 
     <div class="campo">
-      <label for="rol">Rol</label>
+      <label for="rol">{m.cuentas_rol()}</label>
       <select id="rol" name="rol">
-        <option value="miembro">Miembro</option>
-        <option value="admin">Administrador</option>
+        <option value="miembro">{m.cuentas_miembro()}</option>
+        <option value="admin">{m.cuentas_administrador()}</option>
       </select>
       <small class="subtitulo">
-        Un administrador puede sincronizar Calibre, importar, resolver duplicados
-        y dar de alta a otras personas.
+        {m.cuentas_rol_ayuda_alta()}
       </small>
     </div>
 
-    <button type="submit">Crear cuenta</button>
+    <button type="submit">{m.cuentas_crear()}</button>
   </form>
 {/if}
 
