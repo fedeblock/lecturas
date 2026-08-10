@@ -153,7 +153,11 @@ const PANTALLAS = [
   '/listas',
   '/prestamos',
   '/sitios',
-  '/obra/1'
+  '/obra/1',
+  '/obra/nueva',
+  '/obra/nueva?modo=mano',
+  '/importar',
+  '/escanear'
 ];
 
 /*

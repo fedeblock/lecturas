@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { m } from '$lib/paraglide/messages.js';
   import type { PageProps } from './$types';
   import Aviso from '$lib/componentes/Aviso.svelte';
 
@@ -10,14 +11,14 @@
   // (SvelteKit los saca del bundle de cliente). Es solo la lista de
   // etiquetas para el <select>, no lógica de negocio.
   const CAMPOS: { valor: string; etiqueta: string }[] = [
-    { valor: 'titulo', etiqueta: 'Título' },
-    { valor: 'autores', etiqueta: 'Autores' },
+    { valor: 'titulo', etiqueta: m.obra_campo_titulo() },
+    { valor: 'autores', etiqueta: m.obra_campo_autores() },
     { valor: 'isbn', etiqueta: 'ISBN' },
-    { valor: 'idioma', etiqueta: 'Idioma' },
-    { valor: 'editorial', etiqueta: 'Editorial' },
-    { valor: 'anio', etiqueta: 'Año' },
-    { valor: 'paginas', etiqueta: 'Páginas' },
-    { valor: 'ignorar', etiqueta: 'Ignorar' }
+    { valor: 'idioma', etiqueta: m.obra_campo_idioma() },
+    { valor: 'editorial', etiqueta: m.obra_campo_editorial() },
+    { valor: 'anio', etiqueta: m.obra_campo_anio() },
+    { valor: 'paginas', etiqueta: m.obra_campo_paginas() },
+    { valor: 'ignorar', etiqueta: m.importar_ignorar() }
   ];
 
   let mapeoEditable = $state<Record<string, string>>({});
@@ -29,14 +30,13 @@
   });
 </script>
 
-<svelte:head><title>Importar · BlockReads</title></svelte:head>
+<svelte:head><title>{m.importar_titulo()} · BlockReads</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">
-    <h1>Importar catálogo</h1>
+    <h1>{m.importar_titulo()}</h1>
     <p class="bajada">
-      Un CSV de Goodreads, StoryGraph o similar, en cuatro pasos. El lote queda
-      registrado y se puede revertir entero.
+      {m.importar_bajada()}
     </p>
   </div>
 </div>
@@ -45,19 +45,18 @@
   {#if form && 'error' in form && form.error}<p class="error">{form.error}</p>{/if}
 
   <p>
-    Subí un CSV exportado de Goodreads, StoryGraph o similar. En el siguiente paso vas a poder
-    revisar qué columna es cada cosa antes de importar nada.
+    {m.importar_subir_ayuda()}
   </p>
 
   <form method="POST" action="?/subir" enctype="multipart/form-data" use:enhance>
     <div class="campo">
-      <label for="archivo">Fichero CSV</label>
+      <label for="archivo">{m.importar_fichero()}</label>
       <input id="archivo" name="archivo" type="file" accept=".csv,text/csv" required />
     </div>
-    <button type="submit">Subir</button>
+    <button type="submit">{m.importar_subir()}</button>
   </form>
 {:else if form.paso === 'mapear'}
-  <h2>Elegí qué es cada columna</h2>
+  <h2>{m.importar_elegir_columnas()}</h2>
 
   {#if 'errores' in form}
     <ul class="lista-simple">
@@ -74,7 +73,7 @@
     <div class="tabla-scroll">
       <table>
         <thead>
-          <tr><th>Columna del CSV</th><th>Campo</th></tr>
+          <tr><th>{m.importar_columna()}</th><th>{m.importar_campo()}</th></tr>
         </thead>
         <tbody>
           {#each form.cabeceras as columna (columna)}
@@ -96,25 +95,25 @@
       </table>
     </div>
 
-    <button type="submit">Previsualizar</button>
+    <button type="submit">{m.importar_previsualizar()}</button>
   </form>
 {:else if form.paso === 'confirmar'}
-  <h2>Confirmar importación</h2>
-  <p class="subtitulo">Fichero: {form.nombreArchivo}</p>
+  <h2>{m.importar_confirmar()}</h2>
+  <p class="subtitulo">{m.importar_fichero_es({ nombre: form.nombreArchivo })}</p>
 
   <ul class="lista-simple">
-    <li>Total de filas: {form.previsualizacion.total}</li>
-    <li>Nuevas: {form.previsualizacion.nuevos}</li>
-    <li>Ya en el catálogo: {form.previsualizacion.existentes}</li>
-    <li>Para revisar a mano: {form.previsualizacion.enRevision}</li>
-    <li>Inválidas: {form.previsualizacion.invalidas}</li>
+    <li>{m.importar_total_filas({ n: form.previsualizacion.total })}</li>
+    <li>{m.importar_nuevas({ n: form.previsualizacion.nuevos })}</li>
+    <li>{m.importar_existentes({ n: form.previsualizacion.existentes })}</li>
+    <li>{m.importar_en_revision({ n: form.previsualizacion.enRevision })}</li>
+    <li>{m.importar_invalidas({ n: form.previsualizacion.invalidas })}</li>
   </ul>
 
-  <h3>Muestra</h3>
+  <h3>{m.importar_muestra()}</h3>
   <div class="tabla-scroll">
     <table>
       <thead>
-        <tr><th>Fila</th><th>Título</th><th>Destino</th></tr>
+        <tr><th>{m.importar_fila()}</th><th>{m.obra_campo_titulo()}</th><th>{m.importar_destino()}</th></tr>
       </thead>
       <tbody>
         {#each form.previsualizacion.muestra as m (m.fila)}
@@ -128,54 +127,49 @@
     <input type="hidden" name="nombreArchivo" value={form.nombreArchivo} />
     <input type="hidden" name="filas" value={JSON.stringify(form.filas)} />
     <input type="hidden" name="mapeo" value={JSON.stringify(form.mapeo)} />
-    <button type="submit">Confirmar importación</button>
+    <button type="submit">{m.importar_confirmar()}</button>
   </form>
 {:else if form.paso === 'hecho'}
-  <Aviso clave={form}>Importación completa — lote #{form.loteId}.</Aviso>
+  <Aviso clave={form}>{m.importar_completa({ lote: form.loteId })}</Aviso>
   <ul class="lista-simple">
-    <li>Nuevas: {form.resumen.nuevos}</li>
-    <li>Ya en el catálogo: {form.resumen.existentes}</li>
-    <li>Para revisar a mano: {form.resumen.enRevision}</li>
-    <li>Inválidas: {form.resumen.invalidas}</li>
+    <li>{m.importar_nuevas({ n: form.resumen.nuevos })}</li>
+    <li>{m.importar_existentes({ n: form.resumen.existentes })}</li>
+    <li>{m.importar_en_revision({ n: form.resumen.enRevision })}</li>
+    <li>{m.importar_invalidas({ n: form.resumen.invalidas })}</li>
   </ul>
 
-  <h2>¿Dónde quedan estos libros?</h2>
+  <h2>{m.importar_donde_quedan()}</h2>
   <p class="subtitulo">
-    Ningún CSV exporta en qué estante está cada libro, así que el lote entró sin sitio. Acá se
-    le puede poner una a todo el lote de una vez; después se ajustan los casos sueltos desde la
-    ficha de cada libro.
+    {m.importar_sin_sitio_ayuda()}
   </p>
 
   {#if data.sitios.length === 0}
     <p class="vacio">
-      Todavía no hay ningún sitio en tu casa.
-      <a href="/sitios">Creá la primera en «Sitios»</a> y volvé a esta pantalla desde el
-      lote #{form.loteId}.
+      {m.importar_sin_sitios()}
+      <a href="/sitios">{m.importar_crear_primera()}</a> {m.importar_volve_desde_lote({ lote: form.loteId })}
     </p>
   {:else}
     <form method="POST" action="?/ubicar" class="en-linea" use:enhance>
       <input type="hidden" name="loteId" value={form.loteId} />
-      <label for="sitio-lote">Sitio</label>
+      <label for="sitio-lote">{m.importar_sitio()}</label>
       <select id="sitio-lote" name="sitioId" required>
         {#each data.sitios as u (u.id)}
           <option value={u.id}>{u.nombre}</option>
         {/each}
       </select>
-      <button type="submit">Ubicar todo el lote</button>
+      <button type="submit">{m.importar_ubicar_lote()}</button>
     </form>
   {/if}
 
-  <p><a href="/importar">Importar otro fichero</a></p>
+  <p><a href="/importar">{m.importar_otro()}</a></p>
 {:else if form.paso === 'ubicado'}
   <Aviso clave={form}>
-    {form.movidos} de {form.deLote} ejemplar{form.deLote === 1 ? '' : 'es'} del lote
-    #{form.loteId} quedaron ubicados.
+    {m.importar_ubicados({ cantidad: form.deLote, movidos: form.movidos, total: form.deLote, lote: form.loteId })}
   </Aviso>
   {#if form.movidos < form.deLote}
     <p class="subtitulo">
-      Los que no se movieron son ejemplares digitales, o de otra persona: solo se puede ubicar lo
-      propio y lo físico.
+      {m.importar_no_se_movieron()}
     </p>
   {/if}
-  <p><a href="/importar">Importar otro fichero</a></p>
+  <p><a href="/importar">{m.importar_otro()}</a></p>
 {/if}

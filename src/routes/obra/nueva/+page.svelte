@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { m } from '$lib/paraglide/messages.js';
   import { page } from '$app/state';
   import type { PageProps } from './$types';
 
@@ -14,23 +15,22 @@
   const modo = $derived(page.url.searchParams.get('modo') === 'mano' ? 'mano' : 'camara');
 </script>
 
-<svelte:head><title>Agregar un libro · BlockReads</title></svelte:head>
+<svelte:head><title>{m.nueva_titulo()} · BlockReads</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">
-    <h1>Agregar un libro</h1>
+    <h1>{m.nueva_titulo()}</h1>
     <p class="bajada">
-      Para lo que no viene de Calibre ni de un CSV. Si tiene código de barras, la
-      cámara es el camino corto.
+      {m.nueva_bajada()}
     </p>
   </div>
   <div class="acciones">
     <div class="segmentado">
       <a href="/obra/nueva" class:activo={modo === 'camara'} aria-current={modo === 'camara' ? 'page' : undefined}>
-        Con la cámara
+        {m.nueva_con_camara()}
       </a>
       <a href="/obra/nueva?modo=mano" class:activo={modo === 'mano'} aria-current={modo === 'mano' ? 'page' : undefined}>
-        A mano
+        {m.nueva_a_mano()}
       </a>
     </div>
   </div>
@@ -47,29 +47,27 @@
   -->
   <ul class="ops">
     <li class="op">
-      <span class="rotulo-op">Cámara</span>
+      <span class="rotulo-op">{m.nueva_camara()}</span>
       <span class="cuerpo">
         <span class="subtitulo">
-          La cámara lee el ISBN impreso y trae título, autor y portada sin escribir
-          nada. Sirve para varios seguidos: la sesión los va sumando.
+          {m.nueva_camara_ayuda()}
         </span>
       </span>
       <!-- Enlace y no botón: es una navegación, y el sistema ya tiene su idioma
            para eso —la flecha al final de un enlace de continuación—. Un enlace
            disfrazado de botón sería una primitiva nueva que el sistema no tiene. -->
       <span class="acciones">
-        <a href="/escanear">Escanear con la cámara →</a>
+        <a href="/escanear">{m.nueva_escanear()}</a>
       </span>
       <p class="ayuda">
-        El sitio de la sesión se elige ahí: todo lo que se escanee entra en ese
-        estante, y se puede cambiar después, libro por libro.
+        {m.nueva_sitio_sesion()}
       </p>
     </li>
   </ul>
 
   <p class="ayuda ayuda-csv">
-    Si son muchos y ya están en una planilla, el camino es importar un CSV:
-    <a href="/importar">Importar</a>, en cuatro pasos y con lote revertible.
+    {m.nueva_csv_antes()}
+    <a href="/importar">{m.importar_titulo()}</a>{m.nueva_csv_despues()}
   </p>
 {:else}
   <form method="POST" use:enhance>
@@ -81,35 +79,34 @@
         falta.
       -->
       <li class="op">
-        <label class="rotulo-op" for="isbn">ISBN (opcional)</label>
+        <label class="rotulo-op" for="isbn">{m.nueva_isbn_opcional()}</label>
         <input id="isbn" name="isbn" type="text" inputmode="numeric" value={form?.isbn ?? ''} />
         <p class="ayuda">
-          Si el libro tiene ISBN impreso, lo más rápido es
-          <a href="/escanear">escanearlo</a>: la ficha viene sola. Lo de abajo es
-          para cuando no lo tiene o no está en ningún catálogo.
+          {m.nueva_isbn_ayuda_antes()}
+          <a href="/escanear">{m.nueva_isbn_escanearlo()}</a>{m.nueva_isbn_ayuda_despues()}
         </p>
       </li>
 
       <li class="op">
-        <label class="rotulo-op" for="titulo">Título</label>
+        <label class="rotulo-op" for="titulo">{m.obra_campo_titulo()}</label>
         <input id="titulo" name="titulo" type="text" value={form?.titulo ?? ''} required />
       </li>
 
       <li class="op">
-        <label class="rotulo-op" for="autor">Autor</label>
+        <label class="rotulo-op" for="autor">{m.nueva_autor()}</label>
         <input id="autor" name="autor" type="text" value={form?.autorNombre ?? ''} required />
       </li>
 
       <li class="op">
-        <label class="rotulo-op" for="idioma">Idioma</label>
+        <label class="rotulo-op" for="idioma">{m.obra_campo_idioma()}</label>
         <input id="idioma" name="idioma" type="text" value={form?.idioma ?? 'spa'} placeholder="spa" />
-        <p class="ayuda">Código de tres letras: spa, eng, fra.</p>
+        <p class="ayuda">{m.obra_idioma_ayuda()}</p>
       </li>
 
       <li class="op">
-        <label class="rotulo-op" for="sitioId">Sitio (opcional)</label>
+        <label class="rotulo-op" for="sitioId">{m.nueva_sitio_opcional()}</label>
         <select id="sitioId" name="sitioId">
-          <option value="">— Sin asignar —</option>
+          <option value="">{m.nueva_sin_asignar()}</option>
           {#each data.sitios as u (u.id)}
             <option value={u.id}>{u.nombre}</option>
           {/each}
@@ -118,12 +115,12 @@
           <!-- Este formulario SÍ se puede enviar sin sitios (la opción «Sin
                asignar» siempre está), así que acá alcanza con decir dónde se
                crean; no hace falta ocultar el control. -->
-          <p class="ayuda">Todavía no hay ninguno. Se crean en <a href="/sitios">Sitios</a>.</p>
+          <p class="ayuda">{m.nueva_sin_sitios_antes()} <a href="/sitios">{m.sitios_titulo()}</a>.</p>
         {/if}
       </li>
 
       <li class="op">
-        <span class="acciones sin-empujar"><button type="submit" class="chico">Guardar</button></span>
+        <span class="acciones sin-empujar"><button type="submit" class="chico">{m.accion_guardar()}</button></span>
       </li>
     </ul>
   </form>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { m } from '$lib/paraglide/messages.js';
   import { fechaYHora } from '$lib/formatos';
   import { goto } from '$app/navigation';
   import { onDestroy, tick, untrack } from 'svelte';
@@ -62,7 +63,7 @@
         formularioConsulta?.requestSubmit();
       });
     } catch {
-      errorCamara = 'No pudimos abrir la cámara. Probá escribiendo el ISBN.';
+      errorCamara = m.escanear_camara_error();
       camaraSolicitada = false;
     }
   }
@@ -211,19 +212,18 @@
   });
 </script>
 
-<svelte:head><title>Escanear libros · BlockReads</title></svelte:head>
+<svelte:head><title>{m.escanear_titulo()} · BlockReads</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">
-    <h1>Escanear libros</h1>
+    <h1>{m.escanear_titulo()}</h1>
     <p class="bajada">
-      Mostrá el código de barras. También podés escribir el ISBN. Todo lo de esta
-      sesión entra en el mismo sitio.
+      {m.escanear_bajada()}
     </p>
   </div>
   <div class="acciones">
-    {#if detener}<button type="button" class="secundario chico" onclick={cerrarCamara}>Cerrar cámara</button>
-    {:else}<button type="button" class="chico" onclick={abrirCamara}>Abrir cámara</button>{/if}
+    {#if detener}<button type="button" class="secundario chico" onclick={cerrarCamara}>{m.escanear_cerrar_camara()}</button>
+    {:else}<button type="button" class="chico" onclick={abrirCamara}>{m.escanear_abrir_camara()}</button>{/if}
   </div>
 </div>
 
@@ -242,23 +242,22 @@
   <div class="camara">
     <!-- Proporción fija y tope de alto: una cámara es un instrumento con el que se
          apunta a un código de barras, no una foto a sangre. -->
-    <section class="visor-escaneo panel hundido" aria-label="Vista de la cámara">
+    <section class="visor-escaneo panel hundido" aria-label={m.escanear_vista_camara()}>
       <video bind:this={video} autoplay muted playsinline></video>
     </section>
     {#if errorCamara}<p class="error">{errorCamara}</p>{/if}
     <p class="ayuda">
-      Con luz de frente y el código dentro del recuadro lee en menos de un segundo.
-      Si no lo encuentra, escribí el ISBN al costado: es el mismo camino.
+      {m.escanear_camara_ayuda()}
     </p>
 
     {#if form?.paso === 'confirmar'}
-      <h2>Confirmar libro</h2>
+      <h2>{m.escanear_confirmar_libro()}</h2>
       {#if form.yaEsta}<YaEnElCatalogo paradero={form.yaEsta} />{/if}
       <article class="tarjeta">
         <strong>{form.libro.titulo}</strong>
         {#if form.libro.autores.length}<span class="autores">{form.libro.autores.join(', ')}</span>{/if}
         <span class="subtitulo">{form.libro.idioma}{#if form.libro.anio} · {form.libro.anio}{/if}{#if form.libro.editorial} · {form.libro.editorial}{/if}{#if form.libro.paginas} · {form.libro.paginas} pág.{/if}</span>
-        {#if form.tienePortada}<span class="sello">Portada disponible</span>{/if}
+        {#if form.tienePortada}<span class="sello">{m.escanear_portada_disponible()}</span>{/if}
       </article>
       {@const repetido = sesion.some((item) => item.isbn === form.isbn)}
       <form method="POST" action="?/confirmar" use:enhance>
@@ -266,21 +265,21 @@
         <input type="hidden" name="metadatos" value={JSON.stringify(form.resultado)} />
         <input type="hidden" name="sitioId" value={sitioId} />
         {#if repetido}
-          <p class="error">Este ISBN ya se escaneó en esta sesión. Para agregar otra copia, explicá por qué.</p>
+          <p class="error">{m.escanear_repetido()}</p>
           <div class="campo">
-            <label for="nota-duplicado">Nota de la segunda copia</label>
+            <label for="nota-duplicado">{m.escanear_nota_segunda_copia()}</label>
             <input id="nota-duplicado" name="notaEjemplar" required />
           </div>
         {/if}
         <div class="fila">
-          <button type="submit">Agregar ejemplar</button>
-          <button type="button" class="secundario" onclick={volverCamara}>Volver a la cámara</button>
+          <button type="submit">{m.escanear_agregar_ejemplar()}</button>
+          <button type="button" class="secundario" onclick={volverCamara}>{m.escanear_volver_camara()}</button>
         </div>
       </form>
     {:else if form?.paso === 'sin-datos'}
       {#if form.yaEsta}<YaEnElCatalogo paradero={form.yaEsta} />{/if}
-      <p class="vacio">No encontramos una ficha para este ISBN.</p>
-      <p>Podés guardarlo igual y vamos a volver a buscar los datos después.</p>
+      <p class="vacio">{m.escanear_sin_ficha()}</p>
+      <p>{m.escanear_sin_ficha_ayuda()}</p>
       {@const repetido = sesion.some((item) => item.isbn === form.isbn)}
       <form method="POST" action="?/confirmar" use:enhance>
         <input type="hidden" name="isbn" value={form.isbn} />
@@ -298,36 +297,35 @@
         -->
         {#if !form.yaEsta}
           <div class="campo">
-            <label for="titulo-provisional">¿Qué libro es? (opcional)</label>
+            <label for="titulo-provisional">{m.escanear_que_libro_es()}</label>
             <input id="titulo-provisional" name="tituloProvisional" type="text" maxlength="300"
-              placeholder="El nombre de la tapa, para reconocerlo" />
+              placeholder={m.escanear_nombre_tapa()} />
             <small class="subtitulo">
-              Es provisional: cuando algún proveedor conozca el ISBN, su ficha reemplaza
-              esto. Para un nombre que no se pise, editá la ficha del libro.
+              {m.escanear_provisional()}
             </small>
           </div>
         {/if}
         {#if repetido}
-          <p class="error">Este ISBN ya se escaneó en esta sesión. Para agregar otra copia, explicá por qué.</p>
+          <p class="error">{m.escanear_repetido()}</p>
           <div class="campo">
-            <label for="nota-duplicado">Nota de la segunda copia</label>
+            <label for="nota-duplicado">{m.escanear_nota_segunda_copia()}</label>
             <input id="nota-duplicado" name="notaEjemplar" required />
           </div>
         {/if}
         <div class="fila">
-          <button type="submit">Guardar ISBN sin ficha</button>
-          <button type="button" class="secundario" onclick={volverCamara}>Volver a la cámara</button>
+          <button type="submit">{m.escanear_guardar_sin_ficha()}</button>
+          <button type="button" class="secundario" onclick={volverCamara}>{m.escanear_volver_camara()}</button>
         </div>
       </form>
     {:else if form?.paso === 'revision'}
-      <p class="error">Este ISBN se parece a una edición existente y quedó para revisar.</p>
+      <p class="error">{m.escanear_para_revisar()}</p>
     {/if}
   </div>
 
   <!-- La sesión: el estado que se consulta a cada rato mientras se escanea. En qué
        sitio están entrando, cuántos van, y deshacer el último. -->
   <div class="sesion">
-    <Rotulo contador={sesion.length}>Esta sesión</Rotulo>
+    <Rotulo contador={sesion.length}>{m.escanear_esta_sesion()}</Rotulo>
 
     <!--
       DÓNDE estoy escaneando, antes de en qué estante.
@@ -344,17 +342,17 @@
     <form method="POST" action="?/elegirLocalizacion" use:enhance>
       <ul class="ops">
         <li class="op">
-          <span class="rotulo-op">Dónde</span>
+          <span class="rotulo-op">{m.escanear_donde()}</span>
           <select
             name="localizacionId"
-            aria-label="Localización en la que estás escaneando"
+            aria-label={m.escanear_localizacion_aria()}
             value={data.localizacionElegida}
             onchange={alElegirDonde}
           >
             {#each data.localizaciones as l (l.id)}
               <option value={String(l.id)}>{l.nombre}</option>
             {/each}
-            <option value="nueva">Crear localización…</option>
+            <option value="nueva">{m.escanear_crear_localizacion()}</option>
           </select>
         </li>
       </ul>
@@ -363,7 +361,7 @@
     {#if creando === 'localizacion'}
       <ul class="ops">
         <li class="op">
-          <label class="rotulo-op" for="nueva-localizacion">Nueva</label>
+          <label class="rotulo-op" for="nueva-localizacion">{m.escanear_nueva()}</label>
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <form
             method="POST" action="?/crearLocalizacion" class="en-linea" use:enhance
@@ -371,7 +369,7 @@
           >
             <input
               id="nueva-localizacion" name="nombre" bind:value={nombreNuevo}
-              placeholder="Londres" required use:enfocar
+              placeholder={m.escanear_ejemplo_localizacion()} required use:enfocar
             />
             <button type="submit" class="chico">OK</button>
           </form>
@@ -384,28 +382,27 @@
         <li class="op">
           <!-- El rótulo visible es corto porque la columna es angosta; el nombre
                accesible es la pregunta entera. -->
-          <span class="rotulo-op">Sitio</span>
+          <span class="rotulo-op">{m.importar_sitio()}</span>
           <select
             id="sitioId"
             name="sitioId"
-            aria-label="Sitio de esta sesión"
+            aria-label={m.escanear_sitio_sesion_aria()}
             bind:value={sitioId}
             onchange={cambiarSitio}
           >
-            <option value="">Elegí un sitio</option>
+            <option value="">{m.escanear_elegi_sitio()}</option>
             {#each sitios as sitio (sitio.id)}<option value={String(sitio.id)}>{sitio.nombre}</option>{/each}
-            <option value="nueva">Crear sitio…</option>
+            <option value="nueva">{m.escanear_crear_sitio()}</option>
           </select>
           <!-- Una localización recién creada no tiene estantes, y ahí el selector
                vacío no explica nada: dice qué falta y por qué. El formulario de
                crear está justo debajo, ya abierto. -->
           {#if sitios.length === 0}
             <p class="ayuda">
-              Esta localización todavía no tiene ningún sitio. Elegí «Crear sitio…»
-              para agregar el primero.
+              {m.escanear_sin_sitios_localizacion()}
             </p>
           {:else}
-            <p class="ayuda">Todo lo que se escanee entra ahí. Se puede cambiar después, libro por libro.</p>
+            <p class="ayuda">{m.escanear_sitio_ayuda()}</p>
           {/if}
         </li>
 
@@ -414,12 +411,12 @@
              selector que lo abría. -->
         {#if creando === 'sitio'}
           <li class="op">
-            <label class="rotulo-op" for="nueva-sitio">Nuevo sitio</label>
+            <label class="rotulo-op" for="nueva-sitio">{m.escanear_nuevo_sitio()}</label>
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
             <span class="cuerpo" onfocusout={alSalirDelCampo}>
               <input
                 id="nueva-sitio" form="alta-sitio" name="nombre" bind:value={nombreNuevo}
-                placeholder="Living, estante 3" required use:enfocar
+                placeholder={m.sitios_ejemplo_nombre()} required use:enfocar
               />
               <button type="submit" form="alta-sitio" class="chico">OK</button>
             </span>
@@ -429,7 +426,7 @@
         <li class="op">
           <label class="rotulo-op" for="isbn">ISBN</label>
           <input id="isbn" name="isbn" bind:value={isbn} inputmode="numeric" placeholder="9788499180304" required />
-          <span class="acciones"><button type="submit" class="chico">Buscar ISBN</button></span>
+          <span class="acciones"><button type="submit" class="chico">{m.escanear_buscar_isbn()}</button></span>
         </li>
         {#if form?.error}<li class="op"><p class="error">{form.error}</p></li>{/if}
       </ul>
@@ -451,7 +448,7 @@
     </form>
 
     {#if sesion.length === 0}
-      <p class="vacio">Todavía no entró ninguno.</p>
+      <p class="vacio">{m.escanear_sesion_vacia()}</p>
     {:else}
       <ul class="ops sesion-lista">
         {#each sesion as item (item.id)}
@@ -462,20 +459,22 @@
                    al lado en mono, que es la voz del catálogo. -->
               <a class="titulo-obra" href="/obra/{item.obraId}">{item.titulo}</a>
               <span class="subtitulo dato">{item.isbn}</span>
-              <span class="subtitulo">Agregado {fechaYHora(item.creado, { dateStyle: 'short', timeStyle: 'short' })}</span>
+              <span class="subtitulo">{m.escanear_agregado({
+                cuando: fechaYHora(item.creado, { dateStyle: 'short', timeStyle: 'short' })
+              })}</span>
             </span>
             <form method="POST" action="?/editarEjemplar" use:enhance class="en-linea">
               <input type="hidden" name="ejemplarId" value={item.id} />
-              <select name="sitioId" value={item.sitioId} aria-label="Sitio de este ejemplar">
+              <select name="sitioId" value={item.sitioId} aria-label={m.escanear_sitio_ejemplar_aria()}>
                 {#each sitios as sitio (sitio.id)}<option value={sitio.id}>{sitio.nombre}</option>{/each}
               </select>
-              <input name="notaEjemplar" value={item.notaEjemplar ?? ''} placeholder="Nota" aria-label="Nota de este ejemplar" />
-              <button type="submit" class="secundario chico">Guardar</button>
+              <input name="notaEjemplar" value={item.notaEjemplar ?? ''} placeholder={m.escanear_nota()} aria-label={m.escanear_nota_ejemplar_aria()} />
+              <button type="submit" class="secundario chico">{m.accion_guardar()}</button>
             </form>
             <span class="acciones">
               <form method="POST" action="?/borrarEjemplar" use:enhance>
                 <input type="hidden" name="ejemplarId" value={item.id} />
-                <button type="submit" class="secundario chico">Borrar copia</button>
+                <button type="submit" class="secundario chico">{m.escanear_borrar_copia()}</button>
               </form>
             </span>
           </li>

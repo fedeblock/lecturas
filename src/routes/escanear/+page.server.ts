@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { normalizarIsbn } from '$lib/server/catalogo/normalizar';
 import { buscarMetadatosPorIsbn } from '$lib/server/enriquecimiento/buscar';
 import { resultadoDeConfirmacion } from '$lib/server/enriquecimiento/confirmacion';
@@ -107,14 +108,14 @@ function idDe(datos: FormData, campo: string) {
 
 export const actions: Actions = {
   consultar: async ({ request, locals, cookies }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const isbn = isbnDe(datos);
     const sitioId = String(datos.get('sitioId') ?? '');
     // Se recuerda ya acá y no solo al confirmar: si la consulta falla, la elección
     // no se pierde. Es el paso que se repite cien veces seguidas.
     recordarSitio(cookies, idDe(datos, 'sitioId'));
-    if (!isbn) return fail(400, { error: 'Escribí o escaneá un ISBN válido.', sitioId });
+    if (!isbn) return fail(400, { error: m.escanear_error_isbn_invalido(), sitioId });
     // Dónde está ya, si está. Va en las DOS ramas: un libro que ya tenés es igual de
     // probable que no tenga datos en ningún proveedor.
     const yaEsta = await dondeEstaElIsbn(isbn);
@@ -131,12 +132,12 @@ export const actions: Actions = {
     }
   },
   confirmar: async ({ request, locals, cookies }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const isbn = isbnDe(datos);
     const sitioEnFormulario = String(datos.get('sitioId') ?? '');
     recordarSitio(cookies, idDe(datos, 'sitioId'));
-    if (!isbn) return fail(400, { error: 'El ISBN ya no es válido.', sitioId: sitioEnFormulario });
+    if (!isbn) return fail(400, { error: m.escanear_error_isbn_caduco(), sitioId: sitioEnFormulario });
     const previsualizacion = resultadoDeConfirmacion(String(datos.get('metadatos') ?? ''), isbn);
     const sinDatos = datos.get('sinDatos') === '1';
     const conservarPrevisualizacion = (error: string) => fail(400, previsualizacion
@@ -148,7 +149,7 @@ export const actions: Actions = {
     );
     try {
       const sitioId = idDe(datos, 'sitioId');
-      if (!sitioId) return conservarPrevisualizacion('Elegí un sitio para esta sesión.');
+      if (!sitioId) return conservarPrevisualizacion(m.escanear_error_sin_sitio());
       const resultado = await registrarEscaneo({
         isbn,
         propietarioId: locals.usuario.id,
@@ -163,7 +164,7 @@ export const actions: Actions = {
       return {
         paso: 'esperando' as const,
         sitioId: sitioEnFormulario,
-        mensaje: resultado.enriquecido ? 'Ejemplar guardado.' : 'ISBN guardado para completar después.',
+        mensaje: resultado.enriquecido ? m.escanear_ejemplar_guardado() : m.escanear_guardado_sin_ficha(),
         ejemplar: resultado.estado === 'guardado' ? {
           id: resultado.ejemplarId, isbn, sitioId,
           // El `obraId` y el título con el que quedó guardado: sin ellos, la lista de
@@ -175,33 +176,33 @@ export const actions: Actions = {
         } : null
       };
     } catch (error) {
-      return conservarPrevisualizacion(error instanceof Error ? error.message : 'No se pudo guardar el libro.');
+      return conservarPrevisualizacion(error instanceof Error ? error.message : m.escanear_error_guardar_libro());
     }
   }
   ,
   editarEjemplar: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const ejemplarId = idDe(datos, 'ejemplarId');
     const sitioId = idDe(datos, 'sitioId');
-    if (!ejemplarId || !sitioId) return fail(400, { error: 'Ejemplar o sitio inválidos.' });
+    if (!ejemplarId || !sitioId) return fail(400, { error: m.error_ejemplar_o_sitio_invalidos() });
     try {
       const notaEjemplar = String(datos.get('notaEjemplar') ?? '') || null;
       await actualizarEjemplarEscaneado(locals.usuario, ejemplarId, sitioId, notaEjemplar);
       return { ejemplarActualizado: { id: ejemplarId, sitioId, notaEjemplar } };
     } catch (error) {
-      return fail(400, { error: error instanceof Error ? error.message : 'No se pudo editar el ejemplar.' });
+      return fail(400, { error: error instanceof Error ? error.message : m.escanear_error_editar_ejemplar() });
     }
   },
   borrarEjemplar: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const ejemplarId = idDe(await request.formData(), 'ejemplarId');
-    if (!ejemplarId) return fail(400, { error: 'Ejemplar inválido.' });
+    if (!ejemplarId) return fail(400, { error: m.error_ejemplar_invalido() });
     try {
       await borrarEjemplarEscaneado(locals.usuario, ejemplarId);
       return { ejemplarBorradoId: ejemplarId };
     } catch (error) {
-      return fail(400, { error: error instanceof Error ? error.message : 'No se pudo borrar el ejemplar.' });
+      return fail(400, { error: error instanceof Error ? error.message : m.escanear_error_borrar_ejemplar() });
     }
   },
   /**
@@ -212,9 +213,9 @@ export const actions: Actions = {
    * sitio— y porque tiene que sobrevivir a cerrar la pestaña.
    */
   elegirLocalizacion: async ({ request, locals, cookies }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const localizacionId = idDe(await request.formData(), 'localizacionId');
-    if (!localizacionId) return fail(400, { error: 'Localización inválida.' });
+    if (!localizacionId) return fail(400, { error: m.error_localizacion_invalida() });
     recordarLocalizacion(cookies, localizacionId);
   },
 
@@ -230,20 +231,20 @@ export const actions: Actions = {
    * porque va a escanear en ella.
    */
   crearLocalizacion: async ({ request, locals, cookies }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     try {
       const creada = await crearLocalizacion(String((await request.formData()).get('nombre') ?? ''));
       recordarLocalizacion(cookies, creada.id);
       return { localizacionCreada: creada };
     } catch (e) {
       return fail(400, {
-        error: e instanceof Error ? e.message : 'No se pudo crear la localización.'
+        error: e instanceof Error ? e.message : m.escanear_error_crear_localizacion()
       });
     }
   },
 
   crearSitio: async ({ request, locals, cookies }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     try {
       const datos = await request.formData();
       // En la localización ELEGIDA, no en la de la cuenta. Sin esto, quien
@@ -257,7 +258,7 @@ export const actions: Actions = {
       recordarSitio(cookies, creada.id);
       return { sitioCreado: creada };
     } catch (error) {
-      return fail(400, { error: error instanceof Error ? error.message : 'No se pudo crear el sitio.' });
+      return fail(400, { error: error instanceof Error ? error.message : m.escanear_error_crear_sitio() });
     }
   }
 };
