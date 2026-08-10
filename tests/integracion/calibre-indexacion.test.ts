@@ -323,6 +323,48 @@ describe('indexación incremental tras sincronizar Calibre', () => {
       .not.toContain(seVa);
   });
 
+  it('si falla el enqueue, el tag borrado vuelve y lo recupera la corrida siguiente', async () => {
+    /*
+      La reconciliación comparte transacción con el encolado, y este test es lo
+      único que lo sostiene. Sacarla de ahí no rompe ningún otro test: el tag
+      quedaría borrado sin reindexar, el índice semántico seguiría devolviéndolo
+      y la corrida siguiente saltearía el libro por huella, así que nada volvería
+      a disparar el arreglo.
+    */
+    const sufijo = randomUUID();
+    const calibreBookId = calibreBookIdAislado();
+    const propietarioId = await propietarioAislado(sufijo);
+    const titulo = `Calibre tag rollback ${sufijo}`;
+    const queda = `Tema queda ${sufijo}`;
+    const seVa = `Tema se va ${sufijo}`;
+    const conDos = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`, tags: [queda, seVa]
+    }]);
+    await sincronizarCalibre({ rutaLibreria: conDos, propietarioId });
+    const edicionId = await edicionDelLibro(calibreBookId);
+    await borrarTrabajo(edicionId);
+
+    const conUno = crearLibreriaFixture([{
+      id: calibreBookId, title: titulo, author: `Autora ${sufijo}`, tags: [queda]
+    }]);
+    await expect(sincronizarCalibre({
+      rutaLibreria: conUno,
+      propietarioId,
+      encolar: async () => {
+        throw new Error('enqueue de tags fallido');
+      }
+    })).rejects.toThrow('enqueue de tags fallido');
+
+    // El tag SIGUE: si se hubiera ido sin encolar, nadie lo repondría.
+    expect(await nombresDeTags(edicionId)).toEqual([queda, seVa].sort());
+    expect(await trabajos(edicionId)).toHaveLength(0);
+
+    const recuperada = await sincronizarCalibre({ rutaLibreria: conUno, propietarioId });
+    expect(recuperada.tagsBorrados).toBe(1);
+    expect(await nombresDeTags(edicionId)).toEqual([queda]);
+    expect(await trabajos(edicionId)).toHaveLength(1);
+  });
+
   it('no toca el tag que puso el enriquecimiento y Calibre nunca trajo', async () => {
     const sufijo = randomUUID();
     const calibreBookId = calibreBookIdAislado();
