@@ -42,7 +42,7 @@
           <summary>{m.admin_loc_renombrar()}</summary>
           <form method="POST" action="?/renombrar" class="en-linea" use:enhance>
             <input type="hidden" name="id" value={h.id} />
-            <label for="nombre-{h.id}">{m.sitios_nombre()}</label>
+            <label for="nombre-{h.id}">{m.campo_nombre()}</label>
             <input id="nombre-{h.id}" name="nombre" value={h.nombre} required />
             <button type="submit" class="secundario">{m.accion_guardar()}</button>
           </form>
@@ -97,7 +97,7 @@
 </p>
 <form method="POST" action="?/crear" use:enhance>
   <div class="campo">
-    <label for="nombre">{m.sitios_nombre()}</label>
+    <label for="nombre">{m.campo_nombre()}</label>
     <input id="nombre" name="nombre" placeholder={m.admin_loc_nombre_ejemplo()} required />
   </div>
   <button type="submit">{m.admin_loc_crear()}</button>

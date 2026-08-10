@@ -31,12 +31,12 @@
   let bio = $state(untrack(() => data.perfil.bio ?? ''));
 </script>
 
-<svelte:head><title>Tu cuenta · BlockReads</title></svelte:head>
+<svelte:head><title>{m.perfil_titulo()} · BlockReads</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">
-    <h1>Tu cuenta</h1>
-    <p class="bajada">Cómo te ve la familia y con qué entrás.</p>
+    <h1>{m.perfil_titulo()}</h1>
+    <p class="bajada">{m.perfil_bajada()}</p>
   </div>
 </div>
 
@@ -49,70 +49,67 @@
          bloque condicional, así que « · » quedaba pegado a la palabra. -->
     <p class="subtitulo">
       {[perfil.email, perfil.localizacionNombre].join(' · ')}
-      {#if perfil.rol === 'admin'}<span class="chip">Admin</span>{/if}
+      {#if perfil.rol === 'admin'}<span class="chip">{m.perfil_chip_admin()}</span>{/if}
     </p>
-    <p class="subtitulo">En BlockReads desde {fecha(perfil.creado)}</p>
+    <p class="subtitulo">{m.perfil_desde({ cuando: fecha(perfil.creado) })}</p>
   </div>
 </div>
 
 <ul class="cifras">
-  <li><strong>{perfil.terminados}</strong> terminados</li>
-  <li><strong>{perfil.leyendo}</strong> leyendo</li>
-  <li><strong>{perfil.notas}</strong> notas</li>
-  <li><strong>{perfil.listas}</strong> listas</li>
+  <li><strong>{perfil.terminados}</strong> {m.perfil_terminados()}</li>
+  <li><strong>{perfil.leyendo}</strong> {m.perfil_leyendo()}</li>
+  <li><strong>{perfil.notas}</strong> {m.perfil_notas()}</li>
+  <li><strong>{perfil.listas}</strong> {m.perfil_listas()}</li>
 </ul>
 
-<Rotulo>Tu avatar</Rotulo>
+<Rotulo>{m.perfil_tu_avatar()}</Rotulo>
 {#if form?.errorAvatar}<p class="error">{form.errorAvatar}</p>{/if}
 {#if form?.hechoAvatar}<Aviso clave={form}>{form.hechoAvatar}</Aviso>{/if}
 <p class="subtitulo">
-  Se recorta al centro en un cuadrado de 256px y se guarda como WebP: los datos de
-  la foto original —incluidas las coordenadas de dónde se sacó— no se conservan.
-  Hasta {megas} MB. Si no ponés ninguna, aparecen tus iniciales.
+  {m.perfil_avatar_ayuda({ megas })}
 </p>
 
 <form method="POST" action="?/avatar" enctype="multipart/form-data" use:enhance>
   <div class="campo">
-    <label for="avatar">Imagen</label>
+    <label for="avatar">{m.perfil_imagen()}</label>
     <input id="avatar" name="avatar" type="file" accept="image/*" required />
   </div>
   <div class="fila">
-    <button type="submit">Subir avatar</button>
+    <button type="submit">{m.perfil_subir_avatar()}</button>
   </div>
 </form>
 
 {#if perfil.avatar}
   <form method="POST" action="?/quitarAvatar" use:enhance style="margin-top:0.5rem">
-    <button type="submit" class="secundario">Quitar el avatar</button>
+    <button type="submit" class="secundario">{m.perfil_quitar_avatar()}</button>
   </form>
 {/if}
 
-<Rotulo>Cómo te ven</Rotulo>
+<Rotulo>{m.perfil_como_te_ven()}</Rotulo>
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 {#if form?.hecho}<Aviso clave={form}>{form.hecho}</Aviso>{/if}
 
 <form method="POST" action="?/datos" use:enhance>
   <div class="campo">
-    <label for="nombre">Nombre</label>
+    <label for="nombre">{m.campo_nombre()}</label>
     <input id="nombre" name="nombre" value={perfil.nombre} maxlength="80" required />
-    <small class="subtitulo">Es el nombre con el que apareces en préstamos, listas y recomendaciones.</small>
+    <small class="subtitulo">{m.perfil_nombre_ayuda()}</small>
   </div>
 
   <div class="campo">
-    <label for="bio">Sobre vos</label>
+    <label for="bio">{m.perfil_sobre_vos()}</label>
     <textarea id="bio" name="bio" rows="3" maxlength={data.maximoBio} bind:value={bio}
-      placeholder="Lo que estés leyendo últimamente, o qué te gusta que te recomienden."></textarea>
-    <small class="subtitulo">{bio.length} de {data.maximoBio} caracteres. Se puede dejar vacío.</small>
+      placeholder={m.perfil_bio_placeholder()}></textarea>
+    <small class="subtitulo">{m.perfil_bio_contador({ escritos: bio.length, maximo: data.maximoBio })}</small>
   </div>
 
-  <button type="submit">Guardar</button>
+  <button type="submit">{m.accion_guardar()}</button>
 </form>
 
-<Rotulo>Preferencias</Rotulo>
+<Rotulo>{m.perfil_preferencias()}</Rotulo>
 <p class="subtitulo">
-  La mitad del uso de esta aplicación es en la cama con la luz apagada, así que
-  <strong>«Como el sistema» sigue el ajuste de tu teléfono</strong> y se pone oscuro
-  cuando él lo hace. Las otras dos opciones lo fijan y no le hacen caso.
+  {m.perfil_tema_bajada_antes()}
+  <strong>{m.perfil_tema_bajada_fuerte()}</strong> {m.perfil_tema_bajada_despues()}
 </p>
 
 <!--
@@ -133,28 +130,27 @@
 -->
 <SelectorIdioma actual={perfil.idioma} volver="/perfil" />
 
-<Rotulo>Tu contraseña</Rotulo>
+<Rotulo>{m.perfil_tu_password()}</Rotulo>
 {#if form?.errorPassword}<p class="error">{form.errorPassword}</p>{/if}
 {#if form?.hechoPassword}<Aviso clave={form}>{form.hechoPassword}</Aviso>{/if}
 <p class="subtitulo">
-  Pedimos la actual para que una sesión abierta en un navegador ajeno no alcance
-  para quedarse con tu cuenta. Si la olvidaste, un administrador te pone otra.
+  {m.perfil_password_ayuda()}
 </p>
 
 <form method="POST" action="?/password" use:enhance>
   <div class="campo">
-    <label for="actual">Contraseña actual</label>
+    <label for="actual">{m.perfil_password_actual()}</label>
     <input id="actual" name="actual" type="password" autocomplete="current-password" required />
   </div>
 
   <div class="campo">
-    <label for="nueva">Contraseña nueva</label>
+    <label for="nueva">{m.perfil_password_nueva()}</label>
     <input id="nueva" name="nueva" type="password" minlength={data.minimoPassword}
       autocomplete="new-password" required />
-    <small class="subtitulo">Al menos {data.minimoPassword} caracteres.</small>
+    <small class="subtitulo">{m.perfil_password_minimo({ minimo: data.minimoPassword })}</small>
   </div>
 
-  <button type="submit">Cambiar la contraseña</button>
+  <button type="submit">{m.perfil_cambiar_password()}</button>
 </form>
 
 <hr class="separador" />
@@ -163,11 +159,11 @@
      que se entra, y cambiar de localización es mudarse —se lleva por delante qué
      ejemplares se ven y qué sitios existen. Las dos son de administración. -->
 <p class="subtitulo">
-  Para cambiar tu email o mudarte de localización, pedíselo a un administrador de la casa.
+  {m.perfil_pedile_a_admin()}
 </p>
 
 <form method="POST" action="/salir">
-  <button type="submit" class="secundario">Cerrar sesión</button>
+  <button type="submit" class="secundario">{m.perfil_cerrar_sesion()}</button>
 </form>
 
 <style>

@@ -98,7 +98,7 @@
           <form method="POST" action="?/editar" use:enhance>
             <input type="hidden" name="id" value={u.id} />
             <div class="campo">
-              <label for="nombre-{u.id}">{m.sitios_nombre()}</label>
+              <label for="nombre-{u.id}">{m.campo_nombre()}</label>
               <input id="nombre-{u.id}" name="nombre" value={u.nombre} required />
             </div>
             <div class="campo">
@@ -187,7 +187,7 @@
   -->
   <form method="POST" action="?/crear" aria-label={m.cuentas_form_aria()} use:enhance>
     <div class="campo">
-      <label for="nombre">{m.sitios_nombre()}</label>
+      <label for="nombre">{m.campo_nombre()}</label>
       <input id="nombre" name="nombre" value={rellenado('nombre')} required />
     </div>
 

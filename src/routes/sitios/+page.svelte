@@ -68,7 +68,7 @@
           <!-- El rótulo de la operación es un `<label>` de verdad y no un `<span>`
                cuando nombra a UN control: así el campo tiene nombre accesible sin
                un `aria-label` que duplique lo que ya está escrito al lado. -->
-          <label class="rotulo-op" for="nombre-{s.id}">{m.sitios_nombre()}</label>
+          <label class="rotulo-op" for="nombre-{s.id}">{m.campo_nombre()}</label>
           <form method="POST" action="?/renombrar" class="en-linea" use:enhance>
             <input type="hidden" name="id" value={s.id} />
             <input
@@ -183,7 +183,7 @@
 <Rotulo>{m.sitios_crear_una_localizacion()}</Rotulo>
 <ul class="ops">
   <li class="op">
-    <label class="rotulo-op" for="nombre-localizacion">{m.sitios_nombre()}</label>
+    <label class="rotulo-op" for="nombre-localizacion">{m.campo_nombre()}</label>
     <form method="POST" action="?/crearLocalizacion" class="en-linea" use:enhance>
       <input id="nombre-localizacion" name="nombre" placeholder={m.sitios_ejemplo_localizacion()} required />
       <button type="submit" class="chico">{m.sitios_crear_localizacion()}</button>
