@@ -27,7 +27,18 @@ export async function sembrarE2E() {
   //
   // Las dos son admin y de la misma localización que Fede, así que las pantallas se
   // comportan igual: lo único que cambia es de quién es la fila que se escribe.
-  for (const [nombre, email] of [['Paleta', 'paleta@ejemplo.com'], ['Riel', 'riel@ejemplo.com']]) {
+  // `usuario.idioma` es exactamente el mismo caso que `tema` y por eso tiene su
+  // propia cuenta: `idioma-en-ingles.spec.ts` la cambia a mitad de una prueba
+  // para comprobar que la columna le gana al navegador, y dejarla cambiada sobre
+  // Fede haría que la prueba siguiente —que espera la app en inglés— viera la app
+  // en castellano. Se vio fallar así, y el síntoma engaña: dice «no encuentro el
+  // enlace Browse», que se lee como un problema de traducción y no de estado
+  // compartido.
+  for (const [nombre, email] of [
+    ['Paleta', 'paleta@ejemplo.com'],
+    ['Riel', 'riel@ejemplo.com'],
+    ['Idioma', 'idioma@ejemplo.com']
+  ]) {
     await db.insert(usuario).values({
       nombre, email,
       hashPassword: await hashearPassword('secreto123'), rol: 'admin', localizacionId: casa.id

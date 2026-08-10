@@ -81,7 +81,7 @@
            existe. Apunta a /explorar/etiqueta y no a /explorar para no pagar la
            redirección en cada visita. -->
       <a href="/explorar/etiqueta" class:activo={page.url.pathname.startsWith('/explorar')}>
-        Explorar
+        {m.explorar_titulo()}
       </a>
       <a href="/lecturas" class:activo={page.url.pathname.startsWith('/lecturas')}>{m.nav_lecturas()}</a>
       <a href="/listas" class:activo={page.url.pathname.startsWith('/listas')}>{m.nav_listas()}</a>

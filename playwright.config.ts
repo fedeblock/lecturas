@@ -34,6 +34,36 @@ export default defineConfig({
     */
     locale: 'es-AR'
   },
+  /*
+    Dos proyectos, y la única diferencia es el idioma del navegador.
+
+    `castellano` corre todo lo demás con `es-AR`, que es lo que la suite venía
+    dando por sentado. `navegador-en-ingles` corre un archivo solo, el que
+    comprueba que un navegador en inglés recibe la app en inglés — y eso NO se
+    puede comprobar dentro del otro proyecto, porque el idioma del navegador se
+    fija al crear el contexto.
+
+    Es la única prueba que recorre la cadena de estrategias de verdad, de punta a
+    punta: las de unidad usan `overwriteGetLocale`, que reemplaza la función y se
+    saltea la cadena entera, y la de integración llama a
+    `extractLocaleFromRequestAsync` sin pasar por el middleware. Sin este
+    proyecto, tres cosas de las que depende el diseño quedaban sin ejercitar: el
+    `AsyncLocalStorage` que hace que `m.*()` acierte dentro de un `load`, el
+    reemplazo de `%lang%` —un `.replace` sobre un trozo sin el marcador no falla,
+    no hace nada— y que `hooks.client.ts` registre su estrategia antes de la
+    primera lectura del cliente.
+  */
+  projects: [
+    {
+      name: 'castellano',
+      testIgnore: /idioma-en-ingles\.spec\.ts/
+    },
+    {
+      name: 'navegador-en-ingles',
+      testMatch: /idioma-en-ingles\.spec\.ts/,
+      use: { locale: 'en-US' }
+    }
+  ],
   webServer: {
     command: `npm run build && npm run preview -- --port ${PUERTO_E2E}`,
     port: PUERTO_E2E,
