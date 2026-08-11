@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { marca, ejemplar, type Marca, type TipoMarca, type Visibilidad } from '../db/schema';
 import { esLegible, formatoParaLeer } from '../../lector/formatos';
@@ -177,9 +178,9 @@ export async function crearMarca(
 ): Promise<Marca> {
   const { tipo, cfi, fraccion } = nueva;
 
-  if (!cfi || cfi.length > MAX_CFI) throw new Error('La posición de la marca no es válida.');
+  if (!cfi || cfi.length > MAX_CFI) throw new Error(m.dom_marca_posicion());
   if (!Number.isInteger(fraccion) || fraccion < 0 || fraccion > 100) {
-    throw new Error('La fracción debe ser un entero entre 0 y 100.');
+    throw new Error(m.dom_fraccion_rango());
   }
   if (!esLegible(formato)) throw new Error(`El lector no abre ficheros ${formato}.`);
 
@@ -194,11 +195,11 @@ export async function crearMarca(
       ? nueva.extractoPagina?.trim().slice(0, MAX_EXTRACTO) || null
       : null;
 
-  if (tipo === 'nota' && !texto) throw new Error('Una nota necesita texto.');
+  if (tipo === 'nota' && !texto) throw new Error(m.dom_nota_necesita_texto());
   if (tipo === 'marcapagina' && (texto || extracto)) {
-    throw new Error('Un marcapáginas no lleva texto: es solo un sitio del libro.');
+    throw new Error(m.dom_marcapagina_sin_texto());
   }
-  if (texto && texto.length > MAX_TEXTO) throw new Error('La nota es demasiado larga.');
+  if (texto && texto.length > MAX_TEXTO) throw new Error(m.dom_nota_larga());
 
   // Un marcapáginas no se comparte y no ofrece el control: es un apunte
   // mecánico, no una opinión. Se fuerza acá en vez de confiar en que la
@@ -279,15 +280,15 @@ export async function editarNota(
   const limpio = texto.trim();
   // Antes que el motor, para que la negativa esté redactada: `marca_nota_ck`
   // diría lo mismo en el idioma de Postgres.
-  if (!limpio) throw new Error('Una nota necesita texto.');
-  if (limpio.length > MAX_TEXTO) throw new Error('La nota es demasiado larga.');
+  if (!limpio) throw new Error(m.dom_nota_necesita_texto());
+  if (limpio.length > MAX_TEXTO) throw new Error(m.dom_nota_larga());
 
   const [editada] = await db.update(marca)
     .set({ texto: limpio })
     .where(and(eq(marca.id, id), eq(marca.usuarioId, usuarioId), eq(marca.tipo, 'nota')))
     .returning();
 
-  if (!editada) throw new Error('Esa nota no es tuya.');
+  if (!editada) throw new Error(m.dom_nota_no_es_tuya());
   return editada;
 }
 
@@ -298,5 +299,5 @@ export async function borrarMarca(id: number, usuarioId: number): Promise<void> 
     .where(and(eq(marca.id, id), eq(marca.usuarioId, usuarioId)))
     .returning({ id: marca.id });
 
-  if (borradas.length === 0) throw new Error('Esa marca no es tuya.');
+  if (borradas.length === 0) throw new Error(m.dom_marca_no_es_tuya());
 }

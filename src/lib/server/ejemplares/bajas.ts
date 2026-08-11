@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { ejemplar, prestamo } from '../db/schema';
 import type { Usuario } from '../auth/session';
@@ -36,19 +37,19 @@ export async function darDeBajaEjemplar(
     .where(eq(ejemplar.id, ejemplarId))
     .limit(1);
 
-  if (!actual) throw new Error('Ese ejemplar no existe.');
+  if (!actual) throw new Error(m.dom_ejemplar_no_existe());
   // El propietario y no la localización: prestar es cosa de la casa, pero
   // deshacerse de un libro lo decide quien es su dueño.
-  if (actual.propietarioId !== u.id) throw new Error('Ese ejemplar no es tuyo.');
+  if (actual.propietarioId !== u.id) throw new Error(m.dom_ejemplar_no_es_tuyo());
   if (actual.tipo !== 'fisico') {
-    throw new Error('Un ebook se da de baja en Calibre, no acá: el próximo sync lo devolvería.');
+    throw new Error(m.dom_ebook_baja_en_calibre());
   }
-  if (actual.retiradoEn) throw new Error('Ese ejemplar ya estaba dado de baja.');
+  if (actual.retiradoEn) throw new Error(m.dom_ejemplar_ya_de_baja());
   // Un libro que tiene otra persona no se da de baja a sus espaldas: primero se
   // devuelve. Si no, «Préstamos» quedaría mostrando una deuda de un ejemplar que
   // ya no existe.
   if (actual.estado === 'prestado') {
-    throw new Error('Está prestado. Registrá la devolución antes de darlo de baja.');
+    throw new Error(m.dom_prestado_antes_de_baja());
   }
 
   const [{ prestamos } = { prestamos: 0 }] = await db

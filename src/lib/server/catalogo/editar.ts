@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { edicion, obra, obraAutor, autor } from '../db/schema';
 import { normalizarTitulo, normalizarAutor, normalizarIsbn } from './normalizar';
@@ -69,15 +70,15 @@ function entero(valor: number | null | undefined): number | null {
 export async function editarEdicion(edicionId: number, campos: CamposEdicion): Promise<void> {
   const { editable } = await estadoEdicion(edicionId);
   if (!editable) {
-    throw new Error('Solo se pueden editar las fichas de libros con un ejemplar físico.');
+    throw new Error(m.dom_solo_ficha_fisico());
   }
 
   const titulo = campos.titulo.trim();
-  if (!titulo) throw new Error('El libro necesita un título.');
+  if (!titulo) throw new Error(m.dom_libro_necesita_titulo());
 
   const [fila] = await db.select({ obraId: edicion.obraId })
     .from(edicion).where(eq(edicion.id, edicionId)).limit(1);
-  if (!fila) throw new Error('Esa edición no existe.');
+  if (!fila) throw new Error(m.dom_edicion_no_existe());
 
   // `titulo_norm` no es decorativa: de ella dependen el resolvedor de
   // duplicados y el índice A-Z de Explorar. Si se queda con el título viejo,
@@ -169,7 +170,7 @@ async function refrescarAutoresTexto(obraId: number): Promise<void> {
 /** Guarda la ruta de una portada propia. Nunca escribe `portadaRuta`. */
 export async function ponerPortadaExterna(edicionId: number, nombre: string): Promise<void> {
   const { editable } = await estadoEdicion(edicionId);
-  if (!editable) throw new Error('Solo se puede cambiar la portada de un libro con ejemplar físico.');
+  if (!editable) throw new Error(m.dom_solo_portada_fisico());
   await db.update(edicion)
     .set({ portadaExternaRuta: nombre, actualizado: new Date() })
     .where(eq(edicion.id, edicionId));
@@ -216,7 +217,7 @@ export async function aplicarPropuestaAEdicion(
       autoresTexto: edicion.autoresTexto
     })
     .from(edicion).where(eq(edicion.id, edicionId)).limit(1);
-  if (!actual) throw new Error('Esa edición no existe.');
+  if (!actual) throw new Error(m.dom_edicion_no_existe());
 
   await editarEdicion(edicionId, {
     ...propuesta,

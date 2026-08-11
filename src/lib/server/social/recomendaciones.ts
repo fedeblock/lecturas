@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { localizacion, obra, recomendacion, usuario } from '../db/schema';
 import type { Usuario } from '../auth/session';
@@ -41,7 +42,7 @@ function mensajeValido(mensaje: string): string {
   // Obligatorio, y es una decisión de producto: una recomendación sin motivo no
   // aporta nada que el enlace de la ficha no diera gratis. Compartir es mandar el
   // enlace; recomendar es decir por qué.
-  if (!limpio) throw new Error('Escribí por qué se lo recomendás.');
+  if (!limpio) throw new Error(m.dom_recomendar_motivo());
   if (limpio.length > MENSAJE_MAX) {
     throw new Error(`El mensaje no puede pasar de ${MENSAJE_MAX} caracteres.`);
   }
@@ -62,15 +63,15 @@ export async function recomendar(
 ) {
   const mensaje = mensajeValido(datos.mensaje);
 
-  if (datos.aUsuarioId === u.id) throw new Error('No podés recomendarte un libro a vos.');
+  if (datos.aUsuarioId === u.id) throw new Error(m.dom_no_recomendarte());
 
   const [existeObra] = await db.select({ id: obra.id }).from(obra)
     .where(eq(obra.id, datos.obraId)).limit(1);
-  if (!existeObra) throw new Error('No existe esa obra.');
+  if (!existeObra) throw new Error(m.dom_obra_no_existe());
 
   const [destino] = await db.select({ id: usuario.id, nombre: usuario.nombre, activo: usuario.activo })
     .from(usuario).where(eq(usuario.id, datos.aUsuarioId)).limit(1);
-  if (!destino || !destino.activo) throw new Error('No existe esa cuenta.');
+  if (!destino || !destino.activo) throw new Error(m.dom_cuenta_no_existe());
 
   // El índice único parcial rechaza una segunda recomendación ABIERTA de la misma
   // obra a la misma persona. Se comprueba antes para poder decirlo con palabras:

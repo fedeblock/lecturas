@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { lectura, nota, type EstadoLectura, type Lectura } from '../db/schema';
 import type { ResultadoBusqueda } from '../busqueda/texto';
@@ -120,7 +121,7 @@ async function traducirChoque<T>(escribir: () => Promise<T>): Promise<T> {
   } catch (e) {
     const codigo = (e as { cause?: { code?: string }; code?: string })?.cause?.code
       ?? (e as { code?: string })?.code;
-    if (codigo === '23505') throw new Error('Ya tenés una lectura abierta de este libro.');
+    if (codigo === '23505') throw new Error(m.dom_lectura_ya_abierta());
     throw e;
   }
 }
@@ -136,8 +137,8 @@ async function traducirChoque<T>(escribir: () => Promise<T>): Promise<T> {
  */
 export async function releer(usuarioId: number, edicionId: number): Promise<Lectura> {
   const ultima = await ultimaLectura(usuarioId, edicionId);
-  if (!ultima) throw new Error('Marcá primero tu estado de lectura para poder releerlo.');
-  if (ultima.fin === null) throw new Error('Ya tenés una lectura abierta de este libro.');
+  if (!ultima) throw new Error(m.dom_marca_estado_para_releer());
+  if (ultima.fin === null) throw new Error(m.dom_lectura_ya_abierta());
 
   const [nueva] = await traducirChoque(() => db.insert(lectura).values({
     usuarioId, edicionId, estado: 'leyendo',
@@ -148,14 +149,14 @@ export async function releer(usuarioId: number, edicionId: number): Promise<Lect
 
 export async function actualizarProgreso(lecturaId: number, usuarioId: number, pct: number) {
   if (!Number.isInteger(pct) || pct < 0 || pct > 100) {
-    throw new Error('El progreso debe ser un entero entre 0 y 100.');
+    throw new Error(m.dom_progreso_rango());
   }
   const resultado = await db.update(lectura)
     .set({ progresoPct: pct })
     .where(and(eq(lectura.id, lecturaId), eq(lectura.usuarioId, usuarioId)))
     .returning({ id: lectura.id });
 
-  if (resultado.length === 0) throw new Error('Esa lectura no es tuya.');
+  if (resultado.length === 0) throw new Error(m.dom_lectura_no_es_tuya());
 }
 
 /**
@@ -387,7 +388,7 @@ export async function borrarVuelta(
 
   // No se distingue «no existe» de «no es tuya»: desde la pantalla las dos son
   // lo mismo, la vuelta ya no está.
-  if (borradas.length === 0) throw new Error('Esa lectura no es tuya.');
+  if (borradas.length === 0) throw new Error(m.dom_lectura_no_es_tuya());
 
   return { notas };
 }
@@ -415,7 +416,7 @@ export async function quitarEstado(
   usuarioId: number, edicionId: number
 ): Promise<{ notas: number }> {
   const ultima = await ultimaLectura(usuarioId, edicionId);
-  if (!ultima) throw new Error('No tenés ningún estado en este libro.');
+  if (!ultima) throw new Error(m.dom_sin_estado());
 
   const [{ notas } = { notas: 0 }] = await db
     .select({ notas: sql<number>`count(*)::int` })
@@ -426,7 +427,7 @@ export async function quitarEstado(
   const borradas = await db.delete(lectura)
     .where(and(eq(lectura.id, ultima.id), eq(lectura.usuarioId, usuarioId)))
     .returning({ id: lectura.id });
-  if (borradas.length === 0) throw new Error('Esa lectura no es tuya.');
+  if (borradas.length === 0) throw new Error(m.dom_lectura_no_es_tuya());
 
   return { notas };
 }
@@ -442,16 +443,16 @@ export async function quitarEstado(
 export async function fijarFin(
   usuarioId: number, edicionId: number, fin: Date
 ): Promise<Lectura> {
-  if (Number.isNaN(fin.getTime())) throw new Error('Esa fecha no se entiende.');
+  if (Number.isNaN(fin.getTime())) throw new Error(m.dom_fecha_ilegible());
   // Se compara contra el final del día de hoy: quien marca «hoy» a las 23:50 en otra
   // zona no tiene por qué recibir un «está en el futuro».
   const finDeHoy = new Date();
   finDeHoy.setHours(23, 59, 59, 999);
-  if (fin > finDeHoy) throw new Error('Esa fecha está en el futuro.');
+  if (fin > finDeHoy) throw new Error(m.dom_fecha_futura());
 
   const ultima = await ultimaLectura(usuarioId, edicionId);
-  if (!ultima) throw new Error('Marcá primero tu estado de lectura.');
-  if (ultima.fin === null) throw new Error('Este libro no está terminado ni abandonado.');
+  if (!ultima) throw new Error(m.dom_marca_estado_primero());
+  if (ultima.fin === null) throw new Error(m.dom_no_terminado_ni_abandonado());
 
   // `inicio` se corrige con él si quedaría después del fin: una lectura que empieza
   // después de terminar es un dato incoherente, y pasa al poner una fecha vieja en un
@@ -462,7 +463,7 @@ export async function fijarFin(
     .set({ fin, inicio })
     .where(and(eq(lectura.id, ultima.id), eq(lectura.usuarioId, usuarioId)))
     .returning();
-  if (!actualizada) throw new Error('Esa lectura no es tuya.');
+  if (!actualizada) throw new Error(m.dom_lectura_no_es_tuya());
   return actualizada;
 }
 
@@ -481,10 +482,10 @@ export async function actualizarProgresoPorPagina(
   lecturaId: number, usuarioId: number, pagina: number, total: number
 ) {
   if (!Number.isInteger(total) || total <= 0) {
-    throw new Error('Esta edición no tiene el total de páginas: ponelo en la ficha.');
+    throw new Error(m.dom_sin_total_paginas());
   }
   if (!Number.isInteger(pagina) || pagina < 0) {
-    throw new Error('La página tiene que ser un número.');
+    throw new Error(m.dom_pagina_numero());
   }
   if (pagina > total) throw new Error(`Esta edición tiene ${total} páginas.`);
 

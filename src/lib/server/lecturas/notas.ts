@@ -1,4 +1,5 @@
 import { and, desc, eq, or } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { lectura, nota, type Nota, type Visibilidad } from '../db/schema';
 import { ultimaLectura, marcarEstado } from './index';
@@ -20,7 +21,7 @@ export async function escribirNota(
   texto: string,
   opciones: { pagina?: number; visibilidad?: Visibilidad } = {}
 ): Promise<Nota> {
-  if (!texto.trim()) throw new Error('La nota no puede estar vacía.');
+  if (!texto.trim()) throw new Error(m.dom_nota_vacia());
 
   const suya = await ultimaLectura(usuarioId, edicionId)
     ?? await marcarEstado(usuarioId, edicionId, 'leyendo');

@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { posicionLectura } from '../db/schema';
 import { esLegible } from '../../lector/formatos';
@@ -53,10 +54,10 @@ export async function guardarPosicion(
   const { cfi, fraccion } = posicion;
 
   if (!Number.isInteger(fraccion) || fraccion < 0 || fraccion > 100) {
-    throw new Error('La fracción debe ser un entero entre 0 y 100.');
+    throw new Error(m.dom_fraccion_rango());
   }
   if (!cfi || cfi.length > MAX_CFI) {
-    throw new Error('La posición no es válida.');
+    throw new Error(m.dom_posicion_invalida());
   }
   // El formato viaja en el cuerpo de la petición, así que se comprueba acá y no
   // solo en quien llama: guardar una posición de PDF dejaría una fila que nada

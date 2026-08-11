@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { resena } from '../db/schema';
 import type { Usuario } from '../auth/session';
@@ -62,7 +63,7 @@ export async function puntuar(
   datos: { obraId: number; puntaje: number; texto?: string | null }
 ): Promise<void> {
   if (!Number.isInteger(datos.puntaje) || datos.puntaje < 1 || datos.puntaje > 5) {
-    throw new Error('El puntaje va de 1 a 5 estrellas.');
+    throw new Error(m.dom_puntaje_rango());
   }
   const texto = textoValido(datos.texto);
 

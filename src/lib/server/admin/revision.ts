@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { revisionDuplicado, ejemplar, edicion, obra, obraAutor, autor } from '../db/schema';
 import { normalizarTitulo, normalizarAutor } from '../catalogo/normalizar';
@@ -40,15 +41,15 @@ export async function resolverRevision(id: number, decision: Decision, propietar
     const [caso] = await tx.select().from(revisionDuplicado)
       .where(eq(revisionDuplicado.id, id)).for('update').limit(1);
 
-    if (!caso) throw new Error('No existe esa revisión.');
-    if (caso.resuelto) throw new Error('Esa revisión ya fue resuelta.');
+    if (!caso) throw new Error(m.dom_revision_no_existe());
+    if (caso.resuelto) throw new Error(m.dom_revision_resuelta());
 
     const libro = caso.payload as LibroEntrante;
 
     if (decision.tipo === 'fundir') {
       const [destino] = await tx.select().from(edicion)
         .where(eq(edicion.id, decision.edicionId)).limit(1);
-      if (!destino) throw new Error('La edición elegida ya no existe.');
+      if (!destino) throw new Error(m.dom_edicion_elegida_no_existe());
 
       // Un ejemplar físico: si el libro viniera de Calibre, el sync lo habría
       // creado con su calibre_book_id. Los casos en revisión siempre entran

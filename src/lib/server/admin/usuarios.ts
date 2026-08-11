@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { localizacion, usuario } from '../db/schema';
 import { hashearPassword } from '../auth/password';
@@ -54,19 +55,19 @@ export async function crearUsuario(datos: NuevoUsuario) {
   // login ("email o contraseña incorrectos") no daría ninguna pista.
   const email = datos.email.trim().toLowerCase();
 
-  if (!nombre) throw new ErrorAltaUsuario('Poné un nombre.');
-  if (!email.includes('@')) throw new ErrorAltaUsuario('Ese email no parece válido.');
+  if (!nombre) throw new ErrorAltaUsuario(m.dom_pone_nombre());
+  if (!email.includes('@')) throw new ErrorAltaUsuario(m.dom_email_invalido());
   if (datos.password.length < MINIMO_PASSWORD) {
-    throw new ErrorAltaUsuario(`La contraseña necesita al menos ${MINIMO_PASSWORD} caracteres.`);
+    throw new ErrorAltaUsuario(m.dom_password_minimo({ minimo: MINIMO_PASSWORD }));
   }
 
   const [casa] = await db.select({ id: localizacion.id }).from(localizacion)
     .where(eq(localizacion.id, datos.localizacionId)).limit(1);
-  if (!casa) throw new ErrorAltaUsuario('Esa localización no existe.');
+  if (!casa) throw new ErrorAltaUsuario(m.dom_localizacion_no_existe_2());
 
   const [ya] = await db.select({ id: usuario.id }).from(usuario)
     .where(eq(usuario.email, email)).limit(1);
-  if (ya) throw new ErrorAltaUsuario('Ya hay una cuenta con ese email.');
+  if (ya) throw new ErrorAltaUsuario(m.dom_email_repetido());
 
   const [creado] = await db.insert(usuario).values({
     nombre,
@@ -126,8 +127,7 @@ async function exigirUnAdmin(usuarioId: number, era: boolean, sera: boolean) {
   if (!era || sera) return;
   if (await adminsActivosSin(usuarioId)) return;
   throw new ErrorAltaUsuario(
-    'Esa es la única cuenta de administración activa. Nombrá otro administrador antes de tocarla, ' +
-    'o te quedás sin forma de entrar a Administración.'
+    m.dom_unico_admin()
   );
 }
 
@@ -143,7 +143,7 @@ async function exigirUnAdmin(usuarioId: number, era: boolean, sera: boolean) {
 export async function cambiarActivo(usuarioId: number, activo: boolean) {
   const [u] = await db.select({ rol: usuario.rol, activo: usuario.activo })
     .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
-  if (!u) throw new ErrorAltaUsuario('Esa cuenta no existe.');
+  if (!u) throw new ErrorAltaUsuario(m.dom_cuenta_no_existe_2());
 
   // Desactivar a un admin lo saca de la cuenta de admins activos. Desactivar a
   // un miembro no toca esa cuenta, así que la invariante no se mete.
@@ -157,7 +157,7 @@ export async function cambiarActivo(usuarioId: number, activo: boolean) {
 export async function cambiarRol(usuarioId: number, rol: 'admin' | 'miembro') {
   const [u] = await db.select({ rol: usuario.rol, activo: usuario.activo })
     .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
-  if (!u) throw new ErrorAltaUsuario('Esa cuenta no existe.');
+  if (!u) throw new ErrorAltaUsuario(m.dom_cuenta_no_existe_2());
 
   await exigirUnAdmin(
     usuarioId,
@@ -178,7 +178,7 @@ export async function cambiarRol(usuarioId: number, rol: 'admin' | 'miembro') {
 export async function cambiarLocalizacion(usuarioId: number, localizacionId: number) {
   const [casa] = await db.select({ id: localizacion.id }).from(localizacion)
     .where(eq(localizacion.id, localizacionId)).limit(1);
-  if (!casa) throw new ErrorAltaUsuario('Esa localización no existe.');
+  if (!casa) throw new ErrorAltaUsuario(m.dom_localizacion_no_existe_2());
   await db.update(usuario).set({ localizacionId }).where(eq(usuario.id, usuarioId));
 }
 
@@ -193,11 +193,11 @@ export async function cambiarLocalizacion(usuarioId: number, localizacionId: num
  */
 export async function restablecerPassword(usuarioId: number, password: string) {
   if (password.length < MINIMO_PASSWORD) {
-    throw new ErrorAltaUsuario(`La contraseña necesita al menos ${MINIMO_PASSWORD} caracteres.`);
+    throw new ErrorAltaUsuario(m.dom_password_minimo({ minimo: MINIMO_PASSWORD }));
   }
   const [u] = await db.select({ id: usuario.id })
     .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
-  if (!u) throw new ErrorAltaUsuario('Esa cuenta no existe.');
+  if (!u) throw new ErrorAltaUsuario(m.dom_cuenta_no_existe_2());
 
   await db.update(usuario)
     .set({ hashPassword: await hashearPassword(password) })
@@ -218,13 +218,13 @@ export async function editarCuenta(
   const nombre = datos.nombre.trim();
   const email = datos.email.trim().toLowerCase();
 
-  if (!nombre) throw new ErrorAltaUsuario('Poné un nombre.');
-  if (!email.includes('@')) throw new ErrorAltaUsuario('Ese email no parece válido.');
+  if (!nombre) throw new ErrorAltaUsuario(m.dom_pone_nombre());
+  if (!email.includes('@')) throw new ErrorAltaUsuario(m.dom_email_invalido());
 
   const [otro] = await db.select({ id: usuario.id }).from(usuario)
     .where(eq(usuario.email, email)).limit(1);
   if (otro && otro.id !== usuarioId) {
-    throw new ErrorAltaUsuario('Ya hay una cuenta con ese email.');
+    throw new ErrorAltaUsuario(m.dom_email_repetido());
   }
 
   await db.update(usuario).set({ nombre, email }).where(eq(usuario.id, usuarioId));
@@ -233,11 +233,11 @@ export async function editarCuenta(
 /** Crea una localización. Es lo que necesita el alta de la primera cuenta de una casa. */
 export async function crearLocalizacion(nombre: string) {
   const limpio = nombre.trim();
-  if (!limpio) throw new ErrorAltaUsuario('Poné un nombre para la localización.');
+  if (!limpio) throw new ErrorAltaUsuario(m.dom_localizacion_nombre());
 
   const [ya] = await db.select({ id: localizacion.id }).from(localizacion)
     .where(eq(localizacion.nombre, limpio)).limit(1);
-  if (ya) throw new ErrorAltaUsuario('Ya hay una localización con ese nombre.');
+  if (ya) throw new ErrorAltaUsuario(m.dom_localizacion_repetida());
 
   const [nuevo] = await db.insert(localizacion).values({ nombre: limpio })
     .returning({ id: localizacion.id, nombre: localizacion.nombre });
@@ -246,12 +246,12 @@ export async function crearLocalizacion(nombre: string) {
 
 export async function renombrarLocalizacion(localizacionId: number, nombre: string) {
   const limpio = nombre.trim();
-  if (!limpio) throw new ErrorAltaUsuario('Poné un nombre para la localización.');
+  if (!limpio) throw new ErrorAltaUsuario(m.dom_localizacion_nombre());
 
   const [otro] = await db.select({ id: localizacion.id }).from(localizacion)
     .where(eq(localizacion.nombre, limpio)).limit(1);
   if (otro && otro.id !== localizacionId) {
-    throw new ErrorAltaUsuario('Ya hay una localización con ese nombre.');
+    throw new ErrorAltaUsuario(m.dom_localizacion_repetida());
   }
 
   await db.update(localizacion).set({ nombre: limpio }).where(eq(localizacion.id, localizacionId));
@@ -282,20 +282,28 @@ export async function borrarLocalizacion(localizacionId: number) {
       (select nombre from localizacion where id = ${localizacionId})               as nombre
   `);
   const uso = filas[0];
-  if (!uso || uso.nombre === null) throw new ErrorAltaUsuario('Esa localización no existe.');
+  if (!uso || uso.nombre === null) throw new ErrorAltaUsuario(m.dom_localizacion_no_existe_2());
 
   const cuentas = Number(uso.cuentas);
   const sitios = Number(uso.sitios);
 
   if (cuentas > 0 || sitios > 0) {
     const partes = [
-      cuentas > 0 ? `${cuentas} ${cuentas === 1 ? 'cuenta' : 'cuentas'}` : null,
-      sitios > 0 ? `${sitios} ${sitios === 1 ? 'sitio' : 'sitios'}` : null
+      cuentas > 0 ? m.admin_n_cuentas({ cantidad: cuentas }) : null,
+      sitios > 0 ? m.admin_n_sitios({ cantidad: sitios }) : null
     ].filter(Boolean);
+    /*
+      Dos mensajes enteros y no una frase compuesta: la que había pegaba el
+      remedio —«Mudá las cuentas» o «Borrá los sitios»— detrás de un tronco
+      común, y eso obliga a que las dos mitades encajen igual en los dos
+      idiomas. Es la misma trampa que tenía el muro de actividad.
+    */
+    const que = partes.join(m.admin_loc_y());
+    const nombre = String(uso.nombre);
     throw new ErrorAltaUsuario(
-      `«${String(uso.nombre)}» todavía tiene ${partes.join(' y ')}. ` +
-      (cuentas > 0 ? 'Mudá las cuentas a otra localización' : 'Borrá los sitios') +
-      ' antes de borrarla.'
+      cuentas > 0
+        ? m.dom_localizacion_con_cuentas({ nombre, que })
+        : m.dom_localizacion_con_sitios({ nombre, que })
     );
   }
 
@@ -451,7 +459,7 @@ export async function asegurarLocalizacion(
   referencia: string
 ): Promise<{ id: number; nombre: string; recienCreado: boolean }> {
   const texto = referencia.trim();
-  if (!texto) throw new ErrorAltaUsuario('Indicá una localización por id o por nombre.');
+  if (!texto) throw new ErrorAltaUsuario(m.dom_indica_localizacion());
 
   if (/^\d+$/.test(texto)) {
     const id = Number(texto);
@@ -461,8 +469,8 @@ export async function asegurarLocalizacion(
       const hay = await localizacionesDisponibles();
       const lista = hay.length
         ? hay.map((h) => `${h.id} (${h.nombre})`).join(', ')
-        : 'ninguno todavía';
-      throw new ErrorAltaUsuario(`No existe la localización ${id}. Localizaciones: ${lista}.`);
+        : m.dom_ninguna_todavia();
+      throw new ErrorAltaUsuario(m.dom_localizacion_id_no_existe({ id, lista }));
     }
     return { ...casa, recienCreado: false };
   }

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { m } from '$lib/paraglide/messages.js';
 import { existsSync, mkdirSync, rmSync, renameSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import sharp from 'sharp';
@@ -80,7 +81,7 @@ export async function guardarImagenSubida(
     // El temporal se limpia sí o sí: si no, cada intento fallido deja peso
     // muerto en un volumen que nadie mira.
     rmSync(temporal, { force: true });
-    throw new Error('Eso no parece una imagen.');
+    throw new Error(m.dom_no_parece_imagen());
   }
   renameSync(temporal, destino);
 

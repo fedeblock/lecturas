@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, max, ne, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { ejemplar, localizacion, sitio, type Sitio } from '../db/schema';
 import { exigirModificarEjemplar } from '../auth/permisos';
@@ -95,7 +96,7 @@ export async function esSitio(sitioId: number): Promise<boolean> {
 
 function nombreValido(nombre: string): string {
   const limpio = nombre.trim().replace(/\s+/g, ' ');
-  if (!limpio) throw new Error('El sitio necesita un nombre.');
+  if (!limpio) throw new Error(m.dom_sitio_necesita_nombre());
   if (limpio.length > NOMBRE_MAX) {
     throw new Error(`El nombre no puede pasar de ${NOMBRE_MAX} caracteres.`);
   }
@@ -138,7 +139,7 @@ async function exigirNombreLibre(localizacionId: number, nombre: string, excepto
 async function exigirLocalizacion(_u: Usuario, localizacionId: number) {
   const [existe] = await db.select({ id: localizacion.id }).from(localizacion)
     .where(eq(localizacion.id, localizacionId)).limit(1);
-  if (!existe) throw new Error('No existe esa localización.');
+  if (!existe) throw new Error(m.dom_localizacion_no_existe());
 }
 
 /**
@@ -153,7 +154,7 @@ async function exigirLocalizacion(_u: Usuario, localizacionId: number) {
  */
 async function sitioModificable(_u: Usuario, sitioId: number): Promise<Sitio> {
   const [actual] = await db.select().from(sitio).where(eq(sitio.id, sitioId)).limit(1);
-  if (!actual) throw new Error('No existe ese sitio.');
+  if (!actual) throw new Error(m.dom_sitio_no_existe());
   return actual;
 }
 
@@ -208,9 +209,9 @@ export async function moverEjemplar(u: Usuario, ejemplarId: number, sitioId: num
   await exigirModificarEjemplar(u, ejemplarId);
 
   const [actual] = await db.select().from(ejemplar).where(eq(ejemplar.id, ejemplarId)).limit(1);
-  if (!actual) throw new Error('No existe ese ejemplar.');
-  if (actual.tipo !== 'fisico') throw new Error('Solo los ejemplares físicos tienen sitio.');
-  if (!(await esSitio(sitioId))) throw new Error('No existe ese sitio.');
+  if (!actual) throw new Error(m.dom_ejemplar_no_existe_2());
+  if (actual.tipo !== 'fisico') throw new Error(m.dom_solo_fisicos_tienen_sitio());
+  if (!(await esSitio(sitioId))) throw new Error(m.dom_sitio_no_existe());
 
   await db.update(ejemplar).set({ sitioId }).where(eq(ejemplar.id, ejemplarId));
 }
@@ -305,8 +306,8 @@ export async function borrarSitio(
   }
 
   if (destino.moverA !== undefined) {
-    if (destino.moverA === sitioId) throw new Error('Ese es el sitio que estás borrando.');
-    if (!(await esSitio(destino.moverA))) throw new Error('No existe ese sitio.');
+    if (destino.moverA === sitioId) throw new Error(m.dom_sitio_es_el_que_borras());
+    if (!(await esSitio(destino.moverA))) throw new Error(m.dom_sitio_no_existe());
   }
 
   // Mover y borrar son un solo hecho: si se borra el sitio sin mover los libros,

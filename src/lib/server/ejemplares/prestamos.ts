@@ -1,4 +1,5 @@
 import { and, eq, isNull, isNotNull, desc, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { ejemplar, prestamo, edicion, usuario, type Prestamo } from '../db/schema';
 import { exigirModificarEjemplar } from '../auth/permisos';
@@ -13,20 +14,20 @@ export async function prestar(
   await exigirModificarEjemplar(u, ejemplarId);
 
   if (!destino.usuarioId && !destino.texto?.trim()) {
-    throw new Error('Indicá a quién se lo prestás.');
+    throw new Error(m.dom_indica_a_quien_prestas());
   }
 
   const [actual] = await db.select().from(ejemplar).where(eq(ejemplar.id, ejemplarId)).limit(1);
-  if (!actual) throw new Error('No existe ese ejemplar.');
+  if (!actual) throw new Error(m.dom_ejemplar_no_existe_2());
   // No es que un ebook prestado quedara indisponible: es DRM-free, así que
   // "prestarlo" sería copiarlo, no moverlo. No hay nada que salga del
   // estante ni que vuelva, así que no hay nada que trackear.
-  if (actual.tipo !== 'fisico') throw new Error('Los ebooks no se prestan.');
-  if (actual.estado === 'prestado') throw new Error('Ese ejemplar ya está prestado.');
+  if (actual.tipo !== 'fisico') throw new Error(m.dom_ebooks_no_se_prestan());
+  if (actual.estado === 'prestado') throw new Error(m.dom_ejemplar_ya_prestado());
   // No se presta lo que ya no se tiene. La ficha no ofrece el botón sobre un
   // ejemplar retirado, pero la guarda vive acá: la pantalla decide qué dibuja,
   // no qué se puede hacer.
-  if (actual.retiradoEn) throw new Error('Ese ejemplar está dado de baja.');
+  if (actual.retiradoEn) throw new Error(m.dom_ejemplar_de_baja());
 
   // El préstamo y el cambio de estado son un solo hecho: si uno se escribe
   // sin el otro, el ejemplar queda incoherente. La transacción los ata.
@@ -66,7 +67,7 @@ export async function traspasar(
   await exigirModificarEjemplar(u, ejemplarId);
 
   if (!destino.usuarioId && !destino.texto?.trim()) {
-    throw new Error('Indicá a quién se lo pasó.');
+    throw new Error(m.dom_indica_a_quien_paso());
   }
 
   return db.transaction(async (tx) => {
@@ -75,7 +76,7 @@ export async function traspasar(
     const [abierto] = await tx.select({ id: prestamo.id }).from(prestamo)
       .where(and(eq(prestamo.ejemplarId, ejemplarId), isNull(prestamo.hasta)))
       .limit(1);
-    if (!abierto) throw new Error('Ese ejemplar no está prestado.');
+    if (!abierto) throw new Error(m.dom_ejemplar_no_prestado());
 
     const ahora = new Date();
     await tx.update(prestamo).set({ hasta: ahora }).where(eq(prestamo.id, abierto.id));
@@ -105,7 +106,7 @@ export async function devolver(u: Usuario, ejemplarId: number) {
       .where(and(eq(prestamo.ejemplarId, ejemplarId), isNull(prestamo.hasta)))
       .returning({ id: prestamo.id });
 
-    if (cerrados.length === 0) throw new Error('Ese ejemplar no está prestado.');
+    if (cerrados.length === 0) throw new Error(m.dom_ejemplar_no_prestado());
     await tx.update(ejemplar).set({ estado: 'disponible' }).where(eq(ejemplar.id, ejemplarId));
   });
 }
@@ -142,7 +143,7 @@ export async function borrarPrestamo(u: Usuario, prestamoId: number) {
   const [p] = await db.select({
     ejemplarId: prestamo.ejemplarId, hasta: prestamo.hasta
   }).from(prestamo).where(eq(prestamo.id, prestamoId)).limit(1);
-  if (!p) throw new Error('Ese préstamo no existe.');
+  if (!p) throw new Error(m.dom_prestamo_no_existe());
 
   // La guarda va sobre el EJEMPLAR, igual que prestar, devolver y traspasar: es
   // el dueño del libro quien manda sobre su historial.

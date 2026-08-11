@@ -1,4 +1,5 @@
 import { and, eq, or, asc, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import {
   lista, listaItem, obra, usuario, etiquetaLista, listaEtiqueta,
@@ -11,7 +12,7 @@ export async function crearLista(
   nombre: string,
   opciones: { descripcion?: string; visibilidad?: Visibilidad; colaborativa?: boolean } = {}
 ): Promise<Lista> {
-  if (!nombre.trim()) throw new Error('La lista necesita un nombre.');
+  if (!nombre.trim()) throw new Error(m.dom_lista_necesita_nombre());
   const [creada] = await db.insert(lista).values({
     propietarioId: usuarioId,
     nombre: nombre.trim(),
@@ -44,7 +45,7 @@ function puedeAgregar(l: Lista, u: Usuario): boolean {
 
 async function cargar(listaId: number): Promise<Lista> {
   const [l] = await db.select().from(lista).where(eq(lista.id, listaId)).limit(1);
-  if (!l) throw new Error('No existe esa lista.');
+  if (!l) throw new Error(m.dom_lista_no_existe_2());
   return l;
 }
 
@@ -62,8 +63,8 @@ export async function agregarALista(u: Usuario, listaId: number, obraId: number,
   //    escrituras tuyas porque no es colaborativa, ahí el mensaje concreto es
   //    lo correcto: su existencia ya es pública para vos (aparece en
   //    `listasVisibles`), y esconderla detrás de "no existe" sería mentir.
-  if (!puedeVer(l, u)) throw new Error('No existe esa lista.');
-  if (!puedeAgregar(l, u)) throw new Error('No podés agregar libros a esa lista.');
+  if (!puedeVer(l, u)) throw new Error(m.dom_lista_no_existe_2());
+  if (!puedeAgregar(l, u)) throw new Error(m.dom_lista_no_podes_agregar());
 
   await db.insert(listaItem)
     .values({ listaId, obraId, agregadoPor: u.id, comentario: comentario ?? null })
@@ -72,15 +73,15 @@ export async function agregarALista(u: Usuario, listaId: number, obraId: number,
 
 export async function quitarDeLista(u: Usuario, listaId: number, obraId: number) {
   const l = await cargar(listaId);
-  if (!puedeVer(l, u)) throw new Error('No existe esa lista.');
+  if (!puedeVer(l, u)) throw new Error(m.dom_lista_no_existe_2());
 
   const [item] = await db.select().from(listaItem)
     .where(and(eq(listaItem.listaId, listaId), eq(listaItem.obraId, obraId))).limit(1);
-  if (!item) throw new Error('Ese libro no está en la lista.');
+  if (!item) throw new Error(m.dom_libro_no_esta_en_lista());
 
   const propio = item.agregadoPor === u.id;
   if (!propio && l.propietarioId !== u.id && u.rol !== 'admin') {
-    throw new Error('Solo podés quitar los libros que agregaste vos.');
+    throw new Error(m.dom_lista_solo_los_tuyos());
   }
 
   await db.delete(listaItem)
@@ -166,8 +167,8 @@ export async function verLista(u: Usuario, listaId: number) {
  */
 async function comoDuenio(u: Usuario, listaId: number): Promise<Lista> {
   const [l] = await db.select().from(lista).where(eq(lista.id, listaId)).limit(1);
-  if (!l) throw new Error('Esa lista no existe.');
-  if (l.propietarioId !== u.id) throw new Error('Solo quien creó la lista puede modificarla.');
+  if (!l) throw new Error(m.dom_lista_no_existe());
+  if (l.propietarioId !== u.id) throw new Error(m.dom_lista_solo_creador());
   return l;
 }
 
@@ -249,7 +250,7 @@ export async function editarLista(
   await comoDuenio(u, listaId);
 
   const nombre = campos.nombre.trim();
-  if (!nombre) throw new Error('La lista necesita un nombre.');
+  if (!nombre) throw new Error(m.dom_lista_necesita_nombre());
 
   const [actualizada] = await db.update(lista).set({
     nombre,
