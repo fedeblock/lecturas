@@ -116,6 +116,7 @@
 		{
 			"declarations": [
 				"input cantidad",
+				"input texto",
 				"local cuantos = cantidad: plural"
 			],
 			"selectors": [
@@ -166,6 +167,7 @@
 		{
 			"declarations": [
 				"input cantidad",
+				"input texto",
 				"local cuantos = cantidad: plural"
 			],
 			"selectors": [
@@ -588,6 +590,7 @@
 		{
 			"declarations": [
 				"input cantidad",
+				"input texto",
 				"local cuantos = cantidad: plural"
 			],
 			"selectors": [
@@ -685,6 +688,9 @@
 		{
 			"declarations": [
 				"input cantidad",
+				"input movidos",
+				"input total",
+				"input lote",
 				"local cuantos = cantidad: plural"
 			],
 			"selectors": [
@@ -1060,6 +1066,7 @@
 		{
 			"declarations": [
 				"input cantidad",
+				"input lote",
 				"local cuantos = cantidad: plural"
 			],
 			"selectors": [
@@ -1198,5 +1205,63 @@
 				"cuantos=other": "{cantidad} results"
 			}
 		}
-	]
+	],
+	"lista_libros": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} book",
+				"cuantos=other": "{cantidad} books"
+			}
+		}
+	],
+	"lista_borrar_vacia": "The list is empty: only the list is deleted.",
+	"lista_borrar_propios": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "The book is removed from the list.",
+				"cuantos=other": "The {cantidad} books are removed from the list."
+			}
+		}
+	],
+	"lista_borrar_ajenos": [
+		{
+			"declarations": [
+				"input cantidad",
+				"input ajenos",
+				"input quienes",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "The {cantidad} books are removed from the list, including {ajenos} that {quienes} added, and their comments.",
+				"cuantos=other": "The {cantidad} books are removed from the list, including {ajenos} that {quienes} added, and their comments."
+			}
+		}
+	],
+	"lista_editar": "Edit",
+	"lista_etiquetas": "Tags",
+	"lista_etiquetas_ayuda": "Comma separated. For example: beach, gifts.",
+	"lista_imagen": "Image (optional)",
+	"lista_imagen_ayuda": "It's saved scaled down. If there was one, it replaces it.",
+	"lista_guardar_cambios": "Save changes",
+	"lista_borrar_nombre": "Delete “{nombre}”",
+	"lista_borrar_ayuda": "The list is deleted, not the books: they stay in the catalogue and in your reading.",
+	"lista_vacia": "This list has no books yet.",
+	"lista_quitar": "Remove"
 }

@@ -48,8 +48,18 @@ const NO_ES_TEXTO = [
   /^[a-z0-9_-]+$/,
   /[/\\]/, // cualquier ruta o especificador de módulo
   /^[@$.#]/, // `@fontsource`, `$lib`, `./algo`, `#ancla`
-  /\.[a-z]{2,4}$/ // termina en extensión de archivo
+  /\.[a-z]{2,4}$/, // termina en extensión de archivo
+  /^[A-Z0-9_]+$/, // `DELETE`, `POST`, `TANDA_MAXIMA`: verbos y constantes
+  /^\(.*\)$/ // `(min-width: 60rem)`, `(prefers-color-scheme: dark)`
 ];
+
+/*
+  Lo que sigue colándose, y por qué se deja: nombres de tecla del DOM
+  (`ArrowLeft`, `Escape`), claves de `localStorage` y listas de selectores CSS.
+  Son una veintena en todo `src/` y filtrarlas pedía reglas cada vez más
+  específicas, que es como se empieza a esconder texto de verdad. El número
+  orienta; la lista de archivos es lo que se usa, y `--ver` la muestra.
+*/
 
 const esTexto = (s) => !NO_ES_TEXTO.some((r) => r.test(s.trim()));
 
@@ -79,35 +89,46 @@ const sinComentariosJs = (s) =>
  * por limpia mientras la pantalla mostraba castellano.
  */
 function cadenasDe(texto, esSvelte) {
-  let t;
+  // El estilo se va entero, con sus comentarios adentro. El script se limpia
+  // como JavaScript. La plantilla solo pierde sus comentarios HTML.
+  let script = '';
+  let plantilla = '';
   if (esSvelte) {
-    // El estilo se va entero, con sus comentarios adentro. El script se limpia
-    // como JavaScript. La plantilla solo pierde sus comentarios HTML.
     const sinEstilo = texto.replace(/<style>[\s\S]*?<\/style>/g, '');
-    const script = /<script[^>]*>[\s\S]*?<\/script>/.exec(sinEstilo);
-    const plantilla = sinEstilo.replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
-    t = (script ? sinComentariosJs(script[0]) : '') + '\n' +
-      plantilla.replace(/<!--[\s\S]*?-->/g, '');
+    const hallado = /<script[^>]*>[\s\S]*?<\/script>/.exec(sinEstilo);
+    script = hallado ? sinComentariosJs(hallado[0]) : '';
+    plantilla = sinEstilo
+      .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '')
+      .replace(/<!--[\s\S]*?-->/g, '');
   } else {
-    t = sinComentariosJs(texto);
+    script = sinComentariosJs(texto);
   }
 
   const salida = new Set();
 
-  for (const [, , valor] of t.matchAll(/\b(aria-label|placeholder|title|alt)="([^"{}]+)"/g)) {
+  for (const [, , valor] of `${script}\n${plantilla}`.matchAll(
+    /\b(aria-label|placeholder|title|alt)="([^"{}]+)"/g
+  )) {
     if (esTexto(valor)) salida.add(valor.trim());
   }
 
-  if (esSvelte) {
-    for (const [, crudo] of t.matchAll(/>([^<>{}]+)</g)) {
-      const limpio = crudo.replace(/\s+/g, ' ').trim();
-      // Dos letras seguidas: descarta separadores como «·» y las flechas.
-      if (limpio.length > 1 && /[A-Za-zÁÉÍÓÚÑáéíóúñ]{2}/.test(limpio) && esTexto(limpio))
-        salida.add(limpio);
+  /*
+    Los nodos de texto se buscan SOLO en la plantilla, y esa separación también se
+    ganó a pulso: corriendo esta regla sobre el bloque `<script>`, los genéricos de
+    TypeScript —`$state<HTMLElement | null>(null)`— parecen texto entre etiquetas,
+    porque `>` y `<` son los mismos caracteres. El lector salía con 50 cadenas
+    pendientes estando entero traducido, que es la misma forma de dejar de mirar el
+    número: mentir de más.
+  */
+  for (const [, crudo] of plantilla.matchAll(/>([^<>{}]+)</g)) {
+    const limpio = crudo.replace(/\s+/g, ' ').trim();
+    // Dos letras seguidas: descarta separadores como «·» y las flechas.
+    if (limpio.length > 1 && /[A-Za-zÁÉÍÓÚÑáéíóúñ]{2}/.test(limpio) && esTexto(limpio)) {
+      salida.add(limpio);
     }
   }
 
-  for (const [, comilla] of t.matchAll(/'([^'\n]{4,})'/g)) {
+  for (const [, comilla] of `${script}\n${plantilla}`.matchAll(/'([^'\n]{4,})'/g)) {
     if (/[A-Za-zÁÉÍÓÚÑáéíóúñ]{3}/.test(comilla) && esTexto(comilla)) salida.add(comilla);
   }
 

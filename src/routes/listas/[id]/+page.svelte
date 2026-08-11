@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { m } from '$lib/paraglide/messages.js';
   import FichaLibro from '$lib/componentes/FichaLibro.svelte';
   import AccionesLector from '$lib/componentes/AccionesLector.svelte';
   import type { PageProps } from './$types';
@@ -45,8 +46,8 @@
     <!-- Lo que antes eran dos o tres párrafos sueltos —visibilidad, descripción,
          nada de la cifra— es una línea sola que dice qué es esta lista. -->
     <p class="bajada">
-      {data.lista.visibilidad === 'familia' ? 'Familiar' : 'Privada'}{#if data.lista.colaborativa} · Colaborativa{/if}
-      · {data.items.length} {data.items.length === 1 ? 'libro' : 'libros'}{#if data.lista.descripcion} · {data.lista.descripcion}{/if}
+      {data.lista.visibilidad === 'familia' ? m.listas_familiar() : m.listas_privada()}{#if data.lista.colaborativa} · {m.listas_colaborativa()}{/if}
+      · {m.lista_libros({ cantidad: data.items.length })}{#if data.lista.descripcion} · {data.lista.descripcion}{/if}
     </p>
   </div>
   {#if data.esDuenio}
@@ -56,13 +57,13 @@
         class="secundario chico"
         class:activo={modo === 'editar'}
         onclick={() => alternar('editar')}
-      >Editar</button>
+      >{m.lista_editar()}</button>
       <button
         type="button"
         class="secundario chico"
         class:activo={modo === 'borrar'}
         onclick={() => alternar('borrar')}
-      >Borrar</button>
+      >{m.accion_borrar()}</button>
     </div>
   {/if}
 </div>
@@ -81,45 +82,45 @@
   <form method="POST" action="?/editar" enctype="multipart/form-data" class="edicion" use:enhance>
     <ul class="ops">
       <li class="op">
-        <label class="rotulo-op" for="nombre">Nombre</label>
+        <label class="rotulo-op" for="nombre">{m.campo_nombre()}</label>
         <input id="nombre" name="nombre" type="text" value={data.lista.nombre} required />
       </li>
       <li class="op">
-        <label class="rotulo-op" for="descripcion">Descripción (opcional)</label>
+        <label class="rotulo-op" for="descripcion">{m.listas_descripcion()}</label>
         <input id="descripcion" name="descripcion" type="text" value={data.lista.descripcion ?? ''} />
       </li>
       <li class="op">
-        <label class="rotulo-op" for="etiquetas">Etiquetas</label>
+        <label class="rotulo-op" for="etiquetas">{m.lista_etiquetas()}</label>
         <input
           id="etiquetas"
           name="etiquetas"
           type="text"
           value={data.etiquetas.map((e) => e.nombre).join(', ')}
         />
-        <p class="ayuda">Separadas por coma. Por ejemplo: playa, regalos.</p>
+        <p class="ayuda">{m.lista_etiquetas_ayuda()}</p>
       </li>
       <li class="op">
-        <label class="rotulo-op" for="imagen">Imagen (opcional)</label>
+        <label class="rotulo-op" for="imagen">{m.lista_imagen()}</label>
         <input id="imagen" name="imagen" type="file" accept="image/*" />
-        <p class="ayuda">Se guarda reducida. Si ya había una, la reemplaza.</p>
+        <p class="ayuda">{m.lista_imagen_ayuda()}</p>
       </li>
       <li class="op">
-        <span class="rotulo-op">Quién la ve</span>
+        <span class="rotulo-op">{m.obra_quien_la_ve()}</span>
         <span class="cuerpo casillas">
           <label class="campo-check">
             <input name="visibleFamilia" type="checkbox" checked={data.lista.visibilidad === 'familia'} />
-            <span>Visible para la familia</span>
+            <span>{m.listas_visible_familia()}</span>
           </label>
           <label class="campo-check">
             <input name="colaborativa" type="checkbox" checked={data.lista.colaborativa} />
-            <span>Colaborativa</span>
+            <span>{m.listas_colaborativa()}</span>
           </label>
         </span>
       </li>
       <li class="op">
         <span class="acciones sin-empujar">
-          <button type="submit" class="chico">Guardar cambios</button>
-          <button type="button" class="secundario chico" onclick={() => (modo = null)}>Cancelar</button>
+          <button type="submit" class="chico">{m.lista_guardar_cambios()}</button>
+          <button type="button" class="secundario chico" onclick={() => (modo = null)}>{m.accion_cancelar()}</button>
         </span>
       </li>
     </ul>
@@ -129,39 +130,39 @@
 {#if data.esDuenio && modo === 'borrar'}
   <ul class="ops borrado">
     <li class="op">
-      <span class="rotulo-op">Borrar</span>
+      <span class="rotulo-op">{m.accion_borrar()}</span>
       <span class="cuerpo">
         <!-- El aviso dice qué se destruye con números concretos: en una lista
              colaborativa lo que se pierde es trabajo de otra persona, y decirlo
              en abstracto no da con qué decidir. -->
         <span class="subtitulo">
           {#if data.borrado.items === 0}
-            La lista está vacía: se borra solo la lista.
+            {m.lista_borrar_vacia()}
           {:else if data.borrado.deOtros === 0}
-            Se {data.borrado.items === 1 ? 'borra el libro' : `borran los ${data.borrado.items} libros`}
-            de la lista.
+            {m.lista_borrar_propios({ cantidad: data.borrado.items })}
           {:else}
-            Se borran los {data.borrado.items} libros de la lista, incluidos
-            {data.borrado.deOtros}
-            {data.borrado.deOtros === 1 ? 'que agregó' : 'que agregaron'}
-            {data.borrado.nombresDeOtros.join(', ')} y sus comentarios.
+            {m.lista_borrar_ajenos({
+              cantidad: data.borrado.items,
+              ajenos: data.borrado.deOtros,
+              quienes: data.borrado.nombresDeOtros.join(', ')
+            })}
           {/if}
           Esto no se puede deshacer.
         </span>
       </span>
       <span class="acciones">
         <form method="POST" action="?/borrar" use:enhance>
-          <button type="submit" class="peligro chico">Borrar «{data.lista.nombre}»</button>
+          <button type="submit" class="peligro chico">{m.lista_borrar_nombre({ nombre: data.lista.nombre })}</button>
         </form>
-        <button type="button" class="secundario chico" onclick={() => (modo = null)}>Cancelar</button>
+        <button type="button" class="secundario chico" onclick={() => (modo = null)}>{m.accion_cancelar()}</button>
       </span>
-      <p class="ayuda">Se borra la lista, no los libros: siguen en el catálogo y en tus lecturas.</p>
+      <p class="ayuda">{m.lista_borrar_ayuda()}</p>
     </li>
   </ul>
 {/if}
 
 {#if data.items.length === 0}
-  <p class="vacio">Esta lista todavía no tiene libros.</p>
+  <p class="vacio">{m.lista_vacia()}</p>
 {:else}
   <!-- Lo que una lista muestra de un libro es LA ficha del sistema, no una
        versión propia: antes acá había un renglón con el título y nada más, sin
@@ -178,7 +179,7 @@
             <AccionesLector resumen={data.lector[item.edicionId]} />
             <form method="POST" action="?/quitar" use:enhance>
               <input type="hidden" name="obraId" value={item.obraId} />
-              <button type="submit" class="secundario chico">Quitar</button>
+              <button type="submit" class="secundario chico">{m.lista_quitar()}</button>
             </form>
           {/snippet}
         </FichaLibro>

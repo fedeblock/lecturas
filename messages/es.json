@@ -116,6 +116,7 @@
 		{
 			"declarations": [
 				"input cantidad",
+				"input texto",
 				"local cuantos = cantidad: plural"
 			],
 			"selectors": [
@@ -166,6 +167,7 @@
 		{
 			"declarations": [
 				"input cantidad",
+				"input texto",
 				"local cuantos = cantidad: plural"
 			],
 			"selectors": [
@@ -588,6 +590,7 @@
 		{
 			"declarations": [
 				"input cantidad",
+				"input texto",
 				"local cuantos = cantidad: plural"
 			],
 			"selectors": [
@@ -685,6 +688,9 @@
 		{
 			"declarations": [
 				"input cantidad",
+				"input movidos",
+				"input total",
+				"input lote",
 				"local cuantos = cantidad: plural"
 			],
 			"selectors": [
@@ -1060,6 +1066,7 @@
 		{
 			"declarations": [
 				"input cantidad",
+				"input lote",
 				"local cuantos = cantidad: plural"
 			],
 			"selectors": [
@@ -1198,5 +1205,63 @@
 				"cuantos=other": "{cantidad} resultados"
 			}
 		}
-	]
+	],
+	"lista_libros": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} libro",
+				"cuantos=other": "{cantidad} libros"
+			}
+		}
+	],
+	"lista_borrar_vacia": "La lista está vacía: se borra solo la lista.",
+	"lista_borrar_propios": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Se borra el libro de la lista.",
+				"cuantos=other": "Se borran los {cantidad} libros de la lista."
+			}
+		}
+	],
+	"lista_borrar_ajenos": [
+		{
+			"declarations": [
+				"input cantidad",
+				"input ajenos",
+				"input quienes",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Se borran los {cantidad} libros de la lista, incluido {ajenos} que agregó {quienes} y sus comentarios.",
+				"cuantos=other": "Se borran los {cantidad} libros de la lista, incluidos {ajenos} que agregaron {quienes} y sus comentarios."
+			}
+		}
+	],
+	"lista_editar": "Editar",
+	"lista_etiquetas": "Etiquetas",
+	"lista_etiquetas_ayuda": "Separadas por coma. Por ejemplo: playa, regalos.",
+	"lista_imagen": "Imagen (opcional)",
+	"lista_imagen_ayuda": "Se guarda reducida. Si ya había una, la reemplaza.",
+	"lista_guardar_cambios": "Guardar cambios",
+	"lista_borrar_nombre": "Borrar «{nombre}»",
+	"lista_borrar_ayuda": "Se borra la lista, no los libros: siguen en el catálogo y en tus lecturas.",
+	"lista_vacia": "Esta lista todavía no tiene libros.",
+	"lista_quitar": "Quitar"
 }
