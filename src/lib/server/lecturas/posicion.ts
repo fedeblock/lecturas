@@ -63,7 +63,7 @@ export async function guardarPosicion(
   // solo en quien llama: guardar una posición de PDF dejaría una fila que nada
   // sabe leer.
   if (!esLegible(formato)) {
-    throw new Error(`El lector no abre ficheros ${formato}.`);
+    throw new Error(m.dom_lector_formato({ formato }));
   }
 
   await db.insert(posicionLectura)

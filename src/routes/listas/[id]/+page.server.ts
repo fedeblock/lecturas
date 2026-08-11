@@ -36,9 +36,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   try {
     resultado = await verLista(locals.usuario!, listaId);
   } catch {
-    error(404, m.ruta_no_encontramos_lista());
+    error(404, m.dom_lista_no_existe_2());
   }
-  if (!resultado) error(404, m.ruta_no_encontramos_lista());
+  if (!resultado) error(404, m.dom_lista_no_existe_2());
 
   // Editar y borrar son del dueño. El `load` lo decide una vez y la plantilla
   // lo usa: así la pantalla no ofrece controles que la acción va a rechazar.

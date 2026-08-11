@@ -487,7 +487,7 @@ export async function actualizarProgresoPorPagina(
   if (!Number.isInteger(pagina) || pagina < 0) {
     throw new Error(m.dom_pagina_numero());
   }
-  if (pagina > total) throw new Error(`Esta edición tiene ${total} páginas.`);
+  if (pagina > total) throw new Error(m.dom_edicion_paginas({ total }));
 
   // Redondeo hacia arriba a partir de la primera página leída: quien va en la 1 de 400
   // no va al 0 %. Y la última página es 100 exacto, sin depender del redondeo.

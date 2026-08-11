@@ -182,7 +182,7 @@ export async function crearMarca(
   if (!Number.isInteger(fraccion) || fraccion < 0 || fraccion > 100) {
     throw new Error(m.dom_fraccion_rango());
   }
-  if (!esLegible(formato)) throw new Error(`El lector no abre ficheros ${formato}.`);
+  if (!esLegible(formato)) throw new Error(m.dom_lector_formato({ formato }));
 
   const texto = nueva.texto?.trim() || null;
   const extracto = nueva.extracto?.trim().slice(0, MAX_EXTRACTO) || null;

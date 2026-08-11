@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { m } from '../../src/lib/paraglide/messages.js';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/lib/server/db';
 import { localizacion, usuario, sitio } from '../../src/lib/server/db/schema';
@@ -286,7 +287,14 @@ describe('borrar una localización', () => {
   });
 
   it('una que no existe da un mensaje, no un fallo del servidor', async () => {
-    await expect(borrarLocalizacion(999999)).rejects.toThrow(/no existe/);
+    // Se afirma contra el MENSAJE, no contra un trozo de su redacción: el
+    // catálogo tiene una sola frase para esto y la prueba tiene que seguirla si
+    // se reescribe. La versión anterior buscaba «no existe» en minúscula y se
+    // rompió al unificar dos redacciones que decían lo mismo al revés —«Esa
+    // localización no existe» y «No existe esa localización»—, que era una
+    // inconsistencia del castellano y no una diferencia de significado.
+    await expect(borrarLocalizacion(999999))
+      .rejects.toThrow(m.dom_localizacion_no_existe());
   });
 });
 

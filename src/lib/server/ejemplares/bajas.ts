@@ -37,7 +37,7 @@ export async function darDeBajaEjemplar(
     .where(eq(ejemplar.id, ejemplarId))
     .limit(1);
 
-  if (!actual) throw new Error(m.dom_ejemplar_no_existe());
+  if (!actual) throw new Error(m.dom_ejemplar_no_existe_2());
   // El propietario y no la localización: prestar es cosa de la casa, pero
   // deshacerse de un libro lo decide quien es su dueño.
   if (actual.propietarioId !== u.id) throw new Error(m.dom_ejemplar_no_es_tuyo());

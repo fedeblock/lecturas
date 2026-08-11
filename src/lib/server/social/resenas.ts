@@ -37,7 +37,7 @@ function textoValido(texto: string | null | undefined): string | null {
   const limpio = (texto ?? '').trim();
   if (!limpio) return null;
   if (limpio.length > TEXTO_MAX) {
-    throw new Error(`La reseña no puede pasar de ${TEXTO_MAX} caracteres.`);
+    throw new Error(m.dom_resena_larga({ maximo: TEXTO_MAX }));
   }
   return limpio;
 }

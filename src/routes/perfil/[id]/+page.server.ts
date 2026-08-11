@@ -55,7 +55,7 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
     actividad({ usuarioId: id, limite: POR_PAGINA, cursor: url.searchParams.get('cursor') })
   ]);
 
-  if (!perfil) error(404, m.ruta_no_existe_cuenta());
+  if (!perfil) error(404, m.dom_cuenta_no_existe());
   const { eventos, cursor } = muro;
 
   return { perfil, eventos, cursor };

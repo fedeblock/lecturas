@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from './db';
 import { usuario } from './db/schema';
 import { hashearPassword, verificarPassword } from './auth/password';
@@ -178,12 +179,12 @@ export async function actualizarPerfil(
   usuarioId: number, datos: { nombre: string; bio: string }
 ) {
   const nombre = datos.nombre.trim();
-  if (!nombre) throw new ErrorPerfil('Poné un nombre.');
-  if (nombre.length > 80) throw new ErrorPerfil('Ese nombre es muy largo.');
+  if (!nombre) throw new ErrorPerfil(m.dom_perfil_nombre());
+  if (nombre.length > 80) throw new ErrorPerfil(m.dom_perfil_nombre_largo());
 
   const bio = datos.bio.trim();
   if (bio.length > MAXIMO_BIO) {
-    throw new ErrorPerfil(`La bio no puede pasar de ${MAXIMO_BIO} caracteres.`);
+    throw new ErrorPerfil(m.dom_bio_larga({ maximo: MAXIMO_BIO }));
   }
 
   // Vacío se guarda como NULL y no como '': así «no puso bio» es un solo estado
@@ -238,16 +239,16 @@ export async function cambiarPasswordPropia(
   usuarioId: number, actual: string, nueva: string
 ) {
   if (nueva.length < MINIMO_PASSWORD) {
-    throw new ErrorPerfil(`La contraseña necesita al menos ${MINIMO_PASSWORD} caracteres.`);
+    throw new ErrorPerfil(m.dom_password_minimo({ minimo: MINIMO_PASSWORD }));
   }
-  if (nueva === actual) throw new ErrorPerfil('Esa ya es tu contraseña.');
+  if (nueva === actual) throw new ErrorPerfil(m.dom_password_es_la_misma());
 
   const [u] = await db.select({ hash: usuario.hashPassword })
     .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
-  if (!u) throw new ErrorPerfil('No encontramos tu cuenta.');
+  if (!u) throw new ErrorPerfil(m.dom_cuenta_propia_no_existe());
 
   if (!(await verificarPassword(u.hash, actual))) {
-    throw new ErrorPerfil('La contraseña actual no coincide.');
+    throw new ErrorPerfil(m.dom_password_no_coincide());
   }
 
   await db.update(usuario)

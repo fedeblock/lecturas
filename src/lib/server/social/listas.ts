@@ -167,7 +167,7 @@ export async function verLista(u: Usuario, listaId: number) {
  */
 async function comoDuenio(u: Usuario, listaId: number): Promise<Lista> {
   const [l] = await db.select().from(lista).where(eq(lista.id, listaId)).limit(1);
-  if (!l) throw new Error(m.dom_lista_no_existe());
+  if (!l) throw new Error(m.dom_lista_no_existe_2());
   if (l.propietarioId !== u.id) throw new Error(m.dom_lista_solo_creador());
   return l;
 }

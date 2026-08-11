@@ -44,7 +44,7 @@ function mensajeValido(mensaje: string): string {
   // enlace; recomendar es decir por qué.
   if (!limpio) throw new Error(m.dom_recomendar_motivo());
   if (limpio.length > MENSAJE_MAX) {
-    throw new Error(`El mensaje no puede pasar de ${MENSAJE_MAX} caracteres.`);
+    throw new Error(m.dom_mensaje_largo({ maximo: MENSAJE_MAX }));
   }
   return limpio;
 }
@@ -85,7 +85,7 @@ export async function recomendar(
     ))
     .limit(1);
   if (abierta) {
-    throw new Error(`Ya se lo recomendaste a ${destino.nombre} y todavía no lo vio.`);
+    throw new Error(m.dom_ya_recomendado({ quien: destino.nombre }));
   }
 
   const [creada] = await db.insert(recomendacion).values({

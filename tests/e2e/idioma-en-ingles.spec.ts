@@ -212,6 +212,36 @@ test('ninguna pantalla migrada filtra castellano en su armazón', async ({ page 
   expect(fugas, `castellano en el armazón:\n${fugas.join('\n')}`).toEqual([]);
 });
 
+test('un error de formulario también llega en inglés', async ({ page }) => {
+  /*
+    Los ~200 mensajes de error del servidor —`error_*`, `ruta_*`, `dom_*`— solo
+    aparecen DESPUÉS de un POST fallido, así que ninguna otra prueba los pone en
+    una pantalla. La de fuga navega, y por tanto solo hace GET. La de
+    renderizado demuestra que la frase se arma, no que esté conectada a la
+    guarda correcta ni que sobreviva el viaje `acción → fail → form.error → DOM`.
+
+    Un solo caso alcanza para probar ese viaje entero, y se elige uno que falla
+    por un motivo real y sin efectos: cambiar la contraseña escribiendo mal la
+    actual.
+  */
+  await entrarEnIngles(page);
+  await page.goto('/perfil');
+
+  await page.getByLabel('Current password').fill('la-que-no-es');
+  await page.getByLabel('New password').fill('otra-cualquiera-larga');
+  await page.getByRole('button', { name: 'Change the password' }).click();
+
+  const error = page.locator('.error').first();
+  await expect(error).toBeVisible();
+
+  // En inglés y no en castellano: lo que se comprueba es que el mensaje del
+  // SERVIDOR cruzó traducido, no que exista un mensaje.
+  const texto = (await error.innerText()).trim();
+  expect(texto, `el error del servidor salió en castellano: «${texto}»`)
+    .not.toMatch(/\b(contraseña|Sesión|inválid|No se pudo|Elegí|Necesitás)\b/i);
+  expect(texto.length, 'el error salió vacío').toBeGreaterThan(3);
+});
+
 test('el cliente no contradice al servidor al hidratar', async ({ page }) => {
   /*
     La hidratación es donde se vería que `hooks.client.ts` llegó tarde: el

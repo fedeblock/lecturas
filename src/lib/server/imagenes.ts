@@ -44,7 +44,7 @@ export async function guardarImagenSubida(
   opciones: { bytesNombre?: number; ancho?: number; cuadrada?: boolean } = {}
 ): Promise<string> {
   if (fichero.size > BYTES_MAXIMOS) {
-    throw new Error(`La imagen pesa más de ${Math.round(BYTES_MAXIMOS / 1024 / 1024)} MB.`);
+    throw new Error(m.dom_imagen_pesada({ megas: Math.round(BYTES_MAXIMOS / 1024 / 1024) }));
   }
 
   const bytes = Buffer.from(await fichero.arrayBuffer());

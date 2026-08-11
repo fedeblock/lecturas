@@ -98,7 +98,7 @@ function nombreValido(nombre: string): string {
   const limpio = nombre.trim().replace(/\s+/g, ' ');
   if (!limpio) throw new Error(m.dom_sitio_necesita_nombre());
   if (limpio.length > NOMBRE_MAX) {
-    throw new Error(`El nombre no puede pasar de ${NOMBRE_MAX} caracteres.`);
+    throw new Error(m.dom_nombre_largo({ maximo: NOMBRE_MAX }));
   }
   return limpio;
 }
@@ -115,7 +115,7 @@ async function exigirNombreLibre(localizacionId: number, nombre: string, excepto
     .where(and(eq(sitio.localizacionId, localizacionId), sql`lower(${sitio.nombre}) = lower(${nombre})`))
     .limit(1);
   if (choque && choque.id !== exceptoId) {
-    throw new Error(`Ya hay un sitio que se llama «${nombre}».`);
+    throw new Error(m.dom_sitio_repetido({ nombre }));
   }
 }
 

@@ -63,7 +63,7 @@ export async function crearUsuario(datos: NuevoUsuario) {
 
   const [casa] = await db.select({ id: localizacion.id }).from(localizacion)
     .where(eq(localizacion.id, datos.localizacionId)).limit(1);
-  if (!casa) throw new ErrorAltaUsuario(m.dom_localizacion_no_existe_2());
+  if (!casa) throw new ErrorAltaUsuario(m.dom_localizacion_no_existe());
 
   const [ya] = await db.select({ id: usuario.id }).from(usuario)
     .where(eq(usuario.email, email)).limit(1);
@@ -143,7 +143,7 @@ async function exigirUnAdmin(usuarioId: number, era: boolean, sera: boolean) {
 export async function cambiarActivo(usuarioId: number, activo: boolean) {
   const [u] = await db.select({ rol: usuario.rol, activo: usuario.activo })
     .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
-  if (!u) throw new ErrorAltaUsuario(m.dom_cuenta_no_existe_2());
+  if (!u) throw new ErrorAltaUsuario(m.dom_cuenta_no_existe());
 
   // Desactivar a un admin lo saca de la cuenta de admins activos. Desactivar a
   // un miembro no toca esa cuenta, así que la invariante no se mete.
@@ -157,7 +157,7 @@ export async function cambiarActivo(usuarioId: number, activo: boolean) {
 export async function cambiarRol(usuarioId: number, rol: 'admin' | 'miembro') {
   const [u] = await db.select({ rol: usuario.rol, activo: usuario.activo })
     .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
-  if (!u) throw new ErrorAltaUsuario(m.dom_cuenta_no_existe_2());
+  if (!u) throw new ErrorAltaUsuario(m.dom_cuenta_no_existe());
 
   await exigirUnAdmin(
     usuarioId,
@@ -178,7 +178,7 @@ export async function cambiarRol(usuarioId: number, rol: 'admin' | 'miembro') {
 export async function cambiarLocalizacion(usuarioId: number, localizacionId: number) {
   const [casa] = await db.select({ id: localizacion.id }).from(localizacion)
     .where(eq(localizacion.id, localizacionId)).limit(1);
-  if (!casa) throw new ErrorAltaUsuario(m.dom_localizacion_no_existe_2());
+  if (!casa) throw new ErrorAltaUsuario(m.dom_localizacion_no_existe());
   await db.update(usuario).set({ localizacionId }).where(eq(usuario.id, usuarioId));
 }
 
@@ -197,7 +197,7 @@ export async function restablecerPassword(usuarioId: number, password: string) {
   }
   const [u] = await db.select({ id: usuario.id })
     .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
-  if (!u) throw new ErrorAltaUsuario(m.dom_cuenta_no_existe_2());
+  if (!u) throw new ErrorAltaUsuario(m.dom_cuenta_no_existe());
 
   await db.update(usuario)
     .set({ hashPassword: await hashearPassword(password) })
@@ -282,7 +282,7 @@ export async function borrarLocalizacion(localizacionId: number) {
       (select nombre from localizacion where id = ${localizacionId})               as nombre
   `);
   const uso = filas[0];
-  if (!uso || uso.nombre === null) throw new ErrorAltaUsuario(m.dom_localizacion_no_existe_2());
+  if (!uso || uso.nombre === null) throw new ErrorAltaUsuario(m.dom_localizacion_no_existe());
 
   const cuentas = Number(uso.cuentas);
   const sitios = Number(uso.sitios);
@@ -459,7 +459,7 @@ export async function asegurarLocalizacion(
   referencia: string
 ): Promise<{ id: number; nombre: string; recienCreado: boolean }> {
   const texto = referencia.trim();
-  if (!texto) throw new ErrorAltaUsuario(m.dom_indica_localizacion());
+  if (!texto) throw new ErrorAltaUsuario('Indicá una localización por id o por nombre.');
 
   if (/^\d+$/.test(texto)) {
     const id = Number(texto);
@@ -469,8 +469,8 @@ export async function asegurarLocalizacion(
       const hay = await localizacionesDisponibles();
       const lista = hay.length
         ? hay.map((h) => `${h.id} (${h.nombre})`).join(', ')
-        : m.dom_ninguna_todavia();
-      throw new ErrorAltaUsuario(m.dom_localizacion_id_no_existe({ id, lista }));
+        : 'ninguno todavía';
+      throw new ErrorAltaUsuario(`No existe la localización ${id}. Localizaciones: ${lista}.`);
     }
     return { ...casa, recienCreado: false };
   }

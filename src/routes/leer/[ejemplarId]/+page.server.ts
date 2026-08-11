@@ -96,7 +96,7 @@ async function edicionDe(ejemplarId: string, usuarioId: number | undefined) {
 
   const [fila] = await db.select({ edicionId: ejemplar.edicionId })
     .from(ejemplar).where(eq(ejemplar.id, id)).limit(1);
-  if (!fila) return { error: fail(404, { error: m.ruta_ejemplar_no_existe() }) };
+  if (!fila) return { error: fail(404, { error: m.dom_ejemplar_no_existe_2() }) };
 
   return { edicionId: fila.edicionId, usuarioId };
 }
