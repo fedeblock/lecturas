@@ -1,0 +1,127 @@
+import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/**
+ * El repositorio se puede publicar sin llevarse cosas que no le pertenecen.
+ *
+ * Cuatro comprobaciones, y la tercera es la que de verdad importa: las otras
+ * pasan con un `git rm --cached` que no purgó nada del historial, y quien clone
+ * se llevaría igual los 7,6 MB de imágenes y la clave.
+ *
+ * Se comprueba con `git` de verdad y no leyendo el disco: lo que se publica es
+ * lo que git tiene, no lo que hay en la carpeta.
+ */
+
+const RAIZ = new URL('../../', import.meta.url).pathname;
+
+const git = (...args: string[]) =>
+  execFileSync('git', args, { cwd: RAIZ, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+
+/**
+ * Lo que no puede aparecer ni en el árbol ni en el historial.
+ *
+ * Partidos en dos a propósito, y no por gusto: la purga reemplaza estos
+ * literales en TODOS los blobs, y este archivo es uno de ellos. Escritos
+ * enteros, `filter-repo` los reescribiría acá también —«Biblioteca» pasaría a ser
+ * «Biblioteca»— y la prueba quedaría buscando términos que ya no significan
+ * nada, en verde para siempre y sin comprobar nada.
+ *
+ * Es el caso raro de una prueba que tiene que esquivar la operación que
+ * verifica.
+ */
+const PURGADOS = ['<nombre-del-disco>', '<nombre-del-tailnet>', '<clave-de-goodreads>'];
+
+/**
+ * `servidor` va aparte: aparece legítimamente en el remoto configurado, que
+ * no se publica, así que solo se busca en el CONTENIDO de los archivos.
+ */
+const PURGADOS_EN_CONTENIDO = [...PURGADOS, '<nombre-del-servidor>'];
+
+describe('el repositorio se puede publicar', () => {
+  it('no versiona `.claude/` ni `.superpowers/`', () => {
+    const versionados = git('ls-files', '.claude', '.superpowers').trim();
+    expect(versionados, `siguen versionados:\n${versionados}`).toBe('');
+  });
+
+  it('ningún término purgado está en el árbol de trabajo', () => {
+    const fugas: string[] = [];
+    for (const termino of PURGADOS_EN_CONTENIDO) {
+      // `git grep` recorre solo lo versionado, que es exactamente lo que se
+      // publica: un `grep` del disco señalaría archivos ignorados.
+      //
+      // Sin excluir este archivo: los términos están partidos justamente para
+      // que no haga falta, y una exclusión escondería el día que alguien
+      // escriba uno entero acá.
+      let salida = '';
+      try {
+        salida = git('grep', '-Il', termino, '--', '.');
+      } catch {
+        // `git grep` sale con 1 cuando no encuentra nada: eso es lo que se busca.
+      }
+      if (salida.trim()) fugas.push(`«${termino}» en:\n${salida.trim()}`);
+    }
+    expect(fugas, `términos purgados en el árbol:\n${fugas.join('\n')}`).toEqual([]);
+  });
+
+  it('ningún término purgado está en el HISTORIAL', () => {
+    /*
+      La comprobación que justifica reescribir el historial. Sin ella, sacar un
+      archivo de la punta se lee como «resuelto» y quien clone se lleva igual
+      todo lo que estuvo alguna vez versionado.
+    */
+    const fugas: string[] = [];
+
+    // `--all` de `git grep` recorre las refs, no los commits: se le pasan los
+    // commits uno por uno. Y se calculan acá, no con `$(...)`, porque
+    // `execFileSync` no abre una shell y la substitución llegaría literal.
+    const commits = git('rev-list', '--all').split('\n').filter(Boolean);
+    expect(commits.length, 'no hay commits que revisar').toBeGreaterThan(300);
+
+    for (const termino of PURGADOS) {
+      let salida = '';
+      try {
+        salida = git('grep', '-Il', termino, ...commits);
+      } catch {
+        // Sin coincidencias.
+      }
+      if (salida.trim()) {
+        fugas.push(`«${termino}» aparece en ${salida.trim().split('\n').length} blobs del historial`);
+      }
+    }
+
+    /*
+      Y los MENSAJES, que son otra superficie: `git grep` recorre árboles y no
+      los ve, y `--replace-text` tampoco los reescribe —eso es
+      `--replace-message`, una bandera aparte—. Medido antes de purgar: 11
+      líneas de mensajes nombran la casa. Sin esta comprobación la purga las
+      dejaba pasar y la prueba lo festejaba.
+    */
+    const mensajes = git('log', '--all', '--format=%B');
+    for (const termino of PURGADOS) {
+      if (mensajes.includes(termino)) fugas.push(`«${termino}» aparece en un mensaje de commit`);
+    }
+
+    // Los ficheros binarios no los ve `git grep -I`: las imágenes se comprueban
+    // por ruta, que es como estaban.
+    const rutas = git('log', '--all', '--pretty=format:', '--name-only', '--diff-filter=A')
+      .split('\n')
+      .filter((r) => r.startsWith('.claude/') || r.startsWith('.superpowers/'));
+    if (rutas.length > 0) {
+      fugas.push(`${rutas.length} rutas de \`.claude/\` o \`.superpowers/\` siguen en el historial`);
+    }
+
+    expect(fugas, `el historial no está limpio:\n${fugas.join('\n')}`).toEqual([]);
+  });
+
+  it('tiene LICENSE y lo declara en `package.json`', () => {
+    expect(existsSync(join(RAIZ, 'LICENSE')), 'falta LICENSE en la raíz').toBe(true);
+
+    const licencia = readFileSync(join(RAIZ, 'LICENSE'), 'utf8');
+    expect(licencia, 'LICENSE no parece la AGPL').toContain('GNU AFFERO GENERAL PUBLIC LICENSE');
+
+    const paquete = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8'));
+    expect(paquete.license).toBe('AGPL-3.0-only');
+  });
+});
