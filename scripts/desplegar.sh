@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Sube la rama actual a servidor y la pone en marcha.
+# Sube la rama actual al servidor y la pone en marcha.
 #
 #   npm run deploy                 # comprueba, empuja, reconstruye, migra
 #   npm run deploy -- --rapido     # sin check ni pruebas (para iterar)
@@ -9,6 +9,13 @@
 # Es idempotente: se puede correr las veces que haga falta. No crea usuarios ni
 # lanza el sync de Calibre — eso son decisiones, no pasos de despliegue.
 set -euo pipefail
+
+# `DEPLOY_HOST` sale del `.env` si está, porque ahí es donde vive el resto de la
+# configuración de esta máquina y el `.env` no se publica. Lo que ya esté
+# exportado en el entorno gana, y `--host` gana sobre todo.
+if [ -f .env ]; then
+  DEPLOY_HOST="${DEPLOY_HOST:-$(grep -E '^DEPLOY_HOST=' .env | tail -1 | cut -d= -f2-)}"
+fi
 
 HOST="${DEPLOY_HOST:-servidor}"
 REMOTO_GIT="${DEPLOY_GIT:-~/repos/lecturas.git}"

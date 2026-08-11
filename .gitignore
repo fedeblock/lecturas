@@ -56,3 +56,8 @@ playwright-report
 # disco, funciona y no se ve. Para notas personales que ni siquiera convenga
 # anunciar en este fichero está `.git/info/exclude`.
 .claude/
+
+# La guía de despliegue con los nombres reales de esta casa. La publicada
+# —`docs/despliegue.md`— es la misma anonimizada: se lee igual, y las
+# mediciones son idénticas porque son lo único que la hace útil.
+docs/despliegue.local.md

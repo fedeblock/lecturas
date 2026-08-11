@@ -86,7 +86,13 @@ services:
       - "3000:3000"
     volumes:
       # SOLO LECTURA. La aplicación nunca escribe en la biblioteca de Calibre.
-      - /ruta/de/Books/CalibreLibrary:/books:ro
+      #
+      # La ruta del host sale del `.env` DEL SERVIDOR y no está cocida acá: es
+      # el único valor de este fichero que depende de cómo tenés montados los
+      # discos, y con un valor fijo cada quien tenía que editar el compose.
+      # Si no la definís, el contenedor monta una ruta que no existe y la
+      # sincronización de Calibre aborta diciéndolo.
+      - ${CALIBRE_HOST_PATH:-/ruta/de/Books/CalibreLibrary}:/books:ro
       - lecturas-portadas:/cache/portadas
       # A diferencia del anterior, este NO es un caché: guarda las imágenes
       # que sube la gente a sus listas y no se puede regenerar. Respaldalo.
