@@ -62,7 +62,7 @@ describe('cliente gpt-oss para derivaciones bibliográficas', () => {
     vi.stubEnv('DERIVATION_MODEL', 'proveedor/modelo-no-permitido');
 
     expect(() => crearClienteGptOss({ apiKey: 'secreto' }))
-      .toThrow('modelo de derivación permitido');
+      .toThrow('allowed derivation model');
   });
 
   it.each([-0.01, 1.01])('rechaza una confianza fuera de rango: %s', async (confianza) => {
@@ -76,7 +76,7 @@ describe('cliente gpt-oss para derivaciones bibliográficas', () => {
 
     await expect(cliente.derivar({
       titulo: 'Libro', autores: [], idioma: 'eng', sinopsis: [], temas: []
-    })).rejects.toThrow('inválida');
+    })).rejects.toThrow('invalid derivation');
   });
 
   it.each([
@@ -90,7 +90,7 @@ describe('cliente gpt-oss para derivaciones bibliográficas', () => {
 
     await expect(cliente.derivar({
       titulo: 'Libro', autores: [], idioma: 'eng', sinopsis: [], temas: []
-    })).rejects.toThrow('inválida');
+    })).rejects.toThrow('invalid derivation');
   });
 
   it('cancela la solicitud después de 30 segundos', async () => {
@@ -111,7 +111,7 @@ describe('cliente gpt-oss para derivaciones bibliográficas', () => {
     await Promise.resolve();
     expect(termino).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
-    await expect(derivacion).rejects.toThrow('30 segundos');
+    await expect(derivacion).rejects.toThrow('within 30 seconds');
   });
 
   it('mantiene el timeout mientras recibe el cuerpo de la respuesta', async () => {
@@ -137,13 +137,13 @@ describe('cliente gpt-oss para derivaciones bibliográficas', () => {
     }).catch((error) => { fallo = error; });
     await vi.advanceTimersByTimeAsync(30_000);
 
-    expect(fallo).toMatchObject({ message: expect.stringContaining('30 segundos') });
+    expect(fallo).toMatchObject({ message: expect.stringContaining('within 30 seconds') });
   });
 
   it.each([
-    [401, 'credencial'],
-    [402, 'saldo'],
-    [429, 'límite']
+    [401, 'rejected the credential'],
+    [402, 'insufficient credit'],
+    [429, 'temporary request limit']
   ])('explica el error HTTP %s', async (estado, mensaje) => {
     const cliente = crearClienteGptOss({
       apiKey: 'secreto',
@@ -163,7 +163,7 @@ describe('cliente gpt-oss para derivaciones bibliográficas', () => {
 
     await expect(cliente.derivar({
       titulo: 'Libro', autores: [], idioma: 'eng', sinopsis: [], temas: []
-    })).rejects.toThrow('no JSON');
+    })).rejects.toThrow('non-JSON');
   });
 
   it('no llama a la red cuando falta OPENROUTER_API_KEY', async () => {

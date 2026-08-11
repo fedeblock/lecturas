@@ -1442,5 +1442,18 @@
 	"marcas_falta_texto": "Falta el texto de la nota.",
 	"marcas_falta_posicion": "Faltan la posición o la fracción.",
 	"marcas_invalida": "Marca inválida.",
-	"marcas_tipo_desconocido": "Tipo de marca desconocido."
+	"marcas_tipo_desconocido": "Tipo de marca desconocido.",
+	"dom_lote_no_existe": "No existe ese lote.",
+	"dom_lote_ya_revertido": "Ese lote ya fue revertido.",
+	"dom_lote_con_lecturas": "No se puede revertir: hay lecturas o notas sobre libros de este lote.",
+	"dom_lote_con_prestamos": "No se puede revertir: hay ejemplares de este lote que fueron prestados.",
+	"dom_isbn_invalido": "El código leído no es un ISBN válido.",
+	"dom_propuesta_no_pendiente": "La propuesta ya no está pendiente.",
+	"dom_embeddings_sin_clave": "Falta OPENROUTER_API_KEY para generar embeddings.",
+	"dom_embeddings_modelo": "Configurá un modelo de embeddings permitido.",
+	"dom_embeddings_dimensiones": "El espacio semántico requiere 1024 dimensiones.",
+	"dom_embeddings_invalidos": "OpenRouter devolvió embeddings inválidos.",
+	"dom_embeddings_fallo": "OpenRouter no pudo generar embeddings ({estado}).",
+	"cat_falta_openrouter": "Falta OPENROUTER_API_KEY en el entorno: no se puede actualizar el índice semántico.",
+	"cat_falta_calibre_path": "Falta CALIBRE_LIBRARY_PATH en el entorno: no sé dónde está la biblioteca de Calibre."
 }

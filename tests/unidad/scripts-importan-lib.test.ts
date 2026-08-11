@@ -92,4 +92,44 @@ describe('los scripts pueden importar lo que importan', () => {
 
     expect(fallo, `un módulo no se pudo importar desde un script:\n${salida}`).toBe(false);
   });
+
+  it('un script escribe en inglés, aunque la aplicación hable castellano', () => {
+    /*
+      El registro se lee en inglés y la pantalla en el idioma de quien mira, y
+      varios mensajes del dominio van a LOS DOS SITIOS: `sincronizarCalibre`, el
+      enriquecimiento y la indexación se disparan desde un botón del
+      administrador y también desde el cron, y las rutas pasan su `e.message` a
+      la pantalla.
+
+      Se resuelve en el arranque del script —`registrar-hooks.mjs` fuerza el
+      idioma— y no volviendo literales esos mensajes, que le daría un error en
+      inglés a quien usa la app en castellano.
+
+      Esta prueba compara las dos salidas del MISMO mensaje. Si alguien quitara
+      el forzado, la segunda saldría igual que la primera y esto se pondría rojo.
+    */
+    const guion = (conArranque) => [
+      '--env-file-if-exists=.env',
+      '--experimental-strip-types',
+      ...(conArranque ? ['--import', './scripts/lib/registrar-hooks.mjs'] : []),
+      '-e',
+      `const { m } = await import('./src/lib/paraglide/messages.js');
+       process.stdout.write(m.dom_localizacion_no_existe());`
+    ];
+
+    const decir = (conArranque) =>
+      execFileSync(process.execPath, guion(conArranque), {
+        cwd: RAIZ,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: 60_000
+      }).toString().trim();
+
+    const enScript = decir(true);
+    const sinArranque = decir(false);
+
+    expect(sinArranque, 'sin forzar, el idioma de origen es el castellano')
+      .toBe('No existe esa localización.');
+    expect(enScript, 'el arranque de los scripts no puso el idioma en inglés')
+      .toBe("That place doesn't exist.");
+  });
 });

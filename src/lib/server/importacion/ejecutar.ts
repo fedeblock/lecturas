@@ -16,6 +16,7 @@
  * los rechaza con un mensaje en español pensado para mostrarse tal cual.
  */
 import { desc, eq, inArray, isNull } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { ejemplar, loteImport, lectura, prestamo } from '../db/schema';
 import { resolver, altaLibro } from '../catalogo/resolver';
@@ -152,8 +153,8 @@ export async function ejemplaresDelLote(loteId: number): Promise<number[]> {
  */
 export async function revertirLote(loteId: number): Promise<{ ejemplaresBorrados: number }> {
   const [lote] = await db.select().from(loteImport).where(eq(loteImport.id, loteId)).limit(1);
-  if (!lote) throw new Error('No existe ese lote.');
-  if (lote.revertido) throw new Error('Ese lote ya fue revertido.');
+  if (!lote) throw new Error(m.dom_lote_no_existe());
+  if (lote.revertido) throw new Error(m.dom_lote_ya_revertido());
 
   const delLote = await db.select({ id: ejemplar.id, edicionId: ejemplar.edicionId })
     .from(ejemplar).where(eq(ejemplar.loteId, loteId));
@@ -164,7 +165,7 @@ export async function revertirLote(loteId: number): Promise<{ ejemplaresBorrados
       .limit(1);
 
     if (conLecturas.length > 0) {
-      throw new Error('No se puede revertir: hay lecturas o notas sobre libros de este lote.');
+      throw new Error(m.dom_lote_con_lecturas());
     }
 
     const conPrestamos = await db.select({ id: prestamo.id }).from(prestamo)
@@ -172,7 +173,7 @@ export async function revertirLote(loteId: number): Promise<{ ejemplaresBorrados
       .limit(1);
 
     if (conPrestamos.length > 0) {
-      throw new Error('No se puede revertir: hay ejemplares de este lote que fueron prestados.');
+      throw new Error(m.dom_lote_con_prestamos());
     }
 
     await db.delete(ejemplar).where(eq(ejemplar.loteId, loteId));

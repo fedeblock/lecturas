@@ -80,10 +80,10 @@ function esDerivacion(valor: unknown): valor is DerivacionBibliografica {
 }
 
 function errorHttp(estado: number) {
-  if (estado === 401) return new Error('OpenRouter rechazó la credencial (401).');
-  if (estado === 402) return new Error('OpenRouter no tiene saldo suficiente (402).');
-  if (estado === 429) return new Error('OpenRouter alcanzó el límite temporal de solicitudes (429).');
-  return new Error(`OpenRouter no pudo generar la derivación (${estado}).`);
+  if (estado === 401) return new Error('OpenRouter rejected the credential (401).');
+  if (estado === 402) return new Error('OpenRouter has insufficient credit (402).');
+  if (estado === 429) return new Error('OpenRouter hit its temporary request limit (429).');
+  return new Error(`OpenRouter could not generate the derivation (${estado}).`);
 }
 
 export function crearClienteGptOss(opciones: {
@@ -93,11 +93,11 @@ export function crearClienteGptOss(opciones: {
   const apiKey = opciones.apiKey ?? process.env.OPENROUTER_API_KEY ?? '';
   const modelo = process.env.DERIVATION_MODEL ?? MODELO;
   const fetchExterno = opciones.fetchExterno ?? fetch;
-  if (modelo !== MODELO) throw new Error('Configurá el modelo de derivación permitido.');
+  if (modelo !== MODELO) throw new Error('Configure the allowed derivation model.');
 
   return {
     async derivar(entrada) {
-      if (!apiKey) throw new Error('Falta OPENROUTER_API_KEY para generar derivaciones.');
+      if (!apiKey) throw new Error('OPENROUTER_API_KEY is missing: cannot generate derivations.');
       const controlador = new AbortController();
       const temporizador = setTimeout(() => controlador.abort(), TIMEOUT_MS);
       try {
@@ -128,7 +128,7 @@ export function crearClienteGptOss(opciones: {
         } catch (error) {
           if (controlador.signal.aborted) throw error;
           const detalle = error instanceof Error ? `: ${error.message}` : '';
-          throw new Error(`No se pudo consultar OpenRouter${detalle}`);
+          throw new Error(`Could not reach OpenRouter${detalle}`);
         }
 
         if (!respuesta.ok) throw errorHttp(respuesta.status);
@@ -137,23 +137,23 @@ export function crearClienteGptOss(opciones: {
           envoltorio = await respuesta.json();
         } catch (error) {
           if (controlador.signal.aborted) throw error;
-          throw new Error('OpenRouter devolvió una respuesta no JSON.');
+          throw new Error('OpenRouter returned a non-JSON response.');
         }
         const contenido = (envoltorio as {
           choices?: Array<{ message?: { content?: unknown } }>;
         })?.choices?.[0]?.message?.content;
-        if (typeof contenido !== 'string') throw new Error('OpenRouter devolvió una respuesta inválida.');
+        if (typeof contenido !== 'string') throw new Error('OpenRouter returned an invalid response.');
 
         let derivacion: unknown;
         try {
           derivacion = JSON.parse(contenido);
         } catch {
-          throw new Error('OpenRouter devolvió una respuesta no JSON.');
+          throw new Error('OpenRouter returned a non-JSON response.');
         }
-        if (!esDerivacion(derivacion)) throw new Error('OpenRouter devolvió una derivación inválida.');
+        if (!esDerivacion(derivacion)) throw new Error('OpenRouter returned an invalid derivation.');
         return derivacion;
       } catch (error) {
-        if (controlador.signal.aborted) throw new Error('OpenRouter no respondió en 30 segundos.');
+        if (controlador.signal.aborted) throw new Error('OpenRouter did not answer within 30 seconds.');
         throw error;
       } finally {
         clearTimeout(temporizador);

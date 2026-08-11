@@ -291,7 +291,7 @@ export function crearClienteGoodreads(opciones: {
         signal: AbortSignal.timeout(TIEMPO_LIMITE_MS)
       });
     } catch (error) {
-      return { estado: 'fallo', motivo: error instanceof Error ? error.message : 'Red no disponible.' };
+      return { estado: 'fallo', motivo: error instanceof Error ? error.message : 'Network unavailable.' };
     }
 
     if (!respuesta.ok) return { estado: 'fallo', motivo: `HTTP ${respuesta.status}.` };
@@ -300,16 +300,16 @@ export function crearClienteGoodreads(opciones: {
     try {
       cuerpo = await respuesta.text();
     } catch {
-      return { estado: 'fallo', motivo: 'No se pudo leer la respuesta.' };
+      return { estado: 'fallo', motivo: 'Could not read the response.' };
     }
     // Cuerpo vacío con un 2xx: es la forma en que Cloudflare corta, y hay que
     // reintentarlo, no darlo por inexistente.
-    if (!cuerpo.trim()) return { estado: 'fallo', motivo: 'Respuesta vacía (Cloudflare).' };
+    if (!cuerpo.trim()) return { estado: 'fallo', motivo: 'Empty response (Cloudflare).' };
 
     try {
       return { estado: 'ok', datos: JSON.parse(cuerpo) };
     } catch {
-      return { estado: 'fallo', motivo: 'Respuesta que no es JSON.' };
+      return { estado: 'fallo', motivo: 'Response is not JSON.' };
     }
   }
 
@@ -348,7 +348,7 @@ export function crearClienteGoodreads(opciones: {
 
   async function porGraphql(legacyId: number): Promise<RespuestaGoodreads<DatosGoodreads>> {
     if (!apiKey || !urlGraphql) {
-      return { estado: 'fallo', motivo: 'Sin GOODREADS_API_KEY configurada.' };
+      return { estado: 'fallo', motivo: 'GOODREADS_API_KEY is not configured.' };
     }
 
     const respuesta = await json(urlGraphql, {
@@ -369,7 +369,7 @@ export function crearClienteGoodreads(opciones: {
     // Un 200 con `errors` es un fallo del endpoint —clave vencida, esquema
     // cambiado—, no un libro inexistente: tiene que caer al respaldo.
     if (Array.isArray(cuerpo?.errors) && cuerpo.errors.length > 0) {
-      return { estado: 'fallo', motivo: 'GraphQL devolvió errores.' };
+      return { estado: 'fallo', motivo: 'GraphQL returned errors.' };
     }
     const libro = cuerpo?.data?.getBookByLegacyId;
     if (!libro) return { estado: 'vacio' };
@@ -395,17 +395,17 @@ export function crearClienteGoodreads(opciones: {
         headers: { 'User-Agent': NAVEGADOR },
         signal: AbortSignal.timeout(TIEMPO_LIMITE_MS)
       });
-      if (!respuesta.ok) return { estado: 'fallo', motivo: `HTTP ${respuesta.status} en la página.` };
+      if (!respuesta.ok) return { estado: 'fallo', motivo: `HTTP ${respuesta.status} on the page.` };
       html = await respuesta.text();
-      if (!html.trim()) return { estado: 'fallo', motivo: 'Página vacía (Cloudflare).' };
+      if (!html.trim()) return { estado: 'fallo', motivo: 'Empty page (Cloudflare).' };
     } catch (error) {
-      return { estado: 'fallo', motivo: error instanceof Error ? error.message : 'Red no disponible.' };
+      return { estado: 'fallo', motivo: error instanceof Error ? error.message : 'Network unavailable.' };
     }
 
     const marca = html.match(
       /<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/
     );
-    if (!marca) return { estado: 'fallo', motivo: 'La página no trae __NEXT_DATA__.' };
+    if (!marca) return { estado: 'fallo', motivo: 'The page has no __NEXT_DATA__.' };
 
     let apollo: Record<string, Record<string, unknown>>;
     try {

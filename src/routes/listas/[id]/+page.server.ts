@@ -20,7 +20,7 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
 
 function directorioImagenes(): string {
   const dir = process.env.LISTAS_IMAGENES_PATH;
-  if (!dir) throw new Error('Falta LISTAS_IMAGENES_PATH en el entorno.');
+  if (!dir) throw new Error('LISTAS_IMAGENES_PATH is missing from the environment.');
   return dir;
 }
 

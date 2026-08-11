@@ -1442,5 +1442,18 @@
 	"marcas_falta_texto": "The note's text is missing.",
 	"marcas_falta_posicion": "The position or the fraction is missing.",
 	"marcas_invalida": "Invalid bookmark.",
-	"marcas_tipo_desconocido": "Unknown bookmark type."
+	"marcas_tipo_desconocido": "Unknown bookmark type.",
+	"dom_lote_no_existe": "That batch doesn't exist.",
+	"dom_lote_ya_revertido": "That batch was already undone.",
+	"dom_lote_con_lecturas": "Can't undo: there are reads or notes on books from this batch.",
+	"dom_lote_con_prestamos": "Can't undo: copies from this batch have been lent out.",
+	"dom_isbn_invalido": "The code read isn't a valid ISBN.",
+	"dom_propuesta_no_pendiente": "That suggestion is no longer pending.",
+	"dom_embeddings_sin_clave": "OPENROUTER_API_KEY is missing: cannot generate embeddings.",
+	"dom_embeddings_modelo": "Configure an allowed embeddings model.",
+	"dom_embeddings_dimensiones": "The semantic space needs 1024 dimensions.",
+	"dom_embeddings_invalidos": "OpenRouter returned invalid embeddings.",
+	"dom_embeddings_fallo": "OpenRouter could not generate embeddings ({estado}).",
+	"cat_falta_openrouter": "OPENROUTER_API_KEY is missing from the environment: the semantic index cannot be updated.",
+	"cat_falta_calibre_path": "CALIBRE_LIBRARY_PATH is missing from the environment: I don't know where the Calibre library is."
 }

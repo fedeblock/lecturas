@@ -21,7 +21,7 @@ export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
   if (!vista?.lista.imagenRuta) throw error(404, 'Esa lista no tiene imagen.');
 
   const dir = process.env.LISTAS_IMAGENES_PATH;
-  if (!dir) throw error(500, 'Falta LISTAS_IMAGENES_PATH en el entorno.');
+  if (!dir) throw error(500, 'LISTAS_IMAGENES_PATH is missing from the environment.');
 
   // Una imagen que la base cree que existe y el volumen ya no tiene da 404,
   // no un 500: pasa si alguien limpia el volumen a mano.

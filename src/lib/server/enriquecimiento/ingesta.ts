@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { m } from '$lib/paraglide/messages.js';
 import { edicion, ejemplar, trabajoEnriquecimiento, usuario } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import { altaLibro, resolver, type LibroEntrante } from '../catalogo/resolver';
@@ -78,7 +79,7 @@ export async function registrarEscaneo(opciones: {
   guardarPortada?: GuardarPortada;
 }): Promise<ResultadoEscaneo> {
   const isbn = normalizarIsbn(opciones.isbn);
-  if (!isbn) throw new Error('El código leído no es un ISBN válido.');
+  if (!isbn) throw new Error(m.dom_isbn_invalido());
 
   let metadatos: ResultadoEnriquecimiento | null = null;
   let errorProveedor: string | undefined;
@@ -113,7 +114,7 @@ export async function registrarEscaneo(opciones: {
     const [propietario] = await db.select({ localizacionId: usuario.localizacionId }).from(usuario)
       .where(eq(usuario.id, opciones.propietarioId)).limit(1);
     if (!propietario || !(await esSitioDeLocalizacion(propietario.localizacionId, opciones.sitioId))) {
-      throw new Error('Ese sitio no es de tu casa.');
+      throw new Error(m.dom_sitio_ajeno());
     }
   }
 

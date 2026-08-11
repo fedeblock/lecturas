@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { edicion, propuestaEnriquecimiento } from '../db/schema';
 import { normalizarTitulo } from '../catalogo/normalizar';
@@ -58,7 +59,7 @@ export async function propuestasPendientes(limite = 50) {
  */
 export async function aplicarCamposPropuesta(id: number, campos: CampoPropuesta[]) {
   const [fila] = await db.select().from(propuestaEnriquecimiento).where(eq(propuestaEnriquecimiento.id, id)).limit(1);
-  if (!fila || fila.estado !== 'pendiente') throw new Error('La propuesta ya no está pendiente.');
+  if (!fila || fila.estado !== 'pendiente') throw new Error(m.dom_propuesta_no_pendiente());
   const elegidos = campos.filter((campo) => CAMPOS_EDITABLES.includes(campo) && fila.propuesta[campo] !== undefined);
   if (elegidos.length === 0) return;
   const aplicar = Object.fromEntries(elegidos.map((campo) => [campo, fila.propuesta[campo]])) as PropuestaBibliografica;
@@ -102,5 +103,5 @@ export async function rechazarPropuesta(id: number) {
     eq(propuestaEnriquecimiento.id, id),
     eq(propuestaEnriquecimiento.estado, 'pendiente')
   )).returning({ id: propuestaEnriquecimiento.id });
-  if (!rechazada) throw new Error('La propuesta ya no está pendiente.');
+  if (!rechazada) throw new Error(m.dom_propuesta_no_pendiente());
 }

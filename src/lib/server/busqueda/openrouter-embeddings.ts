@@ -1,4 +1,5 @@
 import type { FetchExterno } from '../enriquecimiento/tipos';
+import { m } from '$lib/paraglide/messages.js';
 
 export type TipoEntradaEmbedding = 'search_document' | 'search_query';
 
@@ -26,10 +27,10 @@ export function crearClienteOpenRouter(opciones: {
   const dimensiones = opciones.dimensiones ?? Number(process.env.EMBEDDING_DIMENSIONS ?? DIMENSIONES);
   const fetchExterno = opciones.fetchExterno ?? fetch;
   if (modelo !== MODELO_QUERY) {
-    throw new Error('Configurá un modelo de embeddings permitido.');
+    throw new Error(m.dom_embeddings_modelo());
   }
   if (dimensiones !== DIMENSIONES) {
-    throw new Error('El espacio semántico requiere 1024 dimensiones.');
+    throw new Error(m.dom_embeddings_dimensiones());
   }
 
   return {
@@ -37,7 +38,7 @@ export function crearClienteOpenRouter(opciones: {
     espacio,
     dimensiones,
     async embed(textos, tipo) {
-      if (!apiKey) throw new Error('Falta OPENROUTER_API_KEY para generar embeddings.');
+      if (!apiKey) throw new Error(m.dom_embeddings_sin_clave());
       if (textos.length === 0) return [];
       const respuesta = await fetchExterno('https://openrouter.ai/api/v1/embeddings', {
         method: 'POST',
@@ -50,7 +51,7 @@ export function crearClienteOpenRouter(opciones: {
         }),
         signal: AbortSignal.timeout(20_000)
       });
-      if (!respuesta.ok) throw new Error(`OpenRouter no pudo generar embeddings (${respuesta.status}).`);
+      if (!respuesta.ok) throw new Error(m.dom_embeddings_fallo({ estado: respuesta.status }));
       const cuerpo = await respuesta.json() as { data?: Array<{ index?: unknown; embedding?: unknown }> };
       const filas = cuerpo.data ?? [];
       if (filas.length !== textos.length || filas.some((fila, indice) =>
@@ -59,7 +60,7 @@ export function crearClienteOpenRouter(opciones: {
         || fila.embedding.length !== dimensiones
         || !fila.embedding.every((valor) => typeof valor === 'number' && Number.isFinite(valor))
       )) {
-        throw new Error('OpenRouter devolvió embeddings inválidos.');
+        throw new Error(m.dom_embeddings_invalidos());
       }
       return filas.map((fila) => fila.embedding as number[]);
     }

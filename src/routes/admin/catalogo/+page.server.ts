@@ -68,7 +68,7 @@ export const actions: Actions = {
     const apiKey = process.env.OPENROUTER_API_KEY;
     if (!apiKey) {
       return fail(400, {
-        error: 'Falta OPENROUTER_API_KEY en el entorno: no se puede actualizar el índice semántico.'
+        error: m.cat_falta_openrouter()
       });
     }
 
@@ -190,7 +190,7 @@ export const actions: Actions = {
     const rutaLibreria = process.env.CALIBRE_LIBRARY_PATH;
     if (!rutaLibreria) {
       return fail(400, {
-        error: 'Falta CALIBRE_LIBRARY_PATH en el entorno: no sé dónde está la biblioteca de Calibre.'
+        error: m.cat_falta_calibre_path()
       });
     }
 

@@ -172,7 +172,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 /** El directorio de portadas propias, o un error legible si falta. */
 function directorioPortadas(): string {
   const dir = process.env.PORTADAS_EXTERNAS_CACHE_PATH;
-  if (!dir) throw new Error('Falta PORTADAS_EXTERNAS_CACHE_PATH en el entorno.');
+  if (!dir) throw new Error('PORTADAS_EXTERNAS_CACHE_PATH is missing from the environment.');
   return dir;
 }
 

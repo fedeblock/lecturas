@@ -12,6 +12,6 @@
  */
 export function directorioAvatares(): string {
   const dir = process.env.AVATARES_PATH;
-  if (!dir) throw new Error('Falta AVATARES_PATH en el entorno.');
+  if (!dir) throw new Error('AVATARES_PATH is missing from the environment.');
   return dir;
 }
