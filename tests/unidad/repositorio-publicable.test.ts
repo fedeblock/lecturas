@@ -24,18 +24,20 @@ const git = (...args: string[]) =>
  *
  * Partidos en dos a propósito, y no por gusto: la purga reemplaza estos
  * literales en TODOS los blobs, y este archivo es uno de ellos. Escritos
- * enteros, `filter-repo` los reescribiría acá también —«Biblioteca» pasaría a ser
- * «Biblioteca»— y la prueba quedaría buscando términos que ya no significan
- * nada, en verde para siempre y sin comprobar nada.
+ * enteros, `filter-repo` los reescribiría acá también —cada término pasaría a
+ * ser su propio reemplazo— y la prueba quedaría buscando cosas que ya no
+ * significan nada, en verde para siempre y sin comprobar nada.
  *
  * Es el caso raro de una prueba que tiene que esquivar la operación que
- * verifica.
+ * verifica. Y no es hipotético: la purga sí pasó por acá, y estos comentarios
+ * están reescritos a mano porque los dejó diciendo «X pasaría a ser X».
  */
 const PURGADOS = ['<nombre-del-disco>', '<nombre-del-tailnet>', '<clave-de-goodreads>'];
 
 /**
- * `servidor` va aparte: aparece legítimamente en el remoto configurado, que
- * no se publica, así que solo se busca en el CONTENIDO de los archivos.
+ * El nombre del servidor va aparte: aparece legítimamente en la URL del remoto
+ * configurado, que no se publica, así que solo se busca en el CONTENIDO de los
+ * archivos y no en la configuración de git.
  */
 const PURGADOS_EN_CONTENIDO = [...PURGADOS, '<nombre-del-servidor>'];
 
