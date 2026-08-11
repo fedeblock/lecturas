@@ -6,6 +6,12 @@ tiene prestada, quién la leyó y qué le pareció.
 
 Corre en un servidor de casa, detrás de sesión. No hay nada público.
 
+![Explorar, con las siete facetas y el índice de etiquetas](docs/capturas/explorar.jpg)
+
+La captura es de una instalación real, con sus 1869 libros. Está en inglés porque
+la interfaz sigue el idioma de quien mira: el castellano es el idioma de origen y
+el inglés la traducción, y las dos están completas.
+
 ## Qué hace falta
 
 - **Docker** y Docker Compose v2.28+.
