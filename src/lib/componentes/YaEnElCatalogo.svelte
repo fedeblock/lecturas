@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Paradero } from '$lib/server/ejemplares/paradero';
+  import { m } from '$lib/paraglide/messages.js';
   import { fecha as formatearFecha } from '$lib/formatos';
 
   /**
@@ -31,10 +32,10 @@
    * está completo.
    */
   const donde = (c: Paradero['copias'][number]) => {
-    if (c.prestadoA) return `prestado a ${c.prestadoA}, desde el ${fecha(c.desde!)}`;
-    if (c.tipo === 'digital') return 'ebook, sin estante';
-    if (c.sitio) return `en ${c.sitio}`;
-    return 'sin sitio asignado';
+    if (c.prestadoA) return m.catalogo_prestado_a({ quien: c.prestadoA, cuando: fecha(c.desde!) });
+    if (c.tipo === 'digital') return m.catalogo_ebook_sin_estante();
+    if (c.sitio) return m.catalogo_en_sitio({ sitio: c.sitio });
+    return m.catalogo_sin_sitio();
   };
 
   const cuantas = $derived(paradero.copias.length);
@@ -42,7 +43,7 @@
 
 <div class="ya-esta">
   <p class="aviso-ya-esta">
-    <strong>Este libro ya está en el catálogo.</strong>
+    <strong>{m.catalogo_ya_esta()}</strong>
     {#if paradero.esFichaMinima}
       Se escaneó antes y todavía no tiene datos de ningún proveedor.
     {/if}
@@ -55,19 +56,19 @@
   </p>
 
   <p class="subtitulo">
-    {cuantas === 1 ? 'Tenés una copia' : `Tenés ${cuantas} copias`}:
+    {m.catalogo_copias({ cantidad: cuantas })}:
   </p>
   <ul class="lista-simple">
     {#each paradero.copias as c (c.ejemplarId)}
       <li class="subtitulo dato">
-        <span class="sello">{c.tipo === 'fisico' ? 'Físico' : 'Ebook'}</span>
+        <span class="sello">{c.tipo === 'fisico' ? m.formato_fisico() : m.formato_ebook()}</span>
         {donde(c)}
       </li>
     {/each}
   </ul>
 
   <p class="subtitulo">
-    Podés guardarlo igual: sería otra copia del mismo libro.
+    {m.catalogo_guardalo_igual()}
   </p>
 </div>
 

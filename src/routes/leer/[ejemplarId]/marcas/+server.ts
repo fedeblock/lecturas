@@ -32,7 +32,7 @@ async function libroDe(ejemplarId: number) {
   if (!fila || fila.tipo !== 'digital') error(404, m.ruta_ejemplar_sin_fichero());
 
   const elegido = formatoParaLeer(fila.formatos);
-  if (!elegido) error(404, 'Ese ejemplar no tiene ningún formato que el lector abra.');
+  if (!elegido) error(404, m.marcas_sin_formato());
 
   return { edicionId: fila.edicionId, formato: elegido.formato.toUpperCase() };
 }
@@ -47,7 +47,7 @@ async function cuerpo(request: Request): Promise<Record<string, unknown>> {
   try {
     return (await request.json()) as Record<string, unknown>;
   } catch {
-    error(400, 'El cuerpo no es JSON.');
+    error(400, m.marcas_cuerpo_no_json());
   }
 }
 
@@ -60,10 +60,10 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 
   const tipo = datos.tipo as TipoMarca;
   if (tipo !== 'marcapagina' && tipo !== 'subrayado' && tipo !== 'nota') {
-    error(400, 'Tipo de marca desconocido.');
+    error(400, m.marcas_tipo_desconocido());
   }
   if (typeof datos.cfi !== 'string' || typeof datos.fraccion !== 'number') {
-    error(400, 'Faltan la posición o la fracción.');
+    error(400, m.marcas_falta_posicion());
   }
 
   try {
@@ -81,7 +81,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     return json(creada);
   } catch (e) {
     // Las negativas de `crearMarca` ya vienen redactadas en español.
-    error(400, e instanceof Error ? e.message : 'No se pudo guardar la marca.');
+    error(400, e instanceof Error ? e.message : m.lector_error_guardar_marca());
   }
 };
 
@@ -101,13 +101,13 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 
   const datos = await cuerpo(request);
   const marcaId = Number(datos.id);
-  if (!Number.isInteger(marcaId) || marcaId <= 0) error(400, 'Marca inválida.');
-  if (typeof datos.texto !== 'string') error(400, 'Falta el texto de la nota.');
+  if (!Number.isInteger(marcaId) || marcaId <= 0) error(400, m.marcas_invalida());
+  if (typeof datos.texto !== 'string') error(400, m.marcas_falta_texto());
 
   try {
     return json(await editarNota(marcaId, locals.usuario.id, datos.texto));
   } catch (e) {
-    error(400, e instanceof Error ? e.message : 'No se pudo guardar la nota.');
+    error(400, e instanceof Error ? e.message : m.lector_error_guardar_nota());
   }
 };
 
@@ -120,12 +120,12 @@ export const DELETE: RequestHandler = async ({ params, request, locals }) => {
 
   const datos = await cuerpo(request);
   const marcaId = Number(datos.id);
-  if (!Number.isInteger(marcaId) || marcaId <= 0) error(400, 'Marca inválida.');
+  if (!Number.isInteger(marcaId) || marcaId <= 0) error(400, m.marcas_invalida());
 
   try {
     await borrarMarca(marcaId, locals.usuario.id);
   } catch (e) {
-    error(400, e instanceof Error ? e.message : 'No se pudo borrar la marca.');
+    error(400, e instanceof Error ? e.message : m.lector_error_borrar_marca());
   }
 
   return json({ ok: true });

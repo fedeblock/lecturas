@@ -162,7 +162,8 @@ const PANTALLAS = [
   '/admin/localizaciones',
   '/admin/usuarios',
   '/admin/catalogo',
-  '/perfil'
+  '/perfil',
+  '/admin/revision'
 ];
 
 /*

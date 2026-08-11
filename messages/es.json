@@ -1395,5 +1395,52 @@
 	"dom_password_es_la_misma": "Esa ya es tu contraseña.",
 	"dom_password_no_coincide": "La contraseña actual no coincide.",
 	"dom_cuenta_propia_no_existe": "No encontramos tu cuenta.",
-	"dom_imagen_pesada": "La imagen pesa más de {megas} MB."
+	"dom_imagen_pesada": "La imagen pesa más de {megas} MB.",
+	"revision_titulo": "Cola de revisión",
+	"revision_pendientes": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} caso pendiente",
+				"cuantos=other": "{cantidad} casos pendientes"
+			}
+		}
+	],
+	"revision_vacia": "No hay nada para revisar.",
+	"revision_fundir_con": "Fundir con:",
+	"revision_fundir": "Fundir",
+	"revision_separar": "Dar de alta por separado",
+	"catalogo_ya_esta": "Este libro ya está en el catálogo.",
+	"catalogo_copias": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "Tenés una copia",
+				"cuantos=other": "Tenés {cantidad} copias"
+			}
+		}
+	],
+	"catalogo_guardalo_igual": "Podés guardarlo igual: sería otra copia del mismo libro.",
+	"catalogo_prestado_a": "prestado a {quien}, desde el {cuando}",
+	"catalogo_ebook_sin_estante": "ebook, sin estante",
+	"catalogo_en_sitio": "en {sitio}",
+	"catalogo_sin_sitio": "sin sitio asignado",
+	"marcas_cuerpo_no_json": "El cuerpo no es JSON.",
+	"marcas_sin_formato": "Ese ejemplar no tiene ningún formato que el lector abra.",
+	"marcas_falta_texto": "Falta el texto de la nota.",
+	"marcas_falta_posicion": "Faltan la posición o la fracción.",
+	"marcas_invalida": "Marca inválida.",
+	"marcas_tipo_desconocido": "Tipo de marca desconocido."
 }

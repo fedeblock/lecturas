@@ -1,19 +1,20 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { m } from '$lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
 </script>
 
-<svelte:head><title>Cola de revisión · BlockReads</title></svelte:head>
+<svelte:head><title>{m.revision_titulo()} · BlockReads</title></svelte:head>
 
-<h1>Cola de revisión</h1>
-<p class="conteo">{data.total} caso{data.total === 1 ? '' : 's'} pendiente{data.total === 1 ? '' : 's'}</p>
+<h1>{m.revision_titulo()}</h1>
+<p class="conteo">{m.revision_pendientes({ cantidad: data.total })}</p>
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
 {#if data.casos.length === 0}
-  <p class="vacio">No hay nada para revisar.</p>
+  <p class="vacio">{m.revision_vacia()}</p>
 {:else}
   <ul class="lista-simple">
     {#each data.casos as caso (caso.id)}
@@ -28,7 +29,7 @@
           <input type="hidden" name="id" value={caso.id} />
 
           {#if caso.candidatos.length > 0}
-            <p><strong>Fundir con:</strong></p>
+            <p><strong>{m.revision_fundir_con()}</strong></p>
             {#each caso.candidatos as c (c.edicionId)}
               <label class="fila">
                 <span>
@@ -37,10 +38,10 @@
                 </span>
               </label>
             {/each}
-            <button type="submit" name="tipo" value="fundir" class="secundario">Fundir</button>
+            <button type="submit" name="tipo" value="fundir" class="secundario">{m.revision_fundir()}</button>
           {/if}
 
-          <button type="submit" name="tipo" value="separar">Dar de alta por separado</button>
+          <button type="submit" name="tipo" value="separar">{m.revision_separar()}</button>
         </form>
       </li>
     {/each}
@@ -49,14 +50,14 @@
   {#if data.totalPaginas > 1}
     <div class="paginacion">
       <a href="?pagina={Math.max(data.pagina - 1, 1)}" aria-disabled={data.pagina <= 1}>
-        ← Anterior
+        {m.explorar_anterior()}
       </a>
-      <span class="subtitulo">Página {data.pagina} de {data.totalPaginas}</span>
+      <span class="subtitulo">{m.explorar_pagina_de({ n: data.pagina, total: data.totalPaginas })}</span>
       <a
         href="?pagina={Math.min(data.pagina + 1, data.totalPaginas)}"
         aria-disabled={data.pagina >= data.totalPaginas}
       >
-        Siguiente →
+        {m.explorar_siguiente()}
       </a>
     </div>
   {/if}

@@ -1395,5 +1395,52 @@
 	"dom_password_es_la_misma": "That's already your password.",
 	"dom_password_no_coincide": "The current password doesn't match.",
 	"dom_cuenta_propia_no_existe": "We couldn't find your account.",
-	"dom_imagen_pesada": "The image is over {megas} MB."
+	"dom_imagen_pesada": "The image is over {megas} MB.",
+	"revision_titulo": "Review queue",
+	"revision_pendientes": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "{cantidad} case waiting",
+				"cuantos=other": "{cantidad} cases waiting"
+			}
+		}
+	],
+	"revision_vacia": "There is nothing to review.",
+	"revision_fundir_con": "Merge with:",
+	"revision_fundir": "Merge",
+	"revision_separar": "Add it separately",
+	"catalogo_ya_esta": "This book is already in the catalogue.",
+	"catalogo_copias": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "You have one copy",
+				"cuantos=other": "You have {cantidad} copies"
+			}
+		}
+	],
+	"catalogo_guardalo_igual": "You can save it anyway: it would be another copy of the same book.",
+	"catalogo_prestado_a": "on loan to {quien}, since {cuando}",
+	"catalogo_ebook_sin_estante": "ebook, no shelf",
+	"catalogo_en_sitio": "on {sitio}",
+	"catalogo_sin_sitio": "no shelf assigned",
+	"marcas_cuerpo_no_json": "The body isn't JSON.",
+	"marcas_sin_formato": "That copy has no format the reader can open.",
+	"marcas_falta_texto": "The note's text is missing.",
+	"marcas_falta_posicion": "The position or the fraction is missing.",
+	"marcas_invalida": "Invalid bookmark.",
+	"marcas_tipo_desconocido": "Unknown bookmark type."
 }
