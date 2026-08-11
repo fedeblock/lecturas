@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { edicionesSinEjemplares } from '$lib/server/admin/ediciones-huerfanas';
 import { revisionesPendientesPagina } from '$lib/server/admin/revision-lista';
 import { lotesReversibles } from '$lib/server/importacion/ejecutar';
@@ -19,7 +20,7 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals }) => {
   // El enlace de «Admin» solo se muestra a un rol admin, pero eso no protege la
   // ruta: cualquiera que escriba la URL llega igual si no hay comprobación acá.
-  if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
+  if (locals.usuario?.rol !== 'admin') error(403, m.error_solo_admin());
 
   const [primeraPagina, huerfanas, lotes, usuarios, localizaciones] = await Promise.all([
     revisionesPendientesPagina(1),

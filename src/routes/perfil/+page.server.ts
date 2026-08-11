@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import {
   verPerfil, actualizarPerfil, cambiarPasswordPropia, ponerAvatar,
   ErrorPerfil, MAXIMO_BIO
@@ -28,7 +29,7 @@ export const load: PageServerLoad = async ({ locals }) => {
  */
 export const actions: Actions = {
   datos: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     try {
       await actualizarPerfil(locals.usuario.id, {
@@ -39,11 +40,11 @@ export const actions: Actions = {
       if (e instanceof ErrorPerfil) return fail(400, { error: e.message });
       throw e;
     }
-    return { hecho: 'Datos guardados.' };
+    return { hecho: m.ruta_datos_guardados() };
   },
 
   password: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     try {
       await cambiarPasswordPropia(
@@ -55,16 +56,16 @@ export const actions: Actions = {
       if (e instanceof ErrorPerfil) return fail(400, { errorPassword: e.message });
       throw e;
     }
-    return { hechoPassword: 'Contraseña cambiada.' };
+    return { hechoPassword: m.ruta_password_cambiada() };
   },
 
   avatar: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const fichero = datos.get('avatar');
 
     if (!(fichero instanceof File) || fichero.size === 0) {
-      return fail(400, { errorAvatar: 'Elegí una imagen.' });
+      return fail(400, { errorAvatar: m.ruta_elegi_imagen() });
     }
 
     const dir = directorioAvatares();
@@ -78,7 +79,7 @@ export const actions: Actions = {
     } catch (e) {
       // `guardarImagenSubida` ya devuelve mensajes legibles («Eso no parece una
       // imagen», «pesa más de 5 MB») porque los escribió para esto.
-      return fail(400, { errorAvatar: e instanceof Error ? e.message : 'No pudimos guardar eso.' });
+      return fail(400, { errorAvatar: e instanceof Error ? e.message : m.error_no_pudimos_guardar() });
     }
 
     // El orden importa: el fichero nuevo ya está escrito, ahora se apunta la
@@ -87,13 +88,13 @@ export const actions: Actions = {
     const anterior = await ponerAvatar(locals.usuario.id, nombre);
     borrarImagenSubida(anterior, dir);
 
-    return { hechoAvatar: 'Avatar actualizado.' };
+    return { hechoAvatar: m.ruta_avatar_actualizado() };
   },
 
   quitarAvatar: async ({ locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const anterior = await ponerAvatar(locals.usuario.id, null);
     borrarImagenSubida(anterior, directorioAvatares());
-    return { hechoAvatar: 'Avatar quitado. Vuelven tus iniciales.' };
+    return { hechoAvatar: m.ruta_avatar_quitado() };
   }
 };

@@ -1,4 +1,5 @@
 import { prestamosAbiertos } from '$lib/server/ejemplares/prestamos';
+import { m } from '$lib/paraglide/messages.js';
 import { misLecturas } from '$lib/server/lecturas';
 import { resumenLectorPorEdicion } from '$lib/server/lecturas/marcas';
 import { resumenCatalogo, temasFrecuentes, terminadosEsteAnio } from '$lib/server/inicio';
@@ -95,10 +96,10 @@ export const actions = {
    * mismo criterio que el cambio de tema.
    */
   vista: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const id = Number(datos.get('recomendacionId'));
-    if (!Number.isInteger(id) || id <= 0) return fail(400, { error: 'Recomendación inválida.' });
+    if (!Number.isInteger(id) || id <= 0) return fail(400, { error: m.error_recomendacion_invalida() });
 
     await marcarVista(locals.usuario, id);
     return { visto: true };

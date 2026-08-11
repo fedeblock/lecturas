@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { createReadStream, statSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { avatarDe } from '$lib/server/perfil';
@@ -21,10 +22,10 @@ import type { RequestHandler } from './$types';
  * imagen de una lista.
  */
 export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
-  if (!locals.usuario) throw error(401, 'Necesitás iniciar sesión.');
+  if (!locals.usuario) throw error(401, m.error_necesitas_sesion());
 
   const id = Number(params.usuarioId);
-  if (!Number.isInteger(id) || id <= 0) throw error(400, 'Cuenta inválida.');
+  if (!Number.isInteger(id) || id <= 0) throw error(400, m.error_cuenta_invalida());
 
   const nombre = await avatarDe(id);
   if (!nombre) throw error(404, 'Esa cuenta no tiene avatar.');

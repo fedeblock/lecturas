@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { verPerfilPublico } from '$lib/server/perfil';
 import { actividad } from '$lib/server/actividad';
 import type { PageServerLoad } from './$types';
@@ -33,7 +34,7 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
   if (!locals.usuario) redirect(303, '/entrar');
 
   const id = idPositivo(params.id);
-  if (id === null) error(400, 'Cuenta inválida.');
+  if (id === null) error(400, m.error_cuenta_invalida());
 
   /*
     Las dos a la vez y no una detrás de la otra: `actividad` solo necesita el id
@@ -54,7 +55,7 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
     actividad({ usuarioId: id, limite: POR_PAGINA, cursor: url.searchParams.get('cursor') })
   ]);
 
-  if (!perfil) error(404, 'No existe esa cuenta.');
+  if (!perfil) error(404, m.ruta_no_existe_cuenta());
   const { eventos, cursor } = muro;
 
   return { perfil, eventos, cursor };

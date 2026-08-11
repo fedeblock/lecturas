@@ -1,4 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { lista } from '$lib/server/db/schema';
@@ -25,7 +26,7 @@ function directorioImagenes(): string {
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   const listaId = idPositivo(params.id);
-  if (listaId === null) error(400, 'Lista inválida.');
+  if (listaId === null) error(400, m.error_lista_invalida());
 
   // verLista() devuelve null si la lista existe pero el usuario no puede
   // verla, pero *lanza* si el id no corresponde a ninguna lista — las dos
@@ -35,9 +36,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   try {
     resultado = await verLista(locals.usuario!, listaId);
   } catch {
-    error(404, 'No encontramos esa lista.');
+    error(404, m.ruta_no_encontramos_lista());
   }
-  if (!resultado) error(404, 'No encontramos esa lista.');
+  if (!resultado) error(404, m.ruta_no_encontramos_lista());
 
   // Editar y borrar son del dueño. El `load` lo decide una vez y la plantilla
   // lo usa: así la pantalla no ofrece controles que la acción va a rechazar.
@@ -71,26 +72,26 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 export const actions: Actions = {
   quitar: async ({ request, locals, params }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const listaId = idPositivo(params.id);
     const datos = await request.formData();
     const obraId = idPositivo(datos.get('obraId'));
 
     if (listaId === null || obraId === null) {
-      return fail(400, { error: 'Lista u obra inválida.' });
+      return fail(400, { error: m.error_lista_u_obra_invalida() });
     }
 
     try {
       await quitarDeLista(locals.usuario, listaId, obraId);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo quitar el libro.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.ruta_error_quitar_libro() });
     }
   },
 
   editar: async ({ request, locals, params }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const listaId = idPositivo(params.id);
-    if (listaId === null) return fail(400, { error: 'Lista inválida.' });
+    if (listaId === null) return fail(400, { error: m.error_lista_invalida() });
 
     const datos = await request.formData();
 
@@ -118,20 +119,20 @@ export const actions: Actions = {
         borrarImagenSubida(anterior, dir);
       }
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar la lista.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.ruta_error_guardar_lista() });
     }
   },
 
   borrar: async ({ locals, params }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const listaId = idPositivo(params.id);
-    if (listaId === null) return fail(400, { error: 'Lista inválida.' });
+    if (listaId === null) return fail(400, { error: m.error_lista_invalida() });
 
     try {
       const { imagenRuta } = await borrarLista(locals.usuario, listaId);
       borrarImagenSubida(imagenRuta, directorioImagenes());
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo borrar la lista.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.ruta_error_borrar_lista() });
     }
 
     // Fuera del try a propósito: `redirect` funciona lanzando, y atraparlo lo

@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import {
   crearUsuario, estadisticasUsuarios, cambiarActivo, cambiarRol, cambiarLocalizacion,
   restablecerPassword, editarCuenta, localizacionesDisponibles, ErrorAltaUsuario
@@ -13,7 +14,7 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
-  if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
+  if (locals.usuario?.rol !== 'admin') error(403, m.error_solo_admin());
 
   const [usuarios, localizaciones] = await Promise.all([estadisticasUsuarios(), localizacionesDisponibles()]);
   return { usuarios, localizaciones, yo: locals.usuario.id };
@@ -32,7 +33,7 @@ export const load: PageServerLoad = async ({ locals }) => {
  */
 export const actions: Actions = {
   crear: async ({ request, locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const nombre = String(datos.get('nombre') ?? '');
@@ -41,7 +42,7 @@ export const actions: Actions = {
     const rol = datos.get('rol') === 'admin' ? 'admin' : 'miembro';
     const localizacionId = idPositivo(datos.get('localizacionId'));
 
-    if (localizacionId === null) return fail(400, { error: 'Elegí una localización.', nombre, email });
+    if (localizacionId === null) return fail(400, { error: m.ruta_elegi_localizacion(), nombre, email });
 
     try {
       const creado = await crearUsuario({ nombre, email, password, rol, localizacionId });
@@ -55,19 +56,19 @@ export const actions: Actions = {
   },
 
   activar: async ({ request, locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
     const activo = datos.get('activo') === 'true';
-    if (id === null) return fail(400, { error: 'Usuario inválido.' });
+    if (id === null) return fail(400, { error: m.error_usuario_invalido() });
 
     // Desactivarse a sí mismo se rechaza acá aunque queden otros admins: es un
     // disparo al pie inmediato —se pierde el acceso en la petición siguiente— y
     // no hay ningún motivo para quererlo. La invariante del último admin, que es
     // otra cosa, la comprueba `cambiarActivo`.
     if (id === locals.usuario.id && !activo) {
-      return fail(400, { error: 'No podés desactivar tu propia cuenta.' });
+      return fail(400, { error: m.ruta_no_desactivarte() });
     }
 
     try {
@@ -80,11 +81,11 @@ export const actions: Actions = {
   },
 
   rol: async ({ request, locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
-    if (id === null) return fail(400, { error: 'Usuario inválido.' });
+    if (id === null) return fail(400, { error: m.error_usuario_invalido() });
     const rol = datos.get('rol') === 'admin' ? 'admin' : 'miembro';
 
     try {
@@ -97,12 +98,12 @@ export const actions: Actions = {
   },
 
   localizacion: async ({ request, locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
     const localizacionId = idPositivo(datos.get('localizacionId'));
-    if (id === null || localizacionId === null) return fail(400, { error: 'Datos inválidos.' });
+    if (id === null || localizacionId === null) return fail(400, { error: m.error_datos_invalidos() });
 
     try {
       await cambiarLocalizacion(id, localizacionId);
@@ -114,11 +115,11 @@ export const actions: Actions = {
   },
 
   editar: async ({ request, locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
-    if (id === null) return fail(400, { error: 'Usuario inválido.' });
+    if (id === null) return fail(400, { error: m.error_usuario_invalido() });
 
     try {
       await editarCuenta(id, {
@@ -133,11 +134,11 @@ export const actions: Actions = {
   },
 
   password: async ({ request, locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
-    if (id === null) return fail(400, { error: 'Usuario inválido.' });
+    if (id === null) return fail(400, { error: m.error_usuario_invalido() });
 
     try {
       await restablecerPassword(id, String(datos.get('password') ?? ''));

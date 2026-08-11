@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { ejemplar } from '$lib/server/db/schema';
@@ -15,10 +16,10 @@ import type { RequestHandler } from './$types';
  * Una acción de SvelteKit espera `FormData`.
  */
 export const POST: RequestHandler = async ({ params, request, locals }) => {
-  if (!locals.usuario) error(401, 'Necesitás iniciar sesión.');
+  if (!locals.usuario) error(401, m.error_necesitas_sesion());
 
   const id = Number(params.ejemplarId);
-  if (!Number.isInteger(id) || id <= 0) error(400, 'Ejemplar inválido.');
+  if (!Number.isInteger(id) || id <= 0) error(400, m.error_ejemplar_invalido());
 
   let cuerpo: unknown;
   try {
@@ -43,7 +44,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     .where(eq(ejemplar.id, id))
     .limit(1);
 
-  if (!fila || fila.tipo !== 'digital') error(404, 'Ese ejemplar no tiene fichero para leer.');
+  if (!fila || fila.tipo !== 'digital') error(404, m.ruta_ejemplar_sin_fichero());
 
   const elegido = formatoParaLeer(fila.formatos);
   if (!elegido) error(404, 'Ese ejemplar no tiene ningún formato que el lector abra.');

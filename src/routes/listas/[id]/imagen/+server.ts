@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { createReadStream, statSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { verLista } from '$lib/server/social/listas';
@@ -8,10 +9,10 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
   // `hooks.server.ts` ya redirige a los anónimos, pero una ruta que sirve
   // ficheros comprueba por su cuenta. Mismo criterio que /portada y /ebook.
-  if (!locals.usuario) throw error(401, 'Necesitás iniciar sesión.');
+  if (!locals.usuario) throw error(401, m.error_necesitas_sesion());
 
   const id = Number(params.id);
-  if (!Number.isInteger(id) || id <= 0) throw error(400, 'Lista inválida.');
+  if (!Number.isInteger(id) || id <= 0) throw error(400, m.error_lista_invalida());
 
   // `verLista` aplica la regla de visibilidad, y por eso se usa acá en vez de
   // leer la fila directamente: la imagen de una lista privada ajena no puede

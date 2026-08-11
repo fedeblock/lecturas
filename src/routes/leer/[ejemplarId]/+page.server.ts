@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { ejemplar, edicion } from '$lib/server/db/schema';
@@ -19,10 +20,10 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ params, locals, url }) => {
   // `hooks.server.ts` ya redirige a los anónimos, pero esta ruta expone el
   // contenido de un libro y comprueba por su cuenta, igual que `/ebook`.
-  if (!locals.usuario) error(401, 'Necesitás iniciar sesión.');
+  if (!locals.usuario) error(401, m.error_necesitas_sesion());
 
   const id = Number(params.ejemplarId);
-  if (!Number.isInteger(id) || id <= 0) error(400, 'Ejemplar inválido.');
+  if (!Number.isInteger(id) || id <= 0) error(400, m.error_ejemplar_invalido());
 
   const [fila] = await db
     .select({
@@ -38,12 +39,12 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     .where(eq(ejemplar.id, id))
     .limit(1);
 
-  if (!fila || fila.tipo !== 'digital') error(404, 'Ese ejemplar no tiene fichero para leer.');
+  if (!fila || fila.tipo !== 'digital') error(404, m.ruta_ejemplar_sin_fichero());
 
   const elegido = formatoParaLeer(fila.formatos);
   // Un ejemplar solo-PDF llega acá si alguien escribe la URL a mano: la ficha
   // no ofrece el enlace. El mensaje dice por qué, que es más útil que un 404.
-  if (!elegido) error(404, 'El lector abre EPUB, MOBI y FB2, y este libro no tiene ninguno.');
+  if (!elegido) error(404, m.ruta_formato_no_legible());
 
   const formato = elegido.formato.toUpperCase();
   const [posicion, lectura, marcas] = await Promise.all([
@@ -88,14 +89,14 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
  * lecturas.
  */
 async function edicionDe(ejemplarId: string, usuarioId: number | undefined) {
-  if (!usuarioId) return { error: fail(401, { error: 'Necesitás iniciar sesión.' }) };
+  if (!usuarioId) return { error: fail(401, { error: m.error_necesitas_sesion() }) };
 
   const id = Number(ejemplarId);
-  if (!Number.isInteger(id) || id <= 0) return { error: fail(400, { error: 'Ejemplar inválido.' }) };
+  if (!Number.isInteger(id) || id <= 0) return { error: fail(400, { error: m.error_ejemplar_invalido() }) };
 
   const [fila] = await db.select({ edicionId: ejemplar.edicionId })
     .from(ejemplar).where(eq(ejemplar.id, id)).limit(1);
-  if (!fila) return { error: fail(404, { error: 'Ese ejemplar no existe.' }) };
+  if (!fila) return { error: fail(404, { error: m.ruta_ejemplar_no_existe() }) };
 
   return { edicionId: fila.edicionId, usuarioId };
 }
@@ -117,7 +118,7 @@ export const actions: Actions = {
     try {
       await marcarEstado(r.usuarioId, r.edicionId, 'leyendo');
     } catch (err) {
-      return fail(400, { error: err instanceof Error ? err.message : 'No se pudo marcar.' });
+      return fail(400, { error: err instanceof Error ? err.message : m.ruta_error_marcar() });
     }
   },
 
@@ -136,7 +137,7 @@ export const actions: Actions = {
     try {
       await releer(r.usuarioId, r.edicionId);
     } catch (err) {
-      return fail(400, { error: err instanceof Error ? err.message : 'No se pudo releer.' });
+      return fail(400, { error: err instanceof Error ? err.message : m.obra_error_releer() });
     }
   }
 };

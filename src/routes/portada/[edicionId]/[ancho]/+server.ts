@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { createReadStream, statSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
@@ -11,11 +12,11 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
   // `hooks.server.ts` ya redirige a los anónimos, pero una ruta que sirve
   // ficheros comprueba por su cuenta. Mismo criterio que /ebook.
-  if (!locals.usuario) throw error(401, 'Necesitás iniciar sesión.');
+  if (!locals.usuario) throw error(401, m.error_necesitas_sesion());
 
   const id = Number(params.edicionId);
   const ancho = Number(params.ancho);
-  if (!Number.isInteger(id)) throw error(400, 'Edición inválida.');
+  if (!Number.isInteger(id)) throw error(400, m.error_edicion_invalida());
 
   const [fila] = await db
     .select({ portadaRuta: edicion.portadaRuta, portadaExternaRuta: edicion.portadaExternaRuta })

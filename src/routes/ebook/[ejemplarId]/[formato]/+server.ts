@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { createReadStream } from 'node:fs';
 import { statSync } from 'node:fs';
 import { Readable } from 'node:stream';
@@ -19,10 +20,10 @@ const TIPOS: Record<string, string> = {
 export const GET: RequestHandler = async ({ params, locals }) => {
   // hooks.server.ts ya redirige a los anónimos, pero una ruta que sirve
   // ficheros comprueba por su cuenta.
-  if (!locals.usuario) throw error(401, 'Necesitás iniciar sesión.');
+  if (!locals.usuario) throw error(401, m.error_necesitas_sesion());
 
   const id = Number(params.ejemplarId);
-  if (!Number.isInteger(id)) throw error(400, 'Ejemplar inválido.');
+  if (!Number.isInteger(id)) throw error(400, m.error_ejemplar_invalido());
 
   const [fila] = await db
     .select({ calibreBookId: ejemplar.calibreBookId, titulo: edicion.titulo, tipo: ejemplar.tipo })

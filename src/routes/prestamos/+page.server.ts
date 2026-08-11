@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import {
   prestamosAbiertos, prestamosDevueltos, devolver, traspasar, borrarPrestamo
 } from '$lib/server/ejemplares/prestamos';
@@ -24,25 +25,25 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
   devolver: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const ejemplarId = idPositivo(datos.get('ejemplarId'));
-    if (ejemplarId === null) return fail(400, { error: 'Ejemplar inválido.' });
+    if (ejemplarId === null) return fail(400, { error: m.error_ejemplar_invalido() });
 
     try {
       await devolver(locals.usuario, ejemplarId);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo devolver el ejemplar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_devolver() });
     }
     return { devuelto: true };
   },
 
   // El libro pasó de quien lo tenía a otra persona sin volver a casa.
   traspasar: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const ejemplarId = idPositivo(datos.get('ejemplarId'));
-    if (ejemplarId === null) return fail(400, { error: 'Ejemplar inválido.' });
+    if (ejemplarId === null) return fail(400, { error: m.error_ejemplar_invalido() });
 
     try {
       await traspasar(
@@ -55,22 +56,22 @@ export const actions: Actions = {
         String(datos.get('nota') ?? '') || undefined
       );
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo pasar el ejemplar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_pasar() });
     }
     return { traspasado: true };
   },
 
   // Borra el préstamo del registro. Es lo único de esta pantalla que destruye algo.
   borrar: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const prestamoId = idPositivo(datos.get('prestamoId'));
-    if (prestamoId === null) return fail(400, { error: 'Préstamo inválido.' });
+    if (prestamoId === null) return fail(400, { error: m.error_prestamo_invalido() });
 
     try {
       await borrarPrestamo(locals.usuario, prestamoId);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo borrar el préstamo.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.obra_error_borrar_prestamo() });
     }
     return { borrado: true };
   }

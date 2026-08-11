@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import {
   crearLocalizacion, renombrarLocalizacion, borrarLocalizacion,
   localizacionesConUso, ErrorAltaUsuario
@@ -28,14 +29,14 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
  * Este comentario decía «No hay borrado» y era falso desde que se agregó el botón.
  */
 export const load: PageServerLoad = async ({ locals }) => {
-  if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
+  if (locals.usuario?.rol !== 'admin') error(403, m.error_solo_admin());
   return { localizaciones: await localizacionesConUso() };
 };
 
 export const actions: Actions = {
   crear: async ({ request, locals }) => {
     // En un POST el `load` no corre: esta es la única guarda real.
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const nombre = String(datos.get('nombre') ?? '');
@@ -49,11 +50,11 @@ export const actions: Actions = {
   },
 
   renombrar: async ({ request, locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
-    if (id === null) return fail(400, { error: 'Localizacion inválido.' });
+    if (id === null) return fail(400, { error: m.error_localizacion_invalida() });
 
     try {
       await renombrarLocalizacion(id, String(datos.get('nombre') ?? ''));
@@ -65,11 +66,11 @@ export const actions: Actions = {
   },
 
   borrar: async ({ request, locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
-    if (id === null) return fail(400, { error: 'Localización inválida.' });
+    if (id === null) return fail(400, { error: m.error_localizacion_invalida() });
 
     try {
       await borrarLocalizacion(id);

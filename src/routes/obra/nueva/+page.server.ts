@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { sitio, ejemplar } from '$lib/server/db/schema';
@@ -20,7 +21,7 @@ export const load: PageServerLoad = async ({ locals }) => ({
 export const actions: Actions = {
   default: async ({ request, locals }) => {
     if (!locals.usuario) {
-      return fail(401, { error: 'Sesión caducada.', titulo: '', autorNombre: '', idioma: '', isbn: null });
+      return fail(401, { error: m.error_sesion_caducada(), titulo: '', autorNombre: '', idioma: '', isbn: null });
     }
     const datos = await request.formData();
 
@@ -35,7 +36,7 @@ export const actions: Actions = {
     const sitioId = idPositivo(datos.get('sitioId'));
 
     if (!titulo || !autorNombre) {
-      return fail(400, { error: 'Completá el título y el autor.', titulo, autorNombre, idioma, isbn });
+      return fail(400, { error: m.ruta_completa_titulo_autor(), titulo, autorNombre, idioma, isbn });
     }
 
     // Un alta manual solo puede ubicar un ejemplar en un sitio del
@@ -48,7 +49,7 @@ export const actions: Actions = {
         .from(sitio)
         .where(and(eq(sitio.id, sitioId), eq(sitio.localizacionId, locals.usuario.localizacionId)))
         .limit(1);
-      if (!valida) return fail(400, { error: 'Sitio inválida.', titulo, autorNombre, idioma, isbn });
+      if (!valida) return fail(400, { error: m.error_sitio_invalido(), titulo, autorNombre, idioma, isbn });
     }
 
     const libro: LibroEntrante = {
@@ -70,7 +71,7 @@ export const actions: Actions = {
       // no hay obra a la que redirigir.
       if (!alta) {
         return fail(400, {
-          error: 'Ese libro quedó pendiente de revisión: se parece demasiado a uno ya existente.',
+          error: m.ruta_pendiente_revision(),
           titulo, autorNombre, idioma, isbn
         });
       }
@@ -84,7 +85,7 @@ export const actions: Actions = {
 
       obraId = alta.obraId;
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo guardar el libro.', titulo, autorNombre, idioma, isbn });
+      return fail(400, { error: e instanceof Error ? e.message : m.ruta_error_guardar_libro(), titulo, autorNombre, idioma, isbn });
     }
 
     redirect(303, `/obra/${obraId}`);

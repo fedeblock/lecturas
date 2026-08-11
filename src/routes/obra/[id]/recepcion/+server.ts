@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { refrescarUnaVez } from '$lib/server/goodreads';
 import type { RequestHandler } from './$types';
 
@@ -16,10 +17,10 @@ import type { RequestHandler } from './$types';
  * respeta `GOODREADS_DESACTIVADO`.
  */
 export const GET: RequestHandler = async ({ params, locals }) => {
-  if (!locals.usuario) error(401, 'Sesión caducada.');
+  if (!locals.usuario) error(401, m.error_sesion_caducada());
 
   const obraId = Number(params.id);
-  if (!Number.isInteger(obraId) || obraId <= 0) error(400, 'Obra inválida.');
+  if (!Number.isInteger(obraId) || obraId <= 0) error(400, m.error_obra_invalida());
 
   // `refrescarUnaVez` no lanza: un fallo de Goodreads devuelve null y la
   // página se queda como estaba.

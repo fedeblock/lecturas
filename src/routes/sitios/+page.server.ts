@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import {
   sitiosConConteo, sitiosAgrupados, crearSitio, renombrarSitio, borrarSitio
 } from '$lib/server/ejemplares/sitios';
@@ -20,7 +21,7 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
  */
 export const load: PageServerLoad = async ({ locals }) => {
   const u = locals.usuario;
-  if (!u) error(401, 'Necesitás iniciar sesión.');
+  if (!u) error(401, m.error_necesitas_sesion());
 
   // TODAS, para cualquier cuenta. Antes un miembro solo veía la suya, y eso dejaba a
   // una cuenta nueva sin forma de ver —ni de crear— el estante donde poner sus libros.
@@ -43,7 +44,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
   crear: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const nombre = String(datos.get('nombre') ?? '');
     // Sin `localizacionId` se crea en la propia: es el caso de un miembro, cuya
@@ -53,30 +54,30 @@ export const actions: Actions = {
     try {
       await crearSitio(locals.usuario, nombre, localizacionId);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo crear el sitio.', nombre });
+      return fail(400, { error: e instanceof Error ? e.message : m.ruta_error_crear_sitio(), nombre });
     }
     return { creado: nombre.trim() };
   },
 
   renombrar: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
-    if (id === null) return fail(400, { error: 'Sitio inválido.' });
+    if (id === null) return fail(400, { error: m.error_sitio_invalido() });
 
     try {
       await renombrarSitio(locals.usuario, id, String(datos.get('nombre') ?? ''));
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo renombrar el sitio.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.ruta_error_renombrar_sitio() });
     }
     return { renombrado: id };
   },
 
   borrar: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
-    if (id === null) return fail(400, { error: 'Sitio inválido.' });
+    if (id === null) return fail(400, { error: m.error_sitio_invalido() });
 
     // El destino de los libros que estaban dentro viene en UN campo: el
     // desplegable manda o el id de otro sitio, o el literal `sin-sitio`. Un solo
@@ -95,7 +96,7 @@ export const actions: Actions = {
       const { movidos, aSitio } = await borrarSitio(locals.usuario, id, destino);
       return { borrado: { movidos, aSitio } };
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo borrar el sitio.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.ruta_error_borrar_sitio() });
     }
   },
   /**
@@ -115,14 +116,14 @@ export const actions: Actions = {
    * y afecta a las cuentas que la tienen asignada.
    */
   crearLocalizacion: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const nombre = String((await request.formData()).get('nombre') ?? '');
     try {
       const creada = await crearLocalizacion(nombre);
       return { localizacionCreada: creada.nombre };
     } catch (e) {
       return fail(400, {
-        error: e instanceof Error ? e.message : 'No se pudo crear la localización.'
+        error: e instanceof Error ? e.message : m.ruta_error_crear_localizacion()
       });
     }
   }

@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { edicionesSinEjemplares } from '$lib/server/admin/ediciones-huerfanas';
 import { sincronizarCalibre } from '$lib/server/calibre/sync';
 import { lotesReversibles, revertirLote } from '$lib/server/importacion/ejecutar';
@@ -34,7 +35,7 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
 export const load: PageServerLoad = async ({ locals }) => {
   // Esto NO protege las acciones de abajo: en un POST el load no corre. Cada
   // acción lleva su propia guarda.
-  if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
+  if (locals.usuario?.rol !== 'admin') error(403, m.error_solo_admin());
 
   const [huerfanas, lotes, sinDatos, propuestas, pendientesSemantica] = await Promise.all([
     edicionesSinEjemplares(),
@@ -60,7 +61,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
   indexarSemantica: async ({ request, locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const cuantas = tandaValida((await request.formData()).get('cuantas'));
 
@@ -103,27 +104,27 @@ export const actions: Actions = {
       };
     } catch (e) {
       return fail(500, {
-        error: e instanceof Error ? e.message : 'No se pudo actualizar el índice semántico.'
+        error: e instanceof Error ? e.message : m.ruta_error_indice_semantico()
       });
     }
   },
 
   rechazarPropuesta: async ({ request, locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
     const propuestaId = idPositivo((await request.formData()).get('propuestaId'));
-    if (propuestaId === null) return fail(400, { error: 'Propuesta inválida.' });
+    if (propuestaId === null) return fail(400, { error: m.error_propuesta_invalida() });
     try {
       await rechazarPropuesta(propuestaId);
       return { propuestaRechazada: propuestaId };
     } catch (e) {
       return fail(400, {
-        error: e instanceof Error ? e.message : 'No se pudo rechazar la propuesta.'
+        error: e instanceof Error ? e.message : m.ruta_error_rechazar_propuesta()
       });
     }
   },
 
   aplicarPropuesta: async ({ request, locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const propuestaId = idPositivo(datos.get('propuestaId'));
@@ -132,7 +133,7 @@ export const actions: Actions = {
     ) as Array<'titulo' | 'idioma' | 'editorial' | 'anio' | 'paginas' | 'sinopsis' | 'tags'>;
 
     if (propuestaId === null || campos.length === 0) {
-      return fail(400, { error: 'Elegí al menos un campo válido.' });
+      return fail(400, { error: m.ruta_elegi_campo() });
     }
 
     try {
@@ -140,7 +141,7 @@ export const actions: Actions = {
       return { propuestaAplicada: propuestaId };
     } catch (e) {
       return fail(400, {
-        error: e instanceof Error ? e.message : 'No se pudo aplicar la propuesta.'
+        error: e instanceof Error ? e.message : m.ruta_error_aplicar_propuesta()
       });
     }
   },
@@ -165,7 +166,7 @@ export const actions: Actions = {
    * tomarse su tiempo y hace pausas entre tandas.
    */
   enriquecer: async ({ locals }) => {
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     try {
       // 40 s deja margen bajo el corte de 60 s del proxy para el trabajo que
@@ -175,7 +176,7 @@ export const actions: Actions = {
       return { enriquecimiento: { ...tanda, quedan: await pendientesDeEnriquecer() } };
     } catch (e) {
       return fail(500, {
-        error: e instanceof Error ? e.message : 'No se pudo buscar los datos que faltan.'
+        error: e instanceof Error ? e.message : m.ruta_error_enriquecer()
       });
     }
   },
@@ -184,7 +185,7 @@ export const actions: Actions = {
     // `sincronizarCalibre` no comprueba por su cuenta quién la llama (ver el
     // docblock de $lib/server/calibre/sync.ts). Como el load no corre en un POST,
     // esta comprobación es la única guarda real de esta acción.
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const rutaLibreria = process.env.CALIBRE_LIBRARY_PATH;
     if (!rutaLibreria) {
@@ -200,7 +201,7 @@ export const actions: Actions = {
       // El caso más probable es la guarda de biblioteca vacía de
       // `sincronizarCalibre`, que ya explica en español que la ruta está mal o
       // que el volumen no está montado. Se muestra tal cual.
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo sincronizar.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.ruta_error_sincronizar() });
     }
   },
 
@@ -210,11 +211,11 @@ export const actions: Actions = {
   revertir: async ({ request, locals }) => {
     // `revertirLote` tampoco comprueba quién la llama (ver el docblock de
     // $lib/server/importacion/ejecutar.ts).
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const loteId = idPositivo(datos.get('loteId'));
-    if (loteId === null) return fail(400, { error: 'Lote inválido.' });
+    if (loteId === null) return fail(400, { error: m.error_lote_invalido() });
 
     try {
       const { ejemplaresBorrados } = await revertirLote(loteId);
@@ -223,7 +224,7 @@ export const actions: Actions = {
       // Las dos negativas de `revertirLote` —hay lecturas, o hubo un préstamo—
       // ya vienen redactadas en español para leerse tal cual. No se reemplazan
       // por un «no se pudo» genérico: el motivo es la información útil.
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo revertir el lote.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.ruta_error_revertir_lote() });
     }
   }
 };

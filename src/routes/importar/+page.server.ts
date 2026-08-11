@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { parsearCsv, type FilaCsv } from '$lib/server/importacion/csv';
 import { proponerMapeo, validarMapeo, type Mapeo } from '$lib/server/importacion/mapeo';
 import {
@@ -67,14 +68,14 @@ export const actions: Actions = {
     const datos = await request.formData();
     const archivo = datos.get('archivo');
     if (!(archivo instanceof File) || archivo.size === 0) {
-      return fail(400, { error: 'Elegí un fichero CSV.' });
+      return fail(400, { error: m.ruta_elegi_csv() });
     }
     if (archivo.size > MAX_BYTES) {
-      return fail(400, { error: 'El fichero supera los 20 MB.' });
+      return fail(400, { error: m.ruta_csv_grande() });
     }
 
     const { cabeceras, filas } = parsearCsv(await archivo.text());
-    if (filas.length === 0) return fail(400, { error: 'El fichero no tiene filas.' });
+    if (filas.length === 0) return fail(400, { error: m.ruta_csv_vacio() });
 
     const mapeo = proponerMapeo(cabeceras);
 
@@ -130,7 +131,7 @@ export const actions: Actions = {
 
   // Paso 4: escribir, etiquetado con un lote reversible.
   confirmar: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const nombreArchivo = String(datos.get('nombreArchivo'));
     const filas = JSON.parse(String(datos.get('filas'))) as FilaCsv[];
@@ -138,7 +139,7 @@ export const actions: Actions = {
 
     const faltantes = columnasFaltantes(filas, mapeo);
     if (faltantes.length > 0) {
-      return fail(400, { error: 'El mapeo ya no coincide con los datos: volvé a subir el fichero.' });
+      return fail(400, { error: m.ruta_mapeo_viejo() });
     }
 
     const { loteId, resumen } = await confirmarImportacion({
@@ -160,16 +161,16 @@ export const actions: Actions = {
   // buscan acá por `loteId`, porque 3000 ids en el DOM superarían el límite
   // de cuerpo que acepta `adapter-node`.
   ubicar: async ({ request, locals }) => {
-    if (!locals.usuario) return fail(401, { error: 'Sesión caducada.' });
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();
     const loteId = idPositivo(datos.get('loteId'));
     const sitioId = idPositivo(datos.get('sitioId'));
 
     if (loteId === null || sitioId === null) {
-      return fail(400, { error: 'Lote o sitio inválidos.' });
+      return fail(400, { error: m.error_lote_o_sitio_invalidos() });
     }
     if (!(await esSitioDeLocalizacion(locals.usuario.localizacionId, sitioId))) {
-      return fail(400, { error: 'Ese sitio no es de tu casa.' });
+      return fail(400, { error: m.ruta_sitio_ajeno() });
     }
 
     try {
@@ -182,7 +183,7 @@ export const actions: Actions = {
       return { paso: 'ubicado' as const, loteId, movidos, deLote: ejemplarIds.length };
     } catch (e) {
       return fail(400, {
-        error: e instanceof Error ? e.message : 'No se pudieron ubicar los ejemplares.'
+        error: e instanceof Error ? e.message : m.ruta_error_ubicar()
       });
     }
   }

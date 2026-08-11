@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { resolverRevision } from '$lib/server/admin/revision';
 import { revisionesPendientesPagina } from '$lib/server/admin/revision-lista';
 import type { Actions, PageServerLoad } from './$types';
@@ -11,7 +12,7 @@ function idPositivo(valor: FormDataEntryValue | null): number | null {
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-  if (locals.usuario?.rol !== 'admin') error(403, 'Esta sección es solo para administradores.');
+  if (locals.usuario?.rol !== 'admin') error(403, m.error_solo_admin());
 
   const pagina = Number(url.searchParams.get('pagina')) || 1;
   const { filas, total, totalPaginas } = await revisionesPendientesPagina(pagina);
@@ -28,13 +29,13 @@ export const actions: Actions = {
     // diferencia de `moverEjemplar` o `prestar`, confía en quien la invoca.
     // Como el load no corre en un POST, esta comprobación es la única
     // guardia real de esta acción.
-    if (locals.usuario?.rol !== 'admin') return fail(403, { error: 'No autorizado.' });
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
 
     const datos = await request.formData();
     const id = idPositivo(datos.get('id'));
     const tipo = String(datos.get('tipo'));
 
-    if (id === null) return fail(400, { error: 'Revisión inválida.' });
+    if (id === null) return fail(400, { error: m.error_revision_invalida() });
 
     const edicionId = idPositivo(datos.get('edicionId'));
     const decision =
@@ -45,13 +46,13 @@ export const actions: Actions = {
           : null;
 
     if (!decision) {
-      return fail(400, { error: 'Elegí fundir con una edición o separar.' });
+      return fail(400, { error: m.ruta_elegi_fundir_o_separar() });
     }
 
     try {
       await resolverRevision(id, decision, locals.usuario.id);
     } catch (e) {
-      return fail(400, { error: e instanceof Error ? e.message : 'No se pudo resolver el caso.' });
+      return fail(400, { error: e instanceof Error ? e.message : m.ruta_error_resolver_caso() });
     }
   }
 };

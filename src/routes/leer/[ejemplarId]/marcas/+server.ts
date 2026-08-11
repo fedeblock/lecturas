@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { ejemplar } from '$lib/server/db/schema';
@@ -28,7 +29,7 @@ async function libroDe(ejemplarId: number) {
     .where(eq(ejemplar.id, ejemplarId))
     .limit(1);
 
-  if (!fila || fila.tipo !== 'digital') error(404, 'Ese ejemplar no tiene fichero para leer.');
+  if (!fila || fila.tipo !== 'digital') error(404, m.ruta_ejemplar_sin_fichero());
 
   const elegido = formatoParaLeer(fila.formatos);
   if (!elegido) error(404, 'Ese ejemplar no tiene ningún formato que el lector abra.');
@@ -38,7 +39,7 @@ async function libroDe(ejemplarId: number) {
 
 function idDeRuta(valor: string): number {
   const n = Number(valor);
-  if (!Number.isInteger(n) || n <= 0) error(400, 'Ejemplar inválido.');
+  if (!Number.isInteger(n) || n <= 0) error(400, m.error_ejemplar_invalido());
   return n;
 }
 
@@ -51,7 +52,7 @@ async function cuerpo(request: Request): Promise<Record<string, unknown>> {
 }
 
 export const POST: RequestHandler = async ({ params, request, locals }) => {
-  if (!locals.usuario) error(401, 'Necesitás iniciar sesión.');
+  if (!locals.usuario) error(401, m.error_necesitas_sesion());
 
   const id = idDeRuta(params.ejemplarId);
   const datos = await cuerpo(request);
@@ -95,7 +96,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
  * `usuarioId` que `editarNota` mete en el WHERE.
  */
 export const PATCH: RequestHandler = async ({ params, request, locals }) => {
-  if (!locals.usuario) error(401, 'Necesitás iniciar sesión.');
+  if (!locals.usuario) error(401, m.error_necesitas_sesion());
   idDeRuta(params.ejemplarId);
 
   const datos = await cuerpo(request);
@@ -111,7 +112,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 };
 
 export const DELETE: RequestHandler = async ({ params, request, locals }) => {
-  if (!locals.usuario) error(401, 'Necesitás iniciar sesión.');
+  if (!locals.usuario) error(401, m.error_necesitas_sesion());
   // Solo valida la forma del segmento de ruta. La autorización NO viene de
   // acá: viene del `usuarioId` que `borrarMarca` mete en el `WHERE`, así que
   // nadie puede borrar una marca ajena por más que acierte el ejemplar.
