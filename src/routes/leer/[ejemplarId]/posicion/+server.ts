@@ -27,12 +27,12 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   } catch {
     // Un beacon con el cuerpo cortado a mitad de camino llega acá. No es un
     // error del servidor y no debería verse como uno.
-    error(400, 'El cuerpo no es JSON.');
+    error(400, m.marcas_cuerpo_no_json());
   }
 
   const { cfi, fraccion } = (cuerpo ?? {}) as { cfi?: unknown; fraccion?: unknown };
   if (typeof cfi !== 'string' || typeof fraccion !== 'number') {
-    error(400, 'Faltan la posición o la fracción.');
+    error(400, m.marcas_falta_posicion());
   }
 
   // La edición sale del ejemplar y no del cuerpo a propósito: si viniera de
@@ -47,7 +47,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
   if (!fila || fila.tipo !== 'digital') error(404, m.ruta_ejemplar_sin_fichero());
 
   const elegido = formatoParaLeer(fila.formatos);
-  if (!elegido) error(404, 'Ese ejemplar no tiene ningún formato que el lector abra.');
+  if (!elegido) error(404, m.marcas_sin_formato());
 
   try {
     await guardarPosicion(locals.usuario.id, fila.edicionId, elegido.formato.toUpperCase(), {
@@ -56,7 +56,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     });
   } catch (e) {
     // Las negativas de `guardarPosicion` ya vienen redactadas en español.
-    error(400, e instanceof Error ? e.message : 'No se pudo guardar la posición.');
+    error(400, e instanceof Error ? e.message : m.ruta_error_guardar_posicion());
   }
 
   return json({ ok: true });

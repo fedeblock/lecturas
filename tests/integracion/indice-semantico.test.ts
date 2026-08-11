@@ -210,7 +210,7 @@ describe('índice semántico por fragmentos', () => {
     const incompatible = crearCliente(`${ESPACIO}:incompatible`);
 
     await expect(indiceSemantico.ejecutarPlanesIndexacion([plan], incompatible.cliente))
-      .rejects.toThrow('El espacio de todos los planes debe coincidir con el del cliente.');
+      .rejects.toThrow('share the client’s embedding space');
     expect(incompatible.llamadas).toHaveLength(0);
     expect(await fragmentosDe(edicionId)).toHaveLength(0);
   });

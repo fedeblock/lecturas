@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { ejemplar } from '../db/schema';
 import type { Usuario } from './session';
@@ -17,6 +18,6 @@ export async function puedeModificarEjemplar(u: Usuario, ejemplarId: number): Pr
 
 export async function exigirModificarEjemplar(u: Usuario, ejemplarId: number) {
   if (!(await puedeModificarEjemplar(u, ejemplarId))) {
-    throw new Error('Ese ejemplar no es tuyo.');
+    throw new Error(m.dom_ejemplar_no_es_tuyo());
   }
 }

@@ -28,13 +28,13 @@ export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
   if (!Number.isInteger(id) || id <= 0) throw error(400, m.error_cuenta_invalida());
 
   const nombre = await avatarDe(id);
-  if (!nombre) throw error(404, 'Esa cuenta no tiene avatar.');
+  if (!nombre) throw error(404, m.ruta_cuenta_sin_avatar());
 
   const dir = directorioAvatares();
 
   // Un avatar que la base cree que existe y el volumen ya no tiene da 404, no un
   // 500: pasa si alguien limpia el volumen a mano.
-  if (!existeImagenSubida(nombre, dir)) throw error(404, 'No encontramos el avatar.');
+  if (!existeImagenSubida(nombre, dir)) throw error(404, m.ruta_avatar_no_encontrado());
   const ruta = rutaImagenSubida(nombre, dir)!;
 
   // `private` porque hace falta sesión para pedirlo: una caché compartida no

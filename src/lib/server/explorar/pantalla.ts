@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { m } from '$lib/paraglide/messages.js';
 import { FACETAS, faceta, type ClaveFaceta, type Faceta } from './facetas';
 import {
   acotar, contarFiltradas, edicionesFiltradas,
@@ -198,7 +199,7 @@ async function filtrosDeQuery(url: URL, abierta: ClaveFaceta) {
     valores.forEach((valor, i) => {
       const nombre = nombres[i];
       if (nombre === null || nombre === undefined) {
-        error(404, 'No encontramos eso en el catálogo.');
+        error(404, m.explorar_no_encontrado());
       }
       encontrados.push({ f, valor, nombre });
     });
@@ -212,7 +213,7 @@ export async function pantallaExplorar(
   url: URL
 ): Promise<DatosExplorar> {
   const f = faceta(claveFaceta);
-  if (!f) error(404, 'No existe esa forma de explorar.');
+  if (!f) error(404, m.explorar_faceta_no_existe());
 
   // Todos los valores de todas las facetas: los del query más el del camino. El
   // del camino va PRIMERO en su faceta, que es lo que mantiene estable la URL
@@ -223,7 +224,7 @@ export async function pantallaExplorar(
   let puestos = delQuery;
   if (valorRuta !== null) {
     nombre = await f.nombreDe(valorRuta);
-    if (nombre === null) error(404, 'No encontramos eso en el catálogo.');
+    if (nombre === null) error(404, m.explorar_no_encontrado());
     // Si el mismo valor viene también repetido en el query, no se cuenta dos veces.
     puestos = [
       { f, valor: valorRuta, nombre },
@@ -423,7 +424,7 @@ export async function pantallaExplorar(
     orden: ordenLibros,
     ordenes: [
       { clave: 'titulo' as const, rotulo: 'A-Z', activo: ordenLibros === 'titulo' },
-      { clave: 'recientes' as const, rotulo: 'Recién añadidos', activo: ordenLibros === 'recientes' }
+      { clave: 'recientes' as const, rotulo: m.explorar_orden_recientes(), activo: ordenLibros === 'recientes' }
     ].map((o) => ({
       ...o,
       href: urlExplorar(f.clave, activos, { inicial, ipagina, orden: o.clave })

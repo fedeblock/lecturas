@@ -1455,5 +1455,56 @@
 	"dom_embeddings_invalidos": "OpenRouter returned invalid embeddings.",
 	"dom_embeddings_fallo": "OpenRouter could not generate embeddings ({estado}).",
 	"cat_falta_openrouter": "OPENROUTER_API_KEY is missing from the environment: the semantic index cannot be updated.",
-	"cat_falta_calibre_path": "CALIBRE_LIBRARY_PATH is missing from the environment: I don't know where the Calibre library is."
+	"cat_falta_calibre_path": "CALIBRE_LIBRARY_PATH is missing from the environment: I don't know where the Calibre library is.",
+	"ruta_lista_sin_imagen": "That list has no image.",
+	"ruta_imagen_no_encontrada": "We couldn't find the image.",
+	"ruta_cuenta_sin_avatar": "That account has no avatar.",
+	"ruta_avatar_no_encontrado": "We couldn't find the avatar.",
+	"ruta_edicion_sin_portada": "That edition has no cover.",
+	"ruta_portada_no_encontrada": "We couldn't find the cover.",
+	"ruta_sin_descargable": "That copy has no downloadable file.",
+	"ruta_fichero_no_encontrado": "We couldn't find the file in the library.",
+	"ruta_error_guardar_posicion": "The position couldn't be saved.",
+	"dom_edicion_sin_isbn": "This edition has no ISBN to look up.",
+	"dom_ficha_ya_completa": "This record already has details.",
+	"dom_ficha_ya_no_minima": "The edition is no longer a bare record.",
+	"dom_error_actualizar_edicion": "The edition couldn't be updated.",
+	"dom_proveedor_no_disponible": "Provider unavailable.",
+	"dom_error_consultar_proveedor": "The provider couldn't be reached.",
+	"explorar_no_encontrado": "We couldn't find that in the catalogue.",
+	"explorar_faceta_no_existe": "There's no such way to browse.",
+	"explorar_orden_recientes": "Recently added",
+	"explorar_toda_la_casa": "The whole place",
+	"revision_motivo_parecidos": "Title and author very close to an existing book",
+	"cat_sync_abortada": "Sync aborted: check that the path is right and that the volume is mounted.",
+	"dom_sitio_con_ajenos": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "“{nombre}” has {cantidad} copy belonging to somebody else. Only their owners can take them out.",
+				"cuantos=other": "“{nombre}” has {cantidad} copies belonging to somebody else. Only their owners can take them out."
+			}
+		}
+	],
+	"dom_sitio_deci_destino": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "“{nombre}” has {cantidad} copy. Say which shelf it goes to, or that it stays without one.",
+				"cuantos=other": "“{nombre}” has {cantidad} copies. Say which shelf they go to, or that they stay without one."
+			}
+		}
+	]
 }

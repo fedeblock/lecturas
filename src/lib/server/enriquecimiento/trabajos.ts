@@ -1,4 +1,5 @@
 import { and, eq, lte, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { autor, edicion, obra, obraAutor, trabajoEnriquecimiento } from '../db/schema';
 import { normalizarAutor, normalizarTitulo } from '../catalogo/normalizar';
@@ -57,7 +58,7 @@ async function procesarUno(trabajo: Trabajo, buscar: BuscarProveedor): Promise<k
     try {
       datos = await buscar(trabajo.isbn13);
     } catch (error) {
-      await reintentar(trabajo.id, trabajo.intentos, error instanceof Error ? error.message : 'Proveedor no disponible.');
+      await reintentar(trabajo.id, trabajo.intentos, error instanceof Error ? error.message : m.dom_proveedor_no_disponible());
       return 'reintentados';
     }
     if (!datos) {
@@ -68,7 +69,7 @@ async function procesarUno(trabajo: Trabajo, buscar: BuscarProveedor): Promise<k
     const [existente] = await db.select({ id: edicion.id, obraId: edicion.obraId, fuente: edicion.fuenteMetadatos })
       .from(edicion).where(eq(edicion.isbn13, trabajo.isbn13)).limit(1);
     if (!existente || existente.fuente !== 'scan-sin-metadata') {
-      await db.update(trabajoEnriquecimiento).set({ estado: 'error', ultimoError: 'La edición ya no es una ficha mínima.', actualizado: new Date() })
+      await db.update(trabajoEnriquecimiento).set({ estado: 'error', ultimoError: m.dom_ficha_ya_no_minima(), actualizado: new Date() })
         .where(eq(trabajoEnriquecimiento.id, trabajo.id));
       return 'errores';
     }
@@ -107,7 +108,7 @@ async function procesarUno(trabajo: Trabajo, buscar: BuscarProveedor): Promise<k
       }
       return 'completados';
     } catch (error) {
-      await reintentar(trabajo.id, trabajo.intentos, error instanceof Error ? error.message : 'No se pudo actualizar la edición.');
+      await reintentar(trabajo.id, trabajo.intentos, error instanceof Error ? error.message : m.dom_error_actualizar_edicion());
       return 'reintentados';
     }
   }
@@ -238,13 +239,13 @@ export async function enriquecerEdicion(
     .select({ isbn13: edicion.isbn13, fuente: edicion.fuenteMetadatos })
     .from(edicion).where(eq(edicion.id, edicionId)).limit(1);
 
-  if (!fila) return { estado: 'no-aplica', motivo: 'No existe esa edición.' };
+  if (!fila) return { estado: 'no-aplica', motivo: m.dom_edicion_no_existe() };
   if (fila.fuente !== 'scan-sin-metadata') {
-    return { estado: 'no-aplica', motivo: 'Esta ficha ya tiene datos.' };
+    return { estado: 'no-aplica', motivo: m.dom_ficha_ya_completa() };
   }
   if (!fila.isbn13) {
     // Sin ISBN no hay a qué preguntarle: las fuentes buscan por ISBN.
-    return { estado: 'no-aplica', motivo: 'Esta edición no tiene ISBN para buscar.' };
+    return { estado: 'no-aplica', motivo: m.dom_edicion_sin_isbn() };
   }
 
   const [trabajo] = await db.insert(trabajoEnriquecimiento)
@@ -259,6 +260,6 @@ export async function enriquecerEdicion(
 
   const donde = await procesarUno(trabajo, opciones.buscar ?? buscarMetadatosPorIsbn);
   if (donde === 'completados') return { estado: 'enriquecida' };
-  if (donde === 'errores') return { estado: 'no-aplica', motivo: 'Esta ficha ya tiene datos.' };
+  if (donde === 'errores') return { estado: 'no-aplica', motivo: m.dom_ficha_ya_completa() };
   return { estado: 'sin-datos' };
 }

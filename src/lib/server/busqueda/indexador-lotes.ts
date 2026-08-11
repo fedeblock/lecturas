@@ -58,12 +58,12 @@ export function crearIndexadorEnLotes(dependencias: DependenciasIndexadorLotes) 
     maxTextosPorPeticion = 256
   }: OpcionesIndexadorLotes): Promise<InformeIndexadorLotes> {
     if (!Number.isInteger(tamanoLote) || tamanoLote <= 0) {
-      throw new RangeError('tamanoLote debe ser un entero positivo.');
+      throw new RangeError('tamanoLote must be a positive integer.');
     }
     if (!Number.isInteger(maxTextosPorPeticion)
       || maxTextosPorPeticion <= 0
       || maxTextosPorPeticion > 256) {
-      throw new RangeError('maxTextosPorPeticion debe ser un entero entre 1 y 256.');
+      throw new RangeError('maxTextosPorPeticion must be an integer between 1 and 256.');
     }
     const informe: InformeIndexadorLotes = {
       ediciones: 0,

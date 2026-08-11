@@ -104,7 +104,7 @@ describe('proceso secuencial de derivaciones', () => {
     });
 
     await expect(procesar({ cliente })).rejects.toThrow(
-      'Las ediciones candidatas deben venir ordenadas por ID y avanzar el cursor.'
+      'Candidate editions must arrive sorted by ID and advance the cursor.'
     );
   });
 });

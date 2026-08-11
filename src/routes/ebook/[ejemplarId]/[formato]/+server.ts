@@ -33,11 +33,11 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     .limit(1);
 
   if (!fila || fila.tipo !== 'digital' || !fila.calibreBookId) {
-    throw error(404, 'Ese ejemplar no tiene fichero descargable.');
+    throw error(404, m.ruta_sin_descargable());
   }
 
   const ruta = await rutaEbook(process.env.CALIBRE_LIBRARY_PATH!, fila.calibreBookId, params.formato);
-  if (!ruta) throw error(404, 'No encontramos el fichero en la biblioteca.');
+  if (!ruta) throw error(404, m.ruta_fichero_no_encontrado());
 
   const ext = params.formato.toLowerCase();
   const nombre = `${fila.titulo}.${ext}`.replace(/[/\\?%*:|"<>]/g, '-');

@@ -140,7 +140,7 @@ export async function generarEmbeddingsPlanesIndexacion(
   maxTextosPorPeticion = 256
 ): Promise<IndexacionPreparada> {
   if (planes.some((plan) => plan.espacio !== cliente.espacio)) {
-    throw new Error('El espacio de todos los planes debe coincidir con el del cliente.');
+    throw new Error('Every plan must share the client’s embedding space.');
   }
   const pendientes = planes.flatMap((plan) =>
     plan.pendientes.map((fragmento) => ({ plan, fragmento })));

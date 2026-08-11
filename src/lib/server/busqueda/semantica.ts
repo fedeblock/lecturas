@@ -12,7 +12,7 @@ export type CoincidenciaSemantica = {
 
 function literalVector(vector: number[]): string {
   if (vector.length !== 1024 || vector.some((n) => !Number.isFinite(n))) {
-    throw new Error('El embedding de consulta no tiene 1024 números finitos.');
+    throw new Error('The query embedding does not have 1024 finite numbers.');
   }
   return `[${vector.join(',')}]`;
 }

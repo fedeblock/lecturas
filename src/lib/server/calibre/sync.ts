@@ -16,6 +16,7 @@
  * en un comentario de una ruta suelta que nadie lee al escribir la siguiente.
  */
 import { createHash } from 'node:crypto';
+import { m } from '$lib/paraglide/messages.js';
 import { and, count, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
@@ -450,7 +451,7 @@ export async function sincronizarCalibre(opciones: {
   if (libros.length === 0) {
     throw new Error(
       `La biblioteca de Calibre en "${opciones.rutaLibreria}" no devolvió ningún libro. ` +
-      'Se aborta la sincronización: comprobá que la ruta es correcta y que el volumen está montado.'
+      m.cat_sync_abortada()
     );
   }
 

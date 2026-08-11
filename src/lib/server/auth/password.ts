@@ -21,7 +21,7 @@ export async function verificarPassword(hashGuardado: string, plano: string): Pr
     // aplicación le mentía a quien tenía la contraseña bien, y no quedaba nada en
     // ningún log para descubrirlo. Se detectó persiguiendo un fallo intermitente de
     // la suite E2E donde un login correcto no abría sesión.
-    console.error('[auth] argon2 no pudo verificar la contraseña:', error);
+    console.error('[auth] argon2 could not verify the password:', error);
     return false;
   }
 }

@@ -24,7 +24,7 @@ export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
     .where(eq(edicion.id, id))
     .limit(1);
 
-  if (!fila) throw error(404, 'Esa edición no tiene portada.');
+  if (!fila) throw error(404, m.ruta_edicion_sin_portada());
 
   // Calibre es la fuente preferida si tiene portada: es la imagen elegida por
   // quien administra la biblioteca. La externa solo completa ediciones que
@@ -48,7 +48,7 @@ export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
   // Un ancho fuera de la lista blanca y una portada que ya no está dan lo
   // mismo a propósito: ninguno de los dos es información que valga la pena
   // distinguir para quien pide, y separarlos solo daría una sonda gratis.
-  if (!miniatura) throw error(404, 'No encontramos la portada.');
+  if (!miniatura) throw error(404, m.ruta_portada_no_encontrada());
 
   // `immutable` es seguro porque el nombre del fichero en caché incluye el
   // mtime y el tamaño del original: si la portada cambia en Calibre, la URL

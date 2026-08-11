@@ -56,7 +56,7 @@ export function crearProcesadorFuentes(dependencias: DependenciasProcesadorFuent
   } = {}): Promise<InformeFuentes> {
     const { tamanoPagina = 25, desdeEdicionId = 0 } = opciones;
     if (!Number.isInteger(tamanoPagina) || tamanoPagina <= 0) {
-      throw new RangeError('tamanoPagina debe ser un entero positivo.');
+      throw new RangeError('tamanoPagina must be a positive integer.');
     }
 
     const informe: InformeFuentes = { ediciones: 0, propuestas: 0 };
@@ -65,7 +65,7 @@ export function crearProcesadorFuentes(dependencias: DependenciasProcesadorFuent
       const ids = await dependencias.listarEdicionesConIsbn(ultimoId, tamanoPagina);
       if (ids.length === 0) return informe;
       if (ids.some((id, indice) => id <= ultimoId || (indice > 0 && id <= ids[indice - 1]))) {
-        throw new Error('Las ediciones con ISBN deben venir ordenadas por ID y avanzar el cursor.');
+        throw new Error('Editions with an ISBN must arrive sorted by ID and advance the cursor.');
       }
       for (const edicionId of ids) {
         informe.ediciones++;

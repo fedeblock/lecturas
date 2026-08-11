@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { analizarDonde } from '$lib/localizaciones';
 import type { ResultadoBusqueda } from '../busqueda/texto';
@@ -270,7 +271,7 @@ export async function localizacionesConSitios(
 
   return filas.map((f) => ({
     valor: f.es_casa ? `casa:${f.casa_id}` : `sitio:${f.sitio_id}`,
-    etiqueta: f.es_casa ? 'Toda la casa' : String(f.sitio),
+    etiqueta: f.es_casa ? m.explorar_toda_la_casa() : String(f.sitio),
     grupo: String(f.casa),
     conteo: Number(f.conteo)
   }));

@@ -78,7 +78,7 @@ export function crearProcesadorDerivaciones(dependencias: DependenciasProcesador
       const ids = await dependencias.listarEdicionesCandidatas(ultimoId, tamanoPagina);
       if (ids.length === 0) return informe;
       if (ids.some((id, indice) => id <= ultimoId || (indice > 0 && id <= ids[indice - 1]))) {
-        throw new Error('Las ediciones candidatas deben venir ordenadas por ID y avanzar el cursor.');
+        throw new Error('Candidate editions must arrive sorted by ID and advance the cursor.');
       }
 
       for (const edicionId of ids) {

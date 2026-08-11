@@ -292,16 +292,14 @@ export async function borrarSitio(
 
     if (ajenos > 0) {
       throw new Error(
-        `«${actual.nombre}» tiene ${ajenos} ${ajenos === 1 ? 'ejemplar' : 'ejemplares'} ` +
-        'de otra persona. Solo sus dueños pueden sacarlos de ahí.'
+        m.dom_sitio_con_ajenos({ nombre: actual.nombre, cantidad: ajenos })
       );
     }
   }
 
   if (cuantos > 0 && !destino.dejarSinSitio && destino.moverA === undefined) {
     throw new Error(
-      `«${actual.nombre}» tiene ${cuantos} ${cuantos === 1 ? 'ejemplar' : 'ejemplares'}. ` +
-      'Decí a qué sitio van, o que queden sin sitio.'
+      m.dom_sitio_deci_destino({ nombre: actual.nombre, cantidad: cuantos })
     );
   }
 

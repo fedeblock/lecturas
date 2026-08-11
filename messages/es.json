@@ -1455,5 +1455,56 @@
 	"dom_embeddings_invalidos": "OpenRouter devolvió embeddings inválidos.",
 	"dom_embeddings_fallo": "OpenRouter no pudo generar embeddings ({estado}).",
 	"cat_falta_openrouter": "Falta OPENROUTER_API_KEY en el entorno: no se puede actualizar el índice semántico.",
-	"cat_falta_calibre_path": "Falta CALIBRE_LIBRARY_PATH en el entorno: no sé dónde está la biblioteca de Calibre."
+	"cat_falta_calibre_path": "Falta CALIBRE_LIBRARY_PATH en el entorno: no sé dónde está la biblioteca de Calibre.",
+	"ruta_lista_sin_imagen": "Esa lista no tiene imagen.",
+	"ruta_imagen_no_encontrada": "No encontramos la imagen.",
+	"ruta_cuenta_sin_avatar": "Esa cuenta no tiene avatar.",
+	"ruta_avatar_no_encontrado": "No encontramos el avatar.",
+	"ruta_edicion_sin_portada": "Esa edición no tiene portada.",
+	"ruta_portada_no_encontrada": "No encontramos la portada.",
+	"ruta_sin_descargable": "Ese ejemplar no tiene fichero descargable.",
+	"ruta_fichero_no_encontrado": "No encontramos el fichero en la biblioteca.",
+	"ruta_error_guardar_posicion": "No se pudo guardar la posición.",
+	"dom_edicion_sin_isbn": "Esta edición no tiene ISBN para buscar.",
+	"dom_ficha_ya_completa": "Esta ficha ya tiene datos.",
+	"dom_ficha_ya_no_minima": "La edición ya no es una ficha mínima.",
+	"dom_error_actualizar_edicion": "No se pudo actualizar la edición.",
+	"dom_proveedor_no_disponible": "Proveedor no disponible.",
+	"dom_error_consultar_proveedor": "No se pudo consultar el proveedor.",
+	"explorar_no_encontrado": "No encontramos eso en el catálogo.",
+	"explorar_faceta_no_existe": "No existe esa forma de explorar.",
+	"explorar_orden_recientes": "Recién añadidos",
+	"explorar_toda_la_casa": "Toda la casa",
+	"revision_motivo_parecidos": "Título y autor muy parecidos a un libro existente",
+	"cat_sync_abortada": "Se aborta la sincronización: comprobá que la ruta es correcta y que el volumen está montado.",
+	"dom_sitio_con_ajenos": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "«{nombre}» tiene {cantidad} ejemplar de otra persona. Solo sus dueños pueden sacarlos de ahí.",
+				"cuantos=other": "«{nombre}» tiene {cantidad} ejemplares de otra persona. Solo sus dueños pueden sacarlos de ahí."
+			}
+		}
+	],
+	"dom_sitio_deci_destino": [
+		{
+			"declarations": [
+				"input cantidad",
+				"local cuantos = cantidad: plural"
+			],
+			"selectors": [
+				"cuantos"
+			],
+			"match": {
+				"cuantos=one": "«{nombre}» tiene {cantidad} ejemplar. Decí a qué sitio va, o que quede sin sitio.",
+				"cuantos=other": "«{nombre}» tiene {cantidad} ejemplares. Decí a qué sitio van, o que queden sin sitio."
+			}
+		}
+	]
 }

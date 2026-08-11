@@ -86,7 +86,7 @@ export async function registrarEscaneo(opciones: {
   try {
     metadatos = await (opciones.buscar ?? buscarMetadatosPorIsbn)(isbn);
   } catch (error) {
-    errorProveedor = error instanceof Error ? error.message : 'No se pudo consultar el proveedor.';
+    errorProveedor = error instanceof Error ? error.message : m.dom_error_consultar_proveedor();
   }
 
   // El ISBN leído tiene precedencia sobre el que devuelva el proveedor: es la

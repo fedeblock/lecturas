@@ -43,6 +43,6 @@ describe('consultarFuentesPorIsbn', () => {
       async enriquecer() { return 0; }
     });
 
-    await expect(procesar({ tamanoPagina: 2 })).rejects.toThrow(/ordenadas por ID/);
+    await expect(procesar({ tamanoPagina: 2 })).rejects.toThrow(/sorted by ID/);
   });
 });

@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { edicion, obra, obraAutor, autor, revisionDuplicado } from '../db/schema';
 import { normalizarTitulo, normalizarAutor, normalizarIsbn } from './normalizar';
@@ -111,7 +112,7 @@ export async function resolver(e: LibroEntrante): Promise<Resolucion> {
     if (parecidos.length > 0) {
       return {
         tipo: 'revisar',
-        motivo: 'Título y autor muy parecidos a un libro existente',
+        motivo: m.revision_motivo_parecidos(),
         candidatos: parecidos as unknown as Candidato[]
       };
     }

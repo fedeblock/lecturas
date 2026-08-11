@@ -18,7 +18,7 @@ export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
   // leer la fila directamente: la imagen de una lista privada ajena no puede
   // ser una filtración por el costado de la pantalla que sí comprueba.
   const vista = await verLista(locals.usuario, id);
-  if (!vista?.lista.imagenRuta) throw error(404, 'Esa lista no tiene imagen.');
+  if (!vista?.lista.imagenRuta) throw error(404, m.ruta_lista_sin_imagen());
 
   const dir = process.env.LISTAS_IMAGENES_PATH;
   if (!dir) throw error(500, 'LISTAS_IMAGENES_PATH is missing from the environment.');
@@ -26,7 +26,7 @@ export const GET: RequestHandler = async ({ params, locals, setHeaders }) => {
   // Una imagen que la base cree que existe y el volumen ya no tiene da 404,
   // no un 500: pasa si alguien limpia el volumen a mano.
   if (!existeImagenSubida(vista.lista.imagenRuta, dir)) {
-    throw error(404, 'No encontramos la imagen.');
+    throw error(404, m.ruta_imagen_no_encontrada());
   }
   const ruta = rutaImagenSubida(vista.lista.imagenRuta, dir)!;
 

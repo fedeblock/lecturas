@@ -46,7 +46,7 @@ export async function actividad(
     prohíbe.
   */
   if (opciones.maxPorActor !== undefined && opciones.cursor) {
-    throw new Error('El tope por actor y el cursor no se combinan.');
+    throw new Error('The per-actor cap and the cursor cannot be combined.');
   }
 
   const filtro: Filtro = { usuarioId: opciones.usuarioId };
