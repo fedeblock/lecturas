@@ -707,7 +707,7 @@
       await import('$lib/vendor/foliate-js/view.js');
 
       const respuesta = await fetch(`/ebook/${libro.ejemplarId}/${libro.formatoUrl}`);
-      if (!respuesta.ok) throw new Error(`El servidor respondió ${respuesta.status}.`);
+      if (!respuesta.ok) throw new Error(m.lector_error_servidor({ estado: respuesta.status }));
 
       const blob = await respuesta.blob();
       // El nombre y el tipo importan: `makeBook` reconoce EPUB y MOBI por sus
@@ -1293,9 +1293,9 @@
    * volver. `addAnnotation` ignora las que no caen en la sección renderizada.
    */
   function redibujarMarcas() {
-    for (const m of marcas) {
-      if (m.tipo === 'marcapagina') continue;
-      vista?.addAnnotation({ value: m.cfi }).catch(() => {
+    for (const marca of marcas) {
+      if (marca.tipo === 'marcapagina') continue;
+      vista?.addAnnotation({ value: marca.cfi }).catch(() => {
         // Un CFI que ya no resuelve —el libro cambió en Calibre— no debe
         // romper el resto del dibujado.
       });

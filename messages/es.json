@@ -1263,5 +1263,6 @@
 	"lista_borrar_nombre": "Borrar «{nombre}»",
 	"lista_borrar_ayuda": "Se borra la lista, no los libros: siguen en el catálogo y en tus lecturas.",
 	"lista_vacia": "Esta lista todavía no tiene libros.",
-	"lista_quitar": "Quitar"
+	"lista_quitar": "Quitar",
+	"lector_error_servidor": "El servidor respondió {estado}."
 }

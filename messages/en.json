@@ -1263,5 +1263,6 @@
 	"lista_borrar_nombre": "Delete “{nombre}”",
 	"lista_borrar_ayuda": "The list is deleted, not the books: they stay in the catalogue and in your reading.",
 	"lista_vacia": "This list has no books yet.",
-	"lista_quitar": "Remove"
+	"lista_quitar": "Remove",
+	"lector_error_servidor": "The server answered {estado}."
 }
