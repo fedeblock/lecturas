@@ -62,6 +62,10 @@ services:
       # La clave es fija, de un endpoint que Goodreads no documenta, y VA A
       # ROTAR: cuando deje de funcionar se cambia en el `.env` del servidor y
       # se reinicia, sin reconstruir la imagen.
+      #
+      # Sin valor por defecto a propósito: acá había uno, y era una copia viva
+      # de una credencial raspada de un tercero en un fichero que se publica.
+      # De dónde sacarla está en `.env.example`.
       GOODREADS_GRAPHQL_URL: ${GOODREADS_GRAPHQL_URL:-}
       GOODREADS_API_KEY: ${GOODREADS_API_KEY:-}
       # Puesto a 1 se corta TODA la salida a Goodreads, que hoy son dos cosas
