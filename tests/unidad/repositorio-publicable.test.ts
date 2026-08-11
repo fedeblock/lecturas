@@ -76,27 +76,34 @@ describe('el repositorio se puede publicar', () => {
     const fugas: string[] = [];
 
     /*
-      Ninguna ref fuera de `refs/heads` y `refs/tags`.
+      Ninguna ref sostiene commits que las ramas no tengan.
 
-      Es la primera comprobación porque es la que se pasa por alto. Una purga
-      reescribe las ramas y deja intactas las refs de seguimiento remoto y las
-      que otras herramientas dejan por su cuenta —Codex guarda checkpoints en
-      `refs/codex/`—, y cada una sostiene viva una copia entera del historial
+      Va primera porque es la que se pasa por alto. Una purga reescribe las
+      ramas y deja intactas las refs de seguimiento remoto y las que otras
+      herramientas dejan por su cuenta —Codex guarda checkpoints en
+      `refs/codex/`—, y cada una mantiene viva una copia entera del historial
       anterior. `git clone` no se las lleva, así que es fácil declarar victoria:
-      lo que se las lleva es `git push --mirror`, y mientras existan la purga
+      lo que sí se las lleva es `git push --mirror`, y mientras existan la purga
       está incompleta en el disco de quien la corrió.
 
-      Pasó exactamente eso acá: la prueba quedó en verde justo después de purgar
-      y se puso roja más tarde, con 2538 blobs, cuando esas refs reaparecieron.
+      Pasó exactamente eso acá, dos veces: la prueba quedó en verde justo
+      después de purgar y se puso roja más tarde, con 2538 blobs, porque el
+      autofetch del editor volvió a traer del servidor el historial que se
+      acababa de purgar. Se cortó reescribiendo también el servidor.
+
+      El invariante NO es «solo refs en heads y tags» —las de seguimiento remoto
+      son normales y apuntan a lo mismo que la rama—. Es este: `--all` menos
+      `--branches` tiene que dar vacío. Una ref que apunta dentro de la historia
+      de una rama no agrega nada; una que sostiene commits propios, sí.
     */
-    const refsRaras = git('for-each-ref', '--format=%(refname)')
-      .split('\n')
-      .filter(Boolean)
-      .filter((r) => !r.startsWith('refs/heads/') && !r.startsWith('refs/tags/'));
-    if (refsRaras.length > 0) {
+    const colgados = git('rev-list', '--all', '--not', '--branches').split('\n').filter(Boolean);
+    if (colgados.length > 0) {
+      const refs = git('for-each-ref', '--format=%(refname)')
+        .split('\n')
+        .filter((r) => r && !r.startsWith('refs/heads/'));
       fugas.push(
-        `${refsRaras.length} refs fuera de heads/tags sostienen historial propio:\n` +
-          `  ${refsRaras.join('\n  ')}\n` +
+        `${colgados.length} commits viven en refs que no son ramas. Candidatas:\n` +
+          `  ${refs.join('\n  ')}\n` +
           '  (borralas con `git update-ref -d <ref>` y después `git gc --prune=now`)'
       );
     }
