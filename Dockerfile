@@ -12,6 +12,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
+
+# El catálogo de mensajes ANTES de `npm ci`, y no con el resto del código.
+#
+# `npm ci` dispara el script `prepare`, que corre `i18n:compilar`, que lee
+# `project.inlang/settings.json` y `messages/`. Con el `COPY . .` después, esos
+# ficheros todavía no están en la imagen y el build muere con
+# «ENOENT: no such file or directory, open '/app/project.inlang/settings.json'».
+#
+# Son dos directorios chicos y que cambian poco, así que copiarlos acá no cuesta
+# caché: el `npm ci` de abajo se sigue reutilizando mientras no toques un mensaje.
+COPY project.inlang ./project.inlang
+COPY messages ./messages
+
 RUN npm ci
 COPY . .
 
