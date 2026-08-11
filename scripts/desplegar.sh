@@ -13,8 +13,14 @@ set -euo pipefail
 # `DEPLOY_HOST` sale del `.env` si está, porque ahí es donde vive el resto de la
 # configuración de esta máquina y el `.env` no se publica. Lo que ya esté
 # exportado en el entorno gana, y `--host` gana sobre todo.
+#
+# El `|| true` no es decorativo: con `set -e` y `pipefail`, un `.env` sin esa
+# línea hace que `grep` salga con 1, y el script se muere ACÁ, en silencio,
+# antes de imprimir nada. Sin él, esto funcionaba solo en la máquina donde el
+# `.env` ya tenía el valor.
 if [ -f .env ]; then
-  DEPLOY_HOST="${DEPLOY_HOST:-$(grep -E '^DEPLOY_HOST=' .env | tail -1 | cut -d= -f2-)}"
+  DEL_ENV="$(grep -E '^DEPLOY_HOST=' .env | tail -1 | cut -d= -f2- || true)"
+  DEPLOY_HOST="${DEPLOY_HOST:-$DEL_ENV}"
 fi
 
 HOST="${DEPLOY_HOST:-servidor}"
