@@ -1,3 +1,11 @@
+/*
+ * i18n-resuelto: acá no hay interfaz.
+ *
+ * Es la tabla que traduce los códigos de idioma que devuelven los proveedores
+ * bibliográficos a la ISO 639-2 que guarda `edicion.idioma`. Son códigos, no
+ * nombres para leer: los nombres legibles viven en `$lib/idiomas`, y esos sí
+ * están traducidos.
+ */
 /**
  * De lo que dice un proveedor al código de idioma que guarda el catálogo.
  *

@@ -31,6 +31,20 @@ const RAIZ = new URL('../src/', import.meta.url).pathname;
 // a propósito, es el catálogo compilado.
 const FUERA = new Set(['paraglide']);
 
+/**
+ * La marca con la que un archivo dice «lo mío ya está resuelto, no lo cuentes».
+ *
+ * Hace falta porque este contador NO SABE DE IDIOMAS: cuenta literales, y no
+ * distingue «Network unavailable.» de «Red no disponible.». Los módulos cuyos
+ * mensajes van solo al registro están en inglés A PROPÓSITO —ver el spec— y sin
+ * esta marca seguirían saliendo en la lista como si faltaran, que es la cuarta
+ * forma en que este script ha mentido.
+ *
+ * Es una marca por archivo y no una lista acá adentro: la razón vive donde vive
+ * la decisión, y un archivo que se mueva se la lleva puesta.
+ */
+const MARCA = 'i18n-resuelto:';
+
 // Lo que no es texto para nadie.
 //
 // Las dos primeras reglas se ganaron a pulso: sin ellas el contador marcaba 28
@@ -136,10 +150,13 @@ function cadenasDe(texto, esSvelte) {
 }
 
 const pendientes = [];
+const resueltos = [];
 let total = 0;
 
 for (const ruta of archivos(RAIZ)) {
-  const cadenas = cadenasDe(readFileSync(ruta, 'utf8'), ruta.endsWith('.svelte'));
+  const fuente = readFileSync(ruta, 'utf8');
+  if (fuente.includes(MARCA)) { resueltos.push(relative(RAIZ, ruta)); continue; }
+  const cadenas = cadenasDe(fuente, ruta.endsWith('.svelte'));
   if (cadenas.size === 0) continue;
   pendientes.push([relative(RAIZ, ruta), cadenas.size]);
   total += cadenas.size;
@@ -148,6 +165,9 @@ for (const ruta of archivos(RAIZ)) {
 pendientes.sort((a, b) => b[1] - a[1]);
 
 console.log(`${pendientes.length} archivos con castellano incrustado, ~${total} cadenas.`);
+if (resueltos.length > 0) {
+  console.log(`(${resueltos.length} archivos marcados como resueltos, sin contar)`);
+}
 console.log('');
 for (const [ruta, n] of pendientes.slice(0, 20)) {
   console.log(`  ${String(n).padStart(4)}  ${ruta}`);

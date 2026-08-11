@@ -1,3 +1,11 @@
+/*
+ * i18n-resuelto: acá no hay interfaz.
+ *
+ * Las cadenas son nombres de COLUMNA que traen los CSV de Goodreads y
+ * StoryGraph —«book title», «título», «number of pages»—: se comparan contra el
+ * fichero que sube alguien, así que son datos de entrada y no texto de pantalla.
+ * Por eso están en los dos idiomas ya, y por eso no se tocan.
+ */
 import type { LibroEntrante } from '../catalogo/resolver';
 import type { FilaCsv } from './csv';
 

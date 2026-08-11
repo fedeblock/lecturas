@@ -1,3 +1,9 @@
+/*
+ * i18n-resuelto: acá no hay interfaz.
+ *
+ * Lo que el contador ve son nombres de entidades HTML —`ldquo`, `ndash`— que
+ * son sintaxis del formato, no texto que alguien lea.
+ */
 /**
  * Convertir HTML de terceros a texto plano.
  *

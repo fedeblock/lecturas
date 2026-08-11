@@ -108,7 +108,7 @@ describe('los scripts pueden importar lo que importan', () => {
       Esta prueba compara las dos salidas del MISMO mensaje. Si alguien quitara
       el forzado, la segunda saldría igual que la primera y esto se pondría rojo.
     */
-    const guion = (conArranque) => [
+    const guion = (conArranque: boolean) => [
       '--env-file-if-exists=.env',
       '--experimental-strip-types',
       ...(conArranque ? ['--import', './scripts/lib/registrar-hooks.mjs'] : []),
@@ -117,7 +117,7 @@ describe('los scripts pueden importar lo que importan', () => {
        process.stdout.write(m.dom_localizacion_no_existe());`
     ];
 
-    const decir = (conArranque) =>
+    const decir = (conArranque: boolean) =>
       execFileSync(process.execPath, guion(conArranque), {
         cwd: RAIZ,
         stdio: ['ignore', 'pipe', 'pipe'],

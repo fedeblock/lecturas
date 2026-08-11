@@ -1,3 +1,10 @@
+/*
+ * i18n-resuelto: los mensajes de este módulo están en INGLÉS a propósito.
+ *
+ * Ninguna ruta lo importa: sus errores solo llegan al registro del servidor, y
+ * el registro de este proyecto se lee en inglés. Ver «Qué error se traduce» en
+ * el spec de i18n.
+ */
 import type { FetchExterno } from '../enriquecimiento/tipos';
 
 /**

@@ -1,3 +1,10 @@
+/*
+ * i18n-resuelto: acá no hay interfaz.
+ *
+ * Lo que el contador ve son fragmentos de SQL y claves del `jsonb` de `extra`
+ * —`aUsuarioId`, `listaId`—. El texto del muro lo arma `actividad-frase.ts`,
+ * que sí está traducido.
+ */
 import { sql, type SQL } from 'drizzle-orm';
 import type { TipoEvento } from '../../actividad-tipos';
 

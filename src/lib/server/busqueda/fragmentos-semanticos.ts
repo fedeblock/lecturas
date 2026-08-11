@@ -1,3 +1,11 @@
+/*
+ * i18n-resuelto: los rótulos de este módulo NO son interfaz.
+ *
+ * «identidad bibliográfica», «datos editoriales» y compañía se escriben DENTRO
+ * del texto que se manda a embeddings: traducirlos cambiaría el índice
+ * semántico y dejaría de encontrar lo ya indexado. El `Intl.Segmenter('es')`
+ * de más abajo va por lo mismo: parte el texto de los LIBROS, no la interfaz.
+ */
 import { createHash } from 'node:crypto';
 
 export const MAX_PALABRAS_SINOPSIS = 320;
