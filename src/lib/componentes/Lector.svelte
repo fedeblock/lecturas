@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, untrack } from 'svelte';
+  import { m } from '$lib/paraglide/messages.js';
   import { enhance } from '$app/forms';
   import { formatearTamano } from '$lib/tamano';
   import RielLector from '$lib/componentes/RielLector.svelte';
@@ -453,7 +454,7 @@
   function empezarALeer() {
     quieto();
     const conCuerpo = vista?.book?.landmarks?.some(
-      (m) => typeof m?.type === 'string' && (m.type.includes('bodymatter') || m.type.includes('text'))
+      (s) => typeof s?.type === 'string' && (s.type.includes('bodymatter') || s.type.includes('text'))
     );
     if (conCuerpo) vista?.goToTextStart();
     else vista?.next();
@@ -591,10 +592,10 @@
     const fin = CFI.collapse(cfiPagina, true);
     return (
       marcas.find(
-        (m) =>
-          m.tipo === 'marcapagina' &&
-          CFI.compare(inicio, m.cfi) <= 0 &&
-          CFI.compare(m.cfi, fin) <= 0
+        (x) =>
+          x.tipo === 'marcapagina' &&
+          CFI.compare(inicio, x.cfi) <= 0 &&
+          CFI.compare(x.cfi, fin) <= 0
       ) ?? null
     );
   });
@@ -812,7 +813,7 @@
       // Sin await: es trabajo de fondo y no debe retrasar la primera página.
       if (indiceDerivado) resolverRotulosDerivados();
     } catch (e) {
-      errorCarga = e instanceof Error ? e.message : 'No se pudo abrir el libro.';
+      errorCarga = e instanceof Error ? e.message : m.lector_error_abrir();
       cargando = false;
     }
   });
@@ -983,7 +984,7 @@
         resultados = [
           ...resultados,
           {
-            rotulo: bruto.label?.trim() || 'Sin título',
+            rotulo: bruto.label?.trim() || m.lector_sin_titulo(),
             items: bruto.subitems.map((s) => ({ cfi: s.cfi, ...s.excerpt }))
           }
         ];
@@ -1275,8 +1276,8 @@
   }
 
   function alTocarMarca(evento: MostrarMarca) {
-    const m = marcas.find((x) => x.cfi === evento.detail.value);
-    if (!m) return;
+    const laMarca = marcas.find((x) => x.cfi === evento.detail.value);
+    if (!laMarca) return;
     // En Marcas, no en Índice: se tocó un subrayado del texto, así que lo que
     // se fue a ver es esa marca. Abrir la tabla de contenidos obligaba a buscar
     // la solapa a mano — el riel ya tenía cómo hacerlo y este sitio no lo usaba.
@@ -1319,12 +1320,12 @@
         // libro AHORA, igual que la fracción, y las tres marcas lo quieren.
         body: JSON.stringify({ ...datos, fraccion: porcentaje, capitulo })
       });
-      if (!r.ok) throw new Error((await r.json()).message ?? 'No se pudo guardar.');
+      if (!r.ok) throw new Error((await r.json()).message ?? m.lector_error_guardar());
 
       const creada: Marca = await r.json();
       // Se reemplaza si ya existía una en el mismo sitio: el servidor hace
       // upsert sobre (usuario, edición, formato, cfi) y devuelve la fila viva.
-      marcas = [...marcas.filter((m) => m.id !== creada.id), creada]
+      marcas = [...marcas.filter((x) => x.id !== creada.id), creada]
         .sort((a, b) => a.fraccion - b.fraccion || a.id - b.id);
 
       // El `.catch` por el mismo motivo que en `redibujarMarcas`: un CFI que ya
@@ -1339,32 +1340,32 @@
       }
       return creada;
     } catch (e) {
-      fallar(e instanceof Error ? e.message : 'No se pudo guardar la marca.');
+      fallar(e instanceof Error ? e.message : m.lector_error_guardar_marca());
       return null;
     }
   }
 
   async function borrarMarca(id: number) {
-    const m = marcas.find((x) => x.id === id);
+    const laMarca = marcas.find((x) => x.id === id);
     try {
       const r = await fetch(urlMarcas, {
         method: 'DELETE',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ id })
       });
-      if (!r.ok) throw new Error((await r.json()).message ?? 'No se pudo borrar.');
+      if (!r.ok) throw new Error((await r.json()).message ?? m.lector_error_borrar());
 
       marcas = marcas.filter((x) => x.id !== id);
-      if (m && m.tipo !== 'marcapagina') {
-        vista?.deleteAnnotation({ value: m.cfi }).catch(() => {});
-      } else if (m) {
+      if (laMarca && laMarca.tipo !== 'marcapagina') {
+        vista?.deleteAnnotation({ value: laMarca.cfi }).catch(() => {});
+      } else if (laMarca) {
         // Quitar el marcador se hace desde tres sitios —la barra, la esquina
         // doblada y el riel— y en dos de ellos lo único que cambia es que
         // desaparece un dibujo pequeño. Conviene decirlo.
-        avisar('Marcador quitado.');
+        avisar(m.lector_aviso_marcador_quitado());
       }
     } catch (e) {
-      fallar(e instanceof Error ? e.message : 'No se pudo borrar la marca.');
+      fallar(e instanceof Error ? e.message : m.lector_error_borrar_marca());
     }
   }
 
@@ -1382,14 +1383,14 @@
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ id, texto })
       });
-      if (!r.ok) throw new Error((await r.json()).message ?? 'No se pudo guardar.');
+      if (!r.ok) throw new Error((await r.json()).message ?? m.lector_error_guardar());
 
       const editada: Marca = await r.json();
-      marcas = marcas.map((m) => (m.id === editada.id ? editada : m));
-      avisar('Nota corregida.');
+      marcas = marcas.map((x) => (x.id === editada.id ? editada : x));
+      avisar(m.lector_aviso_nota_corregida());
       return true;
     } catch (e) {
-      fallar(e instanceof Error ? e.message : 'No se pudo guardar la nota.');
+      fallar(e instanceof Error ? e.message : m.lector_error_guardar_nota());
       return false;
     }
   }
@@ -1407,22 +1408,23 @@
   async function copiar(texto: string) {
     try {
       await navigator.clipboard.writeText(texto);
-      avisar('Cita copiada.');
+      avisar(m.lector_aviso_cita_copiada());
     } catch {
-      fallar('No se pudo copiar la cita al portapapeles.');
+      fallar(m.lector_error_copiar());
     }
   }
 
   function copiarMarca(id: number) {
-    const m = marcas.find((x) => x.id === id);
-    if (!m) return;
+    const laMarca = marcas.find((x) => x.id === id);
+    if (!laMarca) return;
     copiar(citaConProcedencia({
       // Un marcapáginas no seleccionó nada: lo suyo es el arranque de la página.
-      extracto: (m.tipo === 'marcapagina' ? m.extractoPagina : m.extracto) ?? '',
+      extracto:
+        (laMarca.tipo === 'marcapagina' ? laMarca.extractoPagina : laMarca.extracto) ?? '',
       titulo: libro.titulo,
       autores: libro.autores,
-      capitulo: m.capitulo,
-      nota: m.texto
+      capitulo: laMarca.capitulo,
+      nota: laMarca.texto
     }));
   }
 
@@ -1440,7 +1442,7 @@
   async function marcarPagina() {
     // De `posicionActual` y NO de `pendiente`: ver el docblock de aquella.
     if (!posicionActual) {
-      fallar('Todavía no sé en qué punto del libro estás.');
+      fallar(m.lector_error_sin_posicion());
       return;
     }
     // Con el arranque de la página: un marcapáginas sin texto no es un
@@ -1450,7 +1452,7 @@
       cfi: posicionActual.cfi,
       extractoPagina: textoPagina
     });
-    if (creada) avisar('Página marcada.');
+    if (creada) avisar(m.lector_aviso_pagina_marcada());
     rielAbierto = true;
   }
 
@@ -1465,7 +1467,7 @@
       cfi: seleccion.cfi,
       extracto: citar(seleccion.extracto, LARGO_CITA)
     });
-    if (creada) avisar('Subrayado guardado.');
+    if (creada) avisar(m.lector_aviso_subrayado());
     seleccion = null;
   }
 
@@ -1488,7 +1490,7 @@
       extracto: citar(seleccion.extracto, LARGO_CITA),
       texto: textoNota
     });
-    if (creada) avisar('Nota guardada.');
+    if (creada) avisar(m.lector_aviso_nota_guardada());
     cancelarNota();
   }
 </script>
@@ -1522,7 +1524,7 @@
          de foliate salta al cuerpo saltándose tapa, créditos e índice. -->
     {#if enLaCubierta && !cargando && !errorCarga}
       <div class="entrar-al-libro">
-        <button type="button" onclick={empezarALeer}>Empezar a leer →</button>
+        <button type="button" onclick={empezarALeer}>{m.lector_empezar()}</button>
       </div>
     {/if}
 
@@ -1540,8 +1542,8 @@
         type="button"
         class="esquina-marcada"
         onclick={() => borrarMarca(marcapaginaAqui.id)}
-        aria-label="Quitar el marcador de esta página"
-        title="Quitar el marcador de esta página"
+        aria-label={m.lector_quitar_marcador_pagina()}
+        title={m.lector_quitar_marcador_pagina()}
       ><span class="doblez"></span></button>
     {/if}
 
@@ -1556,12 +1558,12 @@
         class:debajo={seleccion.abajo}
         style="left: {seleccion.x}px; top: {seleccion.y}px"
       >
-        <button type="button" onclick={subrayar}>Subrayar</button>
-        <button type="button" class="secundario" onclick={empezarNota}>Nota</button>
+        <button type="button" onclick={subrayar}>{m.lector_subrayar()}</button>
+        <button type="button" class="secundario" onclick={empezarNota}>{m.lector_nota()}</button>
         <!-- «Copiar» a secas y no «Copiar la cita» como en el riel: acá el texto
              está a la vista y el botón cae al lado de otros dos igual de
              cortos. Copia lo mismo, con procedencia. -->
-        <button type="button" class="secundario" onclick={copiarSeleccion}>Copiar</button>
+        <button type="button" class="secundario" onclick={copiarSeleccion}>{m.lector_copiar()}</button>
       </div>
     {/if}
 
@@ -1579,31 +1581,31 @@
           bind:value={textoNota}
           rows="3"
           autofocus
-          placeholder="Lo que quieras dejar anotado"
+          placeholder={m.lector_nota_placeholder()}
         ></textarea>
         <div class="acciones-nota">
           <button type="button" onclick={guardarNota} disabled={!textoNota.trim()}>
-            Guardar la nota
+            {m.lector_guardar_nota()}
           </button>
-          <button type="button" class="secundario" onclick={cancelarNota}>Cancelar</button>
+          <button type="button" class="secundario" onclick={cancelarNota}>{m.accion_cancelar()}</button>
         </div>
       </div>
     {/if}
 
     {#if cargando}
       <p class="vacio">
-        Abriendo «{libro.titulo}»{#if tamano} — {tamano}{/if}…
+        {m.lector_abriendo({ titulo: libro.titulo })}{#if tamano} — {tamano}{/if}…
         {#if esPesado}
-          <br />Este libro es grande: en un teléfono puede tardar bastante.
+          <br />{m.lector_pesado()}
         {/if}
       </p>
     {/if}
     {#if errorCarga}
       <p class="error">
-        No se pudo abrir el libro. {errorCarga}
+        {m.lector_error_abrir()} {errorCarga}
         <br />
         <a href="/ebook/{libro.ejemplarId}/{libro.formatoUrl}">
-          Descargarlo y abrirlo aparte
+          {m.lector_descargar_aparte()}
         </a>
       </p>
     {/if}
@@ -1621,7 +1623,7 @@
          y sigue estando en el tabulador. Sin esto, con el cromo escondido el
          primer Tab caería en un botón que nadie ve. -->
     <header class="barra" class:oculto={!cromo} inert={!cromo}>
-      <a class="salir" href="/obra/{libro.obraId}">← Volver</a>
+      <a class="salir" href="/obra/{libro.obraId}">{m.lector_salir()}</a>
 
       <span class="obra">
         <span class="titulo-obra">{libro.titulo}</span>
@@ -1638,7 +1640,7 @@
         -->
         {#if puedeVolver}
           <button type="button" class="secundario" onclick={volverAlTexto}
-          >volver ↩</button>
+          >{m.lector_volver_atras()}</button>
         {/if}
 
         <!-- Dice lo que va a hacer, no lo que hay: sobre una página ya marcada
@@ -1646,9 +1648,9 @@
              en la lista para deshacerlo. -->
         {#if marcapaginaAqui}
           <button type="button" class="secundario"
-            onclick={() => borrarMarca(marcapaginaAqui.id)}>Quitar marca</button>
+            onclick={() => borrarMarca(marcapaginaAqui.id)}>{m.lector_quitar_marca()}</button>
         {:else}
-          <button type="button" class="secundario" onclick={marcarPagina}>Marcar</button>
+          <button type="button" class="secundario" onclick={marcarPagina}>{m.lector_marcar()}</button>
         {/if}
 
         <!-- «Índice» a secas: el contador de marcas vive en la solapa Marcas del
@@ -1659,7 +1661,7 @@
           class="secundario"
           aria-expanded={rielAbierto}
           onclick={alternarRiel}
-        >Índice</button>
+        >{m.lector_indice()}</button>
 
         <!-- «Aa» es tipografía, no un pictograma: el sistema no admite iconos en
              esta barra. El `120%` que estaba acá era un dato de desarrollo
@@ -1681,11 +1683,11 @@
             class="secundario solo-escritorio"
             aria-pressed={enPantallaCompleta}
             aria-label={enPantallaCompleta
-              ? 'Salir de la pantalla completa'
-              : 'Ver a pantalla completa'}
+              ? m.lector_salir_pantalla_completa()
+              : m.lector_pantalla_completa()}
             title={enPantallaCompleta
-              ? 'Salir de la pantalla completa'
-              : 'Ver a pantalla completa'}
+              ? m.lector_salir_pantalla_completa()
+              : m.lector_pantalla_completa()}
             onclick={alternarPantallaCompleta}
           ><Icono nombre={enPantallaCompleta ? 'minimizar' : 'maximizar'} /></button>
         {/if}
@@ -1702,18 +1704,18 @@
       no contenido del libro.
     -->
     {#if ajustesAbiertos && cromo}
-      <div class="ajustes" role="group" aria-label="Ajustes de lectura">
+      <div class="ajustes" role="group" aria-label={m.lector_ajustes_aria()}>
         <p class="fila-ajuste">
-          <span class="rotulo-ajuste">Tamaño del texto</span>
+          <span class="rotulo-ajuste">{m.lector_tamano_texto()}</span>
           <span class="control-ajuste">
             <button
               type="button" class="secundario chico" onclick={() => cambiarEscala(-PASO)}
-              disabled={escala <= MIN} aria-label="Achicar el texto"
+              disabled={escala <= MIN} aria-label={m.lector_achicar()}
             >A−</button>
             <span class="valor-escala">{escala}%</span>
             <button
               type="button" class="secundario chico" onclick={() => cambiarEscala(PASO)}
-              disabled={escala >= MAX} aria-label="Agrandar el texto"
+              disabled={escala >= MAX} aria-label={m.lector_agrandar()}
             >A+</button>
           </span>
         </p>
@@ -1721,35 +1723,35 @@
         <!-- Dos columnas de 700px son ~110 caracteres por renglón: el doble de
              lo que el sistema fija para prosa, y hasta ahora no se podía elegir. -->
         <p class="fila-ajuste">
-          <span class="rotulo-ajuste">Columnas</span>
+          <span class="rotulo-ajuste">{m.lector_columnas()}</span>
           <span class="control-ajuste pastillas">
             {#each [1, 2] as n (n)}
               <button
                 type="button" class="pastilla" class:elegida={columnas === n}
                 aria-pressed={columnas === n}
                 onclick={() => { columnas = n as 1 | 2; aplicarAjustes(); }}
-              >{n === 1 ? 'Una' : 'Dos'}</button>
+              >{n === 1 ? m.lector_columnas_una() : m.lector_columnas_dos()}</button>
             {/each}
           </span>
         </p>
 
         <p class="fila-ajuste">
-          <span class="rotulo-ajuste">Modo</span>
+          <span class="rotulo-ajuste">{m.lector_modo()}</span>
           <span class="control-ajuste pastillas">
-            {#each ['paginado', 'continuo'] as m (m)}
+            {#each ['paginado', 'continuo'] as opcion (opcion)}
               <button
-                type="button" class="pastilla" class:elegida={modo === m}
-                aria-pressed={modo === m}
-                onclick={() => { modo = m as 'paginado' | 'continuo'; aplicarAjustes(); }}
-              >{m === 'paginado' ? 'Paginado' : 'Continuo'}</button>
+                type="button" class="pastilla" class:elegida={modo === opcion}
+                aria-pressed={modo === opcion}
+                onclick={() => { modo = opcion as 'paginado' | 'continuo'; aplicarAjustes(); }}
+              >{opcion === 'paginado' ? m.lector_paginado() : m.lector_continuo()}</button>
             {/each}
           </span>
         </p>
 
         <p class="fila-ajuste">
-          <span class="rotulo-ajuste">Tipografía</span>
+          <span class="rotulo-ajuste">{m.lector_tipografia()}</span>
           <span class="control-ajuste pastillas">
-            {#each [['serif', 'Serif'], ['sans', 'Sans'], ['libro', 'La del libro']] as [v, t] (v)}
+            {#each [['serif', m.lector_serif()], ['sans', m.lector_sans()], ['libro', m.lector_del_libro()]] as [v, t] (v)}
               <button
                 type="button" class="pastilla" class:elegida={tipografia === v}
                 aria-pressed={tipografia === v}
@@ -1760,9 +1762,9 @@
         </p>
 
         <p class="fila-ajuste">
-          <span class="rotulo-ajuste">Tema del libro</span>
+          <span class="rotulo-ajuste">{m.lector_tema_libro()}</span>
           <span class="control-ajuste pastillas">
-            {#each [['sistema', 'Como la app'], ['dia', 'Día'], ['sepia', 'Sepia'], ['noche', 'Noche']] as [v, t] (v)}
+            {#each [['sistema', m.lector_tema_sistema()], ['dia', m.lector_tema_dia()], ['sepia', m.lector_tema_sepia()], ['noche', m.lector_tema_noche()]] as [v, t] (v)}
               <button
                 type="button" class="pastilla" class:elegida={temaLibro === v}
                 aria-pressed={temaLibro === v}
@@ -1806,7 +1808,7 @@
         class:tocable={cromo}
         role="slider"
         tabindex={cromo ? 0 : -1}
-        aria-label="Posición en el libro"
+        aria-label={m.lector_posicion_aria()}
         aria-valuemin="0"
         aria-valuemax="100"
         aria-valuenow={porcentaje}
@@ -1825,12 +1827,20 @@
           otra es «acá dijiste algo»— y el sistema tiene exactamente dos trazos
           para distinguirlas sin inventar un tercer color.
         -->
-        {#each marcas as m (m.id)}
+        {#each marcas as marca (marca.id)}
           <span
             class="muesca"
-            class:pagina={m.tipo === 'marcapagina'}
-            style="left: {m.fraccion}%"
-            title="{m.tipo === 'marcapagina' ? 'Marca' : m.tipo === 'nota' ? 'Nota' : 'Subrayado'} · {m.fraccion}%"
+            class:pagina={marca.tipo === 'marcapagina'}
+            style="left: {marca.fraccion}%"
+            title={m.lector_marca_tooltip({
+              tipo:
+                marca.tipo === 'marcapagina'
+                  ? m.lector_marca_titulo()
+                  : marca.tipo === 'nota'
+                    ? m.lector_marca_nota()
+                    : m.lector_marca_subrayado(),
+              fraccion: marca.fraccion
+            })}
           ></span>
         {/each}
       </span>
@@ -1858,13 +1868,13 @@
               // y darlo por hecho dejaría dicho «Leyendo» sin nada guardado.
               if (result.type === 'success') {
                 leyendo = true;
-                avisar('Anotado: estás leyendo este libro.');
+                avisar(m.lector_aviso_leyendo());
               }
               await update({ reset: false });
             }}
           >
             <button type="submit" class="secundario chico"
-            >{cerrada ? 'Releer' : 'Marcar como leyendo'}</button>
+            >{cerrada ? m.lector_releer() : m.lector_marcar_leyendo()}</button>
           </form>
         {/if}
 

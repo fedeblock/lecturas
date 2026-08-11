@@ -91,8 +91,8 @@
         <details>
           <summary>Ver cuáles</summary>
           <ul class="muestra">
-            {#each muestra as m (m.id)}
-              <li><a href="/obra/{m.obraId}">{m.titulo}</a></li>
+            {#each muestra as libro (libro.id)}
+              <li><a href="/obra/{libro.obraId}">{libro.titulo}</a></li>
             {/each}
             {#if cuantos > muestra.length}
               <li class="resto">y {cifra(cuantos - muestra.length)} más</li>

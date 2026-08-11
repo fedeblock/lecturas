@@ -516,8 +516,8 @@
                   <input type="hidden" name="ejemplarId" value={ej.id} />
                   <select id="destino-{ej.id}" name="destinoUsuarioId">
                     <option value="">{m.obra_otra_persona()}</option>
-                    {#each data.miembros as m (m.id)}
-                      <option value={m.id}>{m.nombre}</option>
+                    {#each data.miembros as miembro (miembro.id)}
+                      <option value={miembro.id}>{miembro.nombre}</option>
                     {/each}
                   </select>
                   <!-- `aria-label` y no solo `placeholder`: un placeholder no es un nombre
@@ -586,8 +586,8 @@
                   <input type="hidden" name="ejemplarId" value={ej.id} />
                   <select id="pasa-{ej.id}" name="destinoUsuarioId">
                     <option value="">{m.obra_otra_persona()}</option>
-                    {#each data.miembros as m (m.id)}
-                      <option value={m.id}>{m.nombre}</option>
+                    {#each data.miembros as miembro (miembro.id)}
+                      <option value={miembro.id}>{miembro.nombre}</option>
                     {/each}
                   </select>
                   <!-- `aria-label` y no solo `placeholder`: un placeholder no es un nombre

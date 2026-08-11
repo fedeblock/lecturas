@@ -116,8 +116,8 @@
         <tr><th>{m.importar_fila()}</th><th>{m.obra_campo_titulo()}</th><th>{m.importar_destino()}</th></tr>
       </thead>
       <tbody>
-        {#each form.previsualizacion.muestra as m (m.fila)}
-          <tr><td>{m.fila}</td><td>{m.titulo}</td><td>{m.destino}</td></tr>
+        {#each form.previsualizacion.muestra as fila (fila.fila)}
+          <tr><td>{fila.fila}</td><td>{fila.titulo}</td><td>{fila.destino}</td></tr>
         {/each}
       </tbody>
     </table>

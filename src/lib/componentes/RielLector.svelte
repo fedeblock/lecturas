@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { m } from '$lib/paraglide/messages.js';
   /**
    * El riel del lector: el índice del libro y las marcas de quien lee.
    *
@@ -101,10 +102,10 @@
     solapa?: 'indice' | 'marcas';
   } = $props();
 
-  const SELLO: Record<string, string> = {
-    marcapagina: 'Marca',
-    subrayado: 'Subrayado',
-    nota: 'Nota'
+  const SELLO: Record<string, () => string> = {
+    marcapagina: () => m.lector_marca_titulo(),
+    subrayado: () => m.lector_marca_subrayado(),
+    nota: () => m.lector_marca_nota()
   };
 
   // Lo que hay escrito en el campo, que NO es lo que se buscó: se envía al
@@ -133,15 +134,17 @@
   */
   type Filtro = 'todo' | 'subrayados' | 'notas';
   const FILTROS: [Filtro, string][] = [
-    ['todo', 'Todo'], ['subrayados', 'Subrayados'], ['notas', 'Notas']
+    ['todo', m.riel_filtro_todo()],
+    ['subrayados', m.riel_filtro_subrayados()],
+    ['notas', m.riel_filtro_notas()]
   ];
   let filtro = $state<Filtro>('todo');
 
   const marcasVisibles = $derived(
-    marcas.filter((m) =>
+    marcas.filter((marca) =>
       filtro === 'todo'
-      || (filtro === 'subrayados' && m.tipo === 'subrayado')
-      || (filtro === 'notas' && m.tipo === 'nota')
+      || (filtro === 'subrayados' && marca.tipo === 'subrayado')
+      || (filtro === 'notas' && marca.tipo === 'nota')
     )
   );
 
@@ -161,18 +164,18 @@
   // «Todo» la marca reaparece con sus tres botones desplegados sin que nadie la
   // haya tocado, y con la caja de corregir a medio escribir en el peor caso.
 
-  function tocarMarca(m: MarcaEnRiel) {
+  function tocarMarca(marca: MarcaEnRiel) {
     // Se va al sitio Y se abren las acciones. Sin cerrar el riel en el teléfono:
     // si se cerrara, «en táctil al abrir la marca» no ocurriría nunca y copiar
     // o corregir una nota sería imposible sin un ratón.
-    onIr(m.cfi, false);
-    abierta = abierta === m.id ? null : m.id;
-    if (editando !== m.id) cancelarEdicion();
+    onIr(marca.cfi, false);
+    abierta = abierta === marca.id ? null : marca.id;
+    if (editando !== marca.id) cancelarEdicion();
   }
 
-  function empezarEdicion(m: MarcaEnRiel) {
-    editando = m.id;
-    textoEdit = m.texto ?? '';
+  function empezarEdicion(marca: MarcaEnRiel) {
+    editando = marca.id;
+    textoEdit = marca.texto ?? '';
   }
 
   function cancelarEdicion() {
@@ -204,7 +207,7 @@
   });
 </script>
 
-<aside class="riel" aria-label="Índice y marcas">
+<aside class="riel" aria-label={m.riel_aria()}>
   <!--
     La cabecera del panel: de qué es y cómo se cierra.
 
@@ -214,8 +217,8 @@
     salida más que `Escape` — que no existe en un teléfono.
   -->
   <div class="cabecera-riel">
-    <span class="titulo-riel">El libro</span>
-    <button type="button" class="cerrar-riel" onclick={onCerrar} aria-label="Cerrar el panel"
+    <span class="titulo-riel">{m.riel_el_libro()}</span>
+    <button type="button" class="cerrar-riel" onclick={onCerrar} aria-label={m.riel_cerrar()}
     >✕</button>
   </div>
 
@@ -254,8 +257,8 @@
       type="search"
       bind:value={escrito}
       oninput={(e) => { if (!e.currentTarget.value.trim()) onLimpiarBusqueda(); }}
-      placeholder="Buscar en el libro"
-      aria-label="Buscar en el libro"
+      placeholder={m.riel_buscar()}
+      aria-label={m.riel_buscar()}
       autocomplete="off"
     />
   </form>
@@ -276,12 +279,12 @@
       type="button" role="tab" id="solapa-indice" aria-controls="panel-riel"
       aria-selected={solapa === 'indice'}
       class:elegida={solapa === 'indice'} onclick={() => (solapa = 'indice')}
-    >Índice</button>
+    >{m.riel_indice()}</button>
     <button
       type="button" role="tab" id="solapa-marcas" aria-controls="panel-riel"
       aria-selected={solapa === 'marcas'}
       class:elegida={solapa === 'marcas'} onclick={() => (solapa = 'marcas')}
-    >Marcas{#if marcas.length > 0}<span class="cuenta">{marcas.length}</span>{/if}</button>
+    >{m.riel_marcas()}{#if marcas.length > 0}<span class="cuenta">{marcas.length}</span>{/if}</button>
   </div>
 
   <!-- UN solo panel para las tres solapas, y por eso `aria-labelledby` cambia
@@ -301,10 +304,10 @@
         {#if buscando}
           Buscando en todo el libro…{#if totalResultados > 0}
             <span class="cuenta-resultados"
-              >{totalResultados === 1 ? '1 resultado' : `${totalResultados} resultados`}</span>
+              >{m.riel_resultados({ cantidad: totalResultados })}</span>
           {/if}
         {:else if totalResultados > 0}
-          {totalResultados === 1 ? '1 resultado' : `${totalResultados} resultados`}
+          {m.riel_resultados({ cantidad: totalResultados })}
         {/if}
       </p>
 
@@ -323,15 +326,15 @@
           </ul>
         {/each}
       {:else if buscado && !buscando}
-        <p class="vacio">Nada con «{consulta}».</p>
+        <p class="vacio">{m.riel_nada_con({ consulta })}</p>
       {/if}
     {:else if solapa === 'indice'}
       {#if indice.length === 0}
-        <p class="vacio">Este libro no trae índice.</p>
+        <p class="vacio">{m.riel_sin_indice()}</p>
       {:else}
         {#if indiceDerivado}
           <p class="aviso-derivado">
-            Este EPUB no trae índice: el que sigue está derivado de sus secciones.
+            {m.riel_indice_derivado()}
           </p>
         {/if}
 
@@ -372,13 +375,12 @@
     {:else if solapa === 'marcas'}
       {#if marcas.length === 0}
         <p class="vacio">
-          Todavía no marcaste nada. Seleccioná un texto para subrayarlo o anotarlo, o
-          guardá esta página con «Marcar».
+          {m.riel_sin_marcas()}
         </p>
       {:else}
         <!-- Tres pastillas sobre UNA lista, no tres listas. Es el patrón
              `.pastilla` del sistema, el mismo de los ajustes de «Aa». -->
-        <div class="filtros" role="group" aria-label="Qué marcas ver">
+        <div class="filtros" role="group" aria-label={m.riel_que_marcas_ver()}>
           {#each FILTROS as [valor, rotulo] (valor)}
             <!-- La elegida la pinta `aria-pressed`, que es como el sistema
                  marca una pastilla activa: el estado accesible y el visual son
@@ -392,49 +394,49 @@
         </div>
 
         {#if marcasVisibles.length === 0}
-          <p class="vacio">Ninguna marca de este tipo.</p>
+          <p class="vacio">{m.riel_sin_marcas_de_tipo()}</p>
         {:else}
           <!-- Una sola lista ordenada por posición en el libro. Se recorre como
                se lee. El sello dice de qué tipo es cada renglón. -->
           <ul class="lista-simple">
-            {#each marcasVisibles as m (m.id)}
-              {@const cita = m.tipo === 'marcapagina' ? m.extractoPagina : m.extracto}
-              <li class="marca" class:abierta={abierta === m.id || editando === m.id}>
+            {#each marcasVisibles as marca (marca.id)}
+              {@const cita = marca.tipo === 'marcapagina' ? marca.extractoPagina : marca.extracto}
+              <li class="marca" class:abierta={abierta === marca.id || editando === marca.id}>
                 <button
                   type="button" class="renglon"
-                  aria-expanded={abierta === m.id || editando === m.id}
-                  onclick={() => tocarMarca(m)}
+                  aria-expanded={abierta === marca.id || editando === marca.id}
+                  onclick={() => tocarMarca(marca)}
                 >
                   <span class="cabecera-marca">
-                    <span class="sello">{SELLO[m.tipo]}</span>
-                    <span class="pct">{m.fraccion}%</span>
+                    <span class="sello">{SELLO[marca.tipo]?.()}</span>
+                    <span class="pct">{marca.fraccion}%</span>
                   </span>
                   <!-- Todo esto puede faltar: las marcas de antes de que se
                        guardara el capítulo, y los marcapáginas de antes de que se
                        guardara el arranque de la página. Un rótulo vacío o unas
                        comillas con nada dentro serían peores que la ausencia. -->
-                  {#if m.capitulo}<span class="capitulo-marca">{m.capitulo}</span>{/if}
-                  {#if m.texto}<span class="texto-marca">{m.texto}</span>{/if}
+                  {#if marca.capitulo}<span class="capitulo-marca">{marca.capitulo}</span>{/if}
+                  {#if marca.texto}<span class="texto-marca">{marca.texto}</span>{/if}
                   {#if cita}<span class="extracto">«{cita}»</span>{/if}
                 </button>
 
-                {#if editando === m.id}
+                {#if editando === marca.id}
                   <div class="edicion-nota">
                     <!-- svelte-ignore a11y_autofocus -->
                     <textarea
                       bind:value={textoEdit} rows="3" autofocus
-                      aria-label="Corregir la nota"
-                      placeholder="Lo que quieras dejar anotado"
+                      aria-label={m.riel_corregir_nota()}
+                      placeholder={m.lector_nota_placeholder()}
                     ></textarea>
                     <div class="acciones-marca">
                       <button
                         type="button" class="chico"
                         disabled={!textoEdit.trim()}
-                        onclick={() => guardarEdicion(m.id)}
-                      >Guardar la nota</button>
+                        onclick={() => guardarEdicion(marca.id)}
+                      >{m.lector_guardar_nota()}</button>
                       <button
                         type="button" class="secundario chico" onclick={cancelarEdicion}
-                      >Cancelar</button>
+                      >{m.accion_cancelar()}</button>
                     </div>
                   </div>
                 {:else}
@@ -442,16 +444,16 @@
                        que no existían, más el borrar que estaba de más. -->
                   <div class="acciones-marca">
                     <button
-                      type="button" class="secundario chico" onclick={() => onCopiar(m.id)}
-                    >Copiar la cita</button>
-                    {#if m.tipo === 'nota'}
+                      type="button" class="secundario chico" onclick={() => onCopiar(marca.id)}
+                    >{m.riel_copiar_cita()}</button>
+                    {#if marca.tipo === 'nota'}
                       <button
-                        type="button" class="secundario chico" onclick={() => empezarEdicion(m)}
-                      >Editar</button>
+                        type="button" class="secundario chico" onclick={() => empezarEdicion(marca)}
+                      >{m.riel_editar()}</button>
                     {/if}
                     <button
-                      type="button" class="secundario chico" onclick={() => onBorrar(m.id)}
-                    >Borrar</button>
+                      type="button" class="secundario chico" onclick={() => onBorrar(marca.id)}
+                    >{m.riel_borrar()}</button>
                   </div>
                 {/if}
               </li>
