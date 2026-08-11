@@ -1,5 +1,5 @@
-import { defineCustomServerStrategy, isLocale } from '$lib/paraglide/runtime';
-import type { Locale } from '$lib/paraglide/runtime';
+import { defineCustomServerStrategy, isLocale } from '$lib/paraglide/runtime.js';
+import type { Locale } from '$lib/paraglide/runtime.js';
 
 /**
  * El idioma de cada pedido, puesto por `hooks.server.ts` y leído por la

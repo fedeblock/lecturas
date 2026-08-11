@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { fraseDe, HUECO } from '../../src/lib/actividad-frase';
-import { overwriteGetLocale } from '../../src/lib/paraglide/runtime';
+import { overwriteGetLocale } from '../../src/lib/paraglide/runtime.js';
 import type { Evento, TipoEvento } from '../../src/lib/actividad-tipos';
 
 const base: Evento = {

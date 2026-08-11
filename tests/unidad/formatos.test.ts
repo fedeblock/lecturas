@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { cifra, fecha, etiquetaLocal } from '../../src/lib/formatos';
 import { nombreDeIdioma } from '../../src/lib/idiomas';
-import { overwriteGetLocale } from '../../src/lib/paraglide/runtime';
+import { overwriteGetLocale } from '../../src/lib/paraglide/runtime.js';
 
 const en = (idioma: 'es' | 'en') => overwriteGetLocale(() => idioma);
 afterEach(() => en('es'));

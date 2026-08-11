@@ -1,4 +1,4 @@
-import { defineCustomClientStrategy } from '$lib/paraglide/runtime';
+import { defineCustomClientStrategy } from '$lib/paraglide/runtime.js';
 
 /**
  * En el cliente, el idioma sale del `<html lang>` que emitió el servidor.

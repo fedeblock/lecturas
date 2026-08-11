@@ -3,7 +3,7 @@ import { db } from '../../src/lib/server/db';
 import { localizacion, usuario } from '../../src/lib/server/db/schema';
 import { limpiarTablas } from '../ayudas/db';
 import { anotarIdioma } from '../../src/lib/server/idioma';
-import { extractLocaleFromRequestAsync } from '../../src/lib/paraglide/runtime';
+import { extractLocaleFromRequestAsync } from '../../src/lib/paraglide/runtime.js';
 
 /**
  * La cadena de estrategias, ejercitada de punta a punta.

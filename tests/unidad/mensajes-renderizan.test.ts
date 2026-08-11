@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as mensajes from '../../src/lib/paraglide/messages.js';
-import { overwriteGetLocale, locales } from '../../src/lib/paraglide/runtime';
+import { overwriteGetLocale, locales } from '../../src/lib/paraglide/runtime.js';
 
 /**
  * Cada mensaje del catálogo, llamado de verdad, en los dos idiomas.

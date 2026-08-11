@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { diasEntre, haceCuanto } from '../../src/lib/tiempo';
-import { overwriteGetLocale } from '../../src/lib/paraglide/runtime';
+import { overwriteGetLocale } from '../../src/lib/paraglide/runtime.js';
 
 const DIA = 24 * 60 * 60 * 1000;
 const base = new Date('2026-03-01T10:00:00Z');

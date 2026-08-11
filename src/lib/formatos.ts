@@ -1,4 +1,4 @@
-import { getLocale } from '$lib/paraglide/runtime';
+import { getLocale } from '$lib/paraglide/runtime.js';
 
 /**
  * Números y fechas en el idioma que se esté viendo.

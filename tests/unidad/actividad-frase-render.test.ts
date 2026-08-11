@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render } from 'svelte/server';
 import Actividad from '../../src/lib/componentes/Actividad.svelte';
-import { overwriteGetLocale } from '../../src/lib/paraglide/runtime';
+import { overwriteGetLocale } from '../../src/lib/paraglide/runtime.js';
 import type { Evento, TipoEvento } from '../../src/lib/actividad-tipos';
 
 /**

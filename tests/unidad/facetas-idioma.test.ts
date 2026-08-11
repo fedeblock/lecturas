@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { FACETAS } from '../../src/lib/server/explorar/facetas';
-import { overwriteGetLocale } from '../../src/lib/paraglide/runtime';
+import { overwriteGetLocale } from '../../src/lib/paraglide/runtime.js';
 
 /**
  * El texto de las facetas sigue al idioma del pedido, y no al del primero.
