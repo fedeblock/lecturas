@@ -75,6 +75,32 @@ describe('el repositorio se puede publicar', () => {
     */
     const fugas: string[] = [];
 
+    /*
+      Ninguna ref fuera de `refs/heads` y `refs/tags`.
+
+      Es la primera comprobación porque es la que se pasa por alto. Una purga
+      reescribe las ramas y deja intactas las refs de seguimiento remoto y las
+      que otras herramientas dejan por su cuenta —Codex guarda checkpoints en
+      `refs/codex/`—, y cada una sostiene viva una copia entera del historial
+      anterior. `git clone` no se las lleva, así que es fácil declarar victoria:
+      lo que se las lleva es `git push --mirror`, y mientras existan la purga
+      está incompleta en el disco de quien la corrió.
+
+      Pasó exactamente eso acá: la prueba quedó en verde justo después de purgar
+      y se puso roja más tarde, con 2538 blobs, cuando esas refs reaparecieron.
+    */
+    const refsRaras = git('for-each-ref', '--format=%(refname)')
+      .split('\n')
+      .filter(Boolean)
+      .filter((r) => !r.startsWith('refs/heads/') && !r.startsWith('refs/tags/'));
+    if (refsRaras.length > 0) {
+      fugas.push(
+        `${refsRaras.length} refs fuera de heads/tags sostienen historial propio:\n` +
+          `  ${refsRaras.join('\n  ')}\n` +
+          '  (borralas con `git update-ref -d <ref>` y después `git gc --prune=now`)'
+      );
+    }
+
     // `--all` de `git grep` recorre las refs, no los commits: se le pasan los
     // commits uno por uno. Y se calculan acá, no con `$(...)`, porque
     // `execFileSync` no abre una shell y la substitución llegaría literal.
