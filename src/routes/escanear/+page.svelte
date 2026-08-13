@@ -4,7 +4,7 @@
   import { fechaYHora } from '$lib/formatos';
   import { goto } from '$app/navigation';
   import { onDestroy, tick, untrack } from 'svelte';
-  import { iniciarCamara, type DetenerCamara } from '$lib/client/escaneo/camara';
+  import { iniciarCamara, anchoGuiaEnPantalla, type DetenerCamara } from '$lib/client/escaneo/camara';
   import YaEnElCatalogo from '$lib/componentes/YaEnElCatalogo.svelte';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import type { PageProps } from './$types';
@@ -62,6 +62,11 @@
         await tick();
         formularioConsulta?.requestSubmit();
       });
+      // Además de los eventos: si el vídeo ya tenía metadatos cuando se enganchó
+      // el stream, no hay `loadedmetadata` que esperar y la guía se quedaría sin
+      // dibujar, en silencio. Si todavía no los tiene, esto no hace nada y el
+      // evento la dibuja igual.
+      medirVideo();
     } catch {
       errorCamara = m.escanear_camara_error();
       camaraSolicitada = false;
@@ -72,6 +77,33 @@
     detener?.();
     detener = null;
     camaraSolicitada = false;
+    anchoNativo = 0;
+    altoNativo = 0;
+  }
+
+  /*
+    La guía de encuadre: un recuadro del tamaño MÍNIMO que tiene que ocupar el
+    código para poder leerse.
+
+    Se calcula y no se hornea. La resolución la negocia cada cámara —el mismo
+    consejo vale «un séptimo del visor» a 1280x720 y casi un cuarto a 640x480—,
+    así que la única instrucción que sirve en todas es la que se mide en vivo
+    contra el `videoWidth` que haya salido. `resize` además de `loadedmetadata`
+    porque un stream puede cambiar de tamaño sin volver a cargar metadatos.
+  */
+  let anchoVisor = $state(0);
+  let altoVisor = $state(0);
+  let anchoNativo = $state(0);
+  let altoNativo = $state(0);
+  const anchoGuia = $derived(anchoGuiaEnPantalla(
+    { ancho: anchoNativo, alto: altoNativo },
+    { ancho: anchoVisor, alto: altoVisor }
+  ));
+
+  function medirVideo() {
+    if (!video) return;
+    anchoNativo = video.videoWidth;
+    altoNativo = video.videoHeight;
   }
 
   async function volverCamara() {
@@ -242,10 +274,31 @@
   <div class="camara">
     <!-- Proporción fija y tope de alto: una cámara es un instrumento con el que se
          apunta a un código de barras, no una foto a sangre. -->
-    <section class="visor-escaneo panel hundido" aria-label={m.escanear_vista_camara()}>
-      <video bind:this={video} autoplay muted playsinline></video>
+    <section
+      class="visor-escaneo panel hundido"
+      aria-label={m.escanear_vista_camara()}
+      bind:clientWidth={anchoVisor}
+      bind:clientHeight={altoVisor}
+    >
+      <video bind:this={video} autoplay muted playsinline
+        onloadedmetadata={medirVideo} onresize={medirVideo}></video>
+      <!-- Decorativo: lo que dice ya está escrito abajo, en la ayuda. -->
+      {#if detener && anchoGuia}
+        <div class="guia-encuadre" style="width: {anchoGuia}px" aria-hidden="true"></div>
+      {/if}
     </section>
     {#if errorCamara}<p class="error">{errorCamara}</p>{/if}
+    <!--
+      La ayuda manda al recuadro y no a una fracción, porque la fracción depende
+      de la resolución que negocie cada cámara y el recuadro no: se dibuja del
+      tamaño medido, sea cual sea. Ver `ANCHO_MINIMO_CODIGO` en `camara.ts`.
+
+      Antes decía «el código dentro del recuadro» —cualquier tamaño servía—.
+      Medido sobre capturas reales del escáner, ese encuadre deja el código en
+      ~45 px de visor: unos 92 px nativos, 0,97 px por barra. Ahí no se lee
+      NUNCA, y no por el decodificador: con menos de un píxel por barra la
+      información no está en la imagen.
+    -->
     <p class="ayuda">
       {m.escanear_camara_ayuda()}
     </p>
@@ -511,6 +564,23 @@
   .camara :global(.visor-escaneo) {
     max-height: 22rem;
     padding: 0;
+    /* Ancla de la guía de encuadre. */
+    position: relative;
+  }
+
+  /* El mínimo que tiene que ocupar el código, dibujado sobre el vídeo. Un filete
+     y nada más: el sistema no tiene sombras ni velos, y encima de una imagen en
+     movimiento el acento sólido es lo único que se ve siempre. La proporción es
+     la de un EAN-13 impreso, 37 x 26 mm. */
+  .guia-encuadre {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    aspect-ratio: 37 / 26;
+    border: 2px solid var(--acento);
+    border-radius: var(--radio-chico);
+    pointer-events: none;
   }
 
   /* El rótulo de la sesión abre la columna: no lleva el margen de arriba que un

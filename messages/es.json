@@ -707,7 +707,7 @@
 	"escanear_abrir_camara": "Abrir cámara",
 	"escanear_cerrar_camara": "Cerrar cámara",
 	"escanear_vista_camara": "Vista de la cámara",
-	"escanear_camara_ayuda": "Con luz de frente y el código dentro del recuadro lee en menos de un segundo. Si no lo encuentra, escribí el ISBN al costado: es el mismo camino.",
+	"escanear_camara_ayuda": "Con luz de frente, y acercando el libro hasta que el código de barras llene el recuadro, lee en menos de un segundo. Más chico que el recuadro no hay caso: no le entran suficientes píxeles a las barras. Si no lo encuentra, escribí el ISBN al costado: es el mismo camino.",
 	"escanear_camara_error": "No pudimos abrir la cámara. Probá escribiendo el ISBN.",
 	"escanear_confirmar_libro": "Confirmar libro",
 	"escanear_portada_disponible": "Portada disponible",

@@ -707,7 +707,7 @@
 	"escanear_abrir_camara": "Open camera",
 	"escanear_cerrar_camara": "Close camera",
 	"escanear_vista_camara": "Camera view",
-	"escanear_camara_ayuda": "With light in front and the code inside the frame it reads in under a second. If it can’t find it, type the ISBN alongside: it’s the same path.",
+	"escanear_camara_ayuda": "With light in front, and the book brought close enough that the barcode fills the outline, it reads in under a second. Smaller than the outline there’s no chance: the bars don’t get enough pixels. If it can’t find it, type the ISBN alongside: it’s the same path.",
 	"escanear_camara_error": "We couldn't open the camera. Try typing the ISBN.",
 	"escanear_confirmar_libro": "Confirm book",
 	"escanear_portada_disponible": "Cover available",
