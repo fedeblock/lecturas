@@ -58,6 +58,8 @@ export const usuario = pgTable('usuario', {
   id: serial('id').primaryKey(),
   nombre: text('nombre').notNull(),
   email: text('email').notNull(),
+  /** Último destinatario de un ebook enviado con éxito, independiente del login. */
+  emailEbooks: text('email_ebooks'),
   hashPassword: text('hash_password').notNull(),
   rol: rolUsuario('rol').notNull().default('miembro'),
   localizacionId: integer('localizacion_id').notNull().references(() => localizacion.id),

@@ -275,6 +275,7 @@
   <li><a href="/obra/nueva">{m.inicio_ademas_libro()}</a></li>
   <li><a href="/sitios">{m.inicio_ademas_sitios()}</a></li>
   <li><a href="/perfil">{m.inicio_ademas_cuenta()}</a></li>
+  <li><a href="/ayuda">{m.ayuda_titulo()}</a></li>
     {#if data.usuario?.rol === 'admin'}
       <li><a href="/admin">{m.inicio_ademas_admin()}</a></li>
     {/if}

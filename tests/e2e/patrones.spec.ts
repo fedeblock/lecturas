@@ -56,7 +56,7 @@ test('la escala de radio nueva no desborda ninguna pantalla', async ({ page }) =
   const RUTAS = [
     '/', '/buscar?q=a', '/explorar/etiqueta', '/lecturas', '/listas', '/prestamos',
     '/sitios', '/obra/nueva', '/obra/nueva?modo=mano', '/escanear', '/obra/1',
-    '/perfil', '/admin', '/importar'
+    '/perfil', '/ayuda', '/admin', '/importar'
   ];
 
   for (const ruta of RUTAS) {

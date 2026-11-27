@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { ejemplar, edicion } from '$lib/server/db/schema';
-import { rutaEbook } from '$lib/server/calibre/archivos';
+import { rutaEbook, nombreFichero } from '$lib/server/calibre/archivos';
 import type { RequestHandler } from './$types';
 
 const TIPOS: Record<string, string> = {
@@ -40,7 +40,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   if (!ruta) throw error(404, m.ruta_fichero_no_encontrado());
 
   const ext = params.formato.toLowerCase();
-  const nombre = `${fila.titulo}.${ext}`.replace(/[/\\?%*:|"<>]/g, '-');
+  const nombre = nombreFichero(fila.titulo, ext);
 
   return new Response(Readable.toWeb(createReadStream(ruta)) as ReadableStream, {
     headers: {

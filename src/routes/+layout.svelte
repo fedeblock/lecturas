@@ -146,6 +146,7 @@
           {m.nav_obra_nueva()}
         </a>
         <a href="/perfil" class:activo={page.url.pathname.startsWith('/perfil')}>{m.nav_tu_cuenta()}</a>
+        <a href="/ayuda" class:activo={page.url.pathname.startsWith('/ayuda')}>{m.ayuda_titulo()}</a>
         {#if data.usuario.rol === 'admin'}
           <a href="/admin" class:activo={page.url.pathname.startsWith('/admin')}>{m.nav_admin()}</a>
         {/if}

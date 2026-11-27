@@ -228,3 +228,16 @@ test('desde el inicio se llega a la cuenta, y se puede cerrar sesión', async ({
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL('/entrar');
 });
+
+test('las preferencias de cuenta muestran todas las opciones sin deslizar a 320px', async ({ page }) => {
+  await entrar(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/perfil');
+
+  for (const nombre of ['Tema', 'Idioma']) {
+    const selector = page.getByRole('navigation', { name: nombre, exact: true });
+    await expect(selector).toBeVisible();
+    const medidas = await selector.evaluate((n) => ({ ancho: n.clientWidth, contenido: n.scrollWidth }));
+    expect(medidas.contenido, `${nombre} esconde opciones fuera del renglón`).toBeLessThanOrEqual(medidas.ancho + 1);
+  }
+});

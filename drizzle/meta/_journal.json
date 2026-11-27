@@ -260,6 +260,13 @@
       "when": 1786280000000,
       "tag": "0036_idioma-de-la-interfaz",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795690800000,
+      "tag": "0037_email-ebooks",
+      "breakpoints": true
     }
   ]
 }

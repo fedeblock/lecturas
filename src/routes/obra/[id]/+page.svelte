@@ -34,7 +34,15 @@
      Se lo pasó, Quién lo tuvo— que podían estar abiertos todos a la vez, cada
      uno con su título, su párrafo y su formulario de tres campos: dos ejemplares
      y la ficha era un formulario. Ninguna operación se saca; se saca el alto. */
-  type OpEj = 'prestar' | 'mover' | 'devolver' | 'pasar' | 'historial' | 'descargar' | 'baja';
+  type OpEj =
+    | 'prestar'
+    | 'mover'
+    | 'devolver'
+    | 'pasar'
+    | 'historial'
+    | 'descargar'
+    | 'enviarEmail'
+    | 'baja';
   let opEj = $state<{ id: number; tipo: OpEj } | null>(null);
   const abrirEj = (id: number, tipo: OpEj) => {
     opEj = opEj && opEj.id === id && opEj.tipo === tipo ? null : { id, tipo };
@@ -403,6 +411,17 @@
                       onclick={() => abrirEj(ej.id, 'descargar')}
                     ><Icono nombre="descargar" />{m.accion_descargar()}</button>
                   {/if}
+                  <!-- Enviar el ebook a una dirección de correo: la misma
+                       operación que la descarga, pero el servidor lo manda
+                       en vez de que el navegador lo guarde. -->
+                  {#if formatos.length > 0}
+                    <button type="button" class="secundario chico con-icono"
+                      class:activo={abiertaEj(ej.id, 'enviarEmail')}
+                      aria-expanded={abiertaEj(ej.id, 'enviarEmail')}
+                      aria-controls="enviar-email-{ej.id}"
+                      onclick={() => abrirEj(ej.id, 'enviarEmail')}
+                    ><Icono nombre="mail" />{m.accion_enviar_email()}</button>
+                  {/if}
                   <!--
                     Las marcas van ACÁ y no con las notas, que es donde estaban.
                     Una `marca` exige `formato` y `cfi`: sólo existe dentro del
@@ -479,6 +498,37 @@
                     {/each}
                   </ul>
                 </span>
+              </li>
+            {/if}
+
+            {#if abiertaEj(ej.id, 'enviarEmail')}
+              <li class="op" id="enviar-email-{ej.id}">
+                <label class="rotulo-op" for="destinatario-{ej.id}">{m.obra_enviar_email_destinatario()}</label>
+                <form method="POST" action="?/enviarEmail" class="en-linea envio-email" use:enhance>
+                  <input type="hidden" name="ejemplarId" value={ej.id} />
+                  <input
+                    id="destinatario-{ej.id}"
+                    name="destinatario"
+                    type="email"
+                    required
+                    value={data.destinatarioEmail}
+                    autocomplete="email"
+                    placeholder="nombre@ejemplo.com"
+                    aria-describedby="ayuda-email-{ej.id}"
+                  />
+                  {#if formatos.length > 1}
+                    <select name="formato" aria-label={m.obra_enviar_email_formato()}>
+                      {#each formatos as f (f.formato)}
+                        <option value={f.formato}>{f.formato} ({etiquetaTamano(f.bytes)})</option>
+                      {/each}
+                    </select>
+                  {:else}
+                    <input type="hidden" name="formato" value={formatos[0].formato} />
+                  {/if}
+                  <button type="submit">{m.obra_enviar_email_confirmar()}</button>
+                </form>
+                <p class="ayuda" id="ayuda-email-{ej.id}">{m.obra_enviar_email_ayuda()}</p>
+                <p class="ayuda"><a href="/ayuda#correo-ebooks">{m.ayuda_ver_guia_correo()}</a></p>
               </li>
             {/if}
 
@@ -708,6 +758,9 @@
      acá: repetirlo en la cabecera lo diría dos veces en pantallas distintas. -->
 {#if form?.error && !('desde' in form && form.desde === 'isbn')}
   <p class="error">{form.error}</p>
+{/if}
+{#if form?.enviado}
+  <Aviso clave={form}>{m.obra_enviado()}</Aviso>
 {/if}
 
 <!--
@@ -1708,6 +1761,29 @@
 
   .op > .cuerpo .subtitulo {
     display: block;
+  }
+
+  .op > .acciones {
+    max-width: 100%;
+  }
+
+  .envio-email {
+    min-width: 0;
+  }
+
+  .envio-email input[type='email'] {
+    flex: 1 1 16rem;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .envio-email select {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .envio-email button {
+    flex: none;
   }
 
   /* La acción de un rótulo que NO es navegación: abre la ficha bibliográfica en

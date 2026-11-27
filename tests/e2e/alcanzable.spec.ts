@@ -53,7 +53,7 @@ async function entrar(page: Page) {
  */
 const PUERTAS: Record<string, string[]> = {
   '/': ['/buscar', '/explorar/etiqueta', '/lecturas', '/listas', '/prestamos',
-        '/obra/nueva', '/sitios', '/perfil', '/admin'],
+        '/obra/nueva', '/sitios', '/perfil', '/ayuda', '/admin'],
   '/obra/nueva': ['/escanear']
 };
 
@@ -90,7 +90,7 @@ test('con riel, el propio riel lleva a todo: no hace falta pasar por el inicio',
     ns.filter((n) => (n as HTMLElement).offsetParent !== null)
       .map((n) => n.getAttribute('href') ?? ''));
 
-  for (const d of ['/sitios', '/perfil', '/obra/nueva', '/admin']) {
+  for (const d of ['/sitios', '/perfil', '/ayuda', '/obra/nueva', '/admin']) {
     expect(enRiel, `el riel no lleva a ${d}`).toContain(d);
   }
 

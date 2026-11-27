@@ -27,6 +27,12 @@
       'M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'
     ],
     descargar: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'],
+    // Lucide Mail: el contorno del sobre y su solapa. El rectángulo se expresa
+    // como path, igual que en monitor, para compartir el render del sistema.
+    mail: [
+      'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
+      'm22 7-8.991 5.727a1.94 1.94 0 0 1-2.009 0L2 7'
+    ],
     // Agrupa marcapáginas, subrayados y notas del lector: es el contador de
     // todas las marcas, no del tipo «marcapágina».
     marca: ['m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'],

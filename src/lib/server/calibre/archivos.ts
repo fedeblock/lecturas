@@ -40,6 +40,18 @@ export function resolverDentroDeBiblioteca(
 }
 
 /**
+ * El nombre del fichero que se entrega: `${titulo}.${extension}` sin los
+ * caracteres que rompen un encabezado `Content-Disposition` ni un sistema de
+ * ficheros, y sin saltos de línea que pudieran inyectarse en un encabezado.
+ *
+ * Lo usan la descarga y el envío por email, así que vive acá y no duplicado:
+ * son dos caminos que llevan el mismo nombre al mismo lugar.
+ */
+export function nombreFichero(titulo: string, extension: string) {
+  return `${titulo}.${extension}`.replace(/[/\\?%*:|"<>]/g, '-').replace(/[\r\n]/g, '');
+}
+
+/**
  * Localiza el fichero de un formato concreto dentro de la biblioteca de
  * Calibre. Devuelve null si no existe.
  *

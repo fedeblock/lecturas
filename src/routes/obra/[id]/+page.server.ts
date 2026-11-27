@@ -2,7 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { m } from '$lib/paraglide/messages.js';
 import { eq, asc } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { usuario, type EstadoLectura, type Visibilidad } from '$lib/server/db/schema';
+import { usuario, ejemplar, edicion, type EstadoLectura, type Visibilidad } from '$lib/server/db/schema';
 import { obtenerFicha } from '$lib/server/catalogo/ficha';
 import {
   estadoEdicion, editarEdicion, aplicarPropuestaAEdicion, ponerPortadaExterna, isbnDe
@@ -27,6 +27,8 @@ import { miembrosDeLocalizacion } from '$lib/server/social/miembros';
 import { historialDeEjemplar, traspasar, borrarPrestamo } from '$lib/server/ejemplares/prestamos';
 import { prestar, devolver } from '$lib/server/ejemplares/prestamos';
 import { agregarALista, quitarDeLista, listasVisibles, listasDeObra } from '$lib/server/social/listas';
+import { enviarCorreo } from '$lib/server/correo';
+import { rutaEbook, nombreFichero } from '$lib/server/calibre/archivos';
 import type { Actions, PageServerLoad } from './$types';
 
 const ESTADOS_LECTURA: EstadoLectura[] = ['pendiente', 'leyendo', 'terminado', 'abandonado'];
@@ -50,6 +52,12 @@ function pctValido(valor: FormDataEntryValue | null): number | null {
   return Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
 }
 
+// Una dirección de correo: una parte local, una arroba y un dominio con un
+// punto. Deliberadamente simple —es la misma comprobación que el `type="email"`
+// del navegador, y el servidor no la repite para validar de verdad, solo para
+// no mandar a una dirección que ni siquiera tiene forma de dirección.
+const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
 export const load: PageServerLoad = async ({ params, locals }) => {
   const obraId = idPositivo(params.id);
   if (obraId === null) error(400, m.error_obra_invalida());
@@ -58,6 +66,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   if (!ficha) error(404, m.obra_no_encontrada());
 
   const u = locals.usuario!;
+  const [preferencias] = await db.select({ emailEbooks: usuario.emailEbooks })
+    .from(usuario).where(eq(usuario.id, u.id)).limit(1);
 
   // Estado de lectura y notas por edición: pocas ediciones por obra, así que
   // una consulta por edición es más simple que forzar un JOIN masivo.
@@ -150,6 +160,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
   return {
     ficha,
+    destinatarioEmail: preferencias?.emailEbooks ?? '',
     recepcion,
     necesitaRefresco,
     resenas,
@@ -637,6 +648,65 @@ export const actions: Actions = {
     } catch (e) {
       return fail(400, { error: e instanceof Error ? e.message : m.obra_error_devolver() });
     }
+  },
+
+  /**
+   * Enviar un ebook a una dirección de correo, como adjunto.
+   *
+   * El fichero sale de la biblioteca de Calibre, igual que la descarga, así
+   * que el mismo `rutaEbook` decide si existe y si está dentro de la
+   * biblioteca. El destinatario es libre —puede ser la propia cuenta o la de
+   * otra persona— y no hace falta que esté registrada acá.
+   */
+  enviarEmail: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
+    const datos = await request.formData();
+    const ejemplarId = idPositivo(datos.get('ejemplarId'));
+    const destinatario = String(datos.get('destinatario') ?? '').trim();
+    const formato = String(datos.get('formato') ?? '').trim().toLowerCase();
+
+    if (ejemplarId === null || !destinatario) {
+      return fail(400, { error: m.obra_error_enviar_email() });
+    }
+    if (!CORREO.test(destinatario)) {
+      return fail(400, { error: m.obra_error_destinatario_invalido() });
+    }
+
+    const [ej] = await db
+      .select({ calibreBookId: ejemplar.calibreBookId, titulo: edicion.titulo, tipo: ejemplar.tipo })
+      .from(ejemplar)
+      .innerJoin(edicion, eq(edicion.id, ejemplar.edicionId))
+      .where(eq(ejemplar.id, ejemplarId))
+      .limit(1);
+
+    if (!ej || ej.tipo !== 'digital' || !ej.calibreBookId) {
+      return fail(404, { error: m.ruta_sin_descargable() });
+    }
+
+    const ruta = await rutaEbook(process.env.CALIBRE_LIBRARY_PATH!, ej.calibreBookId, formato);
+    if (!ruta) return fail(404, { error: m.ruta_fichero_no_encontrado() });
+
+    try {
+      await enviarCorreo({
+        a: destinatario,
+        asunto: m.obra_enviar_email_asunto({ titulo: ej.titulo, formato: formato.toUpperCase() }),
+        texto: m.obra_enviar_email_texto({ titulo: ej.titulo, formato: formato.toUpperCase() }),
+        adjuntos: [{ path: ruta, filename: nombreFichero(ej.titulo, formato) }]
+      });
+    } catch (e) {
+      return fail(500, { error: m.obra_error_enviar_email() });
+    }
+
+    try {
+      await db.update(usuario).set({ emailEbooks: destinatario })
+        .where(eq(usuario.id, locals.usuario.id));
+    } catch {
+      // SMTP ya aceptó el correo: un fallo de esta preferencia no debe invitar
+      // a repetir el envío ni convertir su confirmación en un error.
+      console.error('[email] Could not save the default ebook recipient.');
+    }
+
+    return { enviado: true };
   },
 
   // El libro pasó de quien lo tenía a otra persona sin volver a casa. Es lo mismo
