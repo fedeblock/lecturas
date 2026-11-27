@@ -77,5 +77,5 @@ test('se puntúa desde la obra y el promedio aparece en la ficha de buscar', asy
   await tercera.getByRole('button', { name: 'Borrar mi reseña' }).click();
   await tercera.getByRole('button', { name: 'Borrar mi reseña' }).click();
   await expect(page.getByText('Reseña borrada.')).toBeVisible();
-  await expect(page.getByText('Todavía nadie la reseñó. Podés ser el primero.')).toBeVisible();
+  await expect(page.getByText('Todavía nadie la reseñó. Puedes ser el primero.')).toBeVisible();
 });

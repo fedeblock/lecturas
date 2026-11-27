@@ -74,7 +74,7 @@ describe('recomendar una obra', () => {
   it('no se puede recomendar a uno mismo', async () => {
     const { fede, dune } = await contexto();
     await expect(recomendar(fede, { obraId: dune.id, aUsuarioId: fede.id, mensaje: 'Ojo' }))
-      .rejects.toThrow(/a vos/);
+      .rejects.toThrow(/a ti/);
   });
 
   it('una cuenta desactivada no es destinataria', async () => {

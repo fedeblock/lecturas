@@ -925,7 +925,7 @@
 	"cuentas_mudar": "Move to another place",
 	"cuentas_mudar_ayuda": "Moving somebody changes which copies they see and which shelves they can put them on. It isn't cosmetic.",
 	"cuentas_password_nueva": "New password",
-	"cuentas_password_ayuda": "For when somebody forgets it: there's no mail server in this house, so recovery is you setting one and telling them. Their open sessions are not closed.",
+	"cuentas_password_ayuda": "If someone forgets their password, set a new one and share it with them. Their existing sessions will stay open.",
 	"cuentas_poner_password": "Set this password",
 	"cuentas_desactivar_ayuda": "Deactivating cuts access on the next request and deletes nothing: their reads, notes, and copies stay as they are.",
 	"cuentas_reactivar_ayuda": "Reactivating gives access back with the same password they had.",

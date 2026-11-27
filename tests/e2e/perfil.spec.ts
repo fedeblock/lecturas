@@ -176,7 +176,7 @@ test('el nombre y la bio se guardan y se ven donde importa', async ({ page }) =>
   await entrar(page);
   await page.goto('/perfil');
 
-  await page.getByLabel('Sobre vos').fill('Leo de noche, con la persiana baja.');
+  await page.getByLabel('Sobre ti').fill('Leo de noche, con la persiana baja.');
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Datos guardados.')).toBeVisible();
 
@@ -192,12 +192,12 @@ test('subir un avatar no pisa la bio a medio escribir', async ({ page }) => {
   await entrar(page);
   await page.goto('/perfil');
 
-  await page.getByLabel('Sobre vos').fill('Primera versión.');
+  await page.getByLabel('Sobre ti').fill('Primera versión.');
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Datos guardados.')).toBeVisible();
 
   // Se escribe algo nuevo SIN guardar, y se sube un avatar.
-  await page.getByLabel('Sobre vos').fill('Segunda versión, sin guardar.');
+  await page.getByLabel('Sobre ti').fill('Segunda versión, sin guardar.');
   await page.getByLabel('Imagen').setInputFiles({
     name: 'yo.png', mimeType: 'image/png', buffer: PNG
   });
@@ -205,7 +205,7 @@ test('subir un avatar no pisa la bio a medio escribir', async ({ page }) => {
   await expect(page.getByText('Avatar actualizado.')).toBeVisible();
 
   // Lo escrito sigue ahí.
-  await expect(page.getByLabel('Sobre vos')).toHaveValue('Segunda versión, sin guardar.');
+  await expect(page.getByLabel('Sobre ti')).toHaveValue('Segunda versión, sin guardar.');
 });
 
 test('cambiar la contraseña exige la actual', async ({ page }) => {

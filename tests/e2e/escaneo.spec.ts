@@ -55,7 +55,7 @@ test('permite buscar sin sitio y conserva la búsqueda al pedirla para guardar',
 
   await page.getByRole('button', { name: 'Agregar ejemplar' }).click();
 
-  await expect(page.getByText('Elegí un sitio para esta sesión.')).toBeVisible();
+  await expect(page.getByText('Elige un sitio para esta sesión.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Confirmar libro' })).toBeVisible();
   await expect(page.getByLabel('ISBN')).toHaveValue('9788499180304');
 });

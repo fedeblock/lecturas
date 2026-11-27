@@ -7,11 +7,9 @@ const en = (idioma: 'es' | 'en') => overwriteGetLocale(() => idioma);
 afterEach(() => en('es'));
 
 describe('los formatos', () => {
-  it('el castellano de esta casa es el rioplatense, no el de España', () => {
-    // `es-AR` y no `es`: la etiqueta elige variante, y de ella dependen el punto
-    // de miles y cómo se escribe una fecha larga.
+  it('el castellano usa la etiqueta general del idioma', () => {
     en('es');
-    expect(etiquetaLocal()).toBe('es-AR');
+    expect(etiquetaLocal()).toBe('es');
     en('en');
     expect(etiquetaLocal()).toBe('en-US');
   });

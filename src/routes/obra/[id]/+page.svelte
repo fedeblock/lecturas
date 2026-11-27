@@ -677,7 +677,7 @@
                       Este ejemplar se prestó {historial.length === 1
                         ? m.obra_prestado_una_vez()
                         : m.obra_prestado_veces({ cuantas: historial.length })}, así que no se borra: queda
-                      dado de baja y su registro de quién lo tuvo sigue acá. Deja de
+                      dado de baja y su registro de quién lo tuvo se conserva. Deja de
                       contar como ejemplar, sale de su sitio y no se puede prestar.
                     {:else}
                       Nunca se prestó, así que se borra del todo. No se puede deshacer.

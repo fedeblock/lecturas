@@ -83,7 +83,7 @@ test('alta manual, préstamo y devolución', async ({ page }) => {
   // sembrado); Ana no es miembro, así que va en el campo de texto libre
   // "O escribí un nombre", no en ese select — llenarlo con .fill() falla
   // igual que le pasaría a cualquier usuario real intentándolo.
-  await page.getByLabel('O escribí un nombre').fill('Ana');
+  await page.getByLabel('O escribe un nombre').fill('Ana');
   await page.getByRole('button', { name: 'Confirmar préstamo' }).click();
   await expect(page.getByText('Prestado a Ana')).toBeVisible();
 
@@ -1379,9 +1379,9 @@ test('Explorar se puede ordenar por lo último que entró, y el orden viaja', as
     .allTextContents();
   const alfabetico = await titulosDe();
 
-  await control.getByRole('link', { name: 'Recién añadidos' }).click();
+  await control.getByRole('link', { name: 'Añadidos recientes' }).click();
   await expect(page).toHaveURL(/orden=recientes/);
-  await expect(control.getByRole('link', { name: 'Recién añadidos' }))
+  await expect(control.getByRole('link', { name: 'Añadidos recientes' }))
     .toHaveAttribute('aria-current', 'true');
 
   const recientes = await titulosDe();
@@ -1393,7 +1393,7 @@ test('Explorar se puede ordenar por lo último que entró, y el orden viaja', as
   await page.locator('.indice a').first().click();
   await expect(page).toHaveURL(/orden=recientes/);
   await expect(page.getByRole('navigation', { name: 'Ordenar los libros' })
-    .getByRole('link', { name: 'Recién añadidos' })).toHaveAttribute('aria-current', 'true');
+    .getByRole('link', { name: 'Añadidos recientes' })).toHaveAttribute('aria-current', 'true');
 });
 
 /**

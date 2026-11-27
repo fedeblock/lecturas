@@ -3,17 +3,11 @@ import { getLocale } from '$lib/paraglide/runtime.js';
 /**
  * Números y fechas en el idioma que se esté viendo.
  *
- * El idioma de la interfaz es `es` o `en`; para formatear hace falta una
- * etiqueta BCP-47, que además elige VARIANTE: `es-AR` pone punto de miles y
- * escribe «10 de agosto», `es-ES` coincide en casi todo pero no es lo que esta
- * casa habla. La correspondencia vive acá y en un solo sitio.
- *
- * Antes estaba clavada en dieciséis llamadas repartidas por diez archivos, y
- * quince decían `es-AR` mientras `escanear/+page.svelte` decía `es-ES`. Esa
- * discrepancia no la había decidido nadie.
+ * El castellano usa la etiqueta general `es`, sin asociar el idioma a una
+ * región. El formato se decide aquí y se comparte en todas las pantallas.
  */
 const ETIQUETA: Record<string, string> = {
-  es: 'es-AR',
+  es: 'es',
   en: 'en-US'
 };
 
@@ -31,7 +25,7 @@ export function etiquetaLocal(): string {
  * importar el muro para contar algo.
  */
 export function cifra(n: number): string {
-  return n.toLocaleString(etiquetaLocal());
+  return n.toLocaleString(etiquetaLocal(), { useGrouping: 'always' });
 }
 
 /**
@@ -47,6 +41,7 @@ export function cifra(n: number): string {
  */
 export function decimal(n: number, digitos = 1): string {
   return n.toLocaleString(etiquetaLocal(), {
+    useGrouping: 'always',
     minimumFractionDigits: digitos,
     maximumFractionDigits: digitos
   });

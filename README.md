@@ -98,7 +98,9 @@ son las del lector, y etiqueta (*tag*) son las de Calibre.
 ## Cómo se contribuye
 
 **El código, los comentarios y los mensajes de commit están en castellano**, y así
-se quedan. La interfaz habla castellano e inglés.
+se quedan. La interfaz usa **castellano neutro con tuteo**, sin voseo ni regionalismos, e
+inglés. Esta pauta prevalece sobre las indicaciones lingüísticas de los planes
+históricos.
 
 Lo único que sorprende: **un mensaje nuevo se escribe primero en
 `messages/es.json` y después en `en.json`.** No es una preferencia — `baseLocale`

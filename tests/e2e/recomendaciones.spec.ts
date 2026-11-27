@@ -34,7 +34,7 @@ test('se recomienda un libro y aparece en el inicio de la otra persona', async (
   const ficha = page.url();
 
   await page.getByText('Recomendárselo a alguien').click();
-  await page.getByLabel('¿A quién se lo recomendás?').selectOption({ label: 'Recomendada' });
+  await page.getByLabel('¿A quién se lo recomiendas?').selectOption({ label: 'Recomendada' });
   await page.getByLabel('Por qué').fill(MOTIVO);
   await page.getByRole('button', { name: 'Recomendar', exact: true }).click();
 
@@ -76,7 +76,7 @@ test('no se puede recomendar dos veces lo mismo sin que lo vean', async ({ page 
   await page.waitForURL(/\/obra\/\d+/);
 
   const mandar = async (motivo: string) => {
-    const desplegable = page.getByLabel('¿A quién se lo recomendás?');
+    const desplegable = page.getByLabel('¿A quién se lo recomiendas?');
     if (!(await desplegable.isVisible())) {
       await page.getByText('Recomendárselo a alguien').click();
     }

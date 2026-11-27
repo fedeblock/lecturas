@@ -112,7 +112,7 @@ export const actions: Actions = {
     if (faltantes.length > 0) {
       return fail(400, {
         paso: 'mapear' as const,
-        errores: [`Volvé a subir el fichero: ya no tenemos los datos de ${faltantes.join(', ')}.`],
+        errores: [`Vuelve a subir el archivo: ya no tenemos los datos de ${faltantes.join(', ')}.`],
         nombreArchivo,
         cabeceras,
         mapeo,

@@ -25,14 +25,13 @@ export default defineConfig({
       castellano se caería. No por un defecto: por la configuración del
       navegador de prueba.
 
-      Se fija `es-AR` y no `es` porque es lo que habla esta casa, y de la
-      variante dependen el punto de miles y cómo se escribe una fecha larga —lo
-      mismo que decide `$lib/formatos`—.
+      Se fija `es` para probar el castellano general de la interfaz, con tuteo
+      neutro. `$lib/formatos` usa la misma etiqueta para cifras y fechas.
 
       Si algún día hay pruebas del idioma en sí, van en un proyecto aparte con
       su propio `locale`, no cambiando éste.
     */
-    locale: 'es-AR'
+    locale: 'es'
   },
   /*
     Dos proyectos, y la única diferencia es el idioma del navegador.

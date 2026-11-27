@@ -239,7 +239,7 @@ test('un error de formulario también llega en inglés', async ({ page }) => {
   // SERVIDOR cruzó traducido, no que exista un mensaje.
   const texto = (await error.innerText()).trim();
   expect(texto, `el error del servidor salió en castellano: «${texto}»`)
-    .not.toMatch(/\b(contraseña|Sesión|inválid|No se pudo|Elegí|Necesitás)\b/i);
+    .not.toMatch(/\b(contraseña|Sesión|inválid|No se pudo|Elige|Necesitas)\b/i);
   expect(texto.length, 'el error salió vacío').toBeGreaterThan(3);
 });
 
