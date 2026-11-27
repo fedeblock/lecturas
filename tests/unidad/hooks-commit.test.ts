@@ -1,4 +1,4 @@
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -66,6 +66,37 @@ describe('un commit no se lleva nada privado', () => {
     const r = commit(`despliega en ${TERMINO}`);
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain('mensaje');
+  });
+
+  // Con `-m` y `-F` git NO quita las líneas comentadas: quedan en el historial.
+  it.each([
+    ['una línea que empieza por #', `cambio\n\n# ${TERMINO}`],
+    ['texto bajo una línea de tijeras', `cambio\n\n# ------------------------ >8 ------------------------\n${TERMINO}`]
+  ])('rechaza un término privado en %s del mensaje', (_caso, mensaje) => {
+    const r = commit(mensaje);
+    expect(r.status, git('log', '--all', '--format=%B')).not.toBe(0);
+  });
+
+  it('rechaza un término privado en un autor dado con --author', () => {
+    const r = spawnSync('git', ['commit', '-m', 'cambio', `--author=Otra <otra@${TERMINO}>`], {
+      cwd: repo, env, encoding: 'utf8'
+    });
+    expect(r.status).not.toBe(0);
+  });
+
+  it('rechaza un término privado cuando un archivo pasa a ser un enlace', () => {
+    escribir('enlace', 'texto\n');
+    git('add', 'enlace');
+    expect(commit().status).toBe(0);
+    rmSync(join(repo, 'enlace'));
+    symlinkSync(`/srv/${TERMINO}`, join(repo, 'enlace'));
+    git('add', 'enlace');
+    expect(commit().status).not.toBe(0);
+  });
+
+  it('con la lista vacía no deja commitear', () => {
+    escribir('docs/terminos-privados.local.json', '{ "historial": [], "arbol": [] }');
+    expect(commit().status).not.toBe(0);
   });
 
   it('rechaza un archivo ignorado que se forzó', () => {
