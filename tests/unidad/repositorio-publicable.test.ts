@@ -116,15 +116,24 @@ describe('el repositorio se puede publicar', () => {
     const commits = git('rev-list', '--all').split('\n').filter(Boolean);
     expect(commits.length, 'no hay commits que revisar').toBeGreaterThan(300);
 
-    for (const termino of PURGADOS) {
-      let salida = '';
+    const enElHistorial = (buscados: string[]) => {
       try {
-        salida = git('grep', '-IlF', '-e', termino, ...commits);
+        return git('grep', '-IlF', ...buscados.flatMap((t) => ['-e', t]), ...commits).trim();
       } catch {
-        // Sin coincidencias.
+        // `git grep` sale con 1 cuando no encuentra nada.
+        return '';
       }
-      if (salida.trim()) {
-        fugas.push(`«${termino}» aparece en ${salida.trim().split('\n').length} blobs del historial`);
+    };
+
+    // Primero todos juntos, en una sola pasada: recorrer los commits una vez por
+    // término crece con la lista y agotaba el tiempo de la prueba. Solo si algo
+    // aparece se busca cuál.
+    if (PURGADOS.length > 0 && enElHistorial(PURGADOS)) {
+      for (const termino of PURGADOS) {
+        const salida = enElHistorial([termino]);
+        if (salida) {
+          fugas.push(`«${termino}» aparece en ${salida.split('\n').length} blobs del historial`);
+        }
       }
     }
 
@@ -150,7 +159,8 @@ describe('el repositorio se puede publicar', () => {
     }
 
     expect(fugas, `el historial no está limpio:\n${fugas.join('\n')}`).toEqual([]);
-  });
+    // Recorre el historial entero: con una fuga, además, una pasada por término.
+  }, 120_000);
 
   it('tiene LICENSE y lo declara en `package.json`', () => {
     expect(existsSync(join(RAIZ, 'LICENSE')), 'falta LICENSE en la raíz').toBe(true);
