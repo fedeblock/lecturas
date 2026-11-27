@@ -30,7 +30,8 @@
     "limpiar:goodreads": "tsx --env-file=.env scripts/limpiar-descripciones-goodreads.ts",
     "reparar:lecturas": "node --env-file=.env --experimental-strip-types scripts/reparar-lecturas-duplicadas.ts",
     "sembrar:actividad": "node --env-file=.env --experimental-strip-types --import ./scripts/lib/registrar-hooks.mjs scripts/sembrar-actividad.ts",
-    "sincronizar:calibre": "node --env-file=.env --experimental-strip-types --import ./scripts/lib/registrar-hooks.mjs scripts/sincronizar-calibre.ts"
+    "sincronizar:calibre": "node --env-file=.env --experimental-strip-types --import ./scripts/lib/registrar-hooks.mjs scripts/sincronizar-calibre.ts",
+    "test:e2e:opds": "playwright test --config playwright.opds.config.ts"
   },
   "engines": {
     "node": ">=24.0.0"
@@ -43,6 +44,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^26.1.1",
+    "@xmldom/xmldom": "^0.9.12",
     "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.10",
     "svelte": "^5.56.1",

@@ -1215,8 +1215,12 @@ test('la ficha de un libro físico es editable y la de Calibre no', async ({ pag
 
 test('editar la ficha cambia el libro y lo deja buscable por lo nuevo', async ({ page }) => {
   await entrar(page);
-  await page.goto('/buscar?q=Macondo');
-  await page.locator('.tarjeta').first().click();
+  // Libro propio: el seed también lo usa Goodreads y no debe mutarse aquí.
+  await page.goto('/obra/nueva?modo=mano');
+  await page.getByLabel('Título').fill('Ficha para corregir');
+  await page.getByLabel('Autor').fill('Autor de prueba');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByRole('heading', { name: 'Ficha para corregir', level: 1 })).toBeVisible();
 
   await page.getByRole('button', { name: 'Editar ficha' }).click();
   await page.getByLabel('Título').fill('Crónicas revisadas');

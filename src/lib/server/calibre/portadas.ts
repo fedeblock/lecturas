@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolverDentroDeBiblioteca } from './archivos';
@@ -46,8 +46,9 @@ export async function miniaturaPortada(opciones: {
   portadaRuta: string;
   ancho: number;
   cacheDir: string;
+  formato?: 'webp' | 'jpeg';
 }): Promise<string | null> {
-  const { rutaLibreria, portadaRuta, ancho, cacheDir } = opciones;
+  const { rutaLibreria, portadaRuta, ancho, cacheDir, formato = 'webp' } = opciones;
 
   if (!esAnchoValido(ancho)) return null;
 
@@ -59,7 +60,7 @@ export async function miniaturaPortada(opciones: {
   // los títulos traen barras, acentos y dos puntos que no valen como nombre
   // de fichero en todos los sistemas.
   const clave = createHash('sha1').update(portadaRuta).digest('hex').slice(0, 16);
-  const destino = join(cacheDir, `${clave}-${Math.round(mtimeMs)}-${size}-${ancho}.webp`);
+  const destino = join(cacheDir, `${clave}-${Math.round(mtimeMs)}-${size}-${ancho}.${formato === 'jpeg' ? 'jpg' : 'webp'}`);
 
   if (existsSync(destino)) return destino;
 
@@ -68,10 +69,10 @@ export async function miniaturaPortada(opciones: {
   // Se escribe a un temporal y se renombra: el rename es atómico dentro del
   // mismo sistema de ficheros, así que dos peticiones simultáneas de la misma
   // portada no pueden dejar un webp a medio escribir servido como bueno.
-  const temporal = `${destino}.${process.pid}.${Math.round(mtimeMs)}.tmp`;
+  const temporal = `${destino}.${randomUUID()}.tmp`;
   await sharp(origen)
     .resize({ width: ancho, withoutEnlargement: true })
-    .webp({ quality: 80 })
+    .toFormat(formato, { quality: 80 })
     .toFile(temporal);
   renameSync(temporal, destino);
 

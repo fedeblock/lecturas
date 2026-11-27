@@ -1,14 +1,6 @@
 import nodemailer from 'nodemailer';
 
-/**
- * El correo sale por SMTP y no por una API: la cuenta de Brevo que hay en el
- * servidor acepta SMTP con STARTTLS en el 587, así que no hace falta ni una
- * llave de API ni un endpoint distinto.
- *
- * Toda la configuración viene del entorno (ver `.env.example`), así que ninguna
- * credencial entra en el repositorio. Sin la configuración el módulo falla
- * antes de tocar la red, con un mensaje que dice qué falta.
- */
+/** Configuración SMTP del entorno; las credenciales no se guardan en código. */
 function credales() {
   return {
     host: process.env.SMTP_HOST,
@@ -20,16 +12,10 @@ function credales() {
 
 /** El remitente que figura en el correo. Sin él el servidor rechaza el envío. */
 function remitente() {
-  return process.env.SMTP_FROM ?? credales().usuario;
+  return process.env.SMTP_FROM?.trim() || credales().usuario;
 }
 
-/**
- * El transporte SMTP.
- *
- * Se crea por llamada y nodemailer lo reutiliza internamente: cada `sendMail`
- * comparte una conexión con pool, así que abrir uno por correo no vuelve a
- * negociar TLS en cada envío.
- */
+/** Un transporte sin pool por envío; Nodemailer cierra la conexión al terminar. */
 function transporte() {
   const { host, usuario, clave } = credales();
   if (!host || !usuario || !clave) {
@@ -43,6 +29,13 @@ function transporte() {
     // implícito, donde el túnel ya está puesto antes del saludo. Son dos
     // servidores distintos y no se pueden intercambiar.
     secure: process.env.SMTP_SECURE === 'true',
+    // Evitar AUTH y adjuntos en claro si el servidor no ofrece STARTTLS.
+    // La excepción explícita permite probar contra un SMTP local sin TLS.
+    requireTLS: process.env.SMTP_REQUIRE_TLS !== 'false',
+    // El túnel conecta a localhost; el certificado sigue siendo el de Brevo.
+    ...(process.env.SMTP_TLS_SERVERNAME?.trim()
+      ? { tls: { servername: process.env.SMTP_TLS_SERVERNAME.trim() } }
+      : {}),
     auth: { user: usuario, pass: clave }
   });
 }

@@ -43,6 +43,9 @@ está en [`docs/despliegue.md`](docs/despliegue.md), y es la bitácora de un
 despliegue real: los tiempos que dice están medidos, con la máquina en la que se
 midieron.
 
+El envío de ebooks por email se configura por SMTP; ver
+[`docs/enviar-ebooks-por-correo.md`](docs/enviar-ebooks-por-correo.md).
+
 ## Para desarrollar
 
 ```bash

@@ -53,10 +53,9 @@ function pctValido(valor: FormDataEntryValue | null): number | null {
 }
 
 // Una dirección de correo: una parte local, una arroba y un dominio con un
-// punto. Deliberadamente simple —es la misma comprobación que el `type="email"`
-// del navegador, y el servidor no la repite para validar de verdad, solo para
-// no mandar a una dirección que ni siquiera tiene forma de dirección.
-const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// punto. Se vuelve a validar en el servidor porque un cliente puede omitir
+// la validación del formulario; no comprueba que el buzón exista.
+const CORREO = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   const obraId = idPositivo(params.id);
@@ -683,7 +682,18 @@ export const actions: Actions = {
       return fail(404, { error: m.ruta_sin_descargable() });
     }
 
-    const ruta = await rutaEbook(process.env.CALIBRE_LIBRARY_PATH!, ej.calibreBookId, formato);
+    // La biblioteca puede no estar montada o su `metadata.db` puede no estar
+    // ahí: `rutaEbook` copiaría el fichero y lanzaría un ENOENT que no es
+    // de la descarga sino de la configuración. Acá eso es un fallo controlado
+    // de la acción, no un 500 del framework con la pila en el navegador.
+    const biblioteca = process.env.CALIBRE_LIBRARY_PATH;
+    if (!biblioteca?.trim()) return fail(500, { error: m.obra_error_enviar_email() });
+    let ruta: string | null;
+    try {
+      ruta = await rutaEbook(biblioteca, ej.calibreBookId, formato);
+    } catch {
+      return fail(500, { error: m.obra_error_enviar_email() });
+    }
     if (!ruta) return fail(404, { error: m.ruta_fichero_no_encontrado() });
 
     try {

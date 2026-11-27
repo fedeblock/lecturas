@@ -9,9 +9,11 @@ import {
 } from '$lib/server/imagenes';
 import { directorioAvatares } from '$lib/server/avatares';
 import { MINIMO_PASSWORD } from '$lib/server/admin/usuarios';
+import { crearCredencial, listarCredenciales, revocarCredencial, ErrorCredencialOpds } from '$lib/server/opds/credenciales';
+import { origenOpds, urlOpds } from '$lib/server/opds/urls';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
   // `hooks.server.ts` ya echa a los anónimos; esto es para el tipo, y para que
   // la ruta no dependa de una guarda que vive en otro fichero.
   if (!locals.usuario) redirect(303, '/entrar');
@@ -19,7 +21,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   const perfil = await verPerfil(locals.usuario.id);
   if (!perfil) redirect(303, '/entrar');
 
-  return { perfil, maximoBio: MAXIMO_BIO, minimoPassword: MINIMO_PASSWORD, bytesMaximos: BYTES_MAXIMOS };
+  return { perfil, credencialesOpds: await listarCredenciales(locals.usuario.id), urlOpds: urlOpds(origenOpds(url), '/opds'), maximoBio: MAXIMO_BIO, minimoPassword: MINIMO_PASSWORD, bytesMaximos: BYTES_MAXIMOS };
 };
 
 /**
@@ -27,7 +29,36 @@ export const load: PageServerLoad = async ({ locals }) => {
  * venga del formulario. Es lo que hace que esta pantalla no pueda usarse para
  * tocar la cuenta de otro, ni siquiera con un POST a mano.
  */
+function errorOpds(e: ErrorCredencialOpds): string {
+  if (e.codigo === 'nombre') return m.opds_error_nombre();
+  if (e.codigo === 'limite') return m.opds_error_limite();
+  return m.opds_error_clave();
+}
+
 export const actions: Actions = {
+  crearClaveOpds: async ({ request, locals, setHeaders }) => {
+    setHeaders({ 'cache-control': 'private, no-store' });
+    if (!locals.usuario) return fail(401, { errorOpds: m.error_sesion_caducada() });
+    const datos = await request.formData();
+    try {
+      const { clave } = await crearCredencial(locals.usuario.id, String(datos.get('nombre') ?? ''));
+      return { claveOpds: clave };
+    } catch (e) {
+      if (e instanceof ErrorCredencialOpds) return fail(400, { errorOpds: errorOpds(e) });
+      throw e;
+    }
+  },
+  revocarClaveOpds: async ({ request, locals }) => {
+    if (!locals.usuario) return fail(401, { errorOpds: m.error_sesion_caducada() });
+    const datos = await request.formData(), texto = String(datos.get('id') ?? '');
+    if (!/^[1-9][0-9]*$/.test(texto) || !Number.isSafeInteger(Number(texto)) || Number(texto) > 2147483647) return fail(400, { errorOpds: m.opds_error_clave() });
+    try { await revocarCredencial(locals.usuario.id, Number(texto)); }
+    catch (e) {
+      if (e instanceof ErrorCredencialOpds) return fail(400, { errorOpds: errorOpds(e) });
+      throw e;
+    }
+    return { hechoOpds: m.opds_revocada() };
+  },
   datos: async ({ request, locals }) => {
     if (!locals.usuario) return fail(401, { error: m.error_sesion_caducada() });
     const datos = await request.formData();

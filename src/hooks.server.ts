@@ -2,6 +2,7 @@ import { redirect, type Handle } from '@sveltejs/kit';
 import { validarSesion, COOKIE_SESION } from '$lib/server/auth/session';
 import { anotarIdioma } from '$lib/server/idioma';
 import { paraglideMiddleware } from '$lib/paraglide/server';
+import { autenticarOpds, esRutaOpds } from '$lib/server/opds/acceso';
 
 const RUTAS_PUBLICAS = ['/entrar'];
 
@@ -9,6 +10,18 @@ export const handle: Handle = async ({ event, resolve }) => {
   const id = event.cookies.get(COOKIE_SESION);
   const sesion = id ? await validarSesion(id) : null;
   event.locals.usuario = sesion?.usuario ?? null;
+
+  if (esRutaOpds(event.url.pathname)) {
+    const headers = { 'cache-control': 'private, no-store' };
+    if (!['GET', 'HEAD'].includes(event.request.method)) {
+      return new Response(null, { status: 405, headers: { ...headers, allow: 'GET, HEAD' } });
+    }
+    if (event.request.headers.has('authorization')) event.locals.usuario = await autenticarOpds(event.request);
+    if (!event.locals.usuario) return new Response(null, {
+      status: 401,
+      headers: { ...headers, 'www-authenticate': 'Basic realm="Lecturas OPDS", charset="UTF-8"' }
+    });
+  }
 
   if (!event.locals.usuario && !RUTAS_PUBLICAS.includes(event.url.pathname)) {
     throw redirect(303, '/entrar');

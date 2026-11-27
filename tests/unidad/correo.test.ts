@@ -12,7 +12,7 @@ vi.mock('nodemailer', () => ({
 
 const nodemailer = (await import('nodemailer')).default;
 
-const CLAVES = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'SMTP_SECURE'] as const;
+const CLAVES = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'SMTP_SECURE', 'SMTP_REQUIRE_TLS', 'SMTP_TLS_SERVERNAME'] as const;
 
 const BASE: Record<string, string> = {
   SMTP_HOST: 'smtp-relay.brevo.com',
@@ -61,11 +61,23 @@ describe('enviarCorreo', () => {
         host: 'smtp-relay.brevo.com',
         port: 587,
         secure: false,
+        requireTLS: true,
         auth: { user: 'cuenta@smtp-brevo.com', pass: 'clave' }
       });
     } finally {
       restaurar();
     }
+  });
+
+  it('valida el certificado de Brevo al conectar por un túnel local', async () => {
+    const restaurar = conEntorno({ ...BASE, SMTP_HOST: '127.0.0.1', SMTP_PORT: '1587', SMTP_TLS_SERVERNAME: 'smtp-relay.brevo.com' });
+    try {
+      await enviarCorreo({ a: 'a@ejemplo.com', asunto: 'Asunto', texto: 'Cuerpo' });
+      expect(vi.mocked(nodemailer.createTransport)).toHaveBeenCalledWith(expect.objectContaining({
+        host: '127.0.0.1', port: 1587, requireTLS: true,
+        tls: { servername: 'smtp-relay.brevo.com' }
+      }));
+    } finally { restaurar(); }
   });
 
   it('usa el puerto 465 en TLS implícito cuando el entorno lo dice', async () => {
@@ -116,6 +128,18 @@ describe('enviarCorreo', () => {
     }
   });
 
+  it.each(['', '   '])('usa SMTP_USER con SMTP_FROM vacío (%j)', async (from) => {
+    const restaurar = conEntorno({ ...BASE, SMTP_FROM: from });
+    try {
+      await enviarCorreo({ a: 'a@ejemplo.com', asunto: 'Asunto', texto: 'Cuerpo' });
+      expect(ultimoTransporte().transporte.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ from: BASE.SMTP_USER })
+      );
+    } finally {
+      restaurar();
+    }
+  });
+
   it('falla sin la configuración SMTP, antes de tocar la red', async () => {
     const restaurar = conEntorno({ SMTP_HOST: undefined, SMTP_USER: undefined, SMTP_PASS: undefined });
     try {
@@ -131,9 +155,12 @@ describe('enviarCorreo', () => {
   it('propaga el fallo del servidor SMTP', async () => {
     const restaurar = conEntorno(BASE);
     try {
-      vi.mocked(nodemailer.createTransport).mockImplementationOnce(() => ({
-        sendMail: vi.fn().mockRejectedValue(new Error('550 relay denied'))
-      } as unknown as ReturnType<typeof nodemailer.createTransport>));
+      vi.mocked(nodemailer.createTransport).mockImplementationOnce(
+        () =>
+          ({
+            sendMail: vi.fn().mockRejectedValue(new Error('550 relay denied'))
+          }) as unknown as ReturnType<typeof nodemailer.createTransport>
+      );
 
       await expect(enviarCorreo({ a: 'a@ejemplo.com', asunto: 'Asunto', texto: 'Cuerpo' })).rejects.toThrow(
         '550 relay denied'

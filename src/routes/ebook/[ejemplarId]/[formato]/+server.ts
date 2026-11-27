@@ -1,52 +1,12 @@
 import { error } from '@sveltejs/kit';
 import { m } from '$lib/paraglide/messages.js';
-import { createReadStream } from 'node:fs';
-import { statSync } from 'node:fs';
-import { Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
-import { db } from '$lib/server/db';
-import { ejemplar, edicion } from '$lib/server/db/schema';
-import { rutaEbook, nombreFichero } from '$lib/server/calibre/archivos';
+import { respuestaEbook } from '$lib/server/calibre/descarga';
 import type { RequestHandler } from './$types';
-
-const TIPOS: Record<string, string> = {
-  epub: 'application/epub+zip',
-  mobi: 'application/x-mobipocket-ebook',
-  pdf: 'application/pdf',
-  fb2: 'application/x-fictionbook+xml',
-  azw3: 'application/vnd.amazon.ebook'
-};
-
-export const GET: RequestHandler = async ({ params, locals }) => {
-  // hooks.server.ts ya redirige a los anónimos, pero una ruta que sirve
-  // ficheros comprueba por su cuenta.
-  if (!locals.usuario) throw error(401, m.error_necesitas_sesion());
-
+const servir: RequestHandler = async ({ params, locals, request }) => {
+  if (!locals.usuario) error(401, m.error_necesitas_sesion());
   const id = Number(params.ejemplarId);
-  if (!Number.isInteger(id)) throw error(400, m.error_ejemplar_invalido());
-
-  const [fila] = await db
-    .select({ calibreBookId: ejemplar.calibreBookId, titulo: edicion.titulo, tipo: ejemplar.tipo })
-    .from(ejemplar)
-    .innerJoin(edicion, eq(edicion.id, ejemplar.edicionId))
-    .where(eq(ejemplar.id, id))
-    .limit(1);
-
-  if (!fila || fila.tipo !== 'digital' || !fila.calibreBookId) {
-    throw error(404, m.ruta_sin_descargable());
-  }
-
-  const ruta = await rutaEbook(process.env.CALIBRE_LIBRARY_PATH!, fila.calibreBookId, params.formato);
-  if (!ruta) throw error(404, m.ruta_fichero_no_encontrado());
-
-  const ext = params.formato.toLowerCase();
-  const nombre = nombreFichero(fila.titulo, ext);
-
-  return new Response(Readable.toWeb(createReadStream(ruta)) as ReadableStream, {
-    headers: {
-      'content-type': TIPOS[ext] ?? 'application/octet-stream',
-      'content-length': String(statSync(ruta).size),
-      'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(nombre)}`
-    }
-  });
+  if (!Number.isInteger(id)) error(400, m.error_ejemplar_invalido());
+  return respuestaEbook({ ejemplarId: id, formato: params.formato, metodo: request.method === 'HEAD' ? 'HEAD' : 'GET' });
 };
+export const GET = servir;
+export const HEAD = servir;

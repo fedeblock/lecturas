@@ -56,6 +56,10 @@ export default async function globalSetup() {
 
   const { sembrarE2E } = await import('./sembrar');
   await sembrarE2E();
+  if (process.env.OPDS_E2E === '1') {
+    const { sembrarOpds } = await import('./opds-sembrar');
+    await sembrarOpds();
+  }
 
   await cliente.end();
 }

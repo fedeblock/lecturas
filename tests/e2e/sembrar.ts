@@ -37,7 +37,9 @@ export async function sembrarE2E() {
   for (const [nombre, email] of [
     ['Paleta', 'paleta@ejemplo.com'],
     ['Riel', 'riel@ejemplo.com'],
-    ['Lang', 'idioma@ejemplo.com']
+    ['Lang', 'idioma@ejemplo.com'],
+    ['OPDS Perfil', 'opds-perfil@ejemplo.com'],
+    ['OPDS HTTP', 'opds-http@ejemplo.com']
   ]) {
     await db.insert(usuario).values({
       nombre, email,

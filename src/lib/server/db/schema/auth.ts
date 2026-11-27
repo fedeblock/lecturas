@@ -91,6 +91,16 @@ export const sesion = pgTable('sesion', {
   expira: timestamp('expira', { withTimezone: true }).notNull()
 }, (t) => [index('sesion_usuario_idx').on(t.usuarioId)]);
 
+/** Claves de solo lectura por dispositivo; el secreto nunca se almacena. */
+export const opdsCredencial = pgTable('opds_credencial', {
+  id: serial('id').primaryKey(),
+  usuarioId: integer('usuario_id').notNull().references(() => usuario.id, { onDelete: 'cascade' }),
+  nombre: text('nombre').notNull(),
+  hashClave: text('hash_clave').notNull(),
+  creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow(),
+  revocadoEn: timestamp('revocado_en', { withTimezone: true })
+}, (t) => [uniqueIndex('opds_credencial_hash_uq').on(t.hashClave), index('opds_credencial_usuario_idx').on(t.usuarioId)]);
+
 // Un sitio es un lugar concreto dentro de una localización: "Living, estante 3",
 // "Armario del despacho". Solo los ejemplares físicos apuntan aquí.
 export const sitio = pgTable('sitio', {

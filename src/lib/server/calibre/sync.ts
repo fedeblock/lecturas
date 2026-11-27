@@ -201,6 +201,23 @@ type Actualizacion = { edicionId: number | null; conflictos: number };
 async function actualizarDesdeCalibre(
   ya: Ejemplar, libro: LibroCalibre
 ): Promise<Actualizacion> {
+  // Los formatos viven en el ejemplar, no en la edición: añadir un MOBI a un
+  // libro que entró como EPUB solo se notaba dando de alta el ejemplar.
+  const entrantes = huellaFormatos(libro.formatos);
+  const formatosCambian = entrantes !== huellaFormatos(ya.formatos);
+  if (formatosCambian) {
+    // Se guarda en el orden que fijó `ordenarFormatos` al leer Calibre, no
+    // ordenado por nombre: ese orden es el que ofrece la ficha, y el primero
+    // es el que recibe quien descarga sin elegir.
+    await db.update(ejemplar)
+      .set({ formatos: libro.formatos })
+      .where(eq(ejemplar.id, ya.id));
+  }
+
+  if (formatosCambian) {
+    await db.update(edicion).set({ actualizado: new Date() }).where(eq(edicion.id, ya.edicionId));
+  }
+
   // Una edición a la que apunta más de un libro de Calibre no tiene un dueño
   // de sus metadatos, y el sync no elige por su cuenta cuál manda.
   //
@@ -220,7 +237,7 @@ async function actualizarDesdeCalibre(
     .select({ cuantos: count() })
     .from(ejemplar)
     .where(and(eq(ejemplar.edicionId, ya.edicionId), isNotNull(ejemplar.calibreBookId)));
-  if (cuantos > 1) return { edicionId: null, conflictos: 0 };
+  if (cuantos > 1) return { edicionId: formatosCambian ? ya.edicionId : null, conflictos: 0 };
 
   const [e] = await db.select().from(edicion).where(eq(edicion.id, ya.edicionId)).limit(1);
   // Un ejemplar sin edición no puede existir (la FK es notNull), pero leerlo
@@ -289,18 +306,6 @@ async function actualizarDesdeCalibre(
       .where(eq(edicion.id, e.id));
   }
 
-  // Los formatos viven en el ejemplar, no en la edición: añadir un MOBI a un
-  // libro que entró como EPUB solo se notaba dando de alta el ejemplar.
-  const entrantes = huellaFormatos(libro.formatos);
-  const formatosCambian = entrantes !== '' && entrantes !== huellaFormatos(ya.formatos);
-  if (formatosCambian) {
-    // Se guarda en el orden que fijó `ordenarFormatos` al leer Calibre, no
-    // ordenado por nombre: ese orden es el que ofrece la ficha, y el primero
-    // es el que recibe quien descarga sin elegir.
-    await db.update(ejemplar)
-      .set({ formatos: libro.formatos })
-      .where(eq(ejemplar.id, ya.id));
-  }
 
   // Los tags NO se tocan acá. Son un conjunto por edición, y una edición puede
   // recibir varios libros de Calibre: reconciliarlos libro a libro los haría
@@ -468,9 +473,9 @@ export async function sincronizarCalibre(opciones: {
   // Trae también la edición: es lo que necesita `reconciliarTags` para saber
   // qué tags le tocan a cada una sin volver a preguntar libro por libro.
   const conEjemplar = new Map(
-    (await db.select({ id: ejemplar.calibreBookId, edicionId: ejemplar.edicionId })
+    (await db.select({ id: ejemplar.calibreBookId, edicionId: ejemplar.edicionId, formatos: ejemplar.formatos })
       .from(ejemplar).where(isNotNull(ejemplar.calibreBookId)))
-      .map((f) => [f.id!, f.edicionId])
+      .map((f) => [f.id!, { edicionId: f.edicionId, formatos: f.formatos }])
   );
 
   /*
@@ -493,8 +498,8 @@ export async function sincronizarCalibre(opciones: {
     verdadCalibre.set(edicionId, conjunto);
   }
   for (const libro of libros) {
-    const edicionId = conEjemplar.get(libro.calibreBookId);
-    if (edicionId !== undefined) anotarTags(edicionId, libro);
+    const existente = conEjemplar.get(libro.calibreBookId);
+    if (existente) anotarTags(existente.edicionId, libro);
   }
 
   const resumen: ResumenSync = { leidos: libros.length, ...RESUMEN_VACIO };
@@ -534,7 +539,11 @@ export async function sincronizarCalibre(opciones: {
   async function procesarLibro(libro: LibroCalibre) {
     const huella = huellaLibro(libro);
 
-    if (huellaGuardada.get(libro.calibreBookId) === huella && conEjemplar.has(libro.calibreBookId)) {
+    const existente = conEjemplar.get(libro.calibreBookId);
+    // El espejo heredado pudo confirmar metadatos sin reconciliar formatos.
+    // La salida rápida comprueba también el estado realmente persistido.
+    if (huellaGuardada.get(libro.calibreBookId) === huella && existente
+      && huellaFormatos(existente.formatos) === huellaFormatos(libro.formatos)) {
       resumen.existentes++;
       resumen.omitidos++;
       return;
@@ -592,6 +601,7 @@ export async function sincronizarCalibre(opciones: {
         // los tags de Calibre: en la rama `edicion-existente`, `altaLibro` no
         // los toca y de otro modo quedarían sin escribir pero con la huella
         // dada por absorbida.
+        await db.update(edicion).set({ actualizado: new Date() }).where(eq(edicion.id, alta.edicionId));
         anotarTags(alta.edicionId, libro);
         resumen.nuevos++;
         edicionesAfectadas.add(alta.edicionId);
@@ -656,6 +666,10 @@ export async function sincronizarCalibre(opciones: {
   const cambioTags = await db.transaction(async (tx) => {
     const cambio = await reconciliarTags(bibliotecaEncogio ? new Map() : verdadCalibre, tx);
     for (const edicionId of cambio.edicionesTocadas) edicionesAfectadas.add(edicionId);
+    if (cambio.edicionesTocadas.length > 0) {
+      await tx.update(edicion).set({ actualizado: new Date() })
+        .where(inArray(edicion.id, cambio.edicionesTocadas));
+    }
 
     if (absorbidos.length > 0) {
       await tx.insert(calibreEspejo)
@@ -739,6 +753,7 @@ export async function sincronizarCalibre(opciones: {
       .from(prestamo)
       .where(eq(prestamo.ejemplarId, d.id));
 
+    await db.update(edicion).set({ actualizado: new Date() }).where(eq(edicion.id, d.edicionId));
     if (prestamos === 0) {
       await db.delete(ejemplar).where(eq(ejemplar.id, d.id));
       edicionesSinEbook.add(d.edicionId);

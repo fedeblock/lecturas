@@ -177,11 +177,13 @@ test('una localización vacía sí se borra', async ({ page }) => {
   await page.getByRole('button', { name: 'Crear localización' }).click();
   await expect(page.getByText('Localización «Oficina de prueba» creada')).toBeVisible();
 
-  const ficha = page.locator('li.tarjeta').filter({ hasText: 'Oficina de prueba' });
+  // Otra prueba crea «Oficina de prueba <sufijo>»: identificar por nombre entero.
+  const nombre = page.getByText('Oficina de prueba', { exact: true });
+  const ficha = page.locator('li.tarjeta').filter({ has: nombre });
   await ficha.getByText(/^Borrar «/).click();
   await expect(ficha.getByText(/Está vacía/)).toBeVisible();
   await ficha.getByRole('button', { name: 'Borrar la localización' }).click();
 
   await expect(page.getByText('Localización borrada')).toBeVisible();
-  await expect(page.locator('li.tarjeta').filter({ hasText: 'Oficina de prueba' })).toHaveCount(0);
+  await expect(page.locator('li.tarjeta').filter({ has: nombre })).toHaveCount(0);
 });

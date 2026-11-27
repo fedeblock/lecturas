@@ -120,12 +120,8 @@ ssh "$HOST" "
   # decide si la cookie de sesión lleva Secure — con https, un acceso por HTTP
   # plano descarta la cookie en silencio y el login parece no hacer nada.
   grep -q '^ORIGIN=' .env || echo 'AVISO: no hay ORIGIN en .env; se usará https://libros.\$DOMINIO'
-  # Se oculta por PATRÓN y no por nombre exacto. Enmascaraba solo
-  # POSTGRES_PASSWORD, así que el día que el .env del servidor sumó
-  # OPENROUTER_API_KEY y GOOGLE_BOOKS_API_KEY las imprimió en claro — en la
-  # terminal de quien despliega y en cualquier log donde eso quede. Un secreto
-  # nuevo no debería tener que acordarse de venir a agregarse a esta lista.
-  sed -E 's/^([A-Z_]*(PASSWORD|SECRET|TOKEN|KEY))=.*/\1=<oculta>/' .env
+  # No volcar .env: un secreto puede estar en una URL o en una variable nueva.
+  echo 'Archivo .env configurado; valores privados omitidos.'
 "
 
 # ---------------------------------------------------------------------------

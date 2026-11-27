@@ -267,6 +267,13 @@
       "when": 1795690800000,
       "tag": "0037_email-ebooks",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795700000000,
+      "tag": "0038_credenciales-opds",
+      "breakpoints": true
     }
   ]
 }

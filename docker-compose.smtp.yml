@@ -1,0 +1,24 @@
+# Activar con COMPOSE_FILE=docker-compose.yml:docker-compose.smtp.yml en .env.
+# Las claves SSH viven fuera del repositorio, en SMTP_TUNNEL_SSH_DIR.
+services:
+  smtp-tunnel:
+    image: lecturas-smtp-tunnel:local
+    build:
+      context: ./docker/smtp-tunnel
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 32
+    # localhost pertenece al mismo espacio de red que web: no se publica SMTP.
+    network_mode: service:web
+    depends_on:
+      web:
+        condition: service_started
+        restart: true
+    volumes:
+      - ${SMTP_TUNNEL_SSH_DIR:?Definir SMTP_TUNNEL_SSH_DIR}:/run/ssh:ro
+    environment:
+      SMTP_TUNNEL_HOST: ${SMTP_TUNNEL_HOST:-<host-del-vps>}
+      SMTP_TUNNEL_USER: ${SMTP_TUNNEL_USER:-<usuario-ssh>}

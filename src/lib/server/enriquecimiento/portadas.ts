@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { esAnchoValido } from '../calibre/portadas';
@@ -162,7 +162,7 @@ export async function guardarPortadaExterna(opciones: {
   if (bytes.length === 0 || bytes.length > MAX_BYTES) return null;
 
   mkdirSync(opciones.directorio, { recursive: true });
-  const temporal = `${destino}.${process.pid}.tmp`;
+  const temporal = `${destino}.${randomUUID()}.tmp`;
   try {
     await sharp(bytes)
       .resize({ width: 1200, height: 1800, fit: 'inside', withoutEnlargement: true })
@@ -180,22 +180,24 @@ export async function miniaturaPortadaExterna(opciones: {
   portada: string;
   directorio: string;
   ancho: number;
+  formato?: 'webp' | 'jpeg';
 }): Promise<string | null> {
+  const formato = opciones.formato ?? 'webp';
   if (!NOMBRE_PORTADA.test(opciones.portada) || !esAnchoValido(opciones.ancho)) return null;
   const origen = join(opciones.directorio, opciones.portada);
   if (!existsSync(origen)) return null;
 
   const { mtimeMs, size } = statSync(origen);
   const miniaturas = join(opciones.directorio, 'miniaturas');
-  const destino = join(miniaturas, `${opciones.portada.slice(0, -5)}-${Math.round(mtimeMs)}-${size}-${opciones.ancho}.webp`);
+  const destino = join(miniaturas, `${opciones.portada.slice(0, -5)}-${Math.round(mtimeMs)}-${size}-${opciones.ancho}.${formato === 'jpeg' ? 'jpg' : 'webp'}`);
   if (existsSync(destino)) return destino;
 
   mkdirSync(miniaturas, { recursive: true });
-  const temporal = `${destino}.${process.pid}.tmp`;
+  const temporal = `${destino}.${randomUUID()}.tmp`;
   try {
     await sharp(origen)
       .resize({ width: opciones.ancho, withoutEnlargement: true })
-      .webp({ quality: 80 })
+      .toFormat(formato, { quality: 80 })
       .toFile(temporal);
     renameSync(temporal, destino);
     return destino;

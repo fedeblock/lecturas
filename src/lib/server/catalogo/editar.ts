@@ -158,7 +158,7 @@ async function reemplazarAutores(obraId: number, nombres: string[]): Promise<voi
 async function refrescarAutoresTexto(obraId: number): Promise<void> {
   await db.execute(sql`
     update edicion e
-    set autores_texto = coalesce((
+    set actualizado = now(), autores_texto = coalesce((
       select string_agg(a.nombre, ', ' order by oa.orden, a.nombre)
       from obra_autor oa join autor a on a.id = oa.autor_id
       where oa.obra_id = e.obra_id

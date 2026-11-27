@@ -56,7 +56,7 @@ export default defineConfig({
   projects: [
     {
       name: 'castellano',
-      testIgnore: /idioma-en-ingles\.spec\.ts/
+      testIgnore: [/idioma-en-ingles\.spec\.ts/, /opds\.spec\.ts/]
     },
     {
       name: 'navegador-en-ingles',

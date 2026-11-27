@@ -164,6 +164,52 @@
     </form>
 
   </section>
+  <section class="seccion-cuenta lectores-cuenta" aria-labelledby="cuenta-lectores">
+    <h2 id="cuenta-lectores">{m.opds_lectores()} <span class="conteo">{data.credencialesOpds.length}</span></h2>
+    <p><a href="/ayuda#opds">{m.ayuda_opds_titulo()} →</a></p>
+    <p class="subtitulo">{m.opds_ayuda()}</p>
+    <ul class="ops opds-configuracion">
+      <li class="op">
+        <span class="rotulo-op">{m.opds_url()}</span>
+        <span class="cuerpo opds-url"><a href={data.urlOpds} data-sveltekit-reload>{data.urlOpds}</a></span>
+      </li>
+      <li class="op">
+        <span class="rotulo-op">{m.opds_usuario()}</span>
+        <span class="cuerpo">{perfil.email}</span>
+      </li>
+      {#each data.credencialesOpds as dispositivo (dispositivo.id)}
+        <li class="op opds-dispositivo">
+          <span class="rotulo-op">{m.opds_dispositivo()}</span>
+          <span class="cuerpo"><strong>{dispositivo.nombre}</strong> <span class="subtitulo">{fecha(dispositivo.creado)}</span></span>
+          <form method="POST" action="?/revocarClaveOpds" use:enhance>
+            <input type="hidden" name="id" value={dispositivo.id} />
+            <button type="submit" class="secundario">{m.opds_revocar()}</button>
+          </form>
+        </li>
+      {/each}
+      <li class="op">
+        <span class="rotulo-op">{m.opds_nuevo()}</span>
+        <form method="POST" action="?/crearClaveOpds" use:enhance>
+          <div class="campo">
+            <label for="opds-nombre">{m.opds_nombre()}</label>
+            <input id="opds-nombre" name="nombre" maxlength="80" required />
+          </div>
+          <button type="submit" disabled={data.credencialesOpds.length >= 10}>{m.opds_crear()}</button>
+        </form>
+        <p class="ayuda">{m.opds_limite()}</p>
+      </li>
+    </ul>
+    {#if form?.errorOpds}<p class="error" role="alert">{form.errorOpds}</p>{/if}
+    {#if form?.hechoOpds}<Aviso clave={form}>{form.hechoOpds}</Aviso>{/if}
+    {#if form?.claveOpds}
+      <div class="campo opds-secreto" role="status">
+        <label for="opds-clave">{m.opds_clave()}</label>
+        <input id="opds-clave" value={form.claveOpds} readonly autocomplete="off" spellcheck="false" />
+        <p class="ayuda">{m.opds_copiar()}</p>
+      </div>
+    {/if}
+
+  </section>
 </div>
 
 <footer class="pie-cuenta">
@@ -181,6 +227,15 @@
 </footer>
 
 <style>
+  .opds-url { overflow-wrap: anywhere; min-width: 0; }
+  .opds-secreto { margin-block: var(--espacio-4); }
+  .opds-secreto input { font-family: var(--fuente-catalogo); width: 100%; }
+
+
+  .lectores-cuenta { grid-column: 1 / -1; }
+  .lectores-cuenta :global(.ops) { margin-bottom: 0; }
+  .lectores-cuenta h2 .conteo { margin-left: var(--espacio-3); }
+
   .enlace-ayuda { display: inline-flex; align-items: center; min-height: var(--toque-min); }
 
   .ajustes-cuenta {
