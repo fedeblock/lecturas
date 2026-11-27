@@ -62,8 +62,12 @@ if [ "$RAPIDO" -eq 0 ]; then
     . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" && nvm use >/dev/null 2>&1 || true
   fi
   echo "node $(node -v)"
-  npm run check >/dev/null || fatal 'svelte-check falló. Corré `npm run check` para verlo.'
-  npm test >/dev/null 2>&1 || fatal 'Las pruebas fallaron. Corré `npm test` para verlas.'
+  # La salida se guarda y no se descarta: hay pruebas que fallan una de cada
+  # tantas corridas, y sin registro repetir el comando no dice cuál fue.
+  REGISTRO=.cache/despliegue-pruebas.log
+  mkdir -p .cache
+  npm run check >"$REGISTRO" 2>&1 || fatal "svelte-check falló. La salida está en $REGISTRO"
+  npm test >"$REGISTRO" 2>&1 || fatal "Las pruebas fallaron. La salida está en $REGISTRO"
   echo 'check y pruebas en verde'
 else
   paso "Sin comprobar (--rapido)"
