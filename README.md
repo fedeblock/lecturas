@@ -57,6 +57,10 @@ npm run test:e2e        # punta a punta, necesita un build
 npm run check           # svelte-check
 ```
 
+Para que cada `git push` compruebe antes que no se publica nada privado:
+`git config core.hooksPath scripts/hooks`. Necesita la lista local
+`docs/terminos-privados.local.json`, que no se versiona.
+
 ## Las decisiones que lo definen
 
 - **El catálogo se deriva de Calibre, en solo lectura.** No hay una segunda copia

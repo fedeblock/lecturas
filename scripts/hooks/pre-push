@@ -1,0 +1,18 @@
+#!/bin/sh
+# Antes de cada `git push`: la guarda del repositorio publicable.
+#
+# Los hooks no viajan con un clon. Se activa una vez en cada copia con
+#   git config core.hooksPath scripts/hooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# Sin la lista, la guarda se salta la búsqueda de términos y pasaría en verde sin
+# haber mirado: acá eso es un error y no un aviso.
+if [ ! -f docs/terminos-privados.local.json ]; then
+  echo 'pre-push: falta docs/terminos-privados.local.json; no se envía nada.' >&2
+  exit 1
+fi
+
+# La configuración sin `globalSetup`: la guarda solo lee git y no debe exigir la
+# base de pruebas levantada.
+exec npx --no-install vitest run --config vitest-sin-reiniciar.config.ts \
+  tests/unidad/repositorio-publicable.test.ts
