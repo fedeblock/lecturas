@@ -20,26 +20,29 @@ const git = (...args: string[]) =>
   execFileSync('git', args, { cwd: RAIZ, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
 /**
- * Lo que no puede aparecer ni en el árbol ni en el historial.
+ * Lo que no puede aparecer ni en el árbol ni en el historial se lee de un
+ * fichero IGNORADO, y no se escribe acá.
  *
- * Partidos en dos a propósito, y no por gusto: la purga reemplaza estos
- * literales en TODOS los blobs, y este archivo es uno de ellos. Escritos
- * enteros, `filter-repo` los reescribiría acá también —cada término pasaría a
- * ser su propio reemplazo— y la prueba quedaría buscando cosas que ya no
- * significan nada, en verde para siempre y sin comprobar nada.
+ * Estuvo acá, con cada término partido en dos para esquivar la purga. Servía
+ * para eso, pero este archivo se publica: quien lo leyera juntaba las mitades.
+ * Una guarda no puede llevar escrito lo que guarda.
  *
- * Es el caso raro de una prueba que tiene que esquivar la operación que
- * verifica. Y no es hipotético: la purga sí pasó por acá, y estos comentarios
- * están reescritos a mano porque los dejó diciendo «X pasaría a ser X».
+ * El formato es `{ "historial": [...], "arbol": [...] }`:
+ *   - `historial` se busca en los archivos, en todos los commits y en los mensajes;
+ *   - `arbol` solo en los archivos actuales. Es para lo que ya salió de la punta
+ *     y todavía no del historial.
+ *
+ * Sin el fichero —un clon ajeno, que no tiene nada que proteger— la búsqueda de
+ * términos se salta; las demás comprobaciones corren igual.
  */
-const PURGADOS = ['<nombre-del-disco>', '<nombre-del-tailnet>', '<clave-de-goodreads>'];
+const FICHERO_TERMINOS = join(RAIZ, 'docs/terminos-privados.local.json');
+const hayTerminos = existsSync(FICHERO_TERMINOS);
+const terminos: { historial?: string[]; arbol?: string[] } = hayTerminos
+  ? JSON.parse(readFileSync(FICHERO_TERMINOS, 'utf8'))
+  : {};
 
-/**
- * El nombre del servidor va aparte: aparece legítimamente en la URL del remoto
- * configurado, que no se publica, así que solo se busca en el CONTENIDO de los
- * archivos y no en la configuración de git.
- */
-const PURGADOS_EN_CONTENIDO = [...PURGADOS, '<nombre-del-servidor>'];
+const PURGADOS = terminos.historial ?? [];
+const PURGADOS_EN_CONTENIDO = [...PURGADOS, ...(terminos.arbol ?? [])];
 
 describe('el repositorio se puede publicar', () => {
   it('no versiona `.claude/` ni `.superpowers/`', () => {
@@ -47,18 +50,17 @@ describe('el repositorio se puede publicar', () => {
     expect(versionados, `siguen versionados:\n${versionados}`).toBe('');
   });
 
-  it('ningún término purgado está en el árbol de trabajo', () => {
+  it.skipIf(!hayTerminos)('ningún término privado está en el árbol de trabajo', () => {
     const fugas: string[] = [];
     for (const termino of PURGADOS_EN_CONTENIDO) {
       // `git grep` recorre solo lo versionado, que es exactamente lo que se
       // publica: un `grep` del disco señalaría archivos ignorados.
       //
-      // Sin excluir este archivo: los términos están partidos justamente para
-      // que no haga falta, y una exclusión escondería el día que alguien
-      // escriba uno entero acá.
+      // Sin excluir este archivo: no lleva ningún término escrito, y una
+      // exclusión escondería el día que alguien escriba uno acá.
       let salida = '';
       try {
-        salida = git('grep', '-Il', termino, '--', '.');
+        salida = git('grep', '-IlF', '-e', termino, '--', '.');
       } catch {
         // `git grep` sale con 1 cuando no encuentra nada: eso es lo que se busca.
       }
@@ -117,7 +119,7 @@ describe('el repositorio se puede publicar', () => {
     for (const termino of PURGADOS) {
       let salida = '';
       try {
-        salida = git('grep', '-Il', termino, ...commits);
+        salida = git('grep', '-IlF', '-e', termino, ...commits);
       } catch {
         // Sin coincidencias.
       }

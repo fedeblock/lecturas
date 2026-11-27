@@ -20,5 +20,5 @@ services:
     volumes:
       - ${SMTP_TUNNEL_SSH_DIR:?Definir SMTP_TUNNEL_SSH_DIR}:/run/ssh:ro
     environment:
-      SMTP_TUNNEL_HOST: ${SMTP_TUNNEL_HOST:-<host-del-vps>}
-      SMTP_TUNNEL_USER: ${SMTP_TUNNEL_USER:-<usuario-ssh>}
+      SMTP_TUNNEL_HOST: ${SMTP_TUNNEL_HOST:?Definir SMTP_TUNNEL_HOST}
+      SMTP_TUNNEL_USER: ${SMTP_TUNNEL_USER:?Definir SMTP_TUNNEL_USER}

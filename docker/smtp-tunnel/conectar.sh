@@ -10,4 +10,4 @@ exec ssh -T -F /dev/null \
   -o ServerAliveInterval=30 \
   -o ServerAliveCountMax=3 \
   -o ConnectTimeout=15 \
-  "${SMTP_TUNNEL_USER:-<usuario-ssh>}@${SMTP_TUNNEL_HOST:-<host-del-vps>}"
+  "${SMTP_TUNNEL_USER:?Definir SMTP_TUNNEL_USER}@${SMTP_TUNNEL_HOST:?Definir SMTP_TUNNEL_HOST}"

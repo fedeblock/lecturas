@@ -61,3 +61,8 @@ playwright-report
 # —`docs/despliegue.md`— es la misma anonimizada: se lee igual, y las
 # mediciones son idénticas porque son lo único que la hace útil.
 docs/despliegue.local.md
+
+# Las copias con los datos reales de esta casa y la lista de términos que la
+# guarda de publicación vigila: existen en disco y no se publican.
+docs/smtp-por-hetzner.local.md
+docs/terminos-privados.local.json
