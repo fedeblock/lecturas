@@ -1,5 +1,5 @@
 #!/bin/sh
-# El comando permitido lo fija authorized_keys en Hetzner, no este cliente.
+# El comando permitido lo fija authorized_keys en el servidor remoto, no este cliente.
 exec ssh -T -F /dev/null \
   -i /run/ssh/id_ed25519 \
   -o BatchMode=yes \

@@ -38,10 +38,8 @@ docker compose exec web node --experimental-strip-types scripts/crear-admin.ts \
 
 No hay registro abierto: las cuentas las crea un administrador.
 
-La guía completa —volúmenes, HTTPS por Tailscale, respaldos, el cron nocturno—
-está en [`docs/despliegue.md`](docs/despliegue.md), y es la bitácora de un
-despliegue real: los tiempos que dice están medidos, con la máquina en la que se
-midieron.
+El resto de las variables —volúmenes, correo, enriquecimiento— está explicado en
+[`.env.example`](.env.example).
 
 El envío de ebooks por email se configura por SMTP; ver
 [`docs/enviar-ebooks-por-correo.md`](docs/enviar-ebooks-por-correo.md).
@@ -71,13 +69,6 @@ npm run check           # svelte-check
 - **El idioma de origen es el castellano.** El inglés es la traducción, y los
   errores que van al registro están en inglés aunque la pantalla hable castellano.
 
-Cada decisión grande tiene su documento en
-[`docs/superpowers/specs/`](docs/superpowers/specs/), con lo que se midió antes y
-lo que se descartó. El sistema de diseño está en
-[`docs/sistema-de-diseno.md`](docs/sistema-de-diseno.md) — por qué la aplicación
-se ve como se ve— y su kit de componentes en
-[`docs/sistema-de-diseno-kit.md`](docs/sistema-de-diseno-kit.md).
-
 ## El glosario
 
 Las cinco palabras que hay que tener claras para leer el código. Las tres
@@ -99,8 +90,7 @@ son las del lector, y etiqueta (*tag*) son las de Calibre.
 
 **El código, los comentarios y los mensajes de commit están en castellano**, y así
 se quedan. La interfaz usa **castellano neutro con tuteo**, sin voseo ni regionalismos, e
-inglés. Esta pauta prevalece sobre las indicaciones lingüísticas de los planes
-históricos.
+inglés.
 
 Lo único que sorprende: **un mensaje nuevo se escribe primero en
 `messages/es.json` y después en `en.json`.** No es una preferencia — `baseLocale`

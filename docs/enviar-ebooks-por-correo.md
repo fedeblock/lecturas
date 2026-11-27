@@ -41,8 +41,19 @@ conserva el entorno con el que se creó el contenedor.
 `CALIBRE_LIBRARY_PATH` también debe estar configurada; Compose la fija en `/books`.
 Una ruta ausente nunca se interpreta como el directorio de trabajo.
 
-Para una instalación doméstica con IP cambiante, ver
-[SMTP a través de Hetzner](smtp-por-hetzner.md).
+Si el proveedor solo acepta IPs autorizadas y la tuya cambia, el archivo
+`docker-compose.smtp.yml` añade un túnel SSH hacia un servidor con IP fija. Se
+activa con `COMPOSE_FILE` y se configura con las variables `SMTP_TUNNEL_*` de
+[`.env.example`](../.env.example). En el servidor remoto, la entrada de
+`authorized_keys` fija el destino:
+
+```text
+restrict,command="/usr/bin/nc -w 600 smtp.ejemplo.com 587" <clave pública>
+```
+
+El túnel escucha en `127.0.0.1:1587`, así que la aplicación usa
+`SMTP_HOST=127.0.0.1`, `SMTP_PORT=1587` y, en `SMTP_TLS_SERVERNAME`, el nombre
+del proveedor para validar su certificado.
 
 ## Resultados y errores
 

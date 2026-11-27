@@ -57,12 +57,10 @@ playwright-report
 # anunciar en este fichero está `.git/info/exclude`.
 .claude/
 
-# La guía de despliegue con los nombres reales de esta casa. La publicada
-# —`docs/despliegue.md`— es la misma anonimizada: se lee igual, y las
-# mediciones son idénticas porque son lo único que la hace útil.
-docs/despliegue.local.md
-
-# Las copias con los datos reales de esta casa y la lista de términos que la
-# guarda de publicación vigila: existen en disco y no se publican.
-docs/smtp-por-hetzner.local.md
-docs/terminos-privados.local.json
+# En `docs/` solo se publica lo que está exceptuado acá abajo. Lo demás —planes,
+# specs, bitácoras, las copias con datos reales y la lista de términos que vigila
+# la guarda de publicación— es de trabajo: existe en disco y no se versiona.
+docs/*
+!docs/capturas/
+!docs/enviar-ebooks-por-correo.md
+!docs/integracion-enriquecimiento-semantica.md

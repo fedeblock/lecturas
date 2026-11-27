@@ -44,10 +44,27 @@ const terminos: { historial?: string[]; arbol?: string[] } = hayTerminos
 const PURGADOS = terminos.historial ?? [];
 const PURGADOS_EN_CONTENIDO = [...PURGADOS, ...(terminos.arbol ?? [])];
 
+/**
+ * De `docs/` solo se publica esta lista. Lo demás —planes, specs, bitácoras de
+ * despliegue— son documentos de trabajo: viven en disco y no se versionan.
+ */
+const DOCS_PUBLICOS = [
+  'docs/capturas/explorar.jpg',
+  'docs/enviar-ebooks-por-correo.md',
+  'docs/integracion-enriquecimiento-semantica.md'
+];
+
+const esInterno = (ruta: string) =>
+  ruta.startsWith('.claude/') ||
+  ruta.startsWith('.superpowers/') ||
+  (ruta.startsWith('docs/') && !DOCS_PUBLICOS.includes(ruta));
+
 describe('el repositorio se puede publicar', () => {
-  it('no versiona `.claude/` ni `.superpowers/`', () => {
-    const versionados = git('ls-files', '.claude', '.superpowers').trim();
-    expect(versionados, `siguen versionados:\n${versionados}`).toBe('');
+  it('no versiona documentos internos', () => {
+    const versionados = git('ls-files', '.claude', '.superpowers', 'docs')
+      .split('\n')
+      .filter((r) => r && esInterno(r));
+    expect(versionados, `siguen versionados:\n${versionados.join('\n')}`).toEqual([]);
   });
 
   it.skipIf(!hayTerminos)('ningún término privado está en el árbol de trabajo', () => {
@@ -151,11 +168,13 @@ describe('el repositorio se puede publicar', () => {
 
     // Los ficheros binarios no los ve `git grep -I`: las imágenes se comprueban
     // por ruta, que es como estaban.
-    const rutas = git('log', '--all', '--pretty=format:', '--name-only', '--diff-filter=A')
+    // `--no-renames`: sin él, un archivo movido a una ruta interna figura como
+    // renombrado y no como añadido.
+    const rutas = git('log', '--all', '--no-renames', '--pretty=format:', '--name-only', '--diff-filter=A')
       .split('\n')
-      .filter((r) => r.startsWith('.claude/') || r.startsWith('.superpowers/'));
+      .filter((r) => r && esInterno(r));
     if (rutas.length > 0) {
-      fugas.push(`${rutas.length} rutas de \`.claude/\` o \`.superpowers/\` siguen en el historial`);
+      fugas.push(`${rutas.length} rutas internas siguen en el historial, p. ej. ${rutas[0]}`);
     }
 
     expect(fugas, `el historial no está limpio:\n${fugas.join('\n')}`).toEqual([]);

@@ -182,4 +182,4 @@ ssh "$HOST" "
 "
 
 printf '\n\033[32m✓ Desplegado %s (%s) en %s\033[0m\n' "$RAMA" "$(git rev-parse --short HEAD)" "$HOST"
-echo 'Cuentas: npm run usuarios -- listar   (o en el servidor, ver docs/despliegue.md)'
+echo 'Cuentas: npm run usuarios -- listar'
