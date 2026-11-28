@@ -50,7 +50,8 @@ puerto 3000. En **Admin → Sincronizar y mantener**, el botón **Sincronizar
 ahora** da de alta tus ebooks. La primera vez tarda: en un catálogo de dos mil
 libros, varios minutos. Hay que repetirlo cuando agregues libros a Calibre.
 
-No hay registro abierto: las cuentas las crea un administrador.
+La contraseña necesita 8 caracteres como mínimo. No hay registro abierto: las
+cuentas las crea un administrador.
 
 El resto de las variables —volúmenes, correo, enriquecimiento— está explicado en
 [`.env.example`](.env.example).

@@ -36,6 +36,14 @@ if (!nombre || !email || !password) {
   process.exit(1);
 }
 
+// El mismo mínimo que `MINIMO_PASSWORD` de src/lib/server/admin/usuarios.ts,
+// repetido por lo mismo que las opciones de argon2: si cambia, cambiar acá.
+const MINIMO_PASSWORD = 8;
+if (password.length < MINIMO_PASSWORD) {
+  console.error(`La contraseña necesita al menos ${MINIMO_PASSWORD} caracteres.`);
+  process.exit(1);
+}
+
 // DATABASE_URL ya está en el entorno del contenedor `web` (lo pone
 // docker-compose.yml) — no depende de dotenv, que es una dependencia de
 // desarrollo y no viaja en la imagen de producción tras

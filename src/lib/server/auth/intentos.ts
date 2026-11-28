@@ -71,3 +71,10 @@ export function crearControlDeAcceso({ maximo, ventanaMs, sinCuenta }: {
 export const intentosDeAcceso = crearControlDeAcceso({
   maximo: 10, ventanaMs: 15 * 60_000, sinCuenta: 10_000
 });
+
+/**
+ * Los intentos de adivinar la contraseña ACTUAL al cambiarla, para quien
+ * encuentra una sesión abierta. Se cuenta por cuenta, así que no necesita tope,
+ * y aparte de `/entrar`: fallar acá no deja a nadie sin poder entrar.
+ */
+export const intentosDeCambio = crearContador(10, 15 * 60_000, Infinity);

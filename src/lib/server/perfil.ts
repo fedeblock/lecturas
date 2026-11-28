@@ -4,6 +4,7 @@ import { db } from './db';
 import { usuario } from './db/schema';
 import { hashearPassword, verificarPassword } from './auth/password';
 import { MINIMO_PASSWORD } from './admin/usuarios';
+import { intentosDeCambio } from './auth/intentos';
 
 /**
  * Lo que una persona puede cambiar de su propia cuenta.
@@ -247,9 +248,13 @@ export async function cambiarPasswordPropia(
     .from(usuario).where(eq(usuario.id, usuarioId)).limit(1);
   if (!u) throw new ErrorPerfil(m.dom_cuenta_propia_no_existe());
 
+  const clave = String(usuarioId);
+  if (!intentosDeCambio.intentar(clave)) throw new ErrorPerfil(m.entrar_error_demasiados());
+
   if (!(await verificarPassword(u.hash, actual))) {
     throw new ErrorPerfil(m.dom_password_no_coincide());
   }
+  intentosDeCambio.olvidar(clave);
 
   await db.update(usuario)
     .set({ hashPassword: await hashearPassword(nueva) })
