@@ -74,6 +74,9 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       ...process.env,
+      // Que el `.env` de quien desarrolla no llegue al servidor bajo prueba: el
+      // de ejemplo trae el ORIGIN de una instalación, en otro puerto.
+      ORIGIN: `http://localhost:${PUERTO_E2E}`,
       // El servidor bajo prueba tiene que escribir en la misma base que
       // sembró globalSetup — nunca en DATABASE_URL (dev) ni en
       // DATABASE_URL_TEST (la de vitest, que además se pisaría con esta).
