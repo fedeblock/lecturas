@@ -9,11 +9,17 @@ Corre en un servidor de casa, detrás de sesión. No hay nada público.
 **Está pensado para una red local o privada** (una VPN como WireGuard o
 Tailscale). No lo expongas directamente a internet.
 
+![El inicio: lo que estás leyendo y lo que te recomendaron](docs/capturas/inicio.jpg)
+
 ![Explorar, con las siete facetas y el índice de etiquetas](docs/capturas/explorar.jpg)
 
-La captura es de una instalación real, con sus 1869 libros. Está en inglés porque
-la interfaz sigue el idioma de quien mira: el castellano es el idioma de origen y
-el inglés la traducción, y las dos están completas.
+![La ficha de un libro, con su ebook, su ejemplar de papel y una reseña](docs/capturas/ficha.jpg)
+
+Las capturas son de una instalación de demostración: libros de dominio público,
+con datos y algunas portadas de [Internet Archive](https://archive.org) (las
+demás son generadas), y personas inventadas. La interfaz está en castellano o en
+inglés según quien mira: el castellano es el idioma de origen y el inglés la
+traducción, y las dos están completas.
 
 ## Qué hace falta
 

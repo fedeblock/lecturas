@@ -50,6 +50,8 @@ const PURGADOS_EN_CONTENIDO = [...PURGADOS, ...(terminos.arbol ?? [])];
  */
 const DOCS_PUBLICOS = [
   'docs/capturas/explorar.jpg',
+  'docs/capturas/ficha.jpg',
+  'docs/capturas/inicio.jpg',
   'docs/enviar-ebooks-por-correo.md',
   'docs/integracion-enriquecimiento-semantica.md'
 ];
