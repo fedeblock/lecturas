@@ -32,7 +32,9 @@ export default defineConfig({
   },
   test: {
     globalSetup: ['./scripts/preparar-test-db.ts'],
-    env: { NODE_ENV: 'test' },
+    // `SMTP_HOST` vacío ANTES de leer el `.env` (dotenv no pisa lo que ya está):
+    // ninguna prueba puede enviar correo, tenga el `.env` lo que tenga.
+    env: { NODE_ENV: 'test', SMTP_HOST: '' },
     setupFiles: ['dotenv/config'],
     include: ['tests/**/*.test.ts'],
     exclude: ['tests/e2e/**'],
