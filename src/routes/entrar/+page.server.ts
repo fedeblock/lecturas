@@ -4,6 +4,7 @@ import { db } from '$lib/server/db';
 import { usuario } from '$lib/server/db/schema';
 import { verificarPassword, hashSenuelo } from '$lib/server/auth/password';
 import { crearSesion, COOKIE_SESION, cookieSegura } from '$lib/server/auth/session';
+import { intentosDeAcceso } from '$lib/server/auth/intentos';
 // El mensaje se resuelve acá y no en la plantilla porque el error viaja en el
 // `fail`, ya redactado. El middleware tiene el idioma puesto para este pedido,
 // así que `m.*()` en el servidor devuelve el del usuario que está entrando —o
@@ -21,6 +22,13 @@ export const actions: Actions = {
       return fail(400, { error: m.entrar_error_faltan_datos(), email });
     }
 
+    // Antes de tocar la base y de gastar un argon2: pasado el límite no se
+    // verifica nada. Vale igual para un email sin cuenta, para no delatar cuáles
+    // la tienen.
+    if (!intentosDeAcceso.intentar(email)) {
+      return fail(429, { error: m.entrar_error_demasiados(), email });
+    }
+
     const [u] = await db.select().from(usuario).where(eq(usuario.email, email)).limit(1);
 
     // Verificamos siempre contra un hash real de argon2 — el del usuario si
@@ -34,6 +42,7 @@ export const actions: Actions = {
       return fail(400, { error: m.entrar_error_credenciales(), email });
     }
 
+    intentosDeAcceso.olvidar(email);
     const s = await crearSesion(u.id);
     cookies.set(COOKIE_SESION, s.id, {
       path: '/', httpOnly: true, sameSite: 'lax',

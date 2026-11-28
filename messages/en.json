@@ -6,6 +6,7 @@
 	"entrar_boton": "Sign in",
 	"entrar_error_faltan_datos": "Fill in your email and password.",
 	"entrar_error_credenciales": "Wrong email or password.",
+	"entrar_error_demasiados": "Too many attempts. Wait fifteen minutes and try again.",
 	"perfil_idioma_rotulo": "Language",
 	"perfil_idioma_bajada": "What language you see the app in. It's saved to your account, so it follows you from your phone to your computer. Book titles and descriptions aren't translated: they always show up in whatever language they were written in.",
 	"perfil_idioma_navegador": "Follow my browser",

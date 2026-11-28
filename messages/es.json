@@ -6,6 +6,7 @@
 	"entrar_boton": "Entrar",
 	"entrar_error_faltan_datos": "Completa el email y la contraseña.",
 	"entrar_error_credenciales": "Email o contraseña incorrectos.",
+	"entrar_error_demasiados": "Demasiados intentos. Espera un cuarto de hora y vuelve a probar.",
 	"perfil_idioma_rotulo": "Idioma",
 	"perfil_idioma_bajada": "En qué idioma ves la aplicación. Se guarda en tu cuenta, así que te sigue del teléfono al equipo. Los títulos y las descripciones de los libros no se traducen: se muestran siempre en el idioma en que están escritos.",
 	"perfil_idioma_navegador": "Como el navegador",
