@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { page } from '$app/state';
   import { m } from '$lib/paraglide/messages.js';
   let { form } = $props();
 </script>
@@ -12,6 +13,9 @@
        No es un logotipo —el sistema no tiene ninguno— es el nombre compuesto con la
        tipografía del producto. Estaba plano acá y en el riel. -->
   <h1 class="marca-entrar"><span class="block">Block</span>Reads</h1>
+  {#if page.url.searchParams.get('clave') === 'guardada'}
+    <p role="status">{m.clave_guardada()}</p>
+  {/if}
   <form method="POST" use:enhance>
     <label for="email">{m.entrar_campo_email()}</label>
     <input id="email" name="email" type="email" value={form?.email ?? ''} required autocomplete="username" />
