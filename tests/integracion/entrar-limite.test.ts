@@ -77,6 +77,12 @@ describe('límite de intentos al entrar', () => {
     expect(r.filter((x) => x.status === 429)).toHaveLength(20);
   });
 
+  // Un email de megas guardado como clave llenaría la memoria. No se cuenta:
+  // se rechaza antes.
+  it('un email imposiblemente largo se rechaza sin llegar a contarse', async () => {
+    await fallar(`${'x'.repeat(300)}@ejemplo.com`, 12);
+  });
+
   it('cambiar mayúsculas o espacios no da intentos nuevos', async () => {
     await fallar('mayusculas@ejemplo.com', 10);
     expect((await entrar('  MAYUSCULAS@Ejemplo.com ', CLAVE)).status).toBe(429);

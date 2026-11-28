@@ -15,10 +15,26 @@
 export function crearLimitador({ maximo, ventanaMs, claves }: {
   maximo: number;
   ventanaMs: number;
-  /** Tope de claves recordadas, para que emails inventados no llenen la memoria. */
+  /** Tope de claves recordadas. Acotar el LARGO de cada una es de quien llama. */
   claves: number;
 }) {
   const cuentas = new Map<string, { n: number; hasta: number }>();
+
+  /**
+   * Libera un hueco sin perdonar a nadie bloqueado: si bastara con llenar el
+   * contador para borrarlo, el límite no limitaría nada. Salen las vencidas y,
+   * si no hay, la que menos intentos lleva. Con todas bloqueadas no hay hueco.
+   */
+  function hacerSitio(ahora: number): boolean {
+    for (const [k, c] of cuentas) if (c.hasta <= ahora) cuentas.delete(k);
+    if (cuentas.size < claves) return true;
+    let sobra: string | undefined;
+    let menos = maximo;
+    for (const [k, c] of cuentas) {
+      if (c.n < menos) [sobra, menos] = [k, c.n];
+    }
+    return sobra !== undefined && cuentas.delete(sobra);
+  }
 
   return {
     /** Anota un intento y dice si se puede seguir adelante con él. */
@@ -32,8 +48,7 @@ export function crearLimitador({ maximo, ventanaMs, claves }: {
         return true;
       }
       cuentas.delete(clave);
-      // Un `Map` recorre en orden de alta: la primera es la más antigua.
-      if (cuentas.size >= claves) cuentas.delete(cuentas.keys().next().value!);
+      if (cuentas.size >= claves && !hacerSitio(ahora)) return false;
       cuentas.set(clave, { n: 1, hasta: ahora + ventanaMs });
       return true;
     },

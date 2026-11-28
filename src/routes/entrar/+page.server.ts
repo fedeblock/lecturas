@@ -22,6 +22,12 @@ export const actions: Actions = {
       return fail(400, { error: m.entrar_error_faltan_datos(), email });
     }
 
+    // Ningún email real pasa de 254 caracteres, y lo que se cuenta se guarda en
+    // memoria: sin este tope, cada petición podría dejar ahí varios megas.
+    if (email.length > 254) {
+      return fail(400, { error: m.entrar_error_credenciales(), email: '' });
+    }
+
     // Antes de tocar la base y de gastar un argon2: pasado el límite no se
     // verifica nada. Vale igual para un email sin cuenta, para no delatar cuáles
     // la tienen.
