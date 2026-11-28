@@ -12,32 +12,10 @@
  *
  * Vive en memoria: hay un solo proceso, y reiniciarlo perdona.
  */
-export function crearLimitador({ maximo, ventanaMs, claves }: {
-  maximo: number;
-  ventanaMs: number;
-  /** Tope de claves recordadas. Acotar el LARGO de cada una es de quien llama. */
-  claves: number;
-}) {
+function crearContador(maximo: number, ventanaMs: number, tope: number) {
   const cuentas = new Map<string, { n: number; hasta: number }>();
 
-  /**
-   * Libera un hueco sin perdonar a nadie bloqueado: si bastara con llenar el
-   * contador para borrarlo, el límite no limitaría nada. Salen las vencidas y,
-   * si no hay, la que menos intentos lleva. Con todas bloqueadas no hay hueco.
-   */
-  function hacerSitio(ahora: number): boolean {
-    for (const [k, c] of cuentas) if (c.hasta <= ahora) cuentas.delete(k);
-    if (cuentas.size < claves) return true;
-    let sobra: string | undefined;
-    let menos = maximo;
-    for (const [k, c] of cuentas) {
-      if (c.n < menos) [sobra, menos] = [k, c.n];
-    }
-    return sobra !== undefined && cuentas.delete(sobra);
-  }
-
   return {
-    /** Anota un intento y dice si se puede seguir adelante con él. */
     intentar(clave: string): boolean {
       const ahora = Date.now();
       const c = cuentas.get(clave);
@@ -48,7 +26,8 @@ export function crearLimitador({ maximo, ventanaMs, claves }: {
         return true;
       }
       cuentas.delete(clave);
-      if (cuentas.size >= claves && !hacerSitio(ahora)) return false;
+      // Un `Map` recorre en orden de alta: la primera es la más antigua.
+      if (cuentas.size >= tope) cuentas.delete(cuentas.keys().next().value!);
       cuentas.set(clave, { n: 1, hasta: ahora + ventanaMs });
       return true;
     },
@@ -58,6 +37,37 @@ export function crearLimitador({ maximo, ventanaMs, claves }: {
   };
 }
 
-export const intentosDeAcceso = crearLimitador({
-  maximo: 10, ventanaMs: 15 * 60_000, claves: 10_000
+/**
+ * Los emails con cuenta y sin ella se cuentan APARTE, porque un solo contador
+ * con tope no tiene salida buena cuando alguien lo llena de emails inventados:
+ * si hace sitio, perdona a la cuenta atacada; si no lo hace, no entra nadie.
+ *
+ * Los de cuentas son tantos como cuentas, así que no necesitan tope y nada los
+ * expulsa. Los inventados sí, y olvidarlos no da acceso a nada. Lo que queda: a
+ * fuerza de diez mil peticiones se puede averiguar si UN email tiene cuenta,
+ * mirando si sigue bloqueado después. Se acepta; las otras dos salidas eran
+ * peores.
+ */
+export function crearControlDeAcceso({ maximo, ventanaMs, sinCuenta }: {
+  maximo: number;
+  ventanaMs: number;
+  /** Tope de emails sin cuenta recordados. Acotar su LARGO es de quien llama. */
+  sinCuenta: number;
+}) {
+  const conCuenta = crearContador(maximo, ventanaMs, Infinity);
+  const ajenos = crearContador(maximo, ventanaMs, sinCuenta);
+
+  return {
+    /** Anota un intento y dice si se puede seguir adelante con él. */
+    intentar(email: string, tieneCuenta: boolean): boolean {
+      return (tieneCuenta ? conCuenta : ajenos).intentar(email);
+    },
+    olvidar(email: string): void {
+      conCuenta.olvidar(email);
+    }
+  };
+}
+
+export const intentosDeAcceso = crearControlDeAcceso({
+  maximo: 10, ventanaMs: 15 * 60_000, sinCuenta: 10_000
 });

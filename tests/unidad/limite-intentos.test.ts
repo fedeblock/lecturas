@@ -1,36 +1,38 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { crearLimitador } from '../../src/lib/server/auth/intentos';
+import { describe, expect, it } from 'vitest';
+import { crearControlDeAcceso } from '../../src/lib/server/auth/intentos';
 
-const MINUTO = 60_000;
+const control = () => crearControlDeAcceso({ maximo: 2, ventanaMs: 60_000, sinCuenta: 3 });
 
-describe('contador de intentos lleno', () => {
-  afterEach(() => vi.useRealTimers());
+/** Muchos emails inventados, cada uno hasta quedar bloqueado. */
+function inundar(c: ReturnType<typeof control>) {
+  for (let i = 0; i < 20; i++) {
+    c.intentar(`inventado-${i}`, false);
+    c.intentar(`inventado-${i}`, false);
+  }
+}
 
-  it('llenarlo con claves inventadas no libera una cuenta bloqueada', () => {
-    const l = crearLimitador({ maximo: 2, ventanaMs: MINUTO, claves: 3 });
-    l.intentar('victima');
-    l.intentar('victima');
-    for (let i = 0; i < 20; i++) l.intentar(`inventada-${i}`);
-    expect(l.intentar('victima')).toBe(false);
+describe('contra una inundación de emails inventados', () => {
+  it('una cuenta bloqueada sigue bloqueada', () => {
+    const c = control();
+    c.intentar('victima', true);
+    c.intentar('victima', true);
+    inundar(c);
+    expect(c.intentar('victima', true)).toBe(false);
   });
 
-  it('para hacer sitio olvida primero la clave con menos intentos', () => {
-    const l = crearLimitador({ maximo: 5, ventanaMs: MINUTO, claves: 3 });
-    for (let i = 0; i < 3; i++) l.intentar('insistente');
-    l.intentar('b');
-    l.intentar('c');
-    l.intentar('d');
-    expect([l.intentar('insistente'), l.intentar('insistente'), l.intentar('insistente')])
-      .toEqual([true, true, false]);
+  it('las demás personas pueden seguir entrando', () => {
+    const c = control();
+    inundar(c);
+    expect(c.intentar('otra-persona', true)).toBe(true);
+    expect(c.intentar('uno-nuevo', false)).toBe(true);
   });
 
-  it('si todas están bloqueadas rechaza las nuevas hasta que venzan', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const l = crearLimitador({ maximo: 1, ventanaMs: MINUTO, claves: 2 });
-    l.intentar('a');
-    l.intentar('b');
-    expect(l.intentar('c')).toBe(false);
-    vi.setSystemTime(Date.now() + MINUTO + 1);
-    expect(l.intentar('c')).toBe(true);
+  it('lo guardado de emails sin cuenta tiene tope: se olvida el más antiguo', () => {
+    const c = control();
+    c.intentar('antiguo', false);
+    c.intentar('antiguo', false);
+    expect(c.intentar('antiguo', false)).toBe(false);
+    inundar(c);
+    expect(c.intentar('antiguo', false)).toBe(true);
   });
 });

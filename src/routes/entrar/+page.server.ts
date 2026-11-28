@@ -28,14 +28,14 @@ export const actions: Actions = {
       return fail(400, { error: m.entrar_error_credenciales(), email: '' });
     }
 
-    // Antes de tocar la base y de gastar un argon2: pasado el límite no se
-    // verifica nada. Vale igual para un email sin cuenta, para no delatar cuáles
-    // la tienen.
-    if (!intentosDeAcceso.intentar(email)) {
+    const [u] = await db.select().from(usuario).where(eq(usuario.email, email)).limit(1);
+
+    // Antes de gastar un argon2: pasado el límite no se verifica nada. Se
+    // responde igual tenga cuenta el email o no, para no delatar cuáles la
+    // tienen.
+    if (!intentosDeAcceso.intentar(email, Boolean(u))) {
       return fail(429, { error: m.entrar_error_demasiados(), email });
     }
-
-    const [u] = await db.select().from(usuario).where(eq(usuario.email, email)).limit(1);
 
     // Verificamos siempre contra un hash real de argon2 — el del usuario si
     // existe y está activo, o uno señuelo si no — para pagar el mismo costo
