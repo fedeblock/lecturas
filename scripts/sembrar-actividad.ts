@@ -100,13 +100,13 @@ const RESENAS = [
 ];
 
 const MOTIVOS = [
-  'Te va a gustar la primera parte, la segunda discutila conmigo.',
-  'Me acordé de vos en el capítulo cuatro. Leelo y me contás.',
+  'Te va a gustar la primera parte; la segunda la discutimos.',
+  'Me acordé de ti en el capítulo cuatro. Léelo y me cuentas.',
   'Es cortito y te va a arruinar la semana, en el buen sentido.',
-  'Vos que decías que no leías ensayo: empezá por este.',
+  'Tú que decías que no leías ensayo: empieza por este.',
   'Lo terminé anoche y necesito que alguien más lo lea para hablarlo.',
   'Insisto con este. Van tres veces que te lo nombro.',
-  'No es lo que solés leer y por eso te lo mando.'
+  'No es lo que sueles leer y por eso te lo mando.'
 ];
 
 const NOTAS_FAMILIA = [
@@ -369,7 +369,7 @@ async function sembrar() {
     if (idsSueltos[1]) {
       await db.insert(prestamo).values({
         ejemplarId: idsSueltos[1], aTexto: ['la vecina del 4º', 'un compañero de la oficina',
-          'mi hermana', 'el del kiosco', 'una amiga de la facultad', 'el profe de literatura'][i]!,
+          'mi hermana', 'Pablo, del kiosco', 'una amiga de la facultad', 'Mario, profe de literatura'][i]!,
         desde: dia(31)
       });
       await db.update(ejemplar).set({ estado: 'prestado' })
