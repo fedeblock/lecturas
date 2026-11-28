@@ -111,3 +111,15 @@ export const sitio = pgTable('sitio', {
 }, (t) => [index('sitio_localizacion_idx').on(t.localizacionId)]);
 
 export type Sitio = typeof sitio.$inferSelect;
+
+/**
+ * El enlace para elegir contraseña que se envía por correo. La cuenta es la
+ * clave primaria: hay a lo sumo UNO vivo, y pedir otro pisa al anterior. Como
+ * en `sesion` y `opds_credencial`, el token no se guarda, solo su huella.
+ */
+export const enlaceAcceso = pgTable('enlace_acceso', {
+  usuarioId: integer('usuario_id').primaryKey().references(() => usuario.id, { onDelete: 'cascade' }),
+  hashToken: text('hash_token').notNull(),
+  expira: timestamp('expira', { withTimezone: true }).notNull(),
+  creado: timestamp('creado', { withTimezone: true }).notNull().defaultNow()
+}, (t) => [uniqueIndex('enlace_acceso_hash_uq').on(t.hashToken)]);

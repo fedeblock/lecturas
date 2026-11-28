@@ -5,6 +5,7 @@ import { usuario } from './db/schema';
 import { hashearPassword, verificarPassword } from './auth/password';
 import { MINIMO_PASSWORD } from './admin/usuarios';
 import { intentosDeCambio } from './auth/intentos';
+import { anularEnlace } from './auth/enlaces';
 
 /**
  * Lo que una persona puede cambiar de su propia cuenta.
@@ -259,6 +260,7 @@ export async function cambiarPasswordPropia(
   await db.update(usuario)
     .set({ hashPassword: await hashearPassword(nueva) })
     .where(eq(usuario.id, usuarioId));
+  await anularEnlace(usuarioId);
 }
 
 /**

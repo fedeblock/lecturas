@@ -3,6 +3,7 @@ import { m } from '$lib/paraglide/messages.js';
 import { db } from '../db';
 import { localizacion, usuario } from '../db/schema';
 import { hashearPassword } from '../auth/password';
+import { anularEnlace } from '../auth/enlaces';
 
 /**
  * Alta y administración de cuentas.
@@ -151,6 +152,8 @@ export async function cambiarActivo(usuarioId: number, activo: boolean) {
   await exigirUnAdmin(usuarioId, esAdmin && u.activo, esAdmin && activo);
 
   await db.update(usuario).set({ activo }).where(eq(usuario.id, usuarioId));
+  // Si se reactiva, que no vuelva a valer un correo de antes.
+  if (!activo) await anularEnlace(usuarioId);
 }
 
 /** Cambia el rol, sin dejar la localización sin administración. */
@@ -202,6 +205,7 @@ export async function restablecerPassword(usuarioId: number, password: string) {
   await db.update(usuario)
     .set({ hashPassword: await hashearPassword(password) })
     .where(eq(usuario.id, usuarioId));
+  await anularEnlace(usuarioId);
 }
 
 /**
@@ -227,7 +231,11 @@ export async function editarCuenta(
     throw new ErrorAltaUsuario(m.dom_email_repetido());
   }
 
+  const [antes] = await db.select({ email: usuario.email }).from(usuario)
+    .where(eq(usuario.id, usuarioId)).limit(1);
   await db.update(usuario).set({ nombre, email }).where(eq(usuario.id, usuarioId));
+  // El enlace salió hacia la dirección vieja, que quizá ya no es suya.
+  if (antes && antes.email !== email) await anularEnlace(usuarioId);
 }
 
 /** Crea una localización. Es lo que necesita el alta de la primera cuenta de una casa. */
