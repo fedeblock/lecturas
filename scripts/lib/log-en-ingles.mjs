@@ -15,7 +15,7 @@
  * inglés en el registro.
  *
  * Va dentro del `--import` que ya usan todos los scripts y la línea de cron
- * documentada en `docs/despliegue.md`: un `--import` nuevo obligaría a editar
+ * de cada instalación: un `--import` nuevo obligaría a editar
  * el crontab de cada instalación.
  *
  * El `try` no es adorno. `src/lib/paraglide` es código GENERADO y está en el

@@ -19,7 +19,7 @@ export type ProveedoresDeEscaneo = {
  * Lo que la cascada entera puede tardar antes de rendirse.
  *
  * El número sale de afuera, no de acá: la instalación vive detrás de Nginx
- * Proxy Manager, que corta la petición a los 60 s (ver `docs/roadmap.md`), y
+ * Proxy Manager, que corta la petición a los 60 s, y
  * `consultar` de `/escanear` es un POST síncrono. Sin tope, sumando los cuatro
  * adaptadores —y el tramo de Goodreads son hasta TRES peticiones encadenadas de
  * 10 s— el peor caso son 60 s justos: quien escanea vería un error del proxy en

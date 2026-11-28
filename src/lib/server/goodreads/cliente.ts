@@ -390,7 +390,7 @@ export function crearClienteGoodreads(opciones: {
   /**
    * Respaldo sin clave: la propia página del libro trae el mismo grafo dentro
    * de `__NEXT_DATA__`. Existe porque la X-Api-Key de arriba es una clave fija
-   * tomada de un cliente de terceros y va a rotar; esto sobrevive a eso.
+   * sin documentar que puede dejar de servir; esto sobrevive a eso.
    *
    * Cloudflare la corta a las pocas peticiones, así que solo sirve con una
    * caché por delante — nunca como vía principal.

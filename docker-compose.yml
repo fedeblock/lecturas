@@ -65,24 +65,17 @@ services:
       # `directorioAvatares()` lanza, y la ruta que sirve el fichero devolvería
       # un 500 en cada avatar. Va con su volumen propio, abajo.
       AVATARES_PATH: /datos/avatares
-      # Recepción de Goodreads. Sin la clave la aplicación funciona igual, pero
-      # cae siempre al respaldo sin clave, que Cloudflare corta a las pocas
-      # peticiones: en la práctica el bloque no aparecería casi nunca.
-      #
-      # La clave es fija, de un endpoint que Goodreads no documenta, y VA A
-      # ROTAR: cuando deje de funcionar se cambia en el `.env` del servidor y
-      # se reinicia, sin reconstruir la imagen.
-      #
-      # Sin valor por defecto a propósito: acá había uno, y era una copia viva
-      # de una credencial raspada de un tercero en un fichero que se publica.
-      # De dónde sacarla está en `.env.example`.
+      # Recepción de Goodreads, opcional. Sin estas dos la aplicación funciona
+      # igual, pero cae siempre al respaldo sin clave, que Cloudflare corta a
+      # las pocas peticiones. Cambiarlas solo pide reiniciar, no reconstruir.
+      # Ver `.env.example`.
       GOODREADS_GRAPHQL_URL: ${GOODREADS_GRAPHQL_URL:-}
       GOODREADS_API_KEY: ${GOODREADS_API_KEY:-}
       # Puesto a 1 se corta TODA la salida a Goodreads, que hoy son dos cosas
       # distintas: la ficha sirve solo lo que ya está en caché, y el escaneo
       # deja de usar Goodreads como fuente —los libros que solo conoce él
       # quedan sin ficha y encolados, igual que antes de que fuera una fuente.
-      # Es la escotilla para el día que rote la clave: lo ya cacheado se sigue
+      # Es la escotilla para el día que la clave deje de servir: lo ya cacheado se sigue
       # mostrando en vez de desaparecer.
       GOODREADS_DESACTIVADO: ${GOODREADS_DESACTIVADO:-}
       GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
@@ -97,17 +90,17 @@ services:
     volumes:
       # SOLO LECTURA. La aplicación nunca escribe en la biblioteca de Calibre.
       #
-      # La ruta del host sale del `.env` DEL SERVIDOR y no está cocida acá: es
-      # el único valor de este fichero que depende de cómo tenés montados los
+      # La ruta del host sale del `.env` y no está cocida acá: es
+      # el único valor de este fichero que depende de cómo tienes montados los
       # discos, y con un valor fijo cada quien tenía que editar el compose.
-      # Si no la definís, el contenedor monta una ruta que no existe y la
+      # Si no la defines, el contenedor monta una ruta que no existe y la
       # sincronización de Calibre aborta diciéndolo.
       - ${CALIBRE_HOST_PATH:-/ruta/de/Books/CalibreLibrary}:/books:ro
       - lecturas-portadas:/cache/portadas
       # A diferencia del anterior, este NO es un caché: guarda las imágenes
-      # que sube la gente a sus listas y no se puede regenerar. Respaldalo.
+      # que sube la gente a sus listas y no se puede regenerar. Respáldalo.
       - lecturas-listas:/datos/listas
-      # Tampoco es caché: los avatares no se regeneran. Respaldalo.
+      # Tampoco es caché: los avatares no se regeneran. Respáldalo.
       - lecturas-avatares:/datos/avatares
       - lecturas-portadas-externas:/cache/portadas-externas
 

@@ -6,6 +6,9 @@ tiene prestada, quién la leyó y qué le pareció.
 
 Corre en un servidor de casa, detrás de sesión. No hay nada público.
 
+**Está pensado para una red local o privada** (una VPN como WireGuard o
+Tailscale). No lo expongas directamente a internet.
+
 ![Explorar, con las siete facetas y el índice de etiquetas](docs/capturas/explorar.jpg)
 
 La captura es de una instalación real, con sus 1869 libros. Está en inglés porque
@@ -22,19 +25,24 @@ el inglés la traducción, y las dos están completas.
 - **Postgres 16+** con `pg_trgm`, `unaccent` y `vector`. El `docker-compose.yml`
   levanta uno con las tres.
 
-Los ebooks se dan de alta solos desde Calibre. Los libros de papel se agregan
-escaneando el código de barras con la cámara del teléfono, importando un CSV de
-Goodreads o StoryGraph, o a mano.
+Los ebooks se dan de alta al sincronizar con Calibre. Los libros de papel se
+agregan escaneando el código de barras con la cámara del teléfono, importando un
+CSV de Goodreads o StoryGraph, o a mano.
 
 ## Cómo arrancarlo
 
 ```bash
-cp .env.example .env    # y editarlo: al menos CALIBRE_LIBRARY_PATH y SESSION_SECRET
+cp .env.example .env    # completa POSTGRES_PASSWORD, ORIGIN y CALIBRE_HOST_PATH
 docker compose up -d
 docker compose exec web node --experimental-strip-types scripts/aplicar-migraciones.ts
 docker compose exec web node --experimental-strip-types scripts/crear-admin.ts \
   <nombre> <email> <contraseña>
 ```
+
+Entra por la dirección que pusiste en `ORIGIN`; la aplicación escucha en el
+puerto 3000. En **Admin → Sincronizar y mantener**, el botón **Sincronizar
+ahora** da de alta tus ebooks. La primera vez tarda: en un catálogo de dos mil
+libros, varios minutos. Hay que repetirlo cuando agregues libros a Calibre.
 
 No hay registro abierto: las cuentas las crea un administrador.
 
@@ -47,6 +55,7 @@ El envío de ebooks por email se configura por SMTP; ver
 ## Para desarrollar
 
 ```bash
+cp .env.example .env    # la sección 2; los valores de ejemplo sirven
 npm install
 npm run db:up           # Postgres de desarrollo, en Docker
 npm run db:migrate

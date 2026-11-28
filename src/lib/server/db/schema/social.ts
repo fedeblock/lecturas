@@ -79,7 +79,7 @@ export const listaEtiqueta = pgTable('lista_etiqueta', {
  *
  * Es la tabla que §11 del handout afirmaba que ya existía y no existía, y sin la
  * cual el punto 2 del escritorio de §6 —«¿Qué me recomendaron?»— no se podía
- * construir. Ver `docs/roadmap.md`.
+ * construir.
  *
  * RECOMENDAR NO ES COMPARTIR, y la distinción decide el modelo. Compartir es
  * mandarle a alguien el enlace de `/obra/N`, que cualquier cuenta con sesión abre:

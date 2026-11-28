@@ -1,5 +1,5 @@
 // El primer usuario: no se puede crear desde la interfaz porque no hay
-// registro público (ver docs/despliegue.md — dar de alta una cuenta es una
+// registro público (dar de alta una cuenta es una
 // decisión de confianza, no un trámite).
 //
 // Se ejecuta con `docker compose exec web node --experimental-strip-types

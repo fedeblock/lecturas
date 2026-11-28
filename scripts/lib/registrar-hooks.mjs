@@ -17,8 +17,7 @@
  *     escrito en `log-en-ingles.mjs`.
  *
  * Los dos en el mismo `--import` a propósito: la línea de cron está escrita en
- * `docs/despliegue.md` y en el crontab de cada instalación, y sumar un
- * `--import` obligaría a editar los dos.
+ * el crontab de cada instalación, y sumar un `--import` obligaría a editarla.
  */
 import { register } from 'node:module';
 

@@ -793,7 +793,7 @@ test('el inicio es el escritorio de §6, no un menú', async ({ page }) => {
   await expect(page.getByText(/\d+ obras · \d+ físicos · \d+ ebooks/)).toBeVisible();
 
   // Las cuatro secciones, cada una con su rótulo. «Te recomendaron» no está:
-  // no existe la tabla `recomendacion` (ver docs/roadmap.md).
+  // no existe la tabla `recomendacion`.
   for (const rotulo of ['Leyendo ahora', 'Prestado ahora', 'Temas', 'Terminado este año']) {
     await expect(page.getByRole('heading', { name: new RegExp(rotulo) })).toBeVisible();
   }
