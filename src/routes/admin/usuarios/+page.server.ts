@@ -4,6 +4,7 @@ import {
   crearUsuario, estadisticasUsuarios, cambiarActivo, cambiarRol, cambiarLocalizacion,
   restablecerPassword, editarCuenta, localizacionesDisponibles, ErrorAltaUsuario
 } from '$lib/server/admin/usuarios';
+import { enviarEnlace, invitacionDisponible } from '$lib/server/auth/invitacion';
 import type { Actions, PageServerLoad } from './$types';
 
 // Number(null) es 0 y Number.isInteger(0) es true: exigir > 0 descarta un
@@ -17,7 +18,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   if (locals.usuario?.rol !== 'admin') error(403, m.error_solo_admin());
 
   const [usuarios, localizaciones] = await Promise.all([estadisticasUsuarios(), localizacionesDisponibles()]);
-  return { usuarios, localizaciones, yo: locals.usuario.id };
+  return { usuarios, localizaciones, yo: locals.usuario.id, puedeInvitar: invitacionDisponible() };
 };
 
 /**
@@ -44,15 +45,46 @@ export const actions: Actions = {
 
     if (localizacionId === null) return fail(400, { error: m.ruta_elegi_localizacion(), nombre, email });
 
+    // Sin contraseña y con correo: la elige la persona desde el enlace. Mientras
+    // tanto la cuenta tiene una al azar que no ve nadie.
+    const porEnlace = password === '' && invitacionDisponible();
+    let creado: Awaited<ReturnType<typeof crearUsuario>>;
     try {
-      const creado = await crearUsuario({ nombre, email, password, rol, localizacionId });
-      return { creado: creado.nombre };
+      creado = await crearUsuario({
+        nombre, email, rol, localizacionId,
+        password: porEnlace ? crypto.randomUUID() + crypto.randomUUID() : password
+      });
     } catch (e) {
       // Los mensajes de ErrorAltaUsuario están escritos para leerse; cualquier
       // otro fallo es del servidor y no se le enseña a nadie.
       if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message, nombre, email });
       throw e;
     }
+    if (!porEnlace) return { creado: creado.nombre };
+
+    try {
+      await enviarEnlace(creado.id);
+    } catch (e) {
+      // La cuenta ya existe: se dice, y el botón de su ficha reenvía.
+      if (e instanceof ErrorAltaUsuario) return { creado: creado.nombre, error: e.message };
+      throw e;
+    }
+    return { creado: creado.nombre, enlaceDeAlta: true };
+  },
+
+  enviarEnlace: async ({ request, locals }) => {
+    if (locals.usuario?.rol !== 'admin') return fail(403, { error: m.error_no_autorizado() });
+
+    const id = idPositivo((await request.formData()).get('id'));
+    if (id === null) return fail(400, { error: m.error_usuario_invalido() });
+
+    try {
+      await enviarEnlace(id);
+    } catch (e) {
+      if (e instanceof ErrorAltaUsuario) return fail(400, { error: e.message });
+      throw e;
+    }
+    return { enlaceEnviado: id };
   },
 
   activar: async ({ request, locals }) => {

@@ -32,6 +32,9 @@
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 {#if form?.creado}<Aviso clave={form}>{m.cuentas_creada({ nombre: form.creado })}</Aviso>{/if}
+{#if form?.enlaceDeAlta || form?.enlaceEnviado}
+  <Aviso clave={form}>{m.cuentas_enlace_enviado()}</Aviso>
+{/if}
 {#if form?.editado}<Aviso clave={form}>{m.cuentas_datos_guardados()}</Aviso>{/if}
 {#if form?.passwordPuesta}
   <Aviso clave={form}>{m.cuentas_password_cambiada()}</Aviso>
@@ -45,6 +48,9 @@
 <p class="subtitulo">
   {m.cuentas_ni_la_propia()}
 </p>
+{#if !data.puedeInvitar}
+  <p class="subtitulo">{m.cuentas_sin_correo()}</p>
+{/if}
 
 <Rotulo contador={data.usuarios.length}>{m.cuentas_quien_tiene()}</Rotulo>
 <ul class="lista-simple">
@@ -140,6 +146,14 @@
             <button type="submit" class="secundario">{m.cuentas_mudar()}</button>
           </form>
 
+          {#if data.puedeInvitar && u.activo}
+            <form method="POST" action="?/enviarEnlace" use:enhance>
+              <input type="hidden" name="id" value={u.id} />
+              <p class="subtitulo">{m.cuentas_enviar_enlace_ayuda({ email: u.email })}</p>
+              <button type="submit" class="secundario">{m.cuentas_enviar_enlace()}</button>
+            </form>
+          {/if}
+
           <form method="POST" action="?/password" use:enhance>
             <input type="hidden" name="id" value={u.id} />
             <div class="campo">
@@ -198,9 +212,11 @@
 
     <div class="campo">
       <label for="password">{m.cuentas_password_inicial()}</label>
-      <input id="password" name="password" type="password" minlength="8" required
+      <input id="password" name="password" type="password" minlength="8" required={!data.puedeInvitar}
         autocomplete="new-password" />
-      <small class="subtitulo">{m.cuentas_password_inicial_ayuda()}</small>
+      <small class="subtitulo">
+        {data.puedeInvitar ? m.cuentas_password_opcional_ayuda() : m.cuentas_password_inicial_ayuda()}
+      </small>
     </div>
 
     <div class="campo">

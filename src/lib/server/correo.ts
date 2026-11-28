@@ -10,6 +10,12 @@ function credales() {
   };
 }
 
+/** Si hay con qué enviar. No comprueba que las credenciales sirvan. */
+export function correoConfigurado(): boolean {
+  const { host, usuario, clave } = credales();
+  return Boolean(host && usuario && clave);
+}
+
 /** El remitente que figura en el correo. Sin él el servidor rechaza el envío. */
 function remitente() {
   return process.env.SMTP_FROM?.trim() || credales().usuario;

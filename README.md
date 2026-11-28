@@ -51,7 +51,8 @@ ahora** da de alta tus ebooks. La primera vez tarda: en un catálogo de dos mil
 libros, varios minutos. Hay que repetirlo cuando agregues libros a Calibre.
 
 La contraseña necesita 8 caracteres como mínimo. No hay registro abierto: las
-cuentas las crea un administrador.
+cuentas las crea un administrador. Con el correo configurado (`SMTP_*`), al dar de
+alta puedes dejar la contraseña vacía: la persona recibe un enlace y la elige.
 
 El resto de las variables —volúmenes, correo, enriquecimiento— está explicado en
 [`.env.example`](.env.example).

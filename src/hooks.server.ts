@@ -4,11 +4,9 @@ import { anotarIdioma } from '$lib/server/idioma';
 import { paraglideMiddleware } from '$lib/paraglide/server';
 import { autenticarOpds, esRutaOpds } from '$lib/server/opds/acceso';
 
-/*
-  Por el identificador de la ruta y no por el principio del camino: así es
-  pública esa página y ninguna otra que alguien cuelgue de `/clave/`.
-*/
-const RUTAS_PUBLICAS = ['/entrar', '/clave/[token]'];
+const RUTAS_PUBLICAS = ['/entrar'];
+/** La página del enlace de acceso, y ninguna otra que cuelgue de `/clave/`. */
+const PAGINA_DEL_ENLACE = /^\/clave\/[^/]+$/;
 
 export const handle: Handle = async ({ event, resolve }) => {
   const id = event.cookies.get(COOKIE_SESION);
@@ -27,7 +25,8 @@ export const handle: Handle = async ({ event, resolve }) => {
     });
   }
 
-  if (!event.locals.usuario && !RUTAS_PUBLICAS.includes(event.route.id ?? '')) {
+  const publica = RUTAS_PUBLICAS.includes(event.url.pathname) || PAGINA_DEL_ENLACE.test(event.url.pathname);
+  if (!event.locals.usuario && !publica) {
     throw redirect(303, '/entrar');
   }
 
