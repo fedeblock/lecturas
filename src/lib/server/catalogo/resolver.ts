@@ -52,7 +52,14 @@ export type Resolucion =
 // sentidos y se toma el mayor.
 const UMBRAL_TRIGRAM = 0.55;
 
-export async function resolver(e: LibroEntrante): Promise<Resolucion> {
+/**
+ * Con `sinDudas` nunca contesta `revisar`: decide solo con coincidencias
+ * exactas. Es lo que usa el sync de Calibre, que manda sobre lo que hay: dos
+ * fichas allá son dos libros, y apartarlas dejaba libros fuera del catálogo.
+ */
+export async function resolver(
+  e: LibroEntrante, { sinDudas = false }: { sinDudas?: boolean } = {}
+): Promise<Resolucion> {
   const tituloNorm = normalizarTitulo(e.titulo);
   const autorNorm = e.autores.length ? normalizarAutor(e.autores[0]) : '';
   const isbn = normalizarIsbn(e.isbn);
@@ -65,7 +72,7 @@ export async function resolver(e: LibroEntrante): Promise<Resolucion> {
     if (porIsbn.length > 0) {
       const exacto = porIsbn.find((c) => c.tituloNorm === tituloNorm);
       if (exacto) return { tipo: 'edicion-existente', edicionId: exacto.id, obraId: exacto.obraId };
-      return {
+      if (!sinDudas) return {
         tipo: 'revisar',
         motivo: `ISBN ${isbn} ya existe con otro título`,
         candidatos: porIsbn.map((c) => ({ edicionId: c.id, titulo: c.titulo }))
@@ -90,6 +97,8 @@ export async function resolver(e: LibroEntrante): Promise<Resolucion> {
     if (porTituloAutor.length > 0) {
       return { tipo: 'obra-existente', obraId: porTituloAutor[0].obraId };
     }
+
+    if (sinDudas) return { tipo: 'nuevo' };
 
     // Paso 5: vía difusa. No decide nunca; solo levanta la mano.
     const parecidos = await db.execute(sql`

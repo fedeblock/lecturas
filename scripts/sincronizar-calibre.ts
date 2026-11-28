@@ -55,7 +55,7 @@ try {
     // dos mil libros informan lo mismo que ocho y se leen mejor.
     cadaCuantos: 200,
     alProgresar: async (p) => {
-      const hechos = p.nuevos + p.actualizados + p.existentes + p.enRevision;
+      const hechos = p.nuevos + p.actualizados + p.existentes;
       console.log(`   … ${hechos}/${p.leidos}`);
     }
   });
@@ -65,7 +65,6 @@ try {
   console.log(`  Nuevos .................. ${r.nuevos}`);
   console.log(`  Actualizados ............ ${r.actualizados}`);
   console.log(`  Ya estaban .............. ${r.existentes}  (${r.omitidos} omitidos por huella)`);
-  console.log(`  A la cola de revisión ... ${r.enRevision}`);
   if (r.conflictos > 0) {
     console.log(`\n  ⚠ ${r.conflictos} ISBN no se escribieron: ya los tiene otra edición.`);
     console.log('    Son ediciones duplicadas que hay que fundir a mano.');

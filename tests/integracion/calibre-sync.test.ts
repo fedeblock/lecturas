@@ -197,7 +197,7 @@ describe('sincronizarCalibre', () => {
     ]);
     const resumen = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: await propietario() });
 
-    expect(resumen).toMatchObject({ leidos: 2, nuevos: 2, enRevision: 0 });
+    expect(resumen).toMatchObject({ leidos: 2, nuevos: 2 });
     expect(await db.select().from(edicion)).toHaveLength(2);
 
     const ejemplares = await db.select().from(ejemplar);
@@ -261,18 +261,66 @@ describe('sincronizarCalibre', () => {
       .toBe('Frank Herbert/Dune (1)/cover.jpg');
   });
 
-  it('encola los tomos que comparten ISBN en vez de fundirlos', async () => {
+  it('los tomos que comparten ISBN entran todos, y el ISBN queda en uno', async () => {
     const dir = crearLibreriaFixture([
       { id: 1, title: 'La comédie humaine Livre 1, Tome 1', author: 'Honoré de Balzac', lang: 'fra', isbn: '1412175275' },
       { id: 2, title: 'La comédie humaine Livre 4', author: 'Honoré de Balzac', lang: 'fra', isbn: '1412175275' }
     ]);
     const resumen = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: await propietario() });
 
-    expect(resumen.enRevision).toBe(1);
-    expect(await db.select().from(edicion)).toHaveLength(1);
-    const pendientes = await db.select().from(revisionDuplicado);
-    expect(pendientes).toHaveLength(1);
-    expect(pendientes[0].motivo).toContain('ISBN');
+    expect(resumen).toMatchObject({ nuevos: 2, conflictos: 1, fallidos: 0 });
+    expect((await db.select().from(edicion)).map((e) => e.isbn13).filter(Boolean)).toHaveLength(1);
+    expect(await db.select().from(ejemplar)).toHaveLength(2);
+    expect(await db.select().from(revisionDuplicado)).toHaveLength(0);
+  });
+
+  // Calibre es la fuente de verdad: dos fichas allá son dos libros, por mucho
+  // que se parezcan sus títulos.
+  it('dos libros de títulos parecidos y mismo autor entran los dos', async () => {
+    const dir = crearLibreriaFixture([
+      { id: 1, title: 'Little Men', author: 'Louisa May Alcott' },
+      { id: 2, title: 'Little Women', author: 'Louisa May Alcott' }
+    ]);
+    const resumen = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: await propietario() });
+
+    expect(resumen).toMatchObject({ nuevos: 2, fallidos: 0 });
+    expect(await db.select().from(obra)).toHaveLength(2);
+    expect(await db.select().from(revisionDuplicado)).toHaveLength(0);
+  });
+
+  it('un ISBN que ya tiene otro libro no impide enlazar por título y autor', async () => {
+    const p = await propietario();
+    await sincronizarCalibre({ propietarioId: p, rutaLibreria: crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', isbn: '1412175275' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' }
+    ]) });
+
+    const r = await sincronizarCalibre({ propietarioId: p, rutaLibreria: crearLibreriaFixture([
+      { id: 1, title: 'Dune', author: 'Frank Herbert', isbn: '1412175275' },
+      { id: 2, title: 'Rayuela', author: 'Julio Cortázar' },
+      { id: 3, title: 'Rayuela', author: 'Julio Cortázar', isbn: '1412175275' }
+    ]) });
+
+    expect(r).toMatchObject({ nuevos: 1, fallidos: 0, conflictos: 1 });
+    expect(await db.select().from(edicion)).toHaveLength(2);
+    expect(await db.select().from(ejemplar)).toHaveLength(3);
+  });
+
+  it('cierra los casos de Calibre que quedaban en revisión, y solo esos', async () => {
+    const caso = (fuente: string, titulo: string) => ({
+      titulo, autores: 'Louisa May Alcott', motivo: 'viejo', candidatos: [],
+      payload: { titulo, autores: ['Louisa May Alcott'], idioma: 'eng', fuente }
+    });
+    await db.insert(revisionDuplicado).values([
+      caso('calibre', 'Little Women'), caso('goodreads', 'Jo\'s Boys')
+    ]);
+    const dir = crearLibreriaFixture([{ id: 1, title: 'Little Women', author: 'Louisa May Alcott' }]);
+
+    await sincronizarCalibre({ rutaLibreria: dir, propietarioId: await propietario() });
+
+    const filas = await db.select().from(revisionDuplicado);
+    expect(Object.fromEntries(filas.map((f) => [f.titulo, f.resuelto])))
+      .toEqual({ 'Little Women': true, "Jo's Boys": false });
   });
 
   it('un libro que desaparece de Calibre ya no cuenta como leído', async () => {
@@ -302,7 +350,7 @@ describe('sincronizarCalibre', () => {
     // El que desapareció no cuenta como nuevo ni como existente: la corrida ni
     // lo mira en el bucle, porque ya no aparece en la lectura de Calibre. Sale
     // en `borrados`, que es un contador aparte.
-    expect(resumen).toMatchObject({ leidos: 1, nuevos: 0, existentes: 1, enRevision: 0 });
+    expect(resumen).toMatchObject({ leidos: 1, nuevos: 0, existentes: 1 });
   });
 
   it('cada libro leído cae en exactamente un contador', async () => {
@@ -312,7 +360,7 @@ describe('sincronizarCalibre', () => {
       { id: 3, title: 'Rayuela', author: 'Julio Cortázar' }
     ]);
     const r = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: await propietario() });
-    expect(r.nuevos + r.actualizados + r.existentes + r.enRevision).toBe(r.leidos);
+    expect(r.nuevos + r.actualizados + r.existentes).toBe(r.leidos);
   });
 
   it('una segunda corrida detecta un título corregido en Calibre y lo actualiza', async () => {
@@ -938,19 +986,4 @@ describe('espejo de Calibre', () => {
     expect(await db.select().from(ejemplar)).toHaveLength(1);
   });
 
-  // Un libro encolado no se absorbió: no se le guarda huella. Si se le
-  // guardara, resolver el duplicado a mano no serviría de nada — el sync no
-  // volvería a mirarlo nunca, porque en Calibre no cambió nada.
-  it('reintenta los libros que quedaron en la cola de revisión', async () => {
-    const p = await propietario();
-    const dir = crearLibreriaFixture([
-      { id: 1, title: 'La comédie humaine Livre 1, Tome 1', author: 'Honoré de Balzac', lang: 'fra', isbn: '1412175275' },
-      { id: 2, title: 'La comédie humaine Livre 4', author: 'Honoré de Balzac', lang: 'fra', isbn: '1412175275' }
-    ]);
-    const primera = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
-    expect(primera.enRevision).toBe(1);
-
-    const segunda = await sincronizarCalibre({ rutaLibreria: dir, propietarioId: p });
-    expect(segunda).toMatchObject({ enRevision: 1, omitidos: 1 });
-  });
 });

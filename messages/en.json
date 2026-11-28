@@ -954,7 +954,6 @@
 	"cat_nuevos": "New in the catalogue: {n}",
 	"cat_actualizados": "Updated from Calibre: {n}",
 	"cat_existentes": "Already there: {n}",
-	"cat_en_revision": "To the review queue: {n}",
 	"cat_borrados": "Ebooks deleted in Calibre, deleted here: {n}",
 	"cat_retirados": "Ebooks deleted in Calibre, retired because they had loans: {n}",
 	"cat_tags_agregados": "New tags from Calibre: {n}",

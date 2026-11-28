@@ -73,7 +73,6 @@
     <li>{m.cat_nuevos({ n: form.resumen.nuevos })}</li>
     <li>{m.cat_actualizados({ n: form.resumen.actualizados })}</li>
     <li>{m.cat_existentes({ n: form.resumen.existentes })}</li>
-    <li>{m.cat_en_revision({ n: form.resumen.enRevision })}</li>
     <!--
       Las bajas se muestran SIEMPRE que las haya, y no escondidas en el renglón
       tenue de abajo: borrar un ebook porque desapareció de Calibre es lo único

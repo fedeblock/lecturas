@@ -26,6 +26,7 @@ import {
   prestamo,
   calibreEspejo,
   tag,
+  revisionDuplicado,
   type Ejemplar
 } from '../db/schema';
 import { encolarIndexacionSemantica } from '../busqueda/cola-indexacion';
@@ -41,12 +42,11 @@ export type ResumenSync = {
   actualizados: number;
   /** Ya estaban y no hubo nada que cambiar. */
   existentes: number;
-  enRevision: number;
   /**
    * Cuántos se saltaron por huella, sin consultarlos ni uno por uno.
    *
    * Es un **subconjunto de `existentes`**, no un quinto contador: la suma que
-   * da `leidos` sigue siendo nuevos + actualizados + existentes + enRevision.
+   * da `leidos` sigue siendo nuevos + actualizados + existentes.
    */
   omitidos: number;
   /** Ebooks borrados de Calibre que se borraron acá. */
@@ -86,11 +86,11 @@ export type ResumenSync = {
 };
 
 /**
- * Cada libro leído cae en exactamente uno de los cuatro primeros contadores.
+ * Cada libro leído cae en exactamente uno de los tres primeros contadores.
  * Los de tags no: cuentan vínculos, no libros.
  */
 export const RESUMEN_VACIO: Omit<ResumenSync, 'leidos'> = {
-  nuevos: 0, actualizados: 0, existentes: 0, enRevision: 0, omitidos: 0,
+  nuevos: 0, actualizados: 0, existentes: 0, omitidos: 0,
   conflictos: 0, fallidos: 0, borrados: 0, retirados: 0, bajasOmitidas: 0,
   tagsAgregados: 0, tagsBorrados: 0
 };
@@ -572,43 +572,58 @@ export async function sincronizarCalibre(opciones: {
       }
       absorbidos.push({ calibreBookId: libro.calibreBookId, huella });
     } else {
-      const r = await resolver(libro);
-      const alta = await altaLibro(libro, r);
+      const r = await resolver(libro, { sinDudas: true });
+      // El ISBN es único en el catálogo y en Calibre no: varios tomos comparten
+      // uno. El libro entra igual, sin ese ISBN, y se cuenta como conflicto.
+      const isbn = normalizarIsbn(libro.isbn);
+      const [otraConEseIsbn] = isbn
+        ? await db.select({ id: edicion.id }).from(edicion).where(and(
+            eq(edicion.isbn13, isbn),
+            r.tipo === 'edicion-existente' ? ne(edicion.id, r.edicionId) : undefined
+          )).limit(1)
+        : [];
+      const entrante = otraConEseIsbn ? { ...libro, isbn: null } : libro;
+      if (otraConEseIsbn) resumen.conflictos++;
+      // Sin dudas no hay rama `revisar`, que es la única que devuelve null.
+      const alta = (await altaLibro(entrante, r))!;
 
-      if (!alta) {
-        // Sin huella a propósito: un libro encolado NO se absorbió. Si se le
-        // guardara, resolver el duplicado a mano no serviría de nada — el
-        // sync no volvería a mirarlo nunca, porque en Calibre no cambió nada.
-        resumen.enRevision++;
-      } else {
-        const [nuevoEjemplar] = await db.insert(ejemplar).values({
-          edicionId: alta.edicionId,
-          propietarioId: opciones.propietarioId,
-          tipo: 'digital',
-          calibreBookId: libro.calibreBookId,
-          formatos: libro.formatos
-        }).returning();
-        // `altaLibro` puede haber creado una edición completa o haber enlazado
-        // el primer ejemplar Calibre a una edición canónica preexistente. En el
-        // segundo caso hay que aplicar el mismo contrato de metadatos antes de
-        // confirmar la huella; de otro modo páginas/tags (y un ISBN corregido)
-        // quedarían marcados como absorbidos sin persistirse.
-        if (r.tipo === 'edicion-existente') {
-          resumen.conflictos += (await actualizarDesdeCalibre(nuevoEjemplar, libro)).conflictos;
-        }
-        // La edición nace o se enlaza en esta corrida, así que no estaba en el
-        // mapa de arriba. Se anota ahora para que la reconciliación le aplique
-        // los tags de Calibre: en la rama `edicion-existente`, `altaLibro` no
-        // los toca y de otro modo quedarían sin escribir pero con la huella
-        // dada por absorbida.
-        await db.update(edicion).set({ actualizado: new Date() }).where(eq(edicion.id, alta.edicionId));
-        anotarTags(alta.edicionId, libro);
-        resumen.nuevos++;
-        edicionesAfectadas.add(alta.edicionId);
-        absorbidos.push({ calibreBookId: libro.calibreBookId, huella });
+      const [nuevoEjemplar] = await db.insert(ejemplar).values({
+        edicionId: alta.edicionId,
+        propietarioId: opciones.propietarioId,
+        tipo: 'digital',
+        calibreBookId: libro.calibreBookId,
+        formatos: libro.formatos
+      }).returning();
+      // `altaLibro` puede haber creado una edición completa o haber enlazado
+      // el primer ejemplar Calibre a una edición canónica preexistente. En el
+      // segundo caso hay que aplicar el mismo contrato de metadatos antes de
+      // confirmar la huella; de otro modo páginas/tags (y un ISBN corregido)
+      // quedarían marcados como absorbidos sin persistirse.
+      if (r.tipo === 'edicion-existente') {
+        resumen.conflictos += (await actualizarDesdeCalibre(nuevoEjemplar, entrante)).conflictos;
       }
+      // La edición nace o se enlaza en esta corrida, así que no estaba en el
+      // mapa de arriba. Se anota ahora para que la reconciliación le aplique
+      // los tags de Calibre: en la rama `edicion-existente`, `altaLibro` no
+      // los toca y de otro modo quedarían sin escribir pero con la huella
+      // dada por absorbida.
+      await db.update(edicion).set({ actualizado: new Date() }).where(eq(edicion.id, alta.edicionId));
+      anotarTags(alta.edicionId, libro);
+      resumen.nuevos++;
+      edicionesAfectadas.add(alta.edicionId);
+      absorbidos.push({ calibreBookId: libro.calibreBookId, huella });
     }
   }
+
+  // Los casos de Calibre que quedaron apartados de corridas anteriores ya no
+  // esperan nada: este sync da de alta todo lo que Calibre tiene. Dejarlos en la
+  // pantalla invitaría a «separar» uno y tenerlo dos veces.
+  await db.update(revisionDuplicado)
+    .set({ resuelto: true })
+    .where(and(
+      eq(revisionDuplicado.resuelto, false),
+      sql`${revisionDuplicado.payload}->>'fuente' = 'calibre'`
+    ));
 
   /*
     ¿Encogió la biblioteca? Se decide ACÁ, antes de reconciliar tags.

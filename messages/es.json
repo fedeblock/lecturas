@@ -954,7 +954,6 @@
 	"cat_nuevos": "Nuevos en el catálogo: {n}",
 	"cat_actualizados": "Actualizados desde Calibre: {n}",
 	"cat_existentes": "Ya estaban: {n}",
-	"cat_en_revision": "A la cola de revisión: {n}",
 	"cat_borrados": "Ebooks borrados de Calibre, borrados aquí: {n}",
 	"cat_retirados": "Ebooks borrados de Calibre, retirados por tener préstamos: {n}",
 	"cat_tags_agregados": "Tags nuevos desde Calibre: {n}",

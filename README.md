@@ -67,6 +67,7 @@ npm run db:up           # Postgres de desarrollo, en Docker
 npm run db:migrate
 npm run dev
 
+npx playwright install chromium    # una vez: el navegador de las pruebas
 npm test                # unidad e integración
 npm run test:e2e        # punta a punta, necesita un build
 npm run check           # svelte-check
