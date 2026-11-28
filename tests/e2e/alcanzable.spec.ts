@@ -268,12 +268,13 @@ test('las facetas de Explorar se ven todas, sin deslizarse, hasta a 320px', asyn
         .toBeLessThanOrEqual(caja.x + caja.width + 1);
     }
 
-    // Fluye HACIA ABAJO y no hacia el costado: la cuarta arranca más abajo que la
+    // Fluye HACIA ABAJO y no hacia el costado: la última arranca más abajo que la
     // primera. Es la mitad que importa — no desbordar se consigue también
-    // recortando, y recortar es justo lo que se está arreglando.
+    // recortando, y recortar es justo lo que se está arreglando. La última y no
+    // una posición fija: cuántas entran por renglón depende de cuántas sean.
     const primera = (await opciones[0].boundingBox())!;
-    const cuarta = (await opciones[3].boundingBox())!;
-    expect(cuarta.y, `las facetas no bajaron de renglón a ${ancho}px`)
+    const ultima = (await opciones.at(-1)!.boundingBox())!;
+    expect(ultima.y, `las facetas no bajaron de renglón a ${ancho}px`)
       .toBeGreaterThan(primera.y);
   }
 });

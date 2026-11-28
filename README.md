@@ -11,7 +11,7 @@ Tailscale). No lo expongas directamente a internet.
 
 ![El inicio: lo que estás leyendo y lo que te recomendaron](docs/capturas/inicio.jpg)
 
-![Explorar, con las siete facetas y el índice de etiquetas](docs/capturas/explorar.jpg)
+![Explorar: las facetas y el índice de etiquetas](docs/capturas/explorar.jpg)
 
 ![La ficha de un libro, con su ebook, su ejemplar de papel y una reseña](docs/capturas/ficha.jpg)
 

@@ -25,7 +25,7 @@ export type EntradaIndice = {
 export type Pagina = { limite?: number; desplazamiento?: number };
 
 export type CampoFiltro =
-  | 'inicialTitulo' | 'autor' | 'etiqueta' | 'editorial' | 'anio' | 'idioma' | 'localizacion';
+  | 'inicialTitulo' | 'autor' | 'etiqueta' | 'editorial' | 'anio' | 'idioma' | 'localizacion' | 'formato';
 
 /** Un filtro puesto: qué campo y con qué valor. */
 export type Filtro = { campo: CampoFiltro; valor: string };
@@ -277,6 +277,39 @@ export async function localizacionesConSitios(
   }));
 }
 
+/** Los dos valores de la faceta de formato, en el orden en que se ofrecen. */
+const FORMATOS_DE_COPIA = ['fisico', 'digital'] as const;
+type FormatoDeCopia = (typeof FORMATOS_DE_COPIA)[number];
+
+const esFormato = (valor: string): valor is FormatoDeCopia =>
+  (FORMATOS_DE_COPIA as readonly string[]).includes(valor);
+
+/** Cómo se lee un formato, o null si no es ninguno de los dos. */
+export function nombreDeFormato(valor: string): string | null {
+  if (!esFormato(valor)) return null;
+  return valor === 'fisico' ? m.buscar_formato_fisico() : m.buscar_formato_digital();
+}
+
+/**
+ * Cuántos LIBROS hay en papel y cuántos en ebook. El que está en los dos cuenta
+ * en cada uno, así que las cifras no suman el total del catálogo.
+ */
+export async function formatos(filtros: Filtro[] = []): Promise<EntradaIndice[]> {
+  const filas = await db.execute(sql`
+    select ej.tipo as valor, count(distinct e.id) as conteo
+    from edicion e
+    join ejemplar ej on ej.edicion_id = e.id and ej.retirado_en is null
+    where ${dondeDe(filtros)}
+    group by 1
+  `);
+  return FORMATOS_DE_COPIA.flatMap((valor) => {
+    const fila = filas.find((f) => f.valor === valor);
+    return fila
+      ? [{ valor, etiqueta: nombreDeFormato(valor)!, conteo: Number(fila.conteo) }]
+      : [];
+  });
+}
+
 export async function idiomasPorFrecuencia(
   filtros: Filtro[] = [], p: Pagina = {}
 ): Promise<EntradaIndice[]> {
@@ -329,6 +362,15 @@ function condicion(campo: CampoFiltro, valor: string): SQL | null {
     }
     case 'idioma':
       return sql`e.idioma = ${valor}`;
+    case 'formato': {
+      // El formato es de las COPIAS, tengan sitio o no: es justo lo que «dónde
+      // está» no puede contestar. Una dada de baja ya no está en la casa.
+      if (!esFormato(valor)) return null;
+      return sql`exists (
+        select 1 from ejemplar ejf
+        where ejf.edicion_id = e.id and ejf.tipo = ${valor} and ejf.retirado_en is null
+      )`;
+    }
     case 'localizacion': {
       // El valor lleva prefijo —`casa:3` o `sitio:12`— porque la casa entera y
       // cada uno de sus estantes son entradas hermanas del mismo índice, y el

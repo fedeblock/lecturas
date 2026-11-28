@@ -164,6 +164,9 @@
 	"faceta_localizacion_largo": "Por dónde está",
 	"faceta_localizacion_corto": "Dónde está",
 	"faceta_localizacion_plural": "lugares",
+	"faceta_formato_largo": "Por formato",
+	"faceta_formato_corto": "Formato",
+	"faceta_formato_plural": "formatos",
 	"actividad_rafaga": [
 		{
 			"declarations": [

@@ -44,3 +44,14 @@ test('las facetas se reparten en horizontal', async ({ page }) => {
   }
 
 });
+
+test('se puede quedar solo con los libros en papel', async ({ page }) => {
+  await entrar(page);
+  await page.goto('/explorar/etiqueta');
+
+  await page.locator('.facetas').getByRole('link', { name: 'Formato' }).click();
+  await page.getByRole('link', { name: 'Agregar Físico al filtro' }).click();
+
+  await expect(page).toHaveURL(/\/explorar\/formato\/fisico/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Físico' })).toBeVisible();
+});

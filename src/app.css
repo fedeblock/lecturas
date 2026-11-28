@@ -739,7 +739,8 @@ button:disabled {
 
 .facetas a {
   display: flex;
-  flex: 1 1 6rem;
+  /* 5rem y no más: son ocho, y a 700px tienen que entrar en una fila. */
+  flex: 1 1 5rem;
   align-items: center;
   justify-content: center;
   min-width: 0;

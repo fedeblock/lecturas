@@ -20,7 +20,7 @@
   // «Filtrando por N <plural>» y no «N <plural> elegidas»: el adjetivo obliga a
   // concordar en género —etiqueta y editorial son femeninas, autor y año
   // masculinos— y la primera versión decía «2 etiquetas elegidos». Sin adjetivo la
-  // frase sirve para las siete facetas con solo el plural bien escrito.
+  // frase sirve para las ocho facetas con solo el plural bien escrito.
   //
   // Esa restricción es del CASTELLANO y ahora está donde le corresponde, dentro
   // del mensaje `explorar_filtrando_por` de `es.json`. El inglés no la hereda: no
@@ -221,7 +221,7 @@
       <!--
         La clave es el EJEMPLAR cuando la lista es de copias: con un filtro de
         localización, el mismo título sale una vez por estante y `edicionId`
-        estaría repetido. Cae en `edicionId` para las otras seis facetas, donde
+        estaría repetido. Cae en `edicionId` para las otras siete facetas, donde
         la unidad sigue siendo la edición.
       -->
       <ul class="rejilla">

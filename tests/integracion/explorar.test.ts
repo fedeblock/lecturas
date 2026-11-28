@@ -452,9 +452,9 @@ describe('el índice se pagina', () => {
 describe('registro de facetas', () => {
   beforeEach(limpiarTablas);
 
-  it('expone las siete facetas', () => {
+  it('expone las ocho facetas', () => {
     expect(FACETAS.map((f) => f.clave))
-      .toEqual(['titulo', 'autor', 'etiqueta', 'editorial', 'anio', 'idioma', 'localizacion']);
+      .toEqual(['titulo', 'autor', 'etiqueta', 'editorial', 'anio', 'idioma', 'localizacion', 'formato']);
   });
 
   it('resuelve una clave conocida y rechaza una desconocida', () => {
@@ -946,5 +946,54 @@ describe('la faceta de dónde está', () => {
       expect(ids).toHaveLength(3);
       expect(new Set(ids).size).toBe(3);
     });
+  });
+});
+
+describe('faceta de formato: papel o ebook', () => {
+  beforeEach(limpiarTablas);
+
+  /** «Cien años» ya trae su copia de papel. Dune queda en las dos y Rayuela, dada de baja. */
+  async function conFormatos() {
+    const b = await biblioteca();
+    await db.insert(ejemplar).values([
+      { edicionId: b.cien!.edicionId, propietarioId: b.u.id, tipo: 'fisico' },
+      { edicionId: b.dune!.edicionId, propietarioId: b.u.id, tipo: 'fisico' },
+      { edicionId: b.dune!.edicionId, propietarioId: b.u.id, tipo: 'digital', calibreBookId: 99 },
+      { edicionId: b.rayuela!.edicionId, propietarioId: b.u.id, tipo: 'fisico', retiradoEn: new Date() }
+    ]);
+    return b;
+  }
+
+  const titulos = async (filtros: Filtro[]) =>
+    (await edicionesFiltradas(filtros)).map((l) => l.titulo).sort();
+
+  it('el índice cuenta libros, no copias, y no cuenta los dados de baja', async () => {
+    await conFormatos();
+    expect(await faceta('formato')!.indice()).toEqual([
+      { valor: 'fisico', etiqueta: 'Físico', conteo: 2 },
+      { valor: 'digital', etiqueta: 'Ebook', conteo: 1 }
+    ]);
+    expect(await faceta('formato')!.total()).toBe(2);
+  });
+
+  it('filtra por papel aunque la copia no tenga sitio', async () => {
+    await conFormatos();
+    expect(await titulos(uno('formato', 'fisico'))).toEqual(['Cien años de soledad', 'Dune']);
+    expect(await contarFiltradas(uno('formato', 'fisico'))).toBe(2);
+  });
+
+  it('se combina con otras facetas, y sus cifras las respetan', async () => {
+    await conFormatos();
+    expect(await titulos([...uno('formato', 'fisico'), { campo: 'idioma', valor: 'eng' }]))
+      .toEqual(['Dune']);
+    expect(await faceta('formato')!.indice({ filtros: uno('idioma', 'spa') }))
+      .toEqual([{ valor: 'fisico', etiqueta: 'Físico', conteo: 1 }]);
+  });
+
+  it('un valor inventado no devuelve nada y no tiene nombre', async () => {
+    await conFormatos();
+    expect(await titulos(uno('formato', 'pergamino'))).toEqual([]);
+    expect(await faceta('formato')!.nombreDe('pergamino')).toBeNull();
+    expect(await faceta('formato')!.nombreDe('fisico')).toBe('Físico');
   });
 });

@@ -6,7 +6,7 @@ import {
   inicialesDeTitulo, inicialesDeAutor, inicialesDeEditorial,
   autoresPorInicial, editorialesPorInicial, etiquetasPorFrecuencia,
   aniosPorDecada, idiomasPorFrecuencia, localizacionesConSitios,
-  type EntradaIndice, type Pagina, type CampoFiltro, type Filtro
+  formatos, nombreDeFormato, type EntradaIndice, type Pagina, type CampoFiltro, type Filtro
 } from './consultas';
 
 /**
@@ -21,10 +21,10 @@ import {
 export type OpcionesIndice = { inicial?: string; filtros?: Filtro[] } & Pagina;
 
 export type ClaveFaceta =
-  | 'titulo' | 'autor' | 'etiqueta' | 'editorial' | 'anio' | 'idioma' | 'localizacion';
+  | 'titulo' | 'autor' | 'etiqueta' | 'editorial' | 'anio' | 'idioma' | 'localizacion' | 'formato';
 
 /**
- * El contrato que cumplen las siete facetas. Las rutas hablan solo con esto:
+ * El contrato que cumplen las ocho facetas. Las rutas hablan solo con esto:
  * no saben qué es una etiqueta ni que la editorial es texto libre. Agregar
  * «Serie» más adelante es una entrada más acá, no una ruta más.
  */
@@ -250,6 +250,18 @@ export const FACETAS: Faceta[] = [
       }
       return null;
     }
+  },
+  {
+    clave: 'formato',
+    get rotulo() { return m.faceta_formato_largo(); },
+    get rotuloCorto() { return m.faceta_formato_corto(); },
+    get plural() { return m.faceta_formato_plural(); },
+    porInicial: false,
+    campo: 'formato',
+    total: async () => (await formatos()).length,
+    iniciales: SIN_ENTRADAS,
+    indice: (o = {}) => formatos(o.filtros),
+    nombreDe: async (valor) => nombreDeFormato(valor)
   }
 ];
 
