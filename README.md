@@ -94,9 +94,14 @@ de tu máquina. Sus datos de partida son locales y no se versionan: pon en
 `.datos/aceptacion/semilla/` un volcado `base.sql.gz` y una carpeta `biblioteca/`
 de Calibre. `publicar` se niega si el commit no es el aprobado.
 
+A GitHub llega solo lo publicado, y al subir `main` se publica la documentación
+de [`web/`](web/) en GitHub Pages (con el repositorio público y Pages en modo
+«GitHub Actions»).
+
 Antes de reconstruir, cada despliegue respalda en el servidor la base, las listas
-y los avatares (`scripts/respaldar.sh`, en `~/respaldos-lecturas`). Para tener
-además una copia diaria, en el `crontab` del servidor:
+y los avatares (`scripts/respaldar.sh`, en `~/respaldos-lecturas`) y conserva
+solo esa última copia. Para tener además una copia diaria, de la que se guardan
+siete, en el `crontab` del servidor:
 
 ```cron
 15 3 * * * cd $HOME/lecturas && bash scripts/respaldar.sh --etiqueta diario

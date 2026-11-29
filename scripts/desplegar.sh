@@ -137,7 +137,8 @@ ssh "$HOST" "
   set -e
   cd $DIR
   if [ \"\$(docker compose ps --status running --services | grep -cxE 'db|web')\" = 2 ]; then
-    bash scripts/respaldar.sh --etiqueta antes-despliegue
+    # Una sola copia previa: cada despliegue reemplaza la del anterior.
+    RESPALDOS_CONSERVAR=1 bash scripts/respaldar.sh --etiqueta antes-despliegue
   else
     echo 'sin instalación en marcha: nada que respaldar'
   fi
