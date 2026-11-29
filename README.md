@@ -21,6 +21,12 @@ demás son generadas), y personas inventadas. La interfaz está en castellano o 
 inglés según quien mira: el castellano es el idioma de origen y el inglés la
 traducción, y las dos están completas.
 
+## Documentación
+
+La guía de uso, con capturas de cada paso, y la página de instalación están en
+[`web/`](web/): son páginas estáticas que se abren en el navegador desde
+[`web/index.html`](web/index.html), sin servidor.
+
 ## Qué hace falta
 
 - **Docker** y Docker Compose v2.28+.

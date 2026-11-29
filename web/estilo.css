@@ -1,0 +1,115 @@
+/* Sitio de BlockReads. Colores, tipografía y espacios del sistema de diseño de
+   la aplicación: noche de base, día por preferencia del sistema; sin sombras ni
+   degradados; un solo punto de quiebre, a 60rem. */
+
+@font-face { font-family: 'Literata'; font-style: normal; font-weight: 200 900; font-display: swap; src: url('fuentes/literata-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Literata'; font-style: italic; font-weight: 200 900; font-display: swap; src: url('fuentes/literata-latin-wght-italic.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 400; font-display: swap; src: url('fuentes/ibm-plex-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 500; font-display: swap; src: url('fuentes/ibm-plex-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 600; font-display: swap; src: url('fuentes/ibm-plex-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url('fuentes/ibm-plex-mono-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: swap; src: url('fuentes/ibm-plex-mono-latin-500-normal.woff2') format('woff2'); }
+
+:root {
+  --lino: #151814; --papel: #1e221c; --papel-hundido: #191d17;
+  --tinta: #ece9de; --tinta-media: #a9a89b;
+  --linea: #2d312a; --linea-fuerte: #4a5045;
+  --acento: #cfa75a; --acento-activo: #e3bd76; --acento-lavado: #262114;
+  --sobre-acento: #151814;
+  color-scheme: dark;
+
+  --fuente-titulo: 'Literata', Georgia, serif;
+  --fuente-interfaz: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --fuente-catalogo: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --ancho-lectura: 38rem;
+  --ancho-catalogo: 76rem;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --lino: #e9eae2; --papel: #fafbf6; --papel-hundido: #f1f3ec;
+    --tinta: #1a201b; --tinta-media: #525a52;
+    --linea: #d5d9cf; --linea-fuerte: #b0b7aa;
+    --acento: #1f4a3a; --acento-activo: #163629; --acento-lavado: #e0e9e2;
+    --sobre-acento: #fafbf6;
+    color-scheme: light;
+  }
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--lino); color: var(--tinta); font: 400 1rem/1.55 var(--fuente-interfaz); }
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--acento); text-underline-offset: 0.15em; }
+a:hover { color: var(--acento-activo); }
+:focus-visible { outline: 1.5px solid var(--acento); outline-offset: 1px; }
+
+h1, h2, h3 { line-height: 1.2; margin: 0; text-wrap: balance; }
+h1 { font: 600 2.125rem/1.2 var(--fuente-titulo); letter-spacing: -0.022em; }
+h2 { font: 600 1.625rem/1.2 var(--fuente-titulo); letter-spacing: -0.011em; }
+h3 { font: 600 1.25rem/1.2 var(--fuente-titulo); margin-top: 1.75rem; }
+p, ul, ol, dl { max-width: var(--ancho-lectura); margin: 0.75rem 0 0; }
+li + li { margin-top: 0.375rem; }
+strong { font-weight: 600; }
+
+/* El rótulo de campo del sistema: mono, versalitas y raya debajo. */
+.rotulo { font: 500 0.6875rem/1.2 var(--fuente-catalogo); letter-spacing: 0.09em; text-transform: uppercase; color: var(--tinta-media); border-bottom: 1px solid var(--linea); padding-bottom: 0.375rem; margin: 0 0 1rem; }
+.apagado { color: var(--tinta-media); }
+.sello { font: 500 0.6875rem/1 var(--fuente-catalogo); letter-spacing: 0.09em; text-transform: uppercase; border: 1px solid var(--linea-fuerte); padding: 0.25rem 0.375rem; white-space: nowrap; }
+
+code, pre { font-family: var(--fuente-catalogo); font-size: 0.875rem; }
+code { overflow-wrap: anywhere; }
+pre { max-width: var(--ancho-lectura); overflow-x: auto; background: var(--papel); border: 1px solid var(--linea); border-radius: 8px; padding: 0.875rem 1rem; margin: 0.75rem 0 0; }
+pre code { overflow-wrap: normal; }
+
+.marca { font: 600 1.25rem/1 var(--fuente-titulo); color: var(--tinta); text-decoration: none; }
+.marca span { font-weight: 400; color: var(--tinta-media); }
+.marca:hover { color: var(--tinta); }
+
+/* Cabecera */
+.cabecera { background: var(--papel); border-bottom: 1px solid var(--linea); }
+.cabecera div { max-width: var(--ancho-catalogo); margin: 0 auto; padding: 0 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; min-height: 3.5rem; }
+.cabecera nav { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-left: auto; }
+.cabecera nav a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--tinta-media); text-decoration: none; font-size: 0.9375rem; }
+.cabecera nav a:hover { color: var(--tinta); }
+.cabecera nav a[aria-current='page'] { color: var(--tinta); font-weight: 600; border-bottom: 2px solid var(--acento); }
+
+main { max-width: var(--ancho-catalogo); margin: 0 auto; padding: 2.5rem 1rem 4rem; }
+section + section { margin-top: 4rem; }
+.pie { border-top: 1px solid var(--linea); color: var(--tinta-media); font-size: 0.8125rem; }
+.pie p { max-width: var(--ancho-catalogo); margin: 0 auto; padding: 1.25rem 1rem; }
+
+/* Botones: el ancho de su texto, 44px de toque. */
+.acciones { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+.boton { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; border-radius: 8px; border: 1px solid var(--acento); background: var(--acento); color: var(--sobre-acento); font-weight: 600; font-size: 0.9375rem; text-decoration: none; }
+.boton:hover { background: var(--acento-activo); border-color: var(--acento-activo); color: var(--sobre-acento); }
+.boton.secundario { background: transparent; border-color: var(--linea-fuerte); color: var(--tinta); }
+.boton.secundario:hover { background: var(--acento-lavado); }
+
+/* Capturas */
+figure { margin: 1.25rem 0 0; }
+figure picture img { border: 1px solid var(--linea-fuerte); border-radius: 8px; width: 100%; background: var(--papel); }
+figcaption { font-size: 0.8125rem; color: var(--tinta-media); margin-top: 0.5rem; max-width: var(--ancho-lectura); }
+.telefonos { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+.telefonos figure { flex: 1 1 12rem; max-width: 16rem; }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); gap: 1.75rem 1.25rem; margin-top: 1.5rem; }
+.rejilla h3 { margin-top: 0; }
+.rejilla figure { margin-top: 0.75rem; }
+
+.aviso { max-width: var(--ancho-lectura); background: var(--acento-lavado); border-left: 3px solid var(--acento); border-radius: 6px; padding: 0.75rem 1rem; margin-top: 1rem; }
+.aviso > :first-child { margin-top: 0; }
+
+/* Guía: índice arriba en el teléfono, riel a la izquierda a partir de 60rem. */
+.con-indice { display: flex; flex-direction: column; gap: 2.5rem; }
+.indice { font-size: 0.9375rem; }
+.indice ol { list-style: none; padding: 0; margin: 0; }
+.indice li + li { margin: 0; }
+.indice a { display: flex; align-items: center; min-height: 2.75rem; color: var(--tinta-media); text-decoration: none; border-left: 2px solid var(--linea); padding-left: 0.75rem; }
+.indice a:hover { color: var(--tinta); border-left-color: var(--acento); }
+.cuerpo { min-width: 0; flex: 1; }
+.cuerpo section { scroll-margin-top: 1rem; }
+@media (min-width: 60rem) {
+  .con-indice { flex-direction: row; align-items: flex-start; }
+  .indice { width: 13rem; flex: none; position: sticky; top: 1.5rem; }
+  .indice a { min-height: 2.25rem; }
+}

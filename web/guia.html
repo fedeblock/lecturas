@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guía de uso de BlockReads</title>
+<meta name="description" content="Cómo usar BlockReads paso a paso, con capturas.">
+<link rel="icon" href="icono-192.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="cabecera"><div>
+<a class="marca" href="index.html"><span>Block</span>Reads</a>
+<nav aria-label="Principal"><a href="index.html">Qué es</a><a href="guia.html" aria-current="page">Guía de uso</a><a href="instalar.html">Instalación</a><a href="https://github.com/fedeblock/lecturas">Código</a></nav>
+</div></header>
+<main>
+<h1>Guía de uso</h1>
+<p class="apagado">De la primera vez que entras a lo que se hace cada día. Las partes marcadas <span class="sello">Admin</span> son para quien administra la biblioteca.</p>
+
+<div class="con-indice" style="margin-top: 2.5rem">
+<nav class="indice" aria-label="Índice de la guía">
+  <p class="rotulo">En esta guía</p>
+  <ol>
+    <li><a href="#entrar">Entrar por primera vez</a></li>
+    <li><a href="#preparar">Preparar la biblioteca</a></li>
+    <li><a href="#cuentas">Cuentas</a></li>
+    <li><a href="#papel">Libros de papel</a></li>
+    <li><a href="#encontrar">Encontrar un libro</a></li>
+    <li><a href="#explorar">Explorar</a></li>
+    <li><a href="#ficha">La ficha de un libro</a></li>
+    <li><a href="#recomendar">Recomendar</a></li>
+    <li><a href="#notas">Subrayar y anotar</a></li>
+    <li><a href="#tuyo">Lecturas, listas y préstamos</a></li>
+    <li><a href="#compartido">Qué ven los demás</a></li>
+    <li><a href="#cuenta">Tu cuenta y lectores</a></li>
+    <li><a href="#telefono">En el teléfono</a></li>
+    <li><a href="#mantener">Mantener</a></li>
+  </ol>
+</nav>
+
+<div class="cuerpo">
+
+<section id="entrar">
+  <h2>Entrar por primera vez</h2>
+  <p>No hay registro: quien administra te crea la cuenta. Te llega un correo con tu usuario y un enlace para elegir contraseña.</p>
+  <figure><picture><source srcset="capturas/correo-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/correo.jpg" alt="El correo de acceso, con el usuario y el enlace para elegir contraseña" width="1500" height="960" loading="lazy"></picture><figcaption>El correo que recibe una persona nueva, visto en un buzón de prueba.</figcaption></figure>
+  <p>El enlace vale <strong>48 horas y una sola vez</strong>. Para abrirlo tienes que estar conectado a la red desde la que se usa la biblioteca. Si ya no sirve, pide otro.</p>
+  <figure><picture><source srcset="capturas/elegir-clave-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/elegir-clave.jpg" alt="La pantalla para elegir contraseña" width="1920" height="960" loading="lazy"></picture><figcaption>La contraseña necesita ocho caracteres como mínimo.</figcaption></figure>
+  <p>Después entras con tu email y esa contraseña. Tras diez intentos fallidos hay que esperar un cuarto de hora.</p>
+  <figure><picture><source srcset="capturas/entrar-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/entrar.jpg" alt="La pantalla de acceso" width="1920" height="960" loading="lazy"></picture></figure>
+</section>
+
+<section id="preparar">
+  <h2>Preparar la biblioteca <span class="sello">Admin</span></h2>
+  <p>La primera cuenta se crea desde el servidor (ver <a href="instalar.html">Instalación</a>). Todo lo demás se hace desde <strong>Admin</strong>.</p>
+  <figure><picture><source srcset="capturas/admin-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/admin.jpg" alt="El índice de administración" width="1920" height="1290" loading="lazy"></picture></figure>
+
+  <h3>Localizaciones y sitios</h3>
+  <p>Una <strong>localización</strong> es un lugar con libros: la casa, la oficina. Dentro de cada una, los <strong>sitios</strong> son los estantes o cajas. Cada cuenta pertenece a una localización. Solo se puede borrar una localización vacía.</p>
+  <figure><picture><source srcset="capturas/localizaciones-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/localizaciones.jpg" alt="La lista de localizaciones con sus cuentas y sitios" width="1920" height="1200" loading="lazy"></picture></figure>
+  <p>Los estantes se crean, renombran y borran desde <strong>Sitios</strong>.</p>
+  <figure><picture><source srcset="capturas/sitios-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/sitios.jpg" alt="La pantalla de sitios" width="1920" height="960" loading="lazy"></picture></figure>
+
+  <h3>Traer los ebooks de Calibre</h3>
+  <p>En <strong>Admin → Sincronizar y mantener</strong>, pulsa <strong>Sincronizar ahora</strong>. La primera vez tarda, y la página espera sin mostrar avance: no la recargues. Hay que repetirlo cuando agregues libros a Calibre.</p>
+  <figure><picture><source srcset="capturas/sincronizar-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/sincronizar.jpg" alt="La pantalla de sincronización, con el resumen de la última corrida" width="1920" height="1350" loading="lazy"></picture></figure>
+  <ul>
+    <li>La aplicación nunca escribe en tu biblioteca de Calibre.</li>
+    <li>Calibre manda en lo digital: si borras un libro allí, su ebook desaparece del catálogo en la siguiente sincronización. Las lecturas, notas y reseñas se conservan.</li>
+    <li>Si dos libros comparten ISBN, entran los dos y el resumen avisa de que uno quedó sin él.</li>
+  </ul>
+</section>
+
+<section id="cuentas">
+  <h2>Cuentas <span class="sello">Admin</span></h2>
+  <p>En <strong>Admin → Cuentas</strong>, al final de la página, se da de alta. Si el correo está configurado, <strong>deja la contraseña vacía</strong>: la persona recibe un enlace y la elige ella.</p>
+  <figure><picture><source srcset="capturas/cuenta-alta-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/cuenta-alta.jpg" alt="El formulario de alta con la contraseña vacía" width="1920" height="1200" loading="lazy"></picture></figure>
+  <figure><picture><source srcset="capturas/cuenta-enviada-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/cuenta-enviada.jpg" alt="El aviso de que el enlace se envió" width="1920" height="1200" loading="lazy"></picture></figure>
+  <p>Para reenviarlo, o cuando alguien olvida su contraseña, abre <strong>Cambiar algo de esta cuenta</strong> y pulsa <strong>Enviar enlace de acceso</strong>. Pedir un enlace nuevo anula el anterior.</p>
+  <figure><picture><source srcset="capturas/cuenta-reenviar-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/cuenta-reenviar.jpg" alt="Las opciones de una cuenta, con el botón para enviar el enlace de acceso" width="1920" height="1200" loading="lazy"></picture></figure>
+  <p>Desde el mismo lugar puedes poner una contraseña a mano, cambiar el rol o la localización, y desactivar una cuenta. Desactivar corta el acceso y no borra sus lecturas, notas ni ejemplares. Siempre tiene que quedar una cuenta de administración activa.</p>
+</section>
+
+<section id="papel">
+  <h2>Libros de papel</h2>
+  <p>Para sumar un libro de papel <strong>escaneas su código de barras</strong> con la cámara del teléfono o <strong>escribes su ISBN</strong>. La aplicación busca el título, el autor, la editorial y la portada en catálogos públicos. Cualquier cuenta puede hacerlo, desde <strong>Agregar un libro</strong>.</p>
+
+  <h3>Escanear o escribir el ISBN</h3>
+  <ol>
+    <li>Elige <strong>dónde</strong> estás y en qué <strong>sitio</strong> van a quedar. Todo lo de la sesión entra ahí.</li>
+    <li>Pulsa <strong>Abrir cámara</strong> y acerca el código de barras hasta que llene el recuadro, o escribe el ISBN y pulsa <strong>Buscar ISBN</strong>.</li>
+    <li>Revisa los datos y pulsa <strong>Agregar ejemplar</strong>.</li>
+    <li>Sigue con el siguiente. Debajo queda la lista de la sesión, donde puedes cambiar el sitio, dejar una nota o borrar una copia.</li>
+  </ol>
+  <div class="telefonos">
+    <figure><picture><source srcset="capturas/movil-escanear-inicio-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/movil-escanear-inicio.jpg" alt="La pantalla de escaneo en un teléfono, con el botón para abrir la cámara" width="585" height="1170" loading="lazy"></picture><figcaption>Elegir el lugar y abrir la cámara.</figcaption></figure>
+    <figure><picture><source srcset="capturas/movil-escanear-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/movil-escanear.jpg" alt="Los datos del libro encontrado por su ISBN" width="585" height="1170" loading="lazy"></picture><figcaption>Confirmar el libro.</figcaption></figure>
+    <figure><picture><source srcset="capturas/movil-escanear-guardado-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/movil-escanear-guardado.jpg" alt="El libro agregado a la lista de la sesión" width="585" height="1170" loading="lazy"></picture><figcaption>Queda en la lista de la sesión.</figcaption></figure>
+  </div>
+  <div class="aviso"><p>El navegador solo deja usar la cámara si entras por <code>https</code>. Por <code>http</code> puedes escribir el ISBN.</p></div>
+
+  <h3>Si ningún catálogo lo conoce</h3>
+  <p>Puedes guardar el ISBN igual, con el nombre que ves en la tapa. Queda pendiente y su ficha se completa cuando algún proveedor lo conozca. Si ya habías escaneado ese ISBN en la sesión, la aplicación pide el motivo antes de agregar otra copia.</p>
+  <div class="telefonos"><figure><picture><source srcset="capturas/movil-escanear-sin-ficha-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/movil-escanear-sin-ficha.jpg" alt="El aviso de que no hay ficha para el ISBN, con la opción de guardarlo igual" width="585" height="1170" loading="lazy"></picture></figure></div>
+
+  <h3>A mano</h3>
+  <p>Para libros sin código de barras. Solo hacen falta título, autor e idioma.</p>
+  <figure><picture><source srcset="capturas/agregar-mano-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/agregar-mano.jpg" alt="El formulario para agregar un libro a mano" width="1920" height="1350" loading="lazy"></picture></figure>
+
+  <h3>Desde Goodreads o StoryGraph</h3>
+  <p>Exporta tu catálogo en CSV y súbelo en <strong>Importar</strong>. Son cuatro pasos y antes de confirmar eliges qué es cada columna. El lote queda registrado y se puede revertir desde <strong>Admin → Sincronizar y mantener</strong>.</p>
+  <figure><picture><source srcset="capturas/importar-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/importar.jpg" alt="El paso en que se asigna cada columna del CSV" width="1920" height="1350" loading="lazy"></picture></figure>
+</section>
+
+<section id="encontrar">
+  <h2>Encontrar un libro</h2>
+  <p><strong>Inicio</strong> junta lo que estás leyendo, lo que te recomendaron, lo prestado y lo último que terminaste.</p>
+  <figure><picture><source srcset="capturas/inicio-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/inicio.jpg" alt="La pantalla de inicio" width="1920" height="1350" loading="lazy"></picture></figure>
+
+  <h3>Buscar</h3>
+  <p>Para cuando sabes qué quieres: título, autor, editorial o una palabra de la sinopsis. La búsqueda avanzada acota por formato, lugar, idioma y año. También puedes escribirlo en la caja: <code>autor:doyle</code>, <code>etiqueta:aventuras</code>, <code>anio:1890-1905</code>.</p>
+  <figure><picture><source srcset="capturas/buscar-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/buscar.jpg" alt="Resultados de una búsqueda, con la búsqueda avanzada abierta" width="1920" height="1290" loading="lazy"></picture></figure>
+
+  <p>Y cuando no sabes qué quieres, <a href="#explorar">explorar</a>.</p>
+</section>
+
+<section id="explorar">
+  <h2>Explorar</h2>
+  <p>Para hojear el catálogo sin buscar nada en particular. A un lado está el índice y al otro los libros; arriba eliges por dónde mirar.</p>
+  <ul>
+    <li><strong>Título</strong>, <strong>Autor</strong> y <strong>Editorial</strong> se recorren por letra. Los títulos se ordenan sin contar el artículo inicial: «La Celestina» está en la C.</li>
+    <li><strong>Etiqueta</strong> son las de Calibre, de la más usada a la menos.</li>
+    <li><strong>Año</strong> está agrupado por décadas, e <strong>Idioma</strong> muestra solo los que tienes.</li>
+    <li><strong>Dónde está</strong> elige una localización entera o un estante, y muestra las copias que hay ahí.</li>
+    <li><strong>Formato</strong> separa los libros en papel de los ebooks.</li>
+  </ul>
+  <figure><picture><source srcset="capturas/explorar-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/explorar.jpg" alt="Explorar por etiqueta" width="1920" height="1290" loading="lazy"></picture><figcaption>Por etiqueta, con cuántos libros hay en cada una.</figcaption></figure>
+  <figure><picture><source srcset="capturas/explorar-titulo-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/explorar-titulo.jpg" alt="Explorar por la letra inicial del título" width="1920" height="1140" loading="lazy"></picture><figcaption>Por título: la fila de letras es el índice.</figcaption></figure>
+  <figure><picture><source srcset="capturas/explorar-autor-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/explorar-autor.jpg" alt="Explorar por autor, con la letra D abierta" width="1920" height="1140" loading="lazy"></picture><figcaption>Por autor: primero la letra, después la persona.</figcaption></figure>
+  <figure><picture><source srcset="capturas/explorar-donde-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/explorar-donde.jpg" alt="Explorar los libros de un estante, con la lista de localizaciones y estantes" width="1920" height="1140" loading="lazy"></picture><figcaption>Dónde está: lo que hay en un estante.</figcaption></figure>
+
+  <h3>Sumar filtros</h3>
+  <p>Cada valor que tocas se suma y aparece arriba como una etiqueta que puedes quitar. Cambiar de apartado no borra los que ya tienes. Dentro de un mismo apartado se amplía (este autor <strong>o</strong> aquel) y entre apartados se acota (aventuras <strong>y</strong> en francés).</p>
+  <figure><picture><source srcset="capturas/explorar-filtros-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/explorar-filtros.jpg" alt="Explorar con dos filtros puestos: la etiqueta Aventuras y el idioma francés" width="1920" height="1140" loading="lazy"></picture><figcaption>Aventuras y francés a la vez.</figcaption></figure>
+  <p>Los resultados se ordenan de la A a la Z o por lo añadido más recientemente, y <strong>Al azar</strong> abre uno de los que quedan.</p>
+  <figure><picture><source srcset="capturas/explorar-papel-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/explorar-papel.jpg" alt="Explorar mostrando solo los libros en papel" width="1920" height="1290" loading="lazy"></picture><figcaption>Solo lo que hay en papel.</figcaption></figure>
+</section>
+
+<section id="ficha">
+  <h2>La ficha de un libro</h2>
+  <p>Arriba, cada copia con su estado. Debajo, las etiquetas, las reseñas y las notas; al lado, tu lectura, quién lo leyó, las listas y las recomendaciones.</p>
+  <figure><picture><source srcset="capturas/ficha-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/ficha.jpg" alt="La ficha de un libro con dos ejemplares" width="1920" height="1350" loading="lazy"></picture></figure>
+  <ul>
+    <li><strong>Tu lectura:</strong> pendiente, leyendo o terminado, con tu avance.</li>
+    <li><strong>Reseña:</strong> de una a cinco estrellas, con texto si quieres.</li>
+    <li><strong>Notas</strong> y <strong>recomendar</strong>, que se explican más abajo.</li>
+    <li><strong>Listas:</strong> agrega el libro a una de las tuyas o a una colaborativa.</li>
+  </ul>
+
+  <h3>Prestar un libro de papel</h3>
+  <p>Pulsa <strong>Prestar</strong> y elige a quién: otra cuenta o un nombre cualquiera. Los ebooks no se prestan.</p>
+  <figure><picture><source srcset="capturas/prestar-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/prestar.jpg" alt="El formulario de préstamo abierto en la ficha" width="1920" height="1200" loading="lazy"></picture></figure>
+
+  <h3>Enviar un ebook por correo</h3>
+  <p><strong>Enviar por email</strong> manda el archivo como adjunto, sin convertirlo, y recuerda la dirección para la próxima vez. Para un Kindle, Amazon pide autorizar antes el remitente.</p>
+  <figure><picture><source srcset="capturas/enviar-ebook-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/enviar-ebook.jpg" alt="El formulario para enviar un ebook por correo" width="1920" height="1200" loading="lazy"></picture></figure>
+
+  <h3>Leer</h3>
+  <p><strong>Leer</strong> abre los EPUB, MOBI y FB2 en el navegador, con índice, marcas y ajustes de letra. Otros formatos se descargan.</p>
+  <figure><picture><source srcset="capturas/leer-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/leer.jpg" alt="El lector con el comienzo del Quijote" width="1920" height="1200" loading="lazy"></picture></figure>
+</section>
+
+<section id="recomendar">
+  <h2>Recomendar un libro</h2>
+  <p>En la ficha, abre <strong>Recomendárselo a alguien</strong>, elige la persona y escribe por qué. El motivo es obligatorio.</p>
+  <figure><picture><source srcset="capturas/recomendar-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/recomendar.jpg" alt="El formulario para recomendar un libro, con la persona elegida y el motivo" width="1920" height="1140" loading="lazy"></picture></figure>
+  <p>A quien la recibe le aparece en su inicio, con tu comentario, hasta que pulsa <strong>Visto</strong>.</p>
+  <figure><picture><source srcset="capturas/recomendado-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/recomendado.jpg" alt="La recomendación en el inicio de la otra persona" width="1920" height="780" loading="lazy"></picture></figure>
+  <p>En la actividad de la casa queda anotado que recomendaste ese libro a esa persona, sin el comentario.</p>
+</section>
+
+<section id="notas">
+  <h2>Subrayar y anotar</h2>
+  <p>Hay dos clases de anotaciones. La diferencia importa si quieres compartirlas.</p>
+
+  <h3>Mientras lees: siempre privadas</h3>
+  <p>En el lector, selecciona un texto y elige <strong>Subrayar</strong>, <strong>Nota</strong> o <strong>Copiar</strong>. Con <strong>Marcar</strong> guardas la página. <strong>Solo tú ves tus subrayados, notas del lector y marcas.</strong></p>
+  <figure><picture><source srcset="capturas/lector-seleccion-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/lector-seleccion.jpg" alt="Texto seleccionado en el lector, con las opciones Subrayar, Nota y Copiar" width="1650" height="1200" loading="lazy"></picture></figure>
+  <figure><picture><source srcset="capturas/lector-nota-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/lector-nota.jpg" alt="La caja para escribir una nota sobre el texto seleccionado" width="1650" height="1200" loading="lazy"></picture></figure>
+  <p>Todo queda reunido en <strong>Índice → Marcas</strong>, donde puedes filtrar subrayados o notas y volver a cada punto. Subrayar o anotar deja el libro como «leyendo».</p>
+  <figure><picture><source srcset="capturas/lector-marcas-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/lector-marcas.jpg" alt="El panel de marcas con un subrayado y una nota" width="1650" height="1200" loading="lazy"></picture></figure>
+
+  <h3>En la ficha: privadas o compartidas</h3>
+  <p>Sirven también para los libros de papel. Abre <strong>Anotar algo</strong>, escribe la nota y elige <strong>Quién la ve</strong>: <strong>Solo yo</strong> o <strong>Toda la familia</strong>.</p>
+  <figure><picture><source srcset="capturas/nota-ficha-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/nota-ficha.jpg" alt="El formulario de una nota en la ficha, con la opción de quién la ve" width="1920" height="930" loading="lazy"></picture></figure>
+  <p>Cada nota lleva marcado si es privada o de la familia.</p>
+  <figure><picture><source srcset="capturas/notas-lista-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/notas-lista.jpg" alt="Dos notas de un libro, una privada y otra de la familia" width="1920" height="840" loading="lazy"></picture></figure>
+</section>
+
+<section id="tuyo">
+  <h2>Lecturas, listas y préstamos</h2>
+  <p><strong>Lecturas</strong> es lo tuyo: en qué vas, qué dejaste a medias y qué terminaste.</p>
+  <figure><picture><source srcset="capturas/lecturas-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/lecturas.jpg" alt="La pantalla Mis lecturas" width="1920" height="960" loading="lazy"></picture></figure>
+  <p><strong>Listas</strong> son recortes del catálogo con un nombre. Pueden ser privadas o familiares, y una familiar puede ser colaborativa para que otros agreguen libros.</p>
+  <figure><picture><source srcset="capturas/listas-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/listas.jpg" alt="Las listas de la casa" width="1920" height="960" loading="lazy"></picture></figure>
+  <figure><picture><source srcset="capturas/lista-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/lista.jpg" alt="Una lista con sus libros" width="1920" height="1200" loading="lazy"></picture></figure>
+  <p><strong>Préstamos</strong> muestra qué falta y quién lo tiene. <strong>Devolver</strong> cierra el préstamo con la fecha de hoy; <strong>Se lo pasó a…</strong> anota que cambió de manos; <strong>Borrar</strong> es para lo que se cargó por error.</p>
+  <figure><picture><source srcset="capturas/prestamos-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/prestamos.jpg" alt="Los préstamos abiertos" width="1920" height="1200" loading="lazy"></picture></figure>
+</section>
+
+<section id="compartido">
+  <h2>Qué ven los demás</h2>
+  <p>El inicio tiene una actividad de la casa, y cada persona un perfil con la suya.</p>
+  <figure><picture><source srcset="capturas/actividad-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/actividad.jpg" alt="La actividad de la casa en el inicio" width="1920" height="1050" loading="lazy"></picture></figure>
+  <ul>
+    <li><strong>Se ve:</strong> los libros que se agregan o se dan de baja, las reseñas, las notas para toda la familia, qué empieza, termina o deja cada persona (y en cada ficha, quién leyó el libro y por dónde va), las listas familiares, los préstamos y devoluciones, y quién recomendó qué a quién.</li>
+    <li><strong>No se ve:</strong> las notas «Solo yo», las listas privadas, los subrayados y marcas del lector, ni el comentario de una recomendación.</li>
+  </ul>
+</section>
+
+<section id="cuenta">
+  <h2>Tu cuenta y lectores externos</h2>
+  <p>En <strong>Tu cuenta</strong> cambias tu nombre, tu presentación y tu foto; el tema (como el sistema, claro u oscuro); el idioma, y tu contraseña, para lo que se pide la actual.</p>
+  <figure><picture><source srcset="capturas/perfil-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/perfil.jpg" alt="La pantalla Tu cuenta" width="1920" height="1440" loading="lazy"></picture></figure>
+
+  <h3>Aplicaciones de lectura (OPDS)</h3>
+  <p>Para ver y descargar el catálogo desde una aplicación compatible con OPDS, crea una clave por dispositivo. En la aplicación pon la dirección del catálogo, tu email como usuario y la clave como contraseña.</p>
+  <ul>
+    <li>La clave se muestra una sola vez.</li>
+    <li>Puedes tener hasta diez y revocar la de un dispositivo sin tocar las demás.</li>
+    <li>Sirve para consultar y descargar. El progreso de lectura no se sincroniza.</li>
+  </ul>
+  <figure><picture><source srcset="capturas/opds-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/opds.jpg" alt="El apartado de lectores externos con una clave recién creada, oculta en la captura" width="1920" height="1200" loading="lazy"></picture></figure>
+</section>
+
+<section id="telefono">
+  <h2>En el teléfono</h2>
+  <p>Las mismas pantallas, con la navegación abajo. Desde el navegador puedes añadirla a la pantalla de inicio, como una aplicación más.</p>
+  <div class="telefonos">
+    <figure><picture><source srcset="capturas/movil-inicio-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/movil-inicio.jpg" alt="El inicio en un teléfono" width="585" height="1170" loading="lazy"></picture></figure>
+    <figure><picture><source srcset="capturas/movil-ficha-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/movil-ficha.jpg" alt="La ficha en un teléfono" width="585" height="1170" loading="lazy"></picture></figure>
+  </div>
+</section>
+
+<section id="mantener">
+  <h2>Mantener <span class="sello">Admin</span></h2>
+  <ul>
+    <li><strong>Cola de revisión:</strong> los libros importados o escaneados que se parecen demasiado a otro esperan ahí a que decidas si son el mismo. Lo que viene de Calibre no pasa por la cola.</li>
+    <li><strong>Datos que faltan:</strong> los libros escaneados sin ficha quedan anotados en Sincronizar y mantener hasta que un proveedor los conozca.</li>
+    <li><strong>Revertir una importación:</strong> borra los ejemplares que creó un lote de CSV; las obras se conservan. Si alguien ya registró una lectura sobre alguno de esos libros, o alguno llegó a prestarse, no revierte nada del lote.</li>
+  </ul>
+  <p>Dentro de la aplicación, <strong>Ayuda</strong> explica el envío de ebooks y la conexión por OPDS.</p>
+  <figure><picture><source srcset="capturas/ayuda-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/ayuda.jpg" alt="La pantalla de ayuda" width="1920" height="1200" loading="lazy"></picture></figure>
+</section>
+
+</div>
+</div>
+
+</main>
+<footer class="pie"><p>BlockReads es software libre, con licencia AGPL-3.0. Las capturas son de una instalación de demostración: libros de dominio público, con datos y algunas portadas de <a href="https://archive.org">Internet Archive</a> (las demás son generadas), y personas inventadas.</p></footer>
+</body>
+</html>

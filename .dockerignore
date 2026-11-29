@@ -9,3 +9,6 @@ build
 test-results
 playwright-report
 npm-debug.log*
+
+# El sitio de documentación no va dentro de la imagen de la aplicación.
+web
