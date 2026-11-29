@@ -67,4 +67,6 @@ playwright-report
 docs/*
 !docs/capturas/
 !docs/enviar-ebooks-por-correo.md
+!docs/enviar-ebooks-por-correo.en.md
 !docs/integracion-enriquecimiento-semantica.md
+!docs/integracion-enriquecimiento-semantica.en.md

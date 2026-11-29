@@ -1,5 +1,7 @@
 # Integrar enriquecimiento y búsqueda semántica
 
+Español · [English](integracion-enriquecimiento-semantica.en.md)
+
 Los puntos de entrada descritos aquí son funciones de servidor bajo
 `src/lib/server/`. Las rutas deben autorizar cada escritura; las cargas de
 página sólo consultan estado local y nunca disparan proveedores externos.

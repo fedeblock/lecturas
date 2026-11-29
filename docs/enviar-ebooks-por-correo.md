@@ -1,5 +1,7 @@
 # Enviar ebooks por correo
 
+Español · [English](enviar-ebooks-por-correo.en.md)
+
 En la ficha de una obra, el botón «Enviar por email» de un ejemplar digital
 permite elegir un formato disponible y una dirección de destino. Requiere una
 sesión activa. El servidor vuelve a validar la dirección y el ejemplar, busca
@@ -8,7 +10,7 @@ Nodemailer y SMTP. La biblioteca sigue montada en solo lectura.
 
 ## Configuración
 
-Definí estas variables en `.env`; Docker Compose las pasa al servicio `web`:
+Define estas variables en `.env`; Docker Compose las pasa al servicio `web`:
 
 | Variable | Valor |
 | --- | --- |
@@ -22,21 +24,21 @@ Definí estas variables en `.env`; Docker Compose las pasa al servicio `web`:
 | `SMTP_SECURE` | `false` para STARTTLS en 587; `true` para TLS implícito en 465 |
 
 Con Brevo, `SMTP_PASS` debe ser una **clave SMTP**, distinta de una clave de API.
-Usá como `SMTP_FROM` un remitente autorizado en tu cuenta: el usuario SMTP puede
-ser una dirección técnica. Consultá la
+Usa como `SMTP_FROM` un remitente autorizado en tu cuenta: el usuario SMTP puede
+ser una dirección técnica. Consulta la
 [configuración SMTP oficial de Brevo](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP)
 y la [guía de integración](https://developers.brevo.com/docs/smtp-integration).
 No hay credenciales reales en el repositorio.
 
-Después de cambiar `.env`, reconstruí y recreá `web`. Si está activo el túnel,
-recreá también el auxiliar para que comparta el espacio de red de la nueva web:
+Después de cambiar `.env`, reconstruye y recrea `web`. Si está activo el túnel,
+recrea también el auxiliar para que comparta el espacio de red de la nueva web:
 
 ```bash
 docker compose build web smtp-tunnel
 docker compose up -d --no-deps --force-recreate web smtp-tunnel
 ```
 
-Sin el túnel, ejecutá esos comandos únicamente para `web`. Un simple reinicio
+Sin el túnel, ejecuta esos comandos únicamente para `web`. Un simple reinicio
 conserva el entorno con el que se creó el contenedor.
 `CALIBRE_LIBRARY_PATH` también debe estar configurada; Compose la fija en `/books`.
 Una ruta ausente nunca se interpreta como el directorio de trabajo.

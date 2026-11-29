@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlockReads user guide</title>
+<meta name="description" content="How to use BlockReads step by step, with screenshots.">
+<link rel="icon" href="../icono-192.png">
+<link rel="stylesheet" href="../estilo.css">
+<link rel="alternate" hreflang="es" href="../guia.html">
+</head>
+<body>
+<header class="cabecera"><div>
+<a class="marca" href="index.html"><span>Block</span>Reads</a>
+<nav aria-label="Main"><a href="index.html">What it is</a><a href="guia.html" aria-current="page">User guide</a><a href="instalar.html">Installation</a><a href="https://github.com/fedeblock/lecturas">Code</a><a href="../guia.html" lang="es" hreflang="es">Español</a></nav>
+</div></header>
+<main>
+<h1>User guide</h1>
+<p class="apagado">From your first sign-in to everyday use. Parts marked <span class="sello">Admin</span> are for whoever administers the library.</p>
+
+<div class="con-indice" style="margin-top: 2.5rem">
+<nav class="indice" aria-label="Guide contents">
+  <p class="rotulo">In this guide</p>
+  <ol>
+    <li><a href="#entrar">Signing in for the first time</a></li>
+    <li><a href="#preparar">Setting up the library</a></li>
+    <li><a href="#cuentas">Accounts</a></li>
+    <li><a href="#papel">Paper books</a></li>
+    <li><a href="#encontrar">Finding a book</a></li>
+    <li><a href="#explorar">Browse</a></li>
+    <li><a href="#ficha">A book's page</a></li>
+    <li><a href="#recomendar">Recommending</a></li>
+    <li><a href="#notas">Highlights and notes</a></li>
+    <li><a href="#tuyo">Reading, lists and loans</a></li>
+    <li><a href="#compartido">What others see</a></li>
+    <li><a href="#cuenta">Your account and readers</a></li>
+    <li><a href="#telefono">On your phone</a></li>
+    <li><a href="#mantener">Upkeep</a></li>
+  </ol>
+</nav>
+
+<div class="cuerpo">
+
+<section id="entrar">
+  <h2>Signing in for the first time</h2>
+  <p>There is no sign-up: the administrator creates your account. You get an email with your username and a link to choose a password.</p>
+  <figure><picture><source srcset="../capturas/correo-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/correo.jpg" alt="The access email, with the username and the link to choose a password" width="1500" height="960" loading="lazy"></picture><figcaption>The email a new person receives, seen in a test mailbox.</figcaption></figure>
+  <p>The link works for <strong>48 hours and only once</strong>. To open it you must be connected to the network the library is used from. If it no longer works, ask for another.</p>
+  <figure><picture><source srcset="../capturas/elegir-clave-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/elegir-clave.jpg" alt="The screen to choose a password" width="1920" height="960" loading="lazy"></picture><figcaption>The password needs at least eight characters.</figcaption></figure>
+  <p>From then on you sign in with your email and that password. After ten failed attempts you have to wait a quarter of an hour.</p>
+  <figure><picture><source srcset="../capturas/entrar-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/entrar.jpg" alt="The sign-in screen" width="1920" height="960" loading="lazy"></picture></figure>
+</section>
+
+<section id="preparar">
+  <h2>Setting up the library <span class="sello">Admin</span></h2>
+  <p>The first account is created from the server (see <a href="instalar.html">Installation</a>). Everything else is done from <strong>Admin</strong>.</p>
+  <figure><picture><source srcset="../capturas/admin-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/admin.jpg" alt="The administration index" width="1920" height="1290" loading="lazy"></picture></figure>
+
+  <h3>Places and shelves</h3>
+  <p>A <strong>place</strong> is somewhere with books: the house, the office. Inside each one, <strong>shelves</strong> are the actual shelves or boxes. Every account belongs to a place. Only an empty place can be deleted.</p>
+  <figure><picture><source srcset="../capturas/localizaciones-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/localizaciones.jpg" alt="The list of places with their accounts and shelves" width="1920" height="1200" loading="lazy"></picture></figure>
+  <p>Shelves are created, renamed and deleted from <strong>Shelves</strong>.</p>
+  <figure><picture><source srcset="../capturas/sitios-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/sitios.jpg" alt="The shelves screen" width="1920" height="960" loading="lazy"></picture></figure>
+
+  <h3>Bringing in Calibre ebooks</h3>
+  <p>In <strong>Admin → Sync and maintain</strong>, press <strong>Sync now</strong>. The first run takes a while and the page waits without showing progress: do not reload it. Repeat it whenever you add books to Calibre.</p>
+  <figure><picture><source srcset="../capturas/sincronizar-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/sincronizar.jpg" alt="The sync screen, with the summary of the last run" width="1920" height="1350" loading="lazy"></picture></figure>
+  <ul>
+    <li>The app never writes to your Calibre library.</li>
+    <li>Calibre rules the digital side: if you delete a book there, its ebook leaves the catalogue at the next sync. Readings, notes and reviews are kept.</li>
+    <li>If two books share an ISBN, both come in and the summary warns that one was left without it.</li>
+  </ul>
+</section>
+
+<section id="cuentas">
+  <h2>Accounts <span class="sello">Admin</span></h2>
+  <p>Create accounts in <strong>Admin → Accounts</strong>, at the bottom of the page. If email is configured, <strong>leave the password empty</strong>: the person receives a link and chooses it.</p>
+  <figure><picture><source srcset="../capturas/cuenta-alta-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/cuenta-alta.jpg" alt="The new account form with the password left empty" width="1920" height="1200" loading="lazy"></picture></figure>
+  <figure><picture><source srcset="../capturas/cuenta-enviada-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/cuenta-enviada.jpg" alt="The confirmation that the link was sent" width="1920" height="1200" loading="lazy"></picture></figure>
+  <p>To resend it, or when someone forgets their password, open <strong>Change something about this account</strong> and press <strong>Send access link</strong>. Asking for a new link cancels the previous one.</p>
+  <figure><picture><source srcset="../capturas/cuenta-reenviar-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/cuenta-reenviar.jpg" alt="An account's options, with the button to send the access link" width="1920" height="1200" loading="lazy"></picture></figure>
+  <p>From the same place you can set a password by hand, change the role or the place, and deactivate an account. Deactivating blocks access and keeps their readings, notes and copies. There must always be one active administrator account.</p>
+</section>
+
+<section id="papel">
+  <h2>Paper books</h2>
+  <p>To add a paper book, <strong>scan its barcode</strong> with your phone camera or <strong>type its ISBN</strong>. The app looks up title, author, publisher and cover in public catalogues. Any account can do it, from <strong>Add a book</strong>.</p>
+
+  <h3>Scanning or typing the ISBN</h3>
+  <ol>
+    <li>Choose <strong>where</strong> you are and which <strong>shelf</strong> the books will go to. Everything in the session goes there.</li>
+    <li>Press <strong>Open camera</strong> and bring the barcode close until it fills the frame, or type the ISBN and press <strong>Look up ISBN</strong>.</li>
+    <li>Check the details and press <strong>Add copy</strong>.</li>
+    <li>Carry on with the next one. Below is the session list, where you can change the shelf, leave a note or delete a copy.</li>
+  </ol>
+  <div class="telefonos">
+    <figure><picture><source srcset="../capturas/movil-escanear-inicio-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/movil-escanear-inicio.jpg" alt="The scanning screen on a phone, with the button to open the camera" width="585" height="1170" loading="lazy"></picture><figcaption>Choose the place and open the camera.</figcaption></figure>
+    <figure><picture><source srcset="../capturas/movil-escanear-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/movil-escanear.jpg" alt="The details of the book found by its ISBN" width="585" height="1170" loading="lazy"></picture><figcaption>Confirm the book.</figcaption></figure>
+    <figure><picture><source srcset="../capturas/movil-escanear-guardado-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/movil-escanear-guardado.jpg" alt="The book added to the session list" width="585" height="1170" loading="lazy"></picture><figcaption>It stays in the session list.</figcaption></figure>
+  </div>
+  <div class="aviso"><p>The browser only allows the camera over <code>https</code>. Over <code>http</code> you can type the ISBN.</p></div>
+
+  <h3>When no catalogue knows it</h3>
+  <p>You can save the ISBN anyway, with the title you see on the cover. It stays pending and its details are filled in when a provider knows it. If you had already scanned that ISBN in the session, the app asks for a reason before adding another copy.</p>
+  <div class="telefonos"><figure><picture><source srcset="../capturas/movil-escanear-sin-ficha-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/movil-escanear-sin-ficha.jpg" alt="The notice that there are no details for the ISBN, with the option to save it anyway" width="585" height="1170" loading="lazy"></picture></figure></div>
+
+  <h3>By hand</h3>
+  <p>For books without a barcode. Only title, author and language are required.</p>
+  <figure><picture><source srcset="../capturas/agregar-mano-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/agregar-mano.jpg" alt="The form to add a book by hand" width="1920" height="1350" loading="lazy"></picture></figure>
+
+  <h3>From Goodreads or StoryGraph</h3>
+  <p>Export your catalogue as CSV and upload it in <strong>Import a CSV</strong>. It takes four steps, and before confirming you choose what each column is. The batch is recorded and can be undone from <strong>Admin → Sync and maintain</strong>.</p>
+  <figure><picture><source srcset="../capturas/importar-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/importar.jpg" alt="The step where each CSV column is assigned" width="1920" height="1350" loading="lazy"></picture></figure>
+</section>
+
+<section id="encontrar">
+  <h2>Finding a book</h2>
+  <p><strong>Home</strong> gathers what you are reading, what was recommended to you, what is on loan and what you finished last.</p>
+  <figure><picture><source srcset="../capturas/inicio-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/inicio.jpg" alt="The home screen" width="1920" height="1350" loading="lazy"></picture></figure>
+
+  <h3>Search</h3>
+  <p>For when you know what you want: title, author, publisher or a word from the synopsis. Advanced search narrows by format, location, language and year. You can also type it in the box, with keywords in English or Spanish: <code>author:doyle</code>, <code>tag:aventuras</code>, <code>year:1890-1905</code>.</p>
+  <figure><picture><source srcset="../capturas/buscar-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/buscar.jpg" alt="Search results with advanced search open" width="1920" height="1290" loading="lazy"></picture></figure>
+
+  <p>And when you do not know what you want, <a href="#explorar">browse</a>.</p>
+</section>
+
+<section id="explorar">
+  <h2>Browse</h2>
+  <p>To leaf through the catalogue without looking for anything in particular. The index is on one side and the books on the other; at the top you choose how to look.</p>
+  <ul>
+    <li><strong>Title</strong>, <strong>Author</strong> and <strong>Publisher</strong> are browsed by letter. Titles are sorted ignoring the leading article: «La Celestina» is under C.</li>
+    <li><strong>Tag</strong> are Calibre's tags, from most to least used.</li>
+    <li><strong>Year</strong> is grouped by decade, and <strong>Language</strong> shows only the ones you have.</li>
+    <li><strong>Where it is</strong> picks a whole place or one shelf, and shows the copies there.</li>
+    <li><strong>Format</strong> separates paper books from ebooks.</li>
+  </ul>
+  <figure><picture><source srcset="../capturas/explorar-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/explorar.jpg" alt="Browsing by tag" width="1920" height="1290" loading="lazy"></picture><figcaption>By tag, with how many books each has.</figcaption></figure>
+  <figure><picture><source srcset="../capturas/explorar-titulo-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/explorar-titulo.jpg" alt="Browsing by the first letter of the title" width="1920" height="1140" loading="lazy"></picture><figcaption>By title: the row of letters is the index.</figcaption></figure>
+  <figure><picture><source srcset="../capturas/explorar-autor-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/explorar-autor.jpg" alt="Browsing by author, with the letter D open" width="1920" height="1140" loading="lazy"></picture><figcaption>By author: first the letter, then the person.</figcaption></figure>
+  <figure><picture><source srcset="../capturas/explorar-donde-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/explorar-donde.jpg" alt="Browsing the books on one shelf, with the list of places and shelves" width="1920" height="1140" loading="lazy"></picture><figcaption>Where it is: what is on a shelf.</figcaption></figure>
+
+  <h3>Adding filters</h3>
+  <p>Each value you tap is added and appears at the top as a label you can remove. Switching sections keeps the ones you have. Within one section the results widen (this author <strong>or</strong> that one) and across sections they narrow (adventure <strong>and</strong> in French).</p>
+  <figure><picture><source srcset="../capturas/explorar-filtros-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/explorar-filtros.jpg" alt="Browsing with two filters: the adventure tag and French language" width="1920" height="1140" loading="lazy"></picture><figcaption>Adventure and French at once.</figcaption></figure>
+  <p>Results are sorted A to Z or by most recently added, and <strong>Surprise me</strong> opens one of those left.</p>
+  <figure><picture><source srcset="../capturas/explorar-papel-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/explorar-papel.jpg" alt="Browsing only the paper books" width="1920" height="1290" loading="lazy"></picture><figcaption>Just what is on paper.</figcaption></figure>
+</section>
+
+<section id="ficha">
+  <h2>A book's page</h2>
+  <p>At the top, each copy with its status. Below, tags, reviews and notes; to the side, your reading, who has read it, lists and recommendations.</p>
+  <figure><picture><source srcset="../capturas/ficha-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/ficha.jpg" alt="A book's page with two copies" width="1920" height="1350" loading="lazy"></picture></figure>
+  <ul>
+    <li><strong>Your reading:</strong> to read, reading or finished, with your progress.</li>
+    <li><strong>Review:</strong> one to five stars, with text if you like.</li>
+    <li><strong>Notes</strong> and <strong>recommending</strong>, explained below.</li>
+    <li><strong>Lists:</strong> add the book to one of yours or to a collaborative one.</li>
+  </ul>
+
+  <h3>Lending a paper book</h3>
+  <p>Press <strong>Lend</strong> and choose to whom: another account or any name. Ebooks are not lent.</p>
+  <figure><picture><source srcset="../capturas/prestar-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/prestar.jpg" alt="The loan form open on the book's page" width="1920" height="1200" loading="lazy"></picture></figure>
+
+  <h3>Emailing an ebook</h3>
+  <p><strong>Email it</strong> sends the file as an attachment, without converting it, and remembers the address for next time. For a Kindle, Amazon requires you to authorise the sender first.</p>
+  <figure><picture><source srcset="../capturas/enviar-ebook-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/enviar-ebook.jpg" alt="The form to email an ebook" width="1920" height="1200" loading="lazy"></picture></figure>
+
+  <h3>Reading</h3>
+  <p><strong>Read</strong> opens EPUB, MOBI and FB2 files in the browser, with contents, bookmarks and text settings. Other formats are downloaded.</p>
+  <figure><picture><source srcset="../capturas/leer-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/leer.jpg" alt="The reader at the opening of Don Quijote" width="1920" height="1200" loading="lazy"></picture></figure>
+</section>
+
+<section id="recomendar">
+  <h2>Recommending a book</h2>
+  <p>On the book's page, open <strong>Recommend it to someone</strong>, choose the person and write why. The reason is required.</p>
+  <figure><picture><source srcset="../capturas/recomendar-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/recomendar.jpg" alt="The form to recommend a book, with the person chosen and the reason" width="1920" height="1140" loading="lazy"></picture></figure>
+  <p>It appears on their home screen, with your comment, until they press <strong>Got it</strong>.</p>
+  <figure><picture><source srcset="../capturas/recomendado-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/recomendado.jpg" alt="The recommendation on the other person's home screen" width="1920" height="780" loading="lazy"></picture></figure>
+  <p>The household activity records that you recommended that book to that person, without the comment.</p>
+</section>
+
+<section id="notas">
+  <h2>Highlights and notes</h2>
+  <p>There are two kinds of annotation. The difference matters if you want to share them.</p>
+
+  <h3>While you read: always private</h3>
+  <p>In the reader, select some text and choose <strong>Highlight</strong>, <strong>Note</strong> or <strong>Copy</strong>. <strong>Bookmark</strong> saves the page. <strong>Only you see your highlights, reader notes and bookmarks.</strong></p>
+  <figure><picture><source srcset="../capturas/lector-seleccion-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/lector-seleccion.jpg" alt="Text selected in the reader, with the Highlight, Note and Copy options" width="1650" height="1200" loading="lazy"></picture></figure>
+  <figure><picture><source srcset="../capturas/lector-nota-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/lector-nota.jpg" alt="The box to write a note on the selected text" width="1650" height="1200" loading="lazy"></picture></figure>
+  <p>Everything is gathered in <strong>Contents → Bookmarks</strong>, where you can filter highlights or notes and go back to each spot. Highlighting or taking a note marks the book as being read.</p>
+  <figure><picture><source srcset="../capturas/lector-marcas-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/lector-marcas.jpg" alt="The bookmarks panel with a highlight and a note" width="1650" height="1200" loading="lazy"></picture></figure>
+
+  <h3>On the book's page: private or shared</h3>
+  <p>These work for paper books too. Open <strong>Note something down</strong>, write the note and choose <strong>Who sees it</strong>: <strong>Only me</strong> or <strong>The whole household</strong>.</p>
+  <figure><picture><source srcset="../capturas/nota-ficha-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/nota-ficha.jpg" alt="The note form on a book's page, with the option of who sees it" width="1920" height="930" loading="lazy"></picture></figure>
+  <p>Each note shows whether it is private or the household's.</p>
+  <figure><picture><source srcset="../capturas/notas-lista-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/notas-lista.jpg" alt="Two notes on a book, one private and one shared" width="1920" height="840" loading="lazy"></picture></figure>
+</section>
+
+<section id="tuyo">
+  <h2>Reading, lists and loans</h2>
+  <p><strong>Reading</strong> is your own: what you are on, what you left half way and what you finished.</p>
+  <figure><picture><source srcset="../capturas/lecturas-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/lecturas.jpg" alt="The My reading screen" width="1920" height="960" loading="lazy"></picture></figure>
+  <p><strong>Lists</strong> are named selections from the catalogue. They can be private or for the household, and a household one can be collaborative so others add books.</p>
+  <figure><picture><source srcset="../capturas/listas-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/listas.jpg" alt="The household's lists" width="1920" height="960" loading="lazy"></picture></figure>
+  <figure><picture><source srcset="../capturas/lista-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/lista.jpg" alt="A list with its books" width="1920" height="1200" loading="lazy"></picture></figure>
+  <p><strong>Loans</strong> shows what is missing and who has it. <strong>Return</strong> closes the loan with today's date; <strong>Handed it on to…</strong> records that it changed hands; <strong>Delete</strong> is for something entered by mistake.</p>
+  <figure><picture><source srcset="../capturas/prestamos-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/prestamos.jpg" alt="Open loans" width="1920" height="1200" loading="lazy"></picture></figure>
+</section>
+
+<section id="compartido">
+  <h2>What others see</h2>
+  <p>The home screen has a household activity feed, and each person has a profile with theirs.</p>
+  <figure><picture><source srcset="../capturas/actividad-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/actividad.jpg" alt="The household activity on the home screen" width="1920" height="1050" loading="lazy"></picture></figure>
+  <ul>
+    <li><strong>Visible:</strong> books added or retired, reviews, notes for the whole household, what each person starts, finishes or gives up (and on each book's page, who read it and how far), household lists, loans and returns, and who recommended what to whom.</li>
+    <li><strong>Not visible:</strong> «Only me» notes, private lists, reader highlights and bookmarks, and a recommendation's comment.</li>
+  </ul>
+</section>
+
+<section id="cuenta">
+  <h2>Your account and external readers</h2>
+  <p>In <strong>Your account</strong> you change your name, your bio and your picture; the theme (follow the system, light or dark); the language, and your password, for which the current one is asked.</p>
+  <figure><picture><source srcset="../capturas/perfil-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/perfil.jpg" alt="The Your account screen" width="1920" height="1440" loading="lazy"></picture></figure>
+
+  <h3>Reading apps (OPDS)</h3>
+  <p>To browse and download the catalogue from an OPDS-capable app, create one key per device. In the app, enter the catalogue address, your email as username and the key as password.</p>
+  <ul>
+    <li>The key is shown only once.</li>
+    <li>You can have up to ten, and revoke one device's without touching the others.</li>
+    <li>It is for browsing and downloading. Reading progress is not synced.</li>
+  </ul>
+  <figure><picture><source srcset="../capturas/opds-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/opds.jpg" alt="The external readers section with a newly created key, hidden in the screenshot" width="1920" height="1200" loading="lazy"></picture></figure>
+
+  <h3 id="kobo">On a Kobo</h3>
+  <p><strong>Before installing anything, check your Kobo's software version</strong> (in settings, device information). <a href="https://pgaskin.net/NickelMenu/">NickelMenu</a>, one of the usual KOReader launchers, states that it is not compatible with 5.x versions, and we have not found a documented method for 6.0.</p>
+  <p>Kobo's stock software does not use OPDS. You need to <a href="https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices">install KOReader</a>, which has a client: in its file browser, open the top menu, tap the magnifying glass, open the OPDS catalogue and add one with the address, your email and the device key.</p>
+  <p>If BlockReads is on a private Tailscale network, the Kobo has to be on it too to reach it.</p>
+  <div class="aviso"><p><strong>We have not tested this part.</strong> Tailscale does not offer an official version for Kobo: these are community projects that modify the device. Read their warnings, check that they support your model and proceed at your own risk.</p></div>
+  <ul>
+    <li><a href="https://github.com/victoria-riley-barnett/koreader-tailscale">Tailscale plugin for KOReader</a>. It needs a system feature called TUN for <code>https</code> addresses to work; without it, it uses a proxy that <code>https</code> does not go through.</li>
+    <li><a href="https://github.com/mlongval/KoboTailScale">KoboTailScale</a>, which puts the whole device on Tailscale. Its author reports testing it on only one model.</li>
+    <li>Tailscale's article on <a href="https://tailscale.com/blog/jailbroken-kindle-proxy-tun-modes">its modes on ebook readers</a> explains the difference between the two (it is mostly about Kindle).</li>
+  </ul>
+  <p>The catalogue address is your server's, with its full name, for example <code>https://server.your-network.ts.net/opds</code>.</p>
+</section>
+
+<section id="telefono">
+  <h2>On your phone</h2>
+  <p>The same screens, with navigation at the bottom. From the browser you can add it to your home screen, like any other app.</p>
+  <div class="telefonos">
+    <figure><picture><source srcset="../capturas/movil-inicio-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/movil-inicio.jpg" alt="The home screen on a phone" width="585" height="1170" loading="lazy"></picture></figure>
+    <figure><picture><source srcset="../capturas/movil-ficha-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/movil-ficha.jpg" alt="A book's page on a phone" width="585" height="1170" loading="lazy"></picture></figure>
+  </div>
+</section>
+
+<section id="mantener">
+  <h2>Upkeep <span class="sello">Admin</span></h2>
+  <ul>
+    <li><strong>Review queue:</strong> imported or scanned books that look too much like another wait there until you decide whether they are the same. What comes from Calibre does not go through the queue.</li>
+    <li><strong>Missing details:</strong> scanned books without details are listed in Sync and maintain until a provider knows them.</li>
+    <li><strong>Undo an import:</strong> deletes the copies a CSV batch created; the works are kept. If someone has already recorded a reading of any of those books, or one has been lent, nothing in the batch is undone.</li>
+  </ul>
+  <p>Inside the app, <strong>Help</strong> explains emailing ebooks and the OPDS connection.</p>
+  <figure><picture><source srcset="../capturas/ayuda-dia.jpg" media="(prefers-color-scheme: light)"><img src="../capturas/ayuda.jpg" alt="The help screen" width="1920" height="1200" loading="lazy"></picture></figure>
+</section>
+
+</div>
+</div>
+
+</main>
+<footer class="pie"><p>BlockReads is free software, licensed under AGPL-3.0. Screenshots come from a demo installation and show the Spanish interface (the app also has an English one): public-domain books, with data and some covers from <a href="https://archive.org">Internet Archive</a> (the rest are generated), and made-up people.</p></footer>
+</body>
+</html>

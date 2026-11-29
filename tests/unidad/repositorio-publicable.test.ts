@@ -53,7 +53,9 @@ const DOCS_PUBLICOS = [
   'docs/capturas/ficha.jpg',
   'docs/capturas/inicio.jpg',
   'docs/enviar-ebooks-por-correo.md',
-  'docs/integracion-enriquecimiento-semantica.md'
+  'docs/enviar-ebooks-por-correo.en.md',
+  'docs/integracion-enriquecimiento-semantica.md',
+  'docs/integracion-enriquecimiento-semantica.en.md'
 ];
 
 const esInterno = (ruta: string) =>

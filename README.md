@@ -1,5 +1,7 @@
 # BlockReads
 
+Español · [English](README.en.md) · **[Documentación y guía de uso](https://fedeblock.github.io/lecturas/)**
+
 El catálogo de una biblioteca de casa: los ebooks que ya están en Calibre y los
 libros de papel que no están en ningún lado. Sabe dónde está cada copia, quién la
 tiene prestada, quién la leyó y qué le pareció.
@@ -15,17 +17,11 @@ Tailscale). No lo expongas directamente a internet.
 
 ![La ficha de un libro, con su ebook, su ejemplar de papel y una reseña](docs/capturas/ficha.jpg)
 
-Las capturas son de una instalación de demostración: libros de dominio público,
-con datos y algunas portadas de [Internet Archive](https://archive.org) (las
-demás son generadas), y personas inventadas. La interfaz está en castellano o en
-inglés según quien mira: el castellano es el idioma de origen y el inglés la
-traducción, y las dos están completas.
-
 ## Documentación
 
-La guía de uso, con capturas de cada paso, y la página de instalación están en
-[`web/`](web/): son páginas estáticas que se abren en el navegador desde
-[`web/index.html`](web/index.html), sin servidor.
+En **<https://fedeblock.github.io/lecturas/>** están la guía de uso, con capturas
+de cada paso, y la página de instalación, en español y en inglés. Son páginas
+estáticas y su fuente está en [`web/`](web/).
 
 ## Qué hace falta
 

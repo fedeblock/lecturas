@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install BlockReads</title>
+<meta name="description" content="How to install BlockReads on your home server with Docker.">
+<link rel="icon" href="../icono-192.png">
+<link rel="stylesheet" href="../estilo.css">
+<link rel="alternate" hreflang="es" href="../instalar.html">
+</head>
+<body>
+<header class="cabecera"><div>
+<a class="marca" href="index.html"><span>Block</span>Reads</a>
+<nav aria-label="Main"><a href="index.html">What it is</a><a href="guia.html">User guide</a><a href="instalar.html" aria-current="page">Installation</a><a href="https://github.com/fedeblock/lecturas">Code</a><a href="../instalar.html" lang="es" hreflang="es">Español</a></nav>
+</div></header>
+<main>
+<h1>Installation</h1>
+<p class="apagado">On a home server, with Docker. The app listens on port 3000.</p>
+
+<div class="con-indice" style="margin-top: 2.5rem">
+<nav class="indice" aria-label="Installation contents">
+  <p class="rotulo">On this page</p>
+  <ol>
+    <li><a href="#antes">What you need</a></li>
+    <li><a href="#instalar">Install</a></li>
+    <li><a href="#opcional">Options</a></li>
+    <li><a href="#actualizar">Upgrade</a></li>
+    <li><a href="#respaldar">Back up</a></li>
+  </ol>
+</nav>
+
+<div class="cuerpo">
+
+<section id="antes">
+  <h2>What you need</h2>
+  <ul>
+    <li><strong>Docker</strong> with Docker Compose 2.28 or later.</li>
+    <li><strong>A Calibre library</strong> reachable from that machine (the folder that contains <code>metadata.db</code>). It is mounted read-only.</li>
+    <li><strong>A private network:</strong> your home one or a VPN. Do not expose it directly to the internet.</li>
+  </ul>
+</section>
+
+<section id="instalar">
+  <h2>Install</h2>
+  <p>Get the code and create your configuration:</p>
+  <pre><code>git clone https://github.com/fedeblock/lecturas.git
+cd lecturas
+cp .env.example .env</code></pre>
+  <p>In <code>.env</code>, fill in these three variables:</p>
+  <ul>
+    <li><code>POSTGRES_PASSWORD</code>: the database password, long and with letters and numbers only.</li>
+    <li><code>ORIGIN</code>: the exact address you will use to open the app, for example <code>http://server:3000</code>. If it does not match, you will not be able to submit forms, including the sign-in one.</li>
+    <li><code>CALIBRE_HOST_PATH</code>: your Calibre library folder.</li>
+  </ul>
+  <p>Start it, prepare the database and create the first administrator account, with a password of at least eight characters:</p>
+  <pre><code>docker compose up -d
+docker compose exec web node --experimental-strip-types scripts/aplicar-migraciones.ts
+docker compose exec web node --experimental-strip-types scripts/crear-admin.ts \
+  &lt;name&gt; &lt;email&gt; &lt;password&gt;</code></pre>
+  <p>Open the <code>ORIGIN</code> address and bring in your ebooks from <strong>Admin → Sync and maintain</strong>. Then continue with the <a href="guia.html#preparar">user guide</a>.</p>
+  <div class="aviso"><p>Scanning with a phone camera requires <code>https</code>: put a proxy with a certificate in front, or use the one your VPN offers, and write that address in <code>ORIGIN</code>.</p></div>
+</section>
+
+<section id="opcional">
+  <h2>Options</h2>
+  <p>Everything else is optional and explained in <code>.env.example</code> (in Spanish). After changing <code>.env</code>, run <code>docker compose up -d</code>.</p>
+
+  <h3>Email</h3>
+  <p>With the <code>SMTP_*</code> variables you can email ebooks from a book's page and send access links to new people. The link is built from <code>ORIGIN</code>. Without email, accounts are created with a password set by the administrator.</p>
+
+  <h3>External sources</h3>
+  <ul>
+    <li>When you scan a book, its details are looked up in public catalogues. <code>GOOGLE_BOOKS_API_KEY</code> raises the Google Books quota.</li>
+    <li>A book's page can show Goodreads ratings; Goodreads has no public API. <code>GOODREADS_DESACTIVADO=1</code> stops every request to it.</li>
+    <li>With <code>OPENROUTER_API_KEY</code>, search adds results by meaning. Bibliographic data, synopses and your search terms are sent to that service, never ebooks or people's data.</li>
+  </ul>
+</section>
+
+<section id="actualizar">
+  <h2>Upgrade</h2>
+  <p>Back up first. Then:</p>
+  <pre><code>git pull
+docker compose up -d --build
+docker compose exec web node --experimental-strip-types scripts/aplicar-migraciones.ts</code></pre>
+</section>
+
+<section id="respaldar">
+  <h2>Back up</h2>
+  <p>Three things cannot be regenerated: the database, the list images and the avatars. Covers are cache.</p>
+  <pre><code>docker compose exec -T db pg_dump -U lecturas lecturas &gt; lecturas-backup.sql
+docker compose cp web:/datos/listas ./lists-backup
+docker compose cp web:/datos/avatares ./avatars-backup</code></pre>
+  <p>Your ebooks stay in Calibre: back them up as you do today.</p>
+</section>
+
+</div>
+</div>
+
+</main>
+<footer class="pie"><p>BlockReads is free software, licensed under AGPL-3.0. Screenshots come from a demo installation and show the Spanish interface (the app also has an English one): public-domain books, with data and some covers from <a href="https://archive.org">Internet Archive</a> (the rest are generated), and made-up people.</p></footer>
+</body>
+</html>
