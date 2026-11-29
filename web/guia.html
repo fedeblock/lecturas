@@ -231,6 +231,17 @@
     <li>Sirve para consultar y descargar. El progreso de lectura no se sincroniza.</li>
   </ul>
   <figure><picture><source srcset="capturas/opds-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/opds.jpg" alt="El apartado de lectores externos con una clave recién creada, oculta en la captura" width="1920" height="1200" loading="lazy"></picture></figure>
+
+  <h3 id="kobo">En un Kobo</h3>
+  <p>El software de fábrica de Kobo no usa OPDS. Hace falta <a href="https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices">instalar KOReader</a>, que sí trae un cliente: en su explorador de archivos, abre el menú superior, toca la lupa, entra en el catálogo OPDS y añade uno con la dirección, tu email y la clave del dispositivo.</p>
+  <p>Si BlockReads está en una red privada de Tailscale, el Kobo también tiene que estar en ella para llegar.</p>
+  <div class="aviso"><p><strong>No hemos probado esta parte.</strong> Tailscale no ofrece una versión oficial para Kobo: son proyectos de la comunidad que modifican el aparato. Lee sus avisos, comprueba que admiten tu modelo y hazlo bajo tu responsabilidad.</p></div>
+  <ul>
+    <li><a href="https://github.com/victoria-riley-barnett/koreader-tailscale">Complemento de Tailscale para KOReader</a>. Necesita una función del sistema llamada TUN para que las direcciones <code>https</code> funcionen; sin ella usa un proxy por el que <code>https</code> no pasa.</li>
+    <li><a href="https://github.com/mlongval/KoboTailScale">KoboTailScale</a>, que pone todo el aparato en Tailscale. Su autor dice haberlo probado solo en un modelo.</li>
+    <li>El artículo de Tailscale sobre <a href="https://tailscale.com/blog/jailbroken-kindle-proxy-tun-modes">sus modos en lectores de ebooks</a> explica la diferencia entre ambos (trata sobre todo de Kindle).</li>
+  </ul>
+  <p>La dirección del catálogo es la de tu servidor con su nombre completo, por ejemplo <code>https://servidor.tu-red.ts.net/opds</code>.</p>
 </section>
 
 <section id="telefono">
