@@ -54,7 +54,7 @@ Passwords need at least 8 characters. There is no open sign-up: an administrator
 creates accounts. With email configured (`SMTP_*`), you can leave the password
 empty when creating one: the person receives a link and chooses it.
 
-The remaining variables (volumes, email, enrichment) are explained, in Spanish, in
+The remaining variables (volumes, email, enrichment) are explained in
 [`.env.example`](.env.example).
 
 Emailing ebooks is configured through SMTP; see
@@ -134,20 +134,6 @@ are easy to confuse and are different things:
 And the rest: *lectura* (read) is one pass of someone through a book, *préstamo*
 (loan), *lista* (list), *reseña* (review), *nota* (note), *marca* (bookmark) are
 the reader's, and *etiqueta* (tag) are Calibre's.
-
-## Contributing
-
-**Code, comments and commit messages are in Spanish**, and stay that way. The
-interface uses **neutral Spanish with «tú»**, no regionalisms, and English.
-
-The one surprise: **a new message is written first in `messages/es.json` and then
-in `en.json`.** It is not a preference: `baseLocale` is `es`, and
-`tests/unidad/mensajes-completos.test.ts` fails on any key missing in one language
-or left unused.
-
-Comments explain **why**, not what. A comment that repeats the line below is
-unnecessary; one that says what was measured, what was tried before or what breaks
-if it changes, stays.
 
 ## License
 

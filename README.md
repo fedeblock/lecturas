@@ -137,21 +137,6 @@ Y las demás: lectura (*read*) es una vuelta de alguien por un libro, préstamo
 (*loan*), lista (*list*), reseña (*review*), nota (*note*), marca (*bookmark*)
 son las del lector, y etiqueta (*tag*) son las de Calibre.
 
-## Cómo se contribuye
-
-**El código, los comentarios y los mensajes de commit están en castellano**, y así
-se quedan. La interfaz usa **castellano neutro con tuteo**, sin voseo ni regionalismos, e
-inglés.
-
-Lo único que sorprende: **un mensaje nuevo se escribe primero en
-`messages/es.json` y después en `en.json`.** No es una preferencia — `baseLocale`
-es `es`, y `tests/unidad/mensajes-completos.test.ts` pone en rojo cualquier clave
-que falte en un idioma o que quede sin usar.
-
-Los comentarios explican **por qué**, no qué. Si un comentario dice lo que la
-línea de abajo ya dice, sobra; si dice qué se midió, qué se intentó antes o qué
-se rompe si se cambia, se queda.
-
 ## Licencia
 
 [AGPL-3.0](LICENSE). Quien despliegue una versión modificada como servicio tiene
