@@ -227,12 +227,14 @@
       <ul class="rejilla">
         {#each datos.libros as libro ('ejemplarId' in libro ? `e${libro.ejemplarId}` : libro.edicionId)}
           <li>
-            <FichaLibro {libro} resena={libro.resena} />
-            {#if 'sitioNombre' in libro}
-              <!-- Qué copia es ésta, que es lo único que la distingue de la de
-                   al lado cuando el mismo libro sale dos veces. -->
-              <p class="subtitulo">{libro.localizacionNombre} · {libro.sitioNombre}</p>
-            {/if}
+            <!-- `nota` dice qué copia es ésta, que es lo único que la distingue de
+                 la de al lado cuando el mismo libro sale dos veces. Va DENTRO de
+                 la ficha: un hermano suyo en el `li`, que es flex, la aplasta. -->
+            <FichaLibro
+              {libro}
+              resena={libro.resena}
+              nota={'sitioNombre' in libro ? `${libro.localizacionNombre} · ${libro.sitioNombre}` : null}
+            />
           </li>
         {/each}
       </ul>

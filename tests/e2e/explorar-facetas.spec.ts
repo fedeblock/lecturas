@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import postgres from 'postgres';
 import { FACETAS } from '../../src/lib/server/explorar/facetas';
 
 // Del registro y no escrito a mano: este número ya quedó viejo una vez, al
@@ -54,4 +55,38 @@ test('se puede quedar solo con los libros en papel', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/explorar\/formato\/fisico/);
   await expect(page.getByRole('heading', { level: 1, name: 'Físico' })).toBeVisible();
+});
+
+test('en «Dónde está», el estante va dentro de la ficha y no al costado', async ({ page }) => {
+  // Datos propios y borrados al final: la base es una para toda la suite.
+  const sql = postgres(process.env.DATABASE_URL_E2E!, { max: 1 });
+  const [{ id: casa }] = await sql`select localizacion_id as id from usuario where email = 'fede@ejemplo.com'`;
+  const [{ id: sitio }] = await sql`
+    insert into sitio (localizacion_id, nombre) values (${casa}, 'Estante de la prueba') returning id`;
+  const [{ id: obra }] = await sql`
+    insert into obra (titulo_canonico, titulo_norm) values ('Libro del estante', 'libro del estante') returning id`;
+  const [{ id: edicion }] = await sql`
+    insert into edicion (obra_id, titulo, titulo_norm) values (${obra}, 'Libro del estante', 'libro del estante') returning id`;
+  await sql`
+    insert into ejemplar (edicion_id, propietario_id, tipo, sitio_id)
+    select ${edicion}, id, 'fisico', ${sitio} from usuario where email = 'fede@ejemplo.com'`;
+
+  try {
+    await entrar(page);
+    await page.goto(`/explorar/localizacion/sitio:${sitio}`);
+
+    const celda = page.locator('.rejilla > li').filter({ hasText: 'Libro del estante' });
+    const ficha = celda.locator('.tarjeta');
+    await expect(ficha).toContainText('Casa de Fede · Estante de la prueba');
+
+    const anchoCelda = (await celda.boundingBox())!.width;
+    const anchoFicha = (await ficha.boundingBox())!.width;
+    expect(Math.round(anchoFicha), 'la ficha quedó aplastada').toBe(Math.round(anchoCelda));
+  } finally {
+    await sql`delete from ejemplar where edicion_id = ${edicion}`;
+    await sql`delete from edicion where id = ${edicion}`;
+    await sql`delete from obra where id = ${obra}`;
+    await sql`delete from sitio where id = ${sitio}`;
+    await sql.end();
+  }
 });
