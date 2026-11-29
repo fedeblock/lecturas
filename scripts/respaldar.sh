@@ -38,10 +38,12 @@ PARCIAL="$DESTINO/.parcial-$NOMBRE"
 mkdir "$PARCIAL"
 trap 'rm -rf "$PARCIAL"' EXIT
 
-docker compose exec -T db pg_dump -U lecturas lecturas | gzip > "$PARCIAL/base.sql.gz"
+# `</dev/null` en cada `exec`: sin eso docker lee la entrada estándar, y si el
+# guion llega por ahí se traga lo que falta y todo termina en un falso «bien».
+docker compose exec -T db pg_dump -U lecturas lecturas </dev/null | gzip > "$PARCIAL/base.sql.gz"
 gzip -t "$PARCIAL/base.sql.gz"
-docker compose exec -T web tar -C /datos -cf - listas > "$PARCIAL/listas.tar"
-docker compose exec -T web tar -C /datos -cf - avatares > "$PARCIAL/avatares.tar"
+docker compose exec -T web tar -C /datos -cf - listas </dev/null > "$PARCIAL/listas.tar"
+docker compose exec -T web tar -C /datos -cf - avatares </dev/null > "$PARCIAL/avatares.tar"
 # El nombre definitivo solo lo tiene una copia entera.
 mv "$PARCIAL" "$DESTINO/$NOMBRE"
 

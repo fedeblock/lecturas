@@ -89,6 +89,24 @@ describe('respaldar', () => {
     expect(readdirSync(destino)).toEqual(['lecturas-20200101-000000-diario']);
   });
 
+  // `docker compose exec -T` lee su entrada estándar. Si el guion llega por ahí
+  // —`ssh servidor bash -s < respaldar.sh`—, se tragaba el resto y salía con 0
+  // sin haber respaldado nada.
+  it('funciona también si el guion le llega por la entrada estándar', () => {
+    writeFileSync(
+      join(base, 'bin', 'docker'),
+      '#!/usr/bin/env bash\ncat >/dev/null\necho "-- volcado"\n'
+    );
+    const r = spawnSync('bash', ['-s', '--', '--etiqueta', 'diario'], {
+      cwd: base,
+      encoding: 'utf8',
+      input: readFileSync(GUION, 'utf8'),
+      env: { ...process.env, PATH: `${join(base, 'bin')}:${process.env.PATH}`, RESPALDOS_DIR: destino }
+    });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(copias()).toHaveLength(1);
+  });
+
   it('rechaza una etiqueta que se saldría de la carpeta', () => {
     expect(respaldar(['--etiqueta', '../fuera']).codigo).not.toBe(0);
   });
