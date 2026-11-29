@@ -77,6 +77,22 @@ describe('un commit no se lleva nada privado', () => {
     expect(r.status, git('log', '--all', '--format=%B')).not.toBe(0);
   });
 
+  // La autoría es de las personas: ni autores ni coautores que sean herramientas.
+  it.each([
+    'Co-Authored-By: Claude Sonnet <noreply@anthropic.com>',
+    'co-authored-by: claude <x@y.z>',
+    'Co-authored-by: Otro nombre <noreply@anthropic.com>'
+  ])('rechaza la coautoría de una herramienta: %s', (linea) => {
+    const r = commit(`cambio\n\n${linea}`);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain('coautor');
+  });
+
+  it('deja pasar la coautoría de una persona', () => {
+    const r = commit('cambio\n\nCo-Authored-By: Ana Pérez <ana@ejemplo.com>');
+    expect(r.status, r.stderr).toBe(0);
+  });
+
   it('rechaza un término privado en un autor dado con --author', () => {
     const r = spawnSync('git', ['commit', '-m', 'cambio', `--author=Otra <otra@${TERMINO}>`], {
       cwd: repo, env, encoding: 'utf8'

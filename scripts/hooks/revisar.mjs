@@ -32,6 +32,10 @@ if (momento === 'commit-msg') {
   for (const t of enTexto(mensaje)) {
     motivos.push(`«${t}» está en el mensaje (cuentan también las líneas comentadas)`);
   }
+  // La autoría del proyecto es de las personas.
+  if (/^[#\s]*co-authored-by:.*(claude|noreply@anthropic\.com)/im.test(mensaje)) {
+    motivos.push('el mensaje declara coautor a una herramienta: quita esa línea');
+  }
 } else {
   const preparados = git('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRT')
     .split('\0')
