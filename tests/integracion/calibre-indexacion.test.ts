@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { sincronizarCalibre } from '../../src/lib/server/calibre/sync';
 import type { LibroCalibre } from '../../src/lib/server/calibre/leer-metadata';
 import { prepararIndexacionEdicion } from '../../src/lib/server/busqueda/indice-semantico';
@@ -18,6 +18,7 @@ import {
 } from '../../src/lib/server/db/schema';
 import { crearLibreriaFixture } from '../ayudas/calibre-fixture';
 import { vincularTag } from '../../src/lib/server/catalogo/tags';
+import { limpiarTablas } from '../ayudas/db';
 
 function calibreBookIdAislado(): number {
   return 1_000_000 + Number.parseInt(randomUUID().replaceAll('-', '').slice(0, 7), 16);
@@ -79,6 +80,18 @@ async function trabajos(edicionId: number) {
 }
 
 describe('indexación incremental tras sincronizar Calibre', () => {
+  /*
+    Cada prueba sincroniza una biblioteca de UN libro. Si otro fichero dejó
+    ebooks en la base, el sync lo lee como una biblioteca encogida y no toca los
+    tags: fallaban siete pruebas según el orden en que corrieran los ficheros.
+
+    Con `SIN_REINICIAR` (`npm run test:semantica`) no se vacía nada: ese modo
+    trabaja contra datos que alguien cargó a propósito.
+  */
+  beforeEach(async () => {
+    if (!process.env.SIN_REINICIAR) await limpiarTablas();
+  });
+
   it('encola libros nuevos y cambiados, pero no vuelve a encolar los omitidos por huella', async () => {
     const sufijo = randomUUID();
     const calibreBookId = calibreBookIdAislado();

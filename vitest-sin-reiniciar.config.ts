@@ -26,6 +26,8 @@ export default defineConfig({
     ...base.test,
     // Lo único que cambia. `undefined` y no omitido: el spread de arriba ya trajo
     // el valor de la base, y omitir la clave lo dejaría puesto.
-    globalSetup: undefined
+    globalSetup: undefined,
+    // Para que ninguna prueba vacíe las tablas de datos cargados a propósito.
+    env: { ...base.test?.env, SIN_REINICIAR: '1' }
   }
 });
