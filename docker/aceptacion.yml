@@ -1,0 +1,34 @@
+# Lo que aceptación cambia sobre docker-compose.yml. Lo usa scripts/aceptacion.sh.
+#
+# Nombres propios para convivir con cualquier otra instalación en la máquina,
+# puerto solo local y correo a un buzón de mentira. Nada de aquí sale a la red.
+services:
+  db:
+    container_name: lecturas-aceptacion-db
+
+  web:
+    container_name: lecturas-aceptacion-web
+    ports: !override
+      - "127.0.0.1:3999:3000"
+    environment:
+      SMTP_HOST: correo
+      SMTP_PORT: "1025"
+      SMTP_USER: aceptacion
+      SMTP_PASS: aceptacion
+      SMTP_FROM: biblioteca@ejemplo.com
+      SMTP_SECURE: "false"
+      SMTP_REQUIRE_TLS: "false"
+      GOODREADS_DESACTIVADO: "1"
+      GOODREADS_API_KEY: ""
+      GOODREADS_GRAPHQL_URL: ""
+      GOOGLE_BOOKS_API_KEY: ""
+      OPENROUTER_API_KEY: ""
+
+  correo:
+    image: axllent/mailpit:v1.21
+    container_name: lecturas-aceptacion-correo
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:8025:8025"

@@ -129,6 +129,21 @@ ssh "$HOST" "
 "
 
 # ---------------------------------------------------------------------------
+# ANTES de reconstruir y migrar: es la copia a la que se vuelve si algo sale mal.
+# En una instalación nueva todavía no hay nada que respaldar. Si el respaldo
+# falla, el despliegue se corta acá, con lo anterior todavía sirviendo.
+paso "Respaldo previo"
+ssh "$HOST" "
+  set -e
+  cd $DIR
+  if [ \"\$(docker compose ps --status running --services | grep -cxE 'db|web')\" = 2 ]; then
+    bash scripts/respaldar.sh --etiqueta antes-despliegue
+  else
+    echo 'sin instalación en marcha: nada que respaldar'
+  fi
+" || fatal 'El respaldo previo falló: no se desplegó.'
+
+# ---------------------------------------------------------------------------
 paso "Construyendo y levantando"
 ssh "$HOST" "cd $DIR && docker compose up -d --build" 2>&1 | grep -Ev '^#[0-9]+ ' | tail -12
 

@@ -81,6 +81,27 @@ npm run test:e2e        # punta a punta, necesita un build
 npm run check           # svelte-check
 ```
 
+### De un commit a producción
+
+```bash
+npm run aceptacion             # instalación local con datos de ejemplo, en :3999
+npm run aceptacion -- aprobar  # lo revisaste y está bien
+npm run publicar -- v1.0.0     # pruebas, etiqueta, push y despliegue de ese commit
+```
+
+Aceptación corre el commit, no lo que tengas a medio editar, y su correo no sale
+de tu máquina. Sus datos de partida son locales y no se versionan: pon en
+`.datos/aceptacion/semilla/` un volcado `base.sql.gz` y una carpeta `biblioteca/`
+de Calibre. `publicar` se niega si el commit no es el aprobado.
+
+Antes de reconstruir, cada despliegue respalda en el servidor la base, las listas
+y los avatares (`scripts/respaldar.sh`, en `~/respaldos-lecturas`). Para tener
+además una copia diaria, en el `crontab` del servidor:
+
+```cron
+15 3 * * * cd $HOME/lecturas && bash scripts/respaldar.sh --etiqueta diario
+```
+
 Para que nada privado llegue al repositorio, `git config core.hooksPath
 scripts/hooks` revisa cada commit y cada `git push`. Necesita la lista local
 `docs/terminos-privados.local.json`, que no se versiona, con la forma
