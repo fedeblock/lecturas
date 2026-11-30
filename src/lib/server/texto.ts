@@ -16,7 +16,7 @@
  */
 
 // Las entidades nombradas que aparecen de verdad en la biblioteca (medidas
-// sobre las 2001 sinopsis reales) más las cuatro que cualquier escapado
+// sobre sinopsis reales) más las cuatro que cualquier escapado
 // produce. Una entidad que no esté acá se deja tal cual: es preferible que
 // se vea "&euro;" a inventar un carácter.
 const ENTIDADES: Record<string, string> = {
@@ -50,7 +50,7 @@ function decodificarEntidades(texto: string): string {
 /**
  * Convierte una sinopsis de Calibre a texto plano conservando los párrafos.
  *
- * 1031 de las 2001 sinopsis de la biblioteca real vienen con HTML (`<p>`,
+ * La mitad de las sinopsis de una biblioteca real vienen con HTML (`<p>`,
  * `<i>`, `<br>`) y el resto en texto plano. La ficha las pinta con `{e.sinopsis}`,
  * que Svelte escapa, así que sin esta limpieza el lector ve las etiquetas.
  *
@@ -74,7 +74,7 @@ export function aTextoPlano(html: string): string {
     // Los cierres de bloque son el final de un párrafo.
     .replace(/<\/(?:p|div|li|ul|ol|h[1-6]|blockquote|section|article|tr|table|pre)\s*>/gi, '\n')
     // …y estos tres abren uno: sin el salto de apertura, los 1635 `<li>` de
-    // la biblioteca real quedarían pegados unos con otros en una sola línea.
+    // una biblioteca real quedarían pegados unos con otros en una sola línea.
     .replace(/<(?:li|hr|tr)\b[^>]*>/gi, '\n')
     // El resto de etiquetas se quita. Se exige una letra tras el `<` para no
     // comerse una comparación en prosa ("si a < b and c > d entonces"), que

@@ -127,7 +127,7 @@ export function urlExplorar(
   // misma pantalla, y dos URLs para una son dos entradas en el historial.
   if (extra.pagina && extra.pagina > 1) q.set('pagina', String(extra.pagina));
   // El índice pagina aparte de los libros: son dos listas de largos muy
-  // distintos —1233 etiquetas contra 1827 ediciones— en la misma pantalla, así
+  // distintos —casi tantas etiquetas distintas como ediciones— en la misma pantalla, así
   // que una sola `pagina` movería las dos a la vez.
   if (extra.ipagina && extra.ipagina > 1) q.set('ipagina', String(extra.ipagina));
   // `titulo` es el orden por defecto y NO se escribe, por lo mismo que la página 1:
@@ -282,8 +282,8 @@ export async function pantallaExplorar(
     limite: POR_PAGINA, desplazamiento: (pagina - 1) * POR_PAGINA
   });
 
-  // El índice tiene su propia página. No es un lujo: el catálogo real tiene 1233
-  // etiquetas distintas, y la J sola tiene 251 autores. Sin paginarlo, nueve de
+  // El índice tiene su propia página. No es un lujo: un catálogo real puede tener miles de
+  // etiquetas distintas, y la J sola tiene cientos de autores. Sin paginarlo, nueve de
   // las veintisiete letras quedaban truncadas y 1133 etiquetas eran
   // inalcanzables desde Explorar — justo el activo que el bloque de temas del
   // inicio llama «el más desaprovechado del catálogo».
@@ -308,7 +308,7 @@ export async function pantallaExplorar(
     f.indice({
       inicial, filtros: filtrosOtros,
       // Una de más: si vuelve, hay página siguiente. Es más barato que un
-      // count(distinct) sobre 1233 etiquetas en cada carga, que es la razón por
+      // count(distinct) sobre miles de etiquetas en cada carga, que es la razón por
       // la que el Explorar viejo ya lo hacía así.
       limite: ENTRADAS_POR_PAGINA + 1,
       desplazamiento: (ipagina - 1) * ENTRADAS_POR_PAGINA

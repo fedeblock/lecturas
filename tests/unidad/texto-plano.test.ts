@@ -35,7 +35,7 @@ describe('aTextoPlano', () => {
   it('decodifica las entidades nombradas y numéricas', () => {
     expect(aTextoPlano('Tom &amp; Jerry &quot;otra&quot; &#39;cosa&#39;'))
       .toBe('Tom & Jerry "otra" \'cosa\'');
-    // Las tres entidades numéricas más frecuentes de la biblioteca real
+    // Las tres entidades numéricas más frecuentes de una biblioteca real
     // (&#243; &#237; &#225;) son vocales acentuadas.
     expect(aTextoPlano('Ma&#241;ana la habitaci&#243;n')).toBe('Mañana la habitación');
     expect(aTextoPlano('guion &mdash; largo &#8212; otra vez')).toBe('guion — largo — otra vez');
@@ -57,7 +57,7 @@ describe('aTextoPlano', () => {
     expect(aTextoPlano('cinco &euro; y &noesunaentidad;')).toBe('cinco &euro; y &noesunaentidad;');
   });
 
-  // Medido contra la biblioteca real: 0 de 2001 sinopsis tienen un "<"
+  // Medido contra una biblioteca real: ninguna sinopsis tiene un "<"
   // suelto tras quitar las etiquetas, pero el regex exige una letra detrás
   // del "<" para que una comparación en prosa no se coma media frase.
   it('no se come un "menor que" usado como comparación', () => {

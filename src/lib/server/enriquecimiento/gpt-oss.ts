@@ -2,7 +2,7 @@
  * i18n-resuelto: los mensajes de este módulo están en INGLÉS a propósito.
  *
  * Ninguna ruta lo importa —lo corre el procesador de derivaciones desde el
- * cron— así que sus errores solo llegan al registro. Ver el spec de i18n.
+ * cron— así que sus errores solo llegan al registro.
  */
 import type { FetchExterno } from './tipos';
 

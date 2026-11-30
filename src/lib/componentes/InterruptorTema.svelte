@@ -4,7 +4,7 @@
   /**
    * El interruptor de paleta del riel, en tres iconos: sol, luna y monitor.
    *
-   * §7 del handout dice «cero iconos» y designa **Lucide a 1.5px de trazo** como
+   * El sistema de diseño decía «cero iconos» y designa **Lucide a 1.5px de trazo** como
    * la sustitución coherente si alguna vez hace falta. Es la segunda vez —la
    * primera fue la lupa de la barra— y por el mismo motivo: en el riel no hay
    * sitio para tres etiquetas de texto, y «Como el sistema / Siempre claro /

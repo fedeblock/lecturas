@@ -77,7 +77,7 @@ export const listaEtiqueta = pgTable('lista_etiqueta', {
 /**
  * Alguien le recomienda una OBRA a alguien, con el motivo escrito.
  *
- * Es la tabla que §11 del handout afirmaba que ya existía y no existía, y sin la
+ * Es la tabla que la documentación de entonces afirmaba que ya existía y no existía, y sin la
  * cual el punto 2 del escritorio de §6 —«¿Qué me recomendaron?»— no se podía
  * construir.
  *

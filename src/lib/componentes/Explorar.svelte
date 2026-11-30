@@ -147,7 +147,7 @@
 
       <!--
         El índice pagina aparte de los libros, y hace falta de verdad: el
-        catálogo tiene 1233 etiquetas distintas y la J sola tiene 251 autores.
+        catálogo tiene miles de etiquetas distintas y una sola letra reúne cientos de autores.
         Sin esto quedaban inalcanzables desde Explorar.
       -->
       {#if datos.hrefEntradasAnterior || datos.hrefEntradasSiguiente}
@@ -191,7 +191,7 @@
       </nav>
       <!--
         «Al azar» toma uno de los libros que QUEDARON —no del catálogo entero— y
-        lo abre. Con 2000 libros y ninguna gana en particular, es la salida más
+        lo abre. Con miles de libros y ninguna gana en particular, es la salida más
         honesta del catálogo.
       -->
       <!--

@@ -95,9 +95,8 @@ services:
       # La ruta del host sale del `.env` y no está cocida acá: es
       # el único valor de este fichero que depende de cómo tienes montados los
       # discos, y con un valor fijo cada quien tenía que editar el compose.
-      # Si no la defines, el contenedor monta una ruta que no existe y la
-      # sincronización de Calibre aborta diciéndolo.
-      - ${CALIBRE_HOST_PATH:-/ruta/de/Books/CalibreLibrary}:/books:ro
+      # Si no la defines, Compose se detiene y lo dice.
+      - ${CALIBRE_HOST_PATH:?Falta CALIBRE_HOST_PATH, la carpeta de tu biblioteca de Calibre}:/books:ro
       - lecturas-portadas:/cache/portadas
       # A diferencia del anterior, este NO es un caché: guarda las imágenes
       # que sube la gente a sus listas y no se puede regenerar. Respáldalo.

@@ -252,7 +252,7 @@
      24 y no 21, que es donde estuvo un rato: 21 quedaba por debajo del mínimo de
      **24×24 de WCAG 2.5.8 (AA)**, y estos controles viven en el inicio y en la
      ficha de obra, que se usan en un teléfono. Sigue siendo una excepción a los
-     44px de §2 del handout —que son también el mínimo de WCAG 2.5.5, nivel AAA—,
+     44px del sistema de diseño —que son también el mínimo de WCAG 2.5.5, nivel AAA—,
      pero ahora es una excepción que cumple la norma exigible en vez de saltársela.
 
      El ancho también hay que cumplirlo, no solo el alto: las cuatro opciones del
@@ -1284,7 +1284,7 @@ a.sello:hover {
    producto tomada a sabiendas, no un descuido, y los números que la acompañan son
    estos:
 
-     · §2 del handout pide 44px, que es también el mínimo de WCAG 2.5.5 (AAA).
+     · El sistema de diseño pide 44px, que es también el mínimo de WCAG 2.5.5 (AAA).
      · WCAG 2.5.8 (AA, 2.2) pide 24×24, y ESTE SÍ SE CUMPLE: 24 de alto, y de
        ancho sobra —unos 128px cada opción del estado de lectura, unos 95px cada
        una del selector de tema—.
@@ -1699,7 +1699,7 @@ a.filtro { text-decoration: none; }
    el ancho, así que el nombre mentía la mitad del tiempo.
 
    Dirección normal y NO `row-reverse`: al envolverse, `.tu-lectura` cae DEBAJO de
-   la sinopsis. El handout la ponía arriba en un teléfono para tener el estado de
+   la sinopsis. Antes iba arriba en un teléfono para tener el estado de
    lectura a mano; el criterio ahora es el otro — primero se lee de qué va el
    libro, después se decide sobre él. */
 .obra-y-lectura {
@@ -2222,7 +2222,7 @@ nav.principal .lupa {
 
 /* CONTROL CON ICONO ----------------------------------------------------------
    La única forma de componer icono + palabra, y por eso vive acá y no en cada
-   componente. §7 del handoff declara este triplete como EL contrato; estaba
+   componente. El sistema de diseño declara este triplete como EL contrato; estaba
    copiado en tres bloques locales, y cualquier deriva —otro gap, un
    `align-items` que falta— reintroduce el desajuste que se acababa de arreglar.
 

@@ -3,7 +3,7 @@ import { db } from '../db';
 import { revisionDuplicado } from '../db/schema';
 
 // Vista paginada y proyectada de la cola de revisión, para la pantalla de
-// administración. `revisionesPendientes()` (Task 15, Step 1-3) devuelve cada
+// administración. `revisionesPendientes()` devuelve cada
 // fila entera, `payload` incluido — con ~210 casos reales eso son ~210
 // registros completos, sinopsis incluida, en cada render. Esta vista solo
 // trae las columnas que la lista necesita para decidir "fundir" o "separar",

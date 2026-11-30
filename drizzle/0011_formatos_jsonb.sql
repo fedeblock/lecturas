@@ -9,7 +9,7 @@
 --
 -- `bytes` queda en null: el tamaño no está en la columna vieja y lo rellena el
 -- primer sync posterior. La interfaz muestra "tamaño desconocido" mientras
--- tanto, que es un estado que necesita de todas formas — la biblioteca real
+-- tanto, que es un estado que necesita de todas formas — una biblioteca real
 -- tiene un EPUB con uncompressed_size = 0.
 --
 -- El `with ordinality` y el `order by` no son decorativos: el orden de la

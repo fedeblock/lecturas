@@ -1,7 +1,7 @@
 /**
  * Un hecho de la casa, con fecha.
  *
- * NO hay tabla `actividad`, y es la decisión de fondo del spec: los trece
+ * NO hay tabla `actividad`, y es la decisión de fondo: los trece
  * eventos se DERIVAN de las tablas de dominio, que ya guardan la fecha de cada
  * hecho. Dos comentarios del esquema lo habían decidido antes de escribirse este
  * módulo —`lectura.creada` («Existen para el muro de actividad por usuario, que

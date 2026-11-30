@@ -121,7 +121,7 @@ export async function buscarTexto(
   // antes devolvía vacío porque el índice de texto no tenía nada que buscar.
   if (!texto && condiciones.length === 0) return [];
 
-  // limite y desplazamiento suelen llegar desde un query string (Task 15),
+  // limite y desplazamiento suelen llegar desde un query string,
   // así que se acotan a valores razonables en vez de confiar en el caller:
   // un número negativo o no finito rompería LIMIT/OFFSET en Postgres con un
   // 500, y lo correcto para un catálogo familiar es devolver la primera

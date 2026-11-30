@@ -221,7 +221,7 @@ async function actualizarDesdeCalibre(
   // Una edición a la que apunta más de un libro de Calibre no tiene un dueño
   // de sus metadatos, y el sync no elige por su cuenta cuál manda.
   //
-  // No es hipotético: en la biblioteca real, 20 ediciones reciben dos o tres
+  // No es hipotético: en una biblioteca real, algunas ediciones reciben dos o tres
   // libros de Calibre porque `normalizarTitulo` descarta el paréntesis final
   // ("Hugo Awards (Volume 1)" y "(Volume 3)" normalizan igual) y ambos
   // comparten ISBN, así que el resolvedor los funde en el paso 1. Sin esta
@@ -283,7 +283,7 @@ async function actualizarDesdeCalibre(
   // libros de Calibre, así que dos portadas no pueden turnarse.
   if (aporta(libro.portadaRuta, e.portadaRuta)) cambios.portadaRuta = libro.portadaRuta ?? null;
   // `anio` sale de `books.pubdate`, que `leerLibrosCalibre` normaliza: el
-  // centinela '0101-01-01' de Calibre (272 de los 2056 libros) llega como
+  // centinela '0101-01-01' de Calibre (son cientos en una biblioteca grande) llega como
   // null, y el desfase de UTC del 31 de diciembre ya viene corregido.
   if (aporta(libro.anio, e.anio)) cambios.anio = libro.anio ?? null;
   if (aporta(libro.paginas, e.paginas)) cambios.paginas = libro.paginas ?? null;
@@ -330,7 +330,7 @@ type EjecutorTags = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>;
  *
  * `verdad` mapea cada edición al conjunto de tags de TODOS los libros de
  * Calibre que le apuntan. La unión, y no el último libro que se procesó: unas
- * 20 ediciones de la biblioteca real reciben dos o tres libros, y tomar uno
+ * Algunas ediciones de una biblioteca real reciben dos o tres libros, y tomar uno
  * solo los haría turnarse el conjunto en cada corrida. Un conjunto no depende
  * del orden, así que esto es idempotente — que es lo que permite reconciliar
  * también esas ediciones, a diferencia de los campos escalares que
@@ -352,7 +352,7 @@ async function reconciliarTags(
   if (edicionIds.length === 0) return vacio;
 
   // Una consulta para todas las ediciones, no una por edición: en la
-  // biblioteca real son ~1860 ediciones y ~5200 vínculos.
+  // biblioteca real son miles de ediciones y de vínculos.
   const actuales = await ejecutor
     .select({
       edicionId: edicionTag.edicionId,
@@ -397,7 +397,7 @@ async function reconciliarTags(
     }
 
     // Agrupados por edición y no de a uno: la primera corrida sobre la
-    // biblioteca real borra 793 vínculos, y de a uno son 793 idas y vueltas
+    // biblioteca real borra cientos de vínculos, y de a uno son cientos de idas y vueltas
     // dentro de la misma transacción.
     const aDesmarcar: number[] = [];
     const aBorrar: number[] = [];
@@ -434,7 +434,7 @@ export async function sincronizarCalibre(opciones: {
   /**
    * Se llama cada `cadaCuantos` libros con el resumen parcial, para que una
    * corrida larga pueda mostrar avance. Se agrupa a propósito: llamarlo por
-   * cada libro serían 2056 escrituras extra por corrida.
+   * cada libro serían miles de escrituras extra por corrida.
    */
   alProgresar?: (parcial: ResumenSync) => Promise<void>;
   cadaCuantos?: number;
@@ -461,7 +461,7 @@ export async function sincronizarCalibre(opciones: {
   }
 
   // Dos consultas para toda la biblioteca, en vez de una por libro. Antes el
-  // bucle hacía como mínimo 2056 idas y vueltas a Postgres aunque en Calibre
+  // bucle hacía como mínimo miles de idas y vueltas a Postgres aunque en Calibre
   // no hubiera cambiado absolutamente nada.
   const huellaGuardada = new Map(
     (await db.select().from(calibreEspejo)).map((f) => [f.calibreBookId, f.huella])
@@ -662,7 +662,7 @@ export async function sincronizarCalibre(opciones: {
 
   /*
     Las huellas se guardan al final, de una vez, y no libro a libro: en la
-    primera corrida eso serían 2056 escrituras extra. Si la corrida se corta
+    primera corrida eso serían miles de escrituras extra. Si la corrida se corta
     antes de llegar acá no se guarda ninguna y la siguiente rehace el trabajo
     — más lento, nunca incorrecto, porque el sync es idempotente.
 

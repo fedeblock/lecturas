@@ -59,7 +59,7 @@ export default defineConfig(({ mode }) => {
 						filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 				},
 
-				// adapter-node: el despliegue es un contenedor Docker propio (Task 16),
+				// adapter-node: el despliegue es un contenedor Docker propio,
 				// no una plataforma serverless — adapter-auto no aplica acá.
 				// See https://svelte.dev/docs/kit/adapters for more information about adapters.
 				adapter: adapter()

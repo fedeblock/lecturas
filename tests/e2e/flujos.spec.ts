@@ -160,7 +160,7 @@ test('crear una lista colaborativa y añadirle un libro', async ({ page }) => {
 // "fantásticos". Buscar "fantastico" (sin tilde) contra ese libro prueba
 // dos cosas a la vez, de punta a punta por HTTP real: que el resultado
 // viene de la sinopsis y no del título, y que la configuración
-// 'espanol_sin_acentos' (Task 13, migración 0009) realmente pliega acentos
+// 'espanol_sin_acentos' (migración 0009) realmente pliega acentos
 // también al consultar, no solo al indexar.
 test('la búsqueda encuentra por sinopsis, incluso sin la tilde', async ({ page }) => {
   await entrar(page);
@@ -187,7 +187,7 @@ test('la ficha de un libro multiformato deja elegir formato y muestra el tamaño
     .toHaveAttribute('href', /\/ebook\/\d+\/PDF$/);
 });
 
-// El caso común: 2004 de los 2056 libros tienen un único formato, y ahí un
+// El caso común: la gran mayoría de los libros tiene un único formato, y ahí un
 // desplegable sería un clic de más para una decisión que no existe.
 test('la ficha de un libro de un solo formato ofrece el enlace directo', async ({ page }) => {
   await entrar(page);
@@ -665,7 +665,7 @@ test('en el riel la sección se llama «Mis lecturas», debajo de la marca', asy
 });
 
 test('los cinco destinos y la lupa siguen entrando en una barra de teléfono', async ({ page }) => {
-  // El handout escribió la regla de cinco destinos suponiendo cuatro palabras y
+  // El diseño escribió la regla de cinco destinos suponiendo cuatro palabras y
   // ningún icono. Con Explorar son seis objetivos en 3.5rem de alto, así que el
   // ancho hay que medirlo y no suponerlo: a 320px cada uno tiene que quedar
   // pulsable y con su palabra entera, sin desbordar la barra.
@@ -967,7 +967,7 @@ test('la ficha pone tu lectura al costado de la sinopsis, y debajo al angostar',
   expect(anchoSinopsis).toBeLessThanOrEqual(608 + 1);
 
   // Al angostar, DEBAJO de la sinopsis y no encima. Es el cambio de criterio: el
-  // handout la ponía arriba en un teléfono; ahora primero se lee de qué va el
+  // diseño la ponía arriba en un teléfono; ahora primero se lee de qué va el
   // libro y después se decide sobre él.
   await page.setViewportSize({ width: 320, height: 900 });
   const c = (await sobre.boundingBox())!;
@@ -1295,7 +1295,7 @@ test('achicar el cuerpo del botón no achicó el objetivo de toque', async ({ pa
     // 44px siga haciendo fallar esto.
     //
     // Y `.chico`: son los 36px del botón de una FILA DE OPERACIÓN, la excepción
-    // medida del handout §3. No se excluye y ya: más abajo se comprueba que su
+    // medida del diseño. No se excluye y ya: más abajo se comprueba que su
     // renglón —que es el objetivo de toque de verdad— siga midiendo 44.
     const chicos = ':not(.selector-tema button):not(.estado-lectura button):not(.chico)';
     for (const b of await page.locator(`main button${chicos}`).filter({ visible: true }).all()) {

@@ -7,7 +7,7 @@ import { aTextoPlano } from '../texto';
 
 /**
  * Un fichero descargable del libro. `bytes` sale de `data.uncompressed_size`,
- * que en Calibre es NOT NULL pero admite 0 — la biblioteca real tiene una fila
+ * que en Calibre es NOT NULL pero admite 0 — una biblioteca real tiene una fila
  * así. Se acepta null porque las filas migradas desde la columna de texto
  * antigua no tienen tamaño hasta el primer sync posterior.
  */
@@ -67,7 +67,7 @@ const CONSULTA = `
     -- Calibre admite varios tipos de ASIN y un libro puede traer más de uno:
     -- el orden de abajo fija cuál gana, para que dos corridas no devuelvan uno
     -- distinto. Sirve para emparejar con Goodreads cuando no hay ISBN, que en
-    -- esta biblioteca son 150 libros.
+    -- una biblioteca grande son muchos libros.
     (select i.val from identifiers i
       where i.book = b.id
         and i.type in ('amazon', 'amazon_es', 'mobi-asin', 'asin', 'oasin')
@@ -93,13 +93,13 @@ const CONSULTA = `
 // tamaño hace que cada formato sean dos valores, y concatenarlos en una cadena
 // para volver a partirla es un códec artesanal esperando a romperse con un
 // nombre de formato raro. Una sola consulta para toda la biblioteca (2109
-// filas sobre 2056 libros) se agrupa en memoria sin coste apreciable.
+// filas sobre miles de libros) se agrupa en memoria sin coste apreciable.
 const CONSULTA_FORMATOS = `
   select book, format, uncompressed_size from data
 `;
 
 // Calibre escribe '0101-01-01' cuando la fecha de publicación no se conoce.
-// Son 272 de los 2056 libros de esta biblioteca. '0100' aparece por la misma
+// Son cientos de libros en una biblioteca grande. '0100' aparece por la misma
 // razón en bibliotecas viejas.
 const ANIOS_CENTINELA = new Set([100, 101]);
 
@@ -120,7 +120,7 @@ function anioImposible(anio: number, ahora: number): boolean {
 /**
  * El año de publicación a partir del `pubdate` de Calibre.
  *
- * Dos correcciones, y las dos son necesarias contra la biblioteca real:
+ * Dos correcciones, y las dos son necesarias contra una biblioteca real:
  *
  * 1. El centinela de fecha desconocida se convierte en null. Sin esto, el
  *    índice de años tendría un año 101 con 272 libros adentro.

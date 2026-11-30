@@ -395,7 +395,7 @@ describe('el índice se pagina', () => {
   beforeEach(limpiarTablas);
 
   it('deja llegar más allá de la primera página de etiquetas', async () => {
-    // El catálogo real tiene 1233 etiquetas distintas y la J sola tiene 251
+    // El catálogo real tiene miles de etiquetas distintas y la J sola tiene 251
     // autores, así que un índice topado en 100 dejaba 1133 etiquetas
     // inalcanzables desde Explorar. La semilla de las otras pruebas tiene dos
     // etiquetas y no podía ver el defecto: acá hacen falta más de 100.
@@ -697,7 +697,7 @@ describe('ordenar los resultados por lo último que entró', () => {
   });
 
   it('pagina sin repetir ni perder libros aunque entren todos a la vez', async () => {
-    // El caso real: una importación de Calibre da de alta 2000 libros en el mismo
+    // El caso real: una importación de Calibre da de alta miles de libros en el mismo
     // segundo. Sin desempatar por id, el orden dentro del lote lo decide el
     // planificador y puede cambiar entre páginas — la misma edición saldría en la
     // página 1 y en la 2, y otra en ninguna.

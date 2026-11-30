@@ -52,7 +52,7 @@ export function acotar(p: Pagina = {}): { limite: number; desplazamiento: number
  * `titulo_norm` y `nombre_norm` vienen en minúsculas y SIN acentos —«Últimos
  * testigos» se guarda como `ultimos testigos`—, así que la Ú cae en la U y no
  * en un cajón propio. Todo lo que no sea una letra a-z (cifras, comillas,
- * paréntesis) va al cajón '#': son 14 ediciones del catálogo real.
+ * paréntesis) va al cajón '#': son muy pocas ediciones.
  */
 const INICIAL = (columna: SQL) => sql`
   case when left(${columna}, 1) between 'a' and 'z' then left(${columna}, 1) else '#' end
@@ -157,7 +157,7 @@ export async function editorialesPorInicial(
 }
 
 /**
- * Las etiquetas van por cantidad y no alfabéticamente: con 1233 etiquetas sin
+ * Las etiquetas van por cantidad y no alfabéticamente: con miles de etiquetas sin
  * curar, lo útil es ver primero la que tiene 348 libros, no la que tiene uno.
  */
 export async function etiquetasPorFrecuencia(
@@ -420,7 +420,7 @@ function dondeDe(filtros: Filtro[]): SQL {
   //
   // Que sea OR dentro no es una preferencia: para año e idioma el AND sería
   // SIEMPRE vacío —una edición tiene un año y un idioma, no dos— así que
-  // «1975 y 1980» no podría devolver nada nunca. Y para etiquetas, con las 1233
+  // «1975 y 1980» no podría devolver nada nunca. Y para etiquetas, con miles de
   // sin curar que trae Calibre, exigir todas juntas devolvería cero casi siempre.
   //
   // (Si algún día hace falta el AND de etiquetas —«filosofía Y francés» dentro de
@@ -642,7 +642,7 @@ export async function contarFiltradas(filtros: Filtro[]): Promise<number> {
 
 /**
  * La obra de un libro cualquiera de los que quedaron, o null si no quedó
- * ninguno. Es «Al azar»: con 2000 libros y ninguna gana en particular, es la
+ * ninguno. Es «Al azar»: con miles de libros y ninguna gana en particular, es la
  * salida más honesta del catálogo.
  *
  * Respeta los filtros puestos a propósito — al azar DENTRO de lo que se está

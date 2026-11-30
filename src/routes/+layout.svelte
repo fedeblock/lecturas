@@ -61,7 +61,7 @@
   </main>
 
   {#if data.usuario && !esLector}
-    <!-- Cuatro destinos, los de §6 del handout. Buscar no es pestaña: su campo
+    <!-- Cuatro destinos, los del diseño. Buscar no es pestaña: su campo
          vive arriba del inicio, que es donde se lo necesita estando de pie
          frente al estante. Admin tampoco: es para una persona y de vez en
          cuando, así que queda como enlace en la cabecera del inicio. -->
@@ -126,7 +126,7 @@
         class:activo={page.url.pathname.startsWith('/buscar')}
       >
         <!--
-          El PRIMER icono del producto. §7 del handout decía «cero iconos» y
+          El PRIMER icono del producto. El diseño decía «cero iconos» y
           designaba a Lucide como la sustitución coherente si alguna vez hacía
           falta; esto es esa vez, y el trazo va a 1.5px como pide.
           El path es el de `search` de Lucide (ISC), en línea para no sumar una

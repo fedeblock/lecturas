@@ -3,7 +3,7 @@
 -- ESCRITA A MANO, y por un motivo: `drizzle-kit generate` no puede distinguir un
 -- renombrado de un «borrar esto y crear aquello» sin preguntarlo, y sin TTY
 -- aborta. La alternativa habría sido un DROP + CREATE que se lleva por delante
--- las filas — con la biblioteca real, todos los sitios y a qué sitio pertenece
+-- las filas — con una biblioteca real, todos los sitios y a qué sitio pertenece
 -- cada ejemplar.
 --
 -- ALTER ... RENAME no toca ni una fila: cambia el nombre en el catálogo de

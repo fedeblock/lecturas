@@ -61,7 +61,7 @@ export const edicion = pgTable('edicion', {
    * acá y no en la tabla de Goodreads: el emparejamiento los lee de `edicion`
    * y así el módulo `goodreads/` no toca nunca código de Calibre.
    *
-   * En la biblioteca real hay 150 libros con ASIN y sin ISBN, y 13 con el id
+   * En una biblioteca grande hay muchos libros con ASIN y sin ISBN, y algunos con el id
    * de Goodreads puesto a mano.
    */
   asin: text('asin'),

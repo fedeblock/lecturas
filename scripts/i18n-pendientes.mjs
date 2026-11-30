@@ -36,7 +36,7 @@ const FUERA = new Set(['paraglide']);
  *
  * Hace falta porque este contador NO SABE DE IDIOMAS: cuenta literales, y no
  * distingue «Network unavailable.» de «Red no disponible.». Los módulos cuyos
- * mensajes van solo al registro están en inglés A PROPÓSITO —ver el spec— y sin
+ * mensajes van solo al registro están en inglés A PROPÓSITO y sin
  * esta marca seguirían saliendo en la lista como si faltaran, que es la cuarta
  * forma en que este script ha mentido.
  *

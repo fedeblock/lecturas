@@ -126,7 +126,7 @@ test('traducir un rótulo no deja al riel sin estilos', async ({ page }) => {
 });
 
 /*
-  Las pantallas que el spec da por traducidas, recorridas en inglés.
+  Las pantallas que se dan por traducidas, recorridas en inglés.
 
   Existe porque TODAS las demás garantías miran para otro lado. `svelte-check` no
   ve texto. Las 140 pruebas en castellano demuestran que el castellano no cambió,

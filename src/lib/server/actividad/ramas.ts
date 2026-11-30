@@ -191,7 +191,7 @@ export const RAFAGA_MUESTRA = 12;
  *
  * **No se agrupa por `lote_id`, y se intentó.** `lote_import` está vacía —los
  * lotes son para importaciones de CSV/Goodreads, que nunca se usaron— y el
- * espejo de Calibre deja `lote_id` en `null` en sus 1854 filas. Agrupar por lote
+ * espejo de Calibre deja `lote_id` en `null` en sus filas. Agrupar por lote
  * no habría agrupado nada.
  *
  * Se agrupa por CERCANÍA en el tiempo, con el patrón de huecos e islas:

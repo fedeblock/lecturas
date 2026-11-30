@@ -52,10 +52,10 @@ export function idGoodreadsUtil(valor: string | null): string | null {
 /**
  * El ASIN, si lo tiene forma.
  *
- * El filtro es solo el largo y el alfabeto, y con eso alcanza. Medido sobre los
- * 151 identificadores de esta biblioteca que no tienen ISBN al lado: 122 son
- * ASIN de verdad, **29 son UUID de 36 caracteres** que `mobi-asin` guarda como
- * GUID interno de Kindle, y 2 tienen diez dígitos.
+ * El filtro es solo el largo y el alfabeto, y con eso alcanza. Medido sobre
+ * identificadores que no tienen ISBN al lado: la mayoría son ASIN de verdad,
+ * **muchos son UUID de 36 caracteres** que `mobi-asin` guarda como GUID interno
+ * de Kindle, y alguno tiene diez dígitos.
  *
  * Los 29 UUID son justo el caso que importaba: sin este filtro se le pasaban al
  * autocompletado y su primer resultado se aceptaba como emparejamiento

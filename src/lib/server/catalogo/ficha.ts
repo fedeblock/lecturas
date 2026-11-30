@@ -49,7 +49,7 @@ export type AutorFicha = { id: number; nombre: string };
 /**
  * Una etiqueta de Calibre, cruda. No hay entidad «género» todavía: acá
  * conviven «Novela» con «Verificados» y con `prose_contemporary`. La curaduría
- * es trabajo aparte; ver el spec de Explorar.
+ * es trabajo aparte.
  */
 export type EtiquetaFicha = { id: number; nombre: string };
 

@@ -68,7 +68,7 @@ describe('asinUtil', () => {
   });
 
   it('rechaza el UUID que mobi-asin guarda como GUID de Kindle', () => {
-    // 29 de los 151 identificadores sin ISBN de la biblioteca real tienen esta
+    // Muchos identificadores sin ISBN de una biblioteca real tienen esta
     // forma. Sin filtro se le pasaban al autocompletado y su primer resultado
     // se aceptaba como emparejamiento bueno, sin guardia de confianza.
     expect(asinUtil('0a1a3330-0c06-4d3d-bb0f-f63cf99104f4')).toBeNull();

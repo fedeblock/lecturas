@@ -16,4 +16,4 @@ SET "creada"     = coalesce("inicio", "fin", "creada"),
 WHERE "inicio" IS NOT NULL OR "fin" IS NOT NULL;
 
 -- `lista_item` no tiene ninguna fecha de la que tirar: sus filas viejas se
--- quedan con la de hoy, a sabiendas. Está escrito en el esquema y en el spec.
+-- quedan con la de hoy, a sabiendas. Está escrito en el esquema.

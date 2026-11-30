@@ -34,7 +34,7 @@ describe('formatoParaLeer', () => {
       .toEqual({ formato: 'EPUB', bytes: 461373 });
   });
 
-  // La biblioteca real tiene 161 FB2. `PREFERENCIA` en leer-metadata.ts no lo
+  // Una biblioteca real puede tener muchos FB2. `PREFERENCIA` en leer-metadata.ts no lo
   // nombra, así que ordena al final — pero legible es.
   it('acepta FB2 aunque quede último en el orden', () => {
     expect(formatoParaLeer([{ formato: 'FB2', bytes: 700 }])?.formato).toBe('FB2');

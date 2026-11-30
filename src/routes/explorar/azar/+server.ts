@@ -5,7 +5,7 @@ import type { RequestHandler } from './$types';
 
 /**
  * «Al azar»: abre un libro cualquiera de los que quedaron con los filtros
- * puestos. Con 2000 libros y ninguna gana en particular, es la salida más
+ * puestos. Con miles de libros y ninguna gana en particular, es la salida más
  * honesta del catálogo.
  *
  * Es un endpoint y no una página porque no tiene nada que dibujar: entra, elige

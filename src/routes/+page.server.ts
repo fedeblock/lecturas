@@ -35,14 +35,14 @@ const MAX_POR_ACTOR = 2;
 
 /**
  * El inicio no es un menú: es el escritorio. Responde en este orden a las
- * cuatro preguntas con las que alguien abre la aplicación (§6 del handout):
+ * cuatro preguntas con las que alguien abre la aplicación:
  *
  *   1. ¿En qué iba?          → Leyendo ahora, con progreso
  *   2. ¿Qué me recomendaron? → Te recomendaron, hasta que se marca como visto
  *   3. ¿Qué falta en casa?   → Prestado ahora
  *   4. No sé qué leer        → Temas y el estante de lo terminado
  *
- * La 2 estuvo bloqueada hasta la migración 0022: §11 del handout afirmaba que las
+ * La 2 estuvo bloqueada hasta la migración 0022: la documentación de entonces afirmaba que las
  * recomendaciones estaban modeladas en el esquema y no lo estaban. Ahora existe
  * `recomendacion` y el bloque solo aparece cuando hay algo sin ver — un rótulo con
  * un cero no responde ninguna pregunta.

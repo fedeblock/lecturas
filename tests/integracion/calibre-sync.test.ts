@@ -65,7 +65,7 @@ describe('lectura de metadata.db', () => {
       .toEqual(['EPUB', 'PDF', 'DOC']);
   });
 
-  it('conserva la fila de tamaño cero que trae la biblioteca real', () => {
+  it('conserva la fila de tamaño cero que trae una biblioteca real', () => {
     const dir = crearLibreriaFixture([{
       id: 1, title: 'M. El hombre de la providencia', author: 'Scurati, Antonio',
       formats: [{ formato: 'EPUB', bytes: 0 }]
@@ -80,7 +80,7 @@ describe('lectura de metadata.db', () => {
     expect(leerLibrosCalibre(dir)[0].portadaRuta).toBe('Frank Herbert/Dune (1)/cover.jpg');
   });
 
-  // 2 de los 2056 libros reales no tienen portada. La ficha necesita un
+  // Algún libro real no tiene portada. La ficha necesita un
   // estado de marcador de posición, igual que con el tamaño desconocido.
   it('devuelve null cuando el libro no tiene portada', () => {
     const dir = crearLibreriaFixture([
@@ -117,7 +117,7 @@ describe('lectura de metadata.db', () => {
 
   it('trata el centinela 0101 de Calibre como año desconocido', () => {
     // Calibre escribe '0101-01-01' cuando la fecha no se conoce. Son 272 de
-    // los 2056 libros de esta biblioteca: sin esto, el índice de años
+    // toda una biblioteca grande: sin esto, el índice de años
     // tendría un año 101 con 272 libros adentro.
     const dir = crearLibreriaFixture([
       { id: 1, title: 'Sin fecha', author: 'Autor, Un', pubdate: '0101-01-01 00:00:00+00:00' },
@@ -502,7 +502,7 @@ describe('sincronizarCalibre', () => {
     expect(await db.select().from(autor)).toHaveLength(1);
   });
 
-  // Medido contra la biblioteca real: 20 ediciones reciben dos o tres libros
+  // Medido contra una biblioteca real: algunas ediciones reciben dos o tres libros
   // de Calibre (mismo ISBN y títulos que normalizan igual porque
   // `normalizarTitulo` descarta el paréntesis final). Sin esta guarda se
   // turnaban el título en cada corrida — 41 "actualizados" perpetuos.
@@ -549,7 +549,7 @@ describe('sincronizarCalibre', () => {
   });
 });
 
-// El sync recorría los 2056 libros haciendo al menos una consulta por cada uno:
+// El sync recorría todos los libros haciendo al menos una consulta por cada uno:
 // ~45 s por corrida aunque en Calibre no hubiera cambiado nada. El espejo
 // guarda una huella por libro para saltarse los que no cambiaron.
 describe('un libro que falla no se lleva la corrida por delante', () => {
@@ -563,7 +563,7 @@ describe('un libro que falla no se lleva la corrida por delante', () => {
       `edicion_isbn13_uq`. La excepción salía de `sincronizarCalibre` y **abortaba
       la corrida entera**: los libros que venían después no se procesaban.
 
-      Un catálogo de dos mil libros no puede depender de que los dos mil estén
+      Un catálogo grande no puede depender de que todos sus libros estén
       impecables. El ISBN en conflicto se deja sin escribir y se cuenta.
     */
     const p = await propietario();

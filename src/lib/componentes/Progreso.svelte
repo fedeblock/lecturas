@@ -7,7 +7,7 @@
    * aparece en una lectura en curso.
    *
    * Con `paginas` dice la página real —«pág. 470 de 736»— y no el porcentaje:
-   * §6 del handout pide eso explícitamente, porque quien retoma un libro
+   * El diseño pide eso explícitamente, porque quien retoma un libro
    * busca por dónde iba, no una cifra abstracta. Sin `paginas` cae al
    * porcentaje, que es lo que pasa hoy con las 1825 ediciones: Calibre no
    * trae el número de páginas y la columna está vacía.

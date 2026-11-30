@@ -16,7 +16,7 @@ const JPEG_MINIMO = Buffer.from(
 /**
  * Un formato del libro. La forma corta ('EPUB') sirve cuando la prueba no
  * mira el tamaño; la larga permite fijarlo, incluido el 0 que trae de verdad
- * una fila de la biblioteca real.
+ * una fila de una biblioteca real.
  */
 export type FormatoFixture = string | { formato: string; bytes: number };
 
@@ -26,7 +26,7 @@ export type LibroFixture = {
   tags?: string[];
   /**
    * Otros identificadores de la tabla `identifiers`. `asin` se guarda con el
-   * tipo 'amazon_es', que es el más frecuente en la biblioteca real.
+   * tipo 'amazon_es', que es el más frecuente en una biblioteca real.
    */
   asin?: string; goodreads?: string;
   /** Crea un cover.jpg real en la carpeta del libro y marca has_cover. */

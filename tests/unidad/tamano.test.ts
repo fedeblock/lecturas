@@ -20,7 +20,7 @@ describe('formatearTamano', () => {
     expect(formatearTamano(512)).toBe('512 B');
   });
 
-  // La biblioteca real tiene un EPUB con uncompressed_size = 0, y las filas
+  // Una biblioteca real tiene un EPUB con uncompressed_size = 0, y las filas
   // migradas desde la columna de texto vieja llegan sin tamaño hasta el primer
   // sync. Ninguno de los dos debe pintarse como "0 B".
   it('trata el cero y el nulo como tamaño desconocido', () => {

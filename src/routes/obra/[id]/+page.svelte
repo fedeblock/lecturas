@@ -776,7 +776,7 @@
   `.lateral`, que decían dónde caía cada cosa y no qué era.
 
   Dirección normal, NO `row-reverse`: al envolverse, `.tu-lectura` cae DEBAJO de
-  la sinopsis. Es un cambio de criterio respecto del handout, que la ponía arriba
+  la sinopsis. Es un cambio de criterio respecto de la versión anterior, que la ponía arriba
   en un teléfono para tener el estado de lectura a mano; ahora primero se lee de
   qué va el libro y después se decide sobre él.
 -->
@@ -1047,7 +1047,7 @@
   la columna principal y no a ancho completo. A 76rem, un renglón de ejemplar
   ponía los botones de Prestar y Mover a un palmo de los sellos que describen la
   copia, y el costado —donde se decide sobre el libro— quedaba vacío de la mitad
-  para abajo. Es lo que pide §8.2 del handout.
+  para abajo. Es lo que pide el diseño.
 -->
   {#each data.ficha.ediciones as e, i (e.id)}
     <section class="edicion">

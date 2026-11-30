@@ -34,9 +34,8 @@
   {m.cat_lee_antes()} <code>metadata.db</code> {m.cat_lee_despues()}
 </p>
 <!--
-  Los números vienen de medir, y distinguen el PRIMER sync de los siguientes. Antes
-  esta pantalla decía «alrededor de 45 segundos» a secas: era el primer sync en un
-  portátil, y no describía ni el primero en el servidor ni el uso normal en ninguna parte.
+  Se distingue el PRIMER sync de los siguientes y no se promete una cifra: depende
+  del tamaño de la biblioteca y de la máquina.
 -->
 <p class="subtitulo">
   <strong>{m.cat_primer_sync_fuerte()}</strong> {m.cat_primer_sync_despues()}

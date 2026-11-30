@@ -111,8 +111,8 @@ unversioned list `docs/terminos-privados.local.json`, shaped like
 ## Defining decisions
 
 - **The catalogue derives from Calibre, read-only.** There is no second copy of
-  the truth: the sync compares fingerprints and skips what has not changed. On a
-  catalogue of 2064 books, the second run takes 6 seconds and skips 1854.
+  the truth: the sync compares fingerprints and skips what has not changed, so
+  syncing a large catalogue again takes seconds.
 - **A book is three different things**, and the difference matters on every
   screen: see the glossary below.
 - **The whole app lives behind sign-in.** Only `/entrar` is public, which is why

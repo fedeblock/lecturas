@@ -1789,7 +1789,7 @@
              Día · Sepia · Noche» no necesita que le expliquen que el tema del
              libro no es el de la app—, y dónde se guarda una preferencia es un
              detalle de implementación, no algo que quien lee tenga que saber.
-             Los dos textos venían de la lista de copys del handout. -->
+             Los dos textos venían de la lista de textos del diseño. -->
       </div>
     {/if}
 

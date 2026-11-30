@@ -58,16 +58,16 @@ export async function sembrarE2E() {
   });
 
   // Sembrado directo con obra/edición (no vía /obra/nueva, que no tiene
-  // campo de sinopsis) para que el spec "la búsqueda encuentra por
+  // campo de sinopsis) para que la prueba "la búsqueda encuentra por
   // sinopsis" tenga algo real que probar. El título elegido no contiene
-  // ninguna de las palabras que ese spec busca: si el resultado viniera del
+  // ninguna de las palabras que esa prueba busca: si el resultado viniera del
   // título en vez de la sinopsis, la prueba pasaría igual con la búsqueda
   // de sinopsis completamente rota — que es exactamente el falso verde que
   // este seed corrige.
   //
   // 'fantástico' se guarda con tilde y se busca como 'fantastico' (sin
   // tilde): esto ejercita, a través del stack HTTP real, la configuración
-  // 'espanol_sin_acentos' de la Task 13 (migración 0009) — nada más en la
+  // 'espanol_sin_acentos' de la migración 0009 — nada más en la
   // suite E2E la ejercitaba de punta a punta. 'Macondo' acompaña sin tilde,
   // en el mismo espíritu que el fixture ya probado en
   // tests/integracion/busqueda.test.ts.
@@ -109,12 +109,12 @@ export async function sembrarE2E() {
   });
 
   // Un libro con tres formatos, como El castillo de los Cárpatos en la
-  // biblioteca real — el único de los 2056 que tiene tres. Es el caso que
+  // biblioteca real — de los pocos que tienen tres. Es el caso que
   // justifica el selector: con un solo enlace, quien pulsaba "Descargar"
   // recibía el primer formato de la lista y no podía elegir otro.
   //
   // El EPUB va con `bytes: null` a propósito: así esta prueba también cubre
-  // el estado en que quedan las 1846 filas migradas hasta el primer sync.
+  // el estado en que quedan las filas migradas hasta el primer sync.
   // El caso común, con tamaño conocido: enlace directo, sin desplegable.
   const tituloUnico = 'Rayuela digital';
   const [obraUnica] = await db.insert(obra).values({

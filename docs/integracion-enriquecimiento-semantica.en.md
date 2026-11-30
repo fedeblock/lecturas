@@ -157,10 +157,5 @@ The incremental queue is added in `0027_wooden_prowler.sql`, generated on top of
 the `0026` snapshot that already holds the reader's position and bookmarks. The
 claim is fenced with version, token and a live lease.
 
-Acceptance with real OpenRouter is still operational and explicit: a synthetic
-multi-input smoke test, the catalogue backfill and the authenticated check of
-hybrid searches are still pending. No local suite sends data or replaces that
-authorisation.
-
 `GOOGLE_BOOKS_API_KEY` is optional. `OPENROUTER_API_KEY` is required for
 derivations and embeddings; without it text search is still available.

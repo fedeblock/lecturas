@@ -31,7 +31,7 @@ export const load: PageServerLoad = async ({ locals }) => ({
  * Solo las columnas que el mapeo realmente usa viajan en el formulario entre
  * pasos. A 3000 filas, la fila cruda de un CSV de Goodreads (con sus ~25
  * columnas) pesa casi 1 MB en JSON — muy por encima de los 512 kB que
- * `adapter-node` acepta por defecto en un body entrante (Task 16 puede
+ * `adapter-node` acepta por defecto en un body entrante (más adelante se puede
  * necesitar subir `BODY_SIZE_LIMIT`, pero esto reduce el problema en vez de
  * delegarlo entero al despliegue).
  */
@@ -155,7 +155,7 @@ export const actions: Actions = {
 
   // Paso 5: ponerle sitio a todo el lote de una vez.
   //
-  // Es el paso que la spec señala como la razón de que el importador termine
+  // Es el paso que el diseño señala como la razón de que el importador termine
   // donde termina: después de importar 3000 libros, colocarlos de a uno es
   // inviable. Los ids de los ejemplares NO viajan por el formulario — se
   // buscan acá por `loteId`, porque 3000 ids en el DOM superarían el límite

@@ -231,7 +231,7 @@ export async function crearMarca(
 /**
  * Subrayar o anotar es declarar que estás leyendo el libro. Un marcapáginas no.
  *
- * Cambia lo que decía el spec —«crear una marca no crea ninguna lectura»— y el
+ * Cambia lo que decía el diseño —«crear una marca no crea ninguna lectura»— y el
  * motivo salió del uso real: pasar páginas puede ser hojear, pero nadie subraya
  * un párrafo de un libro que no está leyendo. Un marcapáginas sí es hojear:
  * «esto lo miro después» es exactamente lo contrario de haber empezado.

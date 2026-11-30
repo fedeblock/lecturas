@@ -1,4 +1,4 @@
--- Los índices del muro de actividad (spec 2026-08-05-actividad, §4).
+-- Los índices del muro de actividad.
 --
 -- Van COMPUESTOS por (actor, fecha) y no sueltos por fecha, porque
 -- `/perfil/[id]` filtra por actor y ordena por fecha EN CADA RAMA del UNION: un
@@ -26,7 +26,7 @@ CREATE INDEX "lectura_inicio_idx" ON "lectura" ("usuario_id", "inicio")
   WHERE "inicio" IS NOT NULL;--> statement-breakpoint
 
 -- Uno solo para «terminó» y «abandonó»: los dos eventos salen de la MISMA
--- columna y los distingue `estado`, no la fecha. Ver el spec, §2.
+-- columna y los distingue `estado`, no la fecha.
 CREATE INDEX "lectura_fin_idx" ON "lectura" ("usuario_id", "fin")
   WHERE "fin" IS NOT NULL;--> statement-breakpoint
 

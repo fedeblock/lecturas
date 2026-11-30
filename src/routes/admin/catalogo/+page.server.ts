@@ -147,7 +147,7 @@ export const actions: Actions = {
   },
 
   // Sincronizar Calibre. Es una petición larga —del orden de 45 segundos con los
-  // ~2000 libros de esta biblioteca, y de 4m20s en el servidor— y a propósito no
+  // miles de libros, y de varios minutos en un servidor modesto— y a propósito no
   // informa progreso: montar un canal de progreso para algo que se corre un
   // puñado de veces al año es desproporcionado. La pantalla avisa de la espera.
   /**
@@ -205,7 +205,7 @@ export const actions: Actions = {
     }
   },
 
-  // Revertir un lote de importación. La spec llama obligatoria la
+  // Revertir un lote de importación. El diseño llama obligatoria la
   // reversibilidad, y deshacer un CSV mal mapeado de 3000 filas pedía abrir un
   // `node` dentro del contenedor.
   revertir: async ({ request, locals }) => {

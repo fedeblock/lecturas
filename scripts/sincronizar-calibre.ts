@@ -52,7 +52,7 @@ try {
     rutaLibreria,
     propietarioId,
     // Cada 200 y no cada 50: en un terminal, cuarenta renglones de avance para
-    // dos mil libros informan lo mismo que ocho y se leen mejor.
+    // miles de libros informan lo mismo que ocho y se leen mejor.
     cadaCuantos: 200,
     alProgresar: async (p) => {
       const hechos = p.nuevos + p.actualizados + p.existentes;

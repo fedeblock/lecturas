@@ -113,8 +113,8 @@ scripts/hooks` revisa cada commit y cada `git push`. Necesita la lista local
 ## Las decisiones que lo definen
 
 - **El catálogo se deriva de Calibre, en solo lectura.** No hay una segunda copia
-  de la verdad: el sync compara huellas y salta lo que no cambió. En un catálogo
-  de 2064 libros, la segunda corrida tarda 6 segundos y se salta 1854.
+  de la verdad: el sync compara huellas y salta lo que no cambió, así que volver a
+  sincronizar un catálogo grande lleva segundos.
 - **Un libro es tres cosas distintas**, y la diferencia importa en todas las
   pantallas: ver el glosario de abajo.
 - **La aplicación entera vive detrás de sesión.** Solo `/entrar` es pública, y por

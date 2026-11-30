@@ -25,7 +25,6 @@
     "deploy": "bash scripts/desplegar.sh",
     "aceptacion": "bash scripts/aceptacion.sh",
     "publicar": "bash scripts/publicar.sh",
-    "preparar-servidor": "bash scripts/preparar-servidor.sh",
     "db:up": "docker compose -f docker-compose.dev.yml up -d",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
