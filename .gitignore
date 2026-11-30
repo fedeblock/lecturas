@@ -44,12 +44,8 @@ playwright-report
 .superpowers/
 
 # Instrucciones para herramientas de IA externas (Copilot, diagramas): son
-# configuración local de cada quien, no del proyecto. La excepción es el flujo
-# que publica la documentación.
-.github/*
-!.github/workflows/
-.github/workflows/*
-!.github/workflows/web.yml
+# configuración local de cada quien, no del proyecto.
+.github/
 
 # El sistema de diseño y sus 50 imágenes viven acá, y Claude las lee del disco
 # y no de git: ignorado sigue funcionando idéntico en esta máquina. Lo que

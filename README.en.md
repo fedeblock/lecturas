@@ -91,9 +91,8 @@ your machine. Its seed data is local and not versioned: put a `base.sql.gz` dump
 and a Calibre `biblioteca/` folder in `.datos/aceptacion/semilla/`. `publicar`
 refuses if the commit is not the approved one.
 
-Only published versions reach GitHub, and pushing `main` publishes the
-documentation in [`web/`](web/) to GitHub Pages (with a public repository and
-Pages set to "GitHub Actions").
+Only published versions reach GitHub. The documentation site is kept separately:
+it is a copy of [`web/`](web/) updated by hand.
 
 Before rebuilding, each deploy backs up the database, list images and avatars on
 the server (`scripts/respaldar.sh`, into `~/respaldos-lecturas`) and keeps only

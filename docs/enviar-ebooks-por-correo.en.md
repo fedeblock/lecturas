@@ -88,24 +88,3 @@ and failures. `correo.test.ts` verifies the Nodemailer configuration.
 connects, and the bytes of the MIME attachment, a 550 rejection and the refusal
 to authenticate without STARTTLS when TLS is required are verified. None of these
 tests contacts Brevo or sends external email.
-
-Closing the evaluation added a browser test with local SMTP capture, comparison
-of the attachment and a check that downloading still works. The original model
-results and that evidence are kept outside this repository, in
-`../cierre-implementacion-20261125/` and the historical folders of each round.
-Real delivery was later checked with two messages received in Gmail, one with a
-sample EPUB attached, at the user's express request.
-
-## Closing validation
-
-On 25 November 2026: `npm run check` with no errors or warnings, `npm test` with
-1156 passing tests and 151 passing browser tests, including the check of the
-send, the attachment, the failures and the download. Two historical isolation
-problems in the E2E tests were fixed without changing their assertions.
-
-The external test was also done on 25 November: two messages sent by the deployed
-email feature, one plain text and another with an EPUB generated for the test.
-Brevo accepted both with a 250 response and Gmail confirmed both in the inbox,
-without a SPAM label. The attachment appeared as application/epub+zip with 1545
-bytes. This confirms reception in that mailbox; sending to a Kindle needs its own
-test.

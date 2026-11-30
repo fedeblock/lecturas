@@ -93,9 +93,8 @@ de tu máquina. Sus datos de partida son locales y no se versionan: pon en
 `.datos/aceptacion/semilla/` un volcado `base.sql.gz` y una carpeta `biblioteca/`
 de Calibre. `publicar` se niega si el commit no es el aprobado.
 
-A GitHub llega solo lo publicado, y al subir `main` se publica la documentación
-de [`web/`](web/) en GitHub Pages (con el repositorio público y Pages en modo
-«GitHub Actions»).
+A GitHub llega solo lo publicado. La web de documentación se mantiene aparte: es
+una copia de [`web/`](web/) que se actualiza a mano.
 
 Antes de reconstruir, cada despliegue respalda en el servidor la base, las listas
 y los avatares (`scripts/respaldar.sh`, en `~/respaldos-lecturas`) y conserva

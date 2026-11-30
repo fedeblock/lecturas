@@ -87,23 +87,3 @@ de Nodemailer. `correo-smtp.test.ts` abre un SMTP local en un puerto efímero:
 Nodemailer se conecta realmente: se verifican los bytes del adjunto MIME, un
 rechazo 550 y la negativa a autenticar sin STARTTLS cuando se exige TLS. Ninguna
 de estas pruebas contacta a Brevo ni envía correo externo.
-
-El cierre de la evaluación añade una prueba de navegador con captura SMTP local,
-comparación del adjunto y comprobación de que la descarga sigue funcionando.
-Los resultados originales de los modelos y esa evidencia se conservan fuera de
-este repositorio, en `../cierre-implementacion-20261125/` y las carpetas históricas
-de cada ronda. La entrega real se comprobó después con dos correos recibidos en Gmail, uno
-con un EPUB de muestra adjunto, por instrucción expresa del usuario.
-
-## Validación del cierre
-
-El 25 de noviembre de 2026: `npm run check` sin errores ni avisos, `npm test`
-con 1156 pruebas aprobadas y 151 pruebas de navegador aprobadas, incluida la
-comprobación del envío, el adjunto, los fallos y la descarga. Se corrigieron dos
-problemas históricos de aislamiento de los tests E2E sin cambiar sus aserciones.
-
-El 25 de noviembre también se realizó la prueba externa: dos mensajes enviados
-por la función de correo desplegada, uno de texto y otro con un EPUB generado
-para la prueba. Brevo aceptó ambos con respuesta 250 y Gmail confirmó ambos en
-INBOX, sin etiqueta SPAM. El adjunto apareció como application/epub+zip con 1545 bytes.
-Esto confirma recepción en ese buzón; el envío a Kindle requiere su propia prueba.
