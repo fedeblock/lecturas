@@ -1,4 +1,4 @@
-# BlockReads
+# Lecturas
 
 Español · [English](README.en.md) · **[Documentación y guía de uso](https://fedeblock.github.io/lecturas/)**
 
@@ -55,6 +55,9 @@ libros, varios minutos. Hay que repetirlo cuando agregues libros a Calibre.
 La contraseña necesita 8 caracteres como mínimo. No hay registro abierto: las
 cuentas las crea un administrador. Con el correo configurado (`SMTP_*`), al dar de
 alta puedes dejar la contraseña vacía: la persona recibe un enlace y la elige.
+
+Con `NOMBRE_APP` tu instalación se presenta con el nombre que quieras; sin ella
+se llama Lecturas.
 
 El resto de las variables —volúmenes, correo, enriquecimiento— está explicado en
 [`.env.example`](.env.example).

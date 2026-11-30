@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Instalar BlockReads</title>
-<meta name="description" content="Cómo instalar BlockReads en tu servidor de casa con Docker.">
+<title>Instalar Lecturas</title>
+<meta name="description" content="Cómo instalar Lecturas en tu servidor de casa con Docker.">
 <link rel="icon" href="icono-192.png">
 <link rel="stylesheet" href="estilo.css">
 <link rel="alternate" hreflang="en" href="en/instalar.html">
 </head>
 <body>
 <header class="cabecera"><div>
-<a class="marca" href="index.html"><span>Block</span>Reads</a>
+<a class="marca" href="index.html">Lecturas</a>
 <nav aria-label="Principal"><a href="index.html">Qué es</a><a href="guia.html">Guía de uso</a><a href="instalar.html" aria-current="page">Instalación</a><a href="https://github.com/fedeblock/lecturas">Código</a><a href="en/instalar.html" lang="en" hreflang="en">English</a></nav>
 </div></header>
 <main>
@@ -66,6 +66,9 @@ docker compose exec web node --experimental-strip-types scripts/crear-admin.ts \
   <h2>Opciones</h2>
   <p>Todo lo demás es opcional y está explicado en <code>.env.example</code>. Después de cambiar <code>.env</code>, ejecuta <code>docker compose up -d</code>.</p>
 
+  <h3>El nombre de tu biblioteca</h3>
+  <p>Con <code>NOMBRE_APP</code> la aplicación se presenta con el nombre que quieras: en la marca, las pestañas, los correos y el catálogo OPDS. Sin ella se llama Lecturas.</p>
+
   <h3>Correo</h3>
   <p>Con las variables <code>SMTP_*</code> se pueden enviar ebooks desde la ficha y los enlaces de acceso a las personas nuevas. El enlace se arma con <code>ORIGIN</code>. Sin correo, las cuentas se crean con una contraseña que pone quien administra.</p>
 
@@ -98,6 +101,6 @@ docker compose cp web:/datos/avatares ./copia-avatares</code></pre>
 </div>
 
 </main>
-<footer class="pie"><p>BlockReads es software libre, con licencia AGPL-3.0. Las capturas son de una instalación de demostración: libros de dominio público, con datos y algunas portadas de <a href="https://archive.org">Internet Archive</a> (las demás son generadas), y personas inventadas.</p></footer>
+<footer class="pie"><p>Lecturas es software libre, con licencia AGPL-3.0. Las capturas son de una instalación de demostración: libros de dominio público, con datos y algunas portadas de <a href="https://archive.org">Internet Archive</a> (las demás son generadas), y personas inventadas.</p></footer>
 </body>
 </html>

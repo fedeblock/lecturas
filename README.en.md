@@ -1,4 +1,4 @@
-# BlockReads
+# Lecturas
 
 [Español](README.md) · English · **[Documentation and user guide](https://fedeblock.github.io/lecturas/en/)**
 
@@ -53,6 +53,9 @@ add books to Calibre.
 Passwords need at least 8 characters. There is no open sign-up: an administrator
 creates accounts. With email configured (`SMTP_*`), you can leave the password
 empty when creating one: the person receives a link and chooses it.
+
+With `NOMBRE_APP` your installation goes by the name you choose; without it, it
+is called Lecturas.
 
 The remaining variables (volumes, email, enrichment) are explained in
 [`.env.example`](.env.example).

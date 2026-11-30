@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guía de uso de BlockReads</title>
-<meta name="description" content="Cómo usar BlockReads paso a paso, con capturas.">
+<title>Guía de uso de Lecturas</title>
+<meta name="description" content="Cómo usar Lecturas paso a paso, con capturas.">
 <link rel="icon" href="icono-192.png">
 <link rel="stylesheet" href="estilo.css">
 <link rel="alternate" hreflang="en" href="en/guia.html">
 </head>
 <body>
 <header class="cabecera"><div>
-<a class="marca" href="index.html"><span>Block</span>Reads</a>
+<a class="marca" href="index.html">Lecturas</a>
 <nav aria-label="Principal"><a href="index.html">Qué es</a><a href="guia.html" aria-current="page">Guía de uso</a><a href="instalar.html">Instalación</a><a href="https://github.com/fedeblock/lecturas">Código</a><a href="en/guia.html" lang="en" hreflang="en">English</a></nav>
 </div></header>
 <main>
@@ -31,7 +31,7 @@
     <li><a href="#ficha">La ficha de un libro</a></li>
     <li><a href="#recomendar">Recomendar</a></li>
     <li><a href="#notas">Subrayar y anotar</a></li>
-    <li><a href="#tuyo">Lecturas, listas y préstamos</a></li>
+    <li><a href="#tuyo">Mis lecturas, listas y préstamos</a></li>
     <li><a href="#compartido">Qué ven los demás</a></li>
     <li><a href="#cuenta">Tu cuenta y lectores</a></li>
     <li><a href="#telefono">En el teléfono</a></li>
@@ -199,8 +199,8 @@
 </section>
 
 <section id="tuyo">
-  <h2>Lecturas, listas y préstamos</h2>
-  <p><strong>Lecturas</strong> es lo tuyo: en qué vas, qué dejaste a medias y qué terminaste.</p>
+  <h2>Mis lecturas, listas y préstamos</h2>
+  <p><strong>Mis lecturas</strong> es lo tuyo: en qué vas, qué dejaste a medias y qué terminaste.</p>
   <figure><picture><source srcset="capturas/lecturas-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/lecturas.jpg" alt="La pantalla Mis lecturas" width="1920" height="960" loading="lazy"></picture></figure>
   <p><strong>Listas</strong> son recortes del catálogo con un nombre. Pueden ser privadas o familiares, y una familiar puede ser colaborativa para que otros agreguen libros.</p>
   <figure><picture><source srcset="capturas/listas-dia.jpg" media="(prefers-color-scheme: light)"><img src="capturas/listas.jpg" alt="Las listas de la casa" width="1920" height="960" loading="lazy"></picture></figure>
@@ -236,7 +236,7 @@
   <h3 id="kobo">En un Kobo</h3>
   <p><strong>Antes de instalar nada, mira la versión del software del Kobo</strong> (en los ajustes, información del dispositivo). <a href="https://pgaskin.net/NickelMenu/">NickelMenu</a>, uno de los lanzadores habituales de KOReader, indica que no es compatible con las versiones 5.x, y no hemos encontrado un método documentado para la 6.0.</p>
   <p>El software de fábrica de Kobo no usa OPDS. Hace falta <a href="https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices">instalar KOReader</a>, que sí trae un cliente: en su explorador de archivos, abre el menú superior, toca la lupa, entra en el catálogo OPDS y añade uno con la dirección, tu email y la clave del dispositivo.</p>
-  <p>Si BlockReads está en una red privada de Tailscale, el Kobo también tiene que estar en ella para llegar.</p>
+  <p>Si Lecturas está en una red privada de Tailscale, el Kobo también tiene que estar en ella para llegar.</p>
   <div class="aviso"><p><strong>No hemos probado esta parte.</strong> Tailscale no ofrece una versión oficial para Kobo: son proyectos de la comunidad que modifican el aparato. Lee sus avisos, comprueba que admiten tu modelo y hazlo bajo tu responsabilidad.</p></div>
   <ul>
     <li><a href="https://github.com/victoria-riley-barnett/koreader-tailscale">Complemento de Tailscale para KOReader</a>. Necesita una función del sistema llamada TUN para que las direcciones <code>https</code> funcionen; sin ella usa un proxy por el que <code>https</code> no pasa.</li>
@@ -270,6 +270,6 @@
 </div>
 
 </main>
-<footer class="pie"><p>BlockReads es software libre, con licencia AGPL-3.0. Las capturas son de una instalación de demostración: libros de dominio público, con datos y algunas portadas de <a href="https://archive.org">Internet Archive</a> (las demás son generadas), y personas inventadas.</p></footer>
+<footer class="pie"><p>Lecturas es software libre, con licencia AGPL-3.0. Las capturas son de una instalación de demostración: libros de dominio público, con datos y algunas portadas de <a href="https://archive.org">Internet Archive</a> (las demás son generadas), y personas inventadas.</p></footer>
 </body>
 </html>

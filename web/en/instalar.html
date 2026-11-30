@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Install BlockReads</title>
-<meta name="description" content="How to install BlockReads on your home server with Docker.">
+<title>Install Lecturas</title>
+<meta name="description" content="How to install Lecturas on your home server with Docker.">
 <link rel="icon" href="../icono-192.png">
 <link rel="stylesheet" href="../estilo.css">
 <link rel="alternate" hreflang="es" href="../instalar.html">
 </head>
 <body>
 <header class="cabecera"><div>
-<a class="marca" href="index.html"><span>Block</span>Reads</a>
+<a class="marca" href="index.html">Lecturas</a>
 <nav aria-label="Main"><a href="index.html">What it is</a><a href="guia.html">User guide</a><a href="instalar.html" aria-current="page">Installation</a><a href="https://github.com/fedeblock/lecturas">Code</a><a href="../instalar.html" lang="es" hreflang="es">Español</a></nav>
 </div></header>
 <main>
@@ -66,6 +66,9 @@ docker compose exec web node --experimental-strip-types scripts/crear-admin.ts \
   <h2>Options</h2>
   <p>Everything else is optional and explained in <code>.env.example</code>. After changing <code>.env</code>, run <code>docker compose up -d</code>.</p>
 
+  <h3>Your library's name</h3>
+  <p>With <code>NOMBRE_APP</code> the app goes by the name you choose: in the brand, tab titles, emails and the OPDS catalogue. Without it, it is called Lecturas.</p>
+
   <h3>Email</h3>
   <p>With the <code>SMTP_*</code> variables you can email ebooks from a book's page and send access links to new people. The link is built from <code>ORIGIN</code>. Without email, accounts are created with a password set by the administrator.</p>
 
@@ -98,6 +101,6 @@ docker compose cp web:/datos/avatares ./avatars-backup</code></pre>
 </div>
 
 </main>
-<footer class="pie"><p>BlockReads is free software, licensed under AGPL-3.0. Screenshots come from a demo installation and show the Spanish interface (the app also has an English one): public-domain books, with data and some covers from <a href="https://archive.org">Internet Archive</a> (the rest are generated), and made-up people.</p></footer>
+<footer class="pie"><p>Lecturas is free software, licensed under AGPL-3.0. Screenshots come from a demo installation and show the Spanish interface (the app also has an English one): public-domain books, with data and some covers from <a href="https://archive.org">Internet Archive</a> (the rest are generated), and made-up people.</p></footer>
 </body>
 </html>
