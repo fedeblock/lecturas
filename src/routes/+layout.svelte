@@ -101,7 +101,11 @@
       <a href="/explorar/etiqueta" class:activo={page.url.pathname.startsWith('/explorar')}>
         {m.explorar_titulo()}
       </a>
-      <a href="/lecturas" class:activo={page.url.pathname.startsWith('/lecturas')}>{m.nav_lecturas()}</a>
+      <a href="/lecturas" class:activo={page.url.pathname.startsWith('/lecturas')}>
+        <!-- En la barra del teléfono no hay marca con la que confundirla y la
+             forma larga se partía en dos líneas. Solo una de las dos se muestra. -->
+        <span class="solo-barra">{m.nav_lecturas_corto()}</span><span class="solo-riel">{m.nav_lecturas()}</span>
+      </a>
       <a href="/listas" class:activo={page.url.pathname.startsWith('/listas')}>{m.nav_listas()}</a>
       <a href="/prestamos" class:activo={page.url.pathname.startsWith('/prestamos')}>{m.nav_prestamos()}</a>
       <!--

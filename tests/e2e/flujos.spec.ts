@@ -652,8 +652,16 @@ test('la barra tiene los cinco destinos de §6, sin Buscar ni Admin', async ({ p
   // paginación— y solo se llegaba por un enlace al costado del bloque de temas
   // del inicio: una función a la que solo se llega de casualidad no existe.
   const conTexto = barra.getByRole('link').filter({ visible: true, hasText: /\S/ });
-  await expect(conTexto).toHaveText(['Inicio', 'Explorar', 'Mis lecturas', 'Listas', 'Préstamos']);
+  await expect(conTexto).toHaveText(['Inicio', 'Explorar', 'Lecturas', 'Listas', 'Préstamos'], { useInnerText: true });
   await expect(barra.getByRole('link', { name: 'Buscar' })).toBeVisible();
+});
+
+test('en el riel la sección se llama «Mis lecturas», debajo de la marca', async ({ page }) => {
+  await entrar(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const barra = page.getByRole('navigation', { name: 'Principal' });
+  await expect(barra.getByRole('link', { name: 'Mis lecturas', exact: true })).toBeVisible();
+  await expect(barra.getByRole('link', { name: 'Lecturas', exact: true })).toHaveCount(1); // la marca
 });
 
 test('los cinco destinos y la lupa siguen entrando en una barra de teléfono', async ({ page }) => {
@@ -724,7 +732,7 @@ test('Admin no es una pestaña: vive en «Además» y en el riel', async ({ page
   // Y no es uno de los cinco destinos de la barra.
   const destinos = page.getByRole('navigation', { name: 'Principal' })
     .getByRole('link').filter({ visible: true, hasText: /\S/ });
-  await expect(destinos).toHaveText(['Inicio', 'Explorar', 'Mis lecturas', 'Listas', 'Préstamos']);
+  await expect(destinos).toHaveText(['Inicio', 'Explorar', 'Lecturas', 'Listas', 'Préstamos'], { useInnerText: true });
 });
 
 test('/obra/nueva sigue siendo alcanzable sin la lista de enlaces', async ({ page }) => {
