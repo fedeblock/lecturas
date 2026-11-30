@@ -25,6 +25,7 @@
   import { m } from '$lib/paraglide/messages.js';
   import { page } from '$app/state';
   import InterruptorTema from '$lib/componentes/InterruptorTema.svelte';
+  import Marca from '$lib/componentes/Marca.svelte';
   import type { LayoutProps } from './$types';
 
   let { data, children }: LayoutProps = $props();
@@ -81,7 +82,7 @@
            en el riel a partir de 60rem: ahí sobra sitio y esconderlos sería
            desperdicio. Se emiten siempre para no depender de JavaScript ni
            duplicar el marcado. -->
-      <a class="marca" href="/"><span class="block">Block</span>Reads</a>
+      <a class="marca" href="/"><Marca /></a>
 
       <!-- El buscador vive en la barra, siempre. En el riel es un campo; en el
            teléfono, donde la barra son cuatro palabras y no cabe uno, queda la

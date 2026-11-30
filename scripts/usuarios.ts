@@ -29,7 +29,7 @@ import {
 } from '../src/lib/server/admin/usuarios.ts';
 
 const AYUDA = `
-Administración de cuentas de BlockReads.
+Administración de cuentas de Lecturas.
 
   crear <nombre> <email> <password> [localizacion] [--admin]
       Da de alta una cuenta. [localizacion] es un id o un nombre: si es un nombre que

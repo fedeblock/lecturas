@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import { enhance } from '$app/forms';
@@ -8,7 +9,7 @@
   let mostrarFormulario = $state(false);
 </script>
 
-<svelte:head><title>{m.listas_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.listas_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">

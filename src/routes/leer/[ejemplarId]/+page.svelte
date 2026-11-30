@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import Lector from '$lib/componentes/Lector.svelte';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
 </script>
 
-<svelte:head><title>{data.titulo} · BlockReads</title></svelte:head>
+<svelte:head><title>{data.titulo} · {page.data.nombreApp}</title></svelte:head>
 
 <!--
   El `{#key}` no es decorativo. SvelteKit reutiliza la instancia de una página

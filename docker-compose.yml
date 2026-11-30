@@ -23,6 +23,8 @@ services:
     environment:
       DATABASE_URL: postgres://lecturas:${POSTGRES_PASSWORD}@db:5432/lecturas
       CALIBRE_LIBRARY_PATH: /books
+      # El nombre con el que se presenta esta instalación. Vacío: Lecturas.
+      NOMBRE_APP: ${NOMBRE_APP:-}
       # Opcional: envío de ebooks mediante SMTP. Compose interpola .env pero
       # solo las variables declaradas aquí llegan al contenedor.
       SMTP_HOST: ${SMTP_HOST:-}

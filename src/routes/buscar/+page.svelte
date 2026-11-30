@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import FichaLibro from '$lib/componentes/FichaLibro.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import { nombreDeIdioma } from '$lib/idiomas';
@@ -16,7 +17,7 @@
   );
 </script>
 
-<svelte:head><title>{m.buscar_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.buscar_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">

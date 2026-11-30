@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { enhance } from '$app/forms';
   import { m } from '$lib/paraglide/messages.js';
   import { fecha, cifra, decimal } from '$lib/formatos';
@@ -269,7 +270,7 @@
   const nombreFuente = (fuente: string) => NOMBRES_FUENTE[fuente] ?? m.obra_la_fuente();
 </script>
 
-<svelte:head><title>{data.ficha.titulo} · BlockReads</title></svelte:head>
+<svelte:head><title>{data.ficha.titulo} · {page.data.nombreApp}</title></svelte:head>
 
 <!--
   La contratapa: la tapa, y al lado lo que hace falta para reconocer el libro.

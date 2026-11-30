@@ -4,7 +4,7 @@ import { anotarIdioma } from '$lib/server/idioma';
 import { paraglideMiddleware } from '$lib/paraglide/server';
 import { autenticarOpds, esRutaOpds } from '$lib/server/opds/acceso';
 
-const RUTAS_PUBLICAS = ['/entrar'];
+const RUTAS_PUBLICAS = ['/entrar', '/manifest.webmanifest'];
 /** La página del enlace de acceso, y ninguna otra que cuelgue de `/clave/`. */
 const PAGINA_DEL_ENLACE = /^\/clave\/[^/]+$/;
 

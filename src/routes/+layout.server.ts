@@ -1,10 +1,12 @@
 import type { LayoutServerLoad } from './$types';
+import { nombreApp } from '$lib/server/nombre';
 
 // `locals.usuario` es la fila entera de la tabla `usuario`, hash de argon2
 // incluido (`Usuario = typeof usuario.$inferSelect`). Todo lo que un `load`
 // devuelve se serializa en el HTML que llega al navegador, así que nunca se
 // pasa `locals.usuario` completo — solo los campos que la interfaz usa.
 export const load: LayoutServerLoad = async ({ locals }) => ({
+  nombreApp: nombreApp(),
   usuario: locals.usuario
     ? {
         id: locals.usuario.id,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { enhance } from '$app/forms';
   import { m } from '$lib/paraglide/messages.js';
   import FichaLibro from '$lib/componentes/FichaLibro.svelte';
@@ -25,7 +26,7 @@
   });
 </script>
 
-<svelte:head><title>{data.lista.nombre} · BlockReads</title></svelte:head>
+<svelte:head><title>{data.lista.nombre} · {page.data.nombreApp}</title></svelte:head>
 
 {#if data.lista.imagenRuta}
   <!-- La caja 2:3 del sistema, la misma que una portada: una lista se ve como

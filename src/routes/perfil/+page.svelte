@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { enhance } from '$app/forms';
   import { fecha as formatearFecha } from '$lib/formatos';
   import Avatar from '$lib/componentes/Avatar.svelte';
@@ -31,7 +32,7 @@
   let bio = $state(untrack(() => data.perfil.bio ?? ''));
 </script>
 
-<svelte:head><title>{m.perfil_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.perfil_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">
@@ -52,7 +53,7 @@
       {[perfil.email, perfil.localizacionNombre].join(' · ')}
       {#if perfil.rol === 'admin'}<span class="chip">{m.perfil_chip_admin()}</span>{/if}
     </p>
-    <p class="subtitulo">{m.perfil_desde({ cuando: fecha(perfil.creado) })}</p>
+    <p class="subtitulo">{m.perfil_desde({ cuando: fecha(perfil.creado), app: page.data.nombreApp })}</p>
   </div>
 </div>
 

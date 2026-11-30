@@ -23,7 +23,7 @@ const MUESTRA_ACTIVIDAD = 5;
 /**
  * Cuántos de esos cinco puede ocupar UNA misma persona.
  *
- * Dos, porque el bloque contesta «¿qué pasó en BlockReads?» y con cinco renglones
+ * Dos, porque el bloque contesta «¿qué pasó en la biblioteca?» y con cinco renglones
  * del mismo nombre contesta «¿qué hiciste vos?». Medido en producción: de los
  * últimos 40 hechos, 15 eran de una cuenta y 4 de otra, así que una tarde activa
  * se comía el bloque entero.

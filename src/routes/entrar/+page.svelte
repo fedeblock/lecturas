@@ -2,17 +2,14 @@
   import { enhance } from '$app/forms';
   import { page } from '$app/state';
   import { m } from '$lib/paraglide/messages.js';
+  import Marca from '$lib/componentes/Marca.svelte';
   let { form } = $props();
 </script>
 
-<!-- «BlockReads» no se traduce: es el nombre del producto, no una cadena. -->
-<svelte:head><title>{m.entrar_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.entrar_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <div class="entrar">
-  <!-- La marca del kit: «Block» en tinta apagada y peso normal, «Reads» en plena.
-       No es un logotipo —el sistema no tiene ninguno— es el nombre compuesto con la
-       tipografía del producto. Estaba plano acá y en el riel. -->
-  <h1 class="marca-entrar"><span class="block">Block</span>Reads</h1>
+  <h1 class="marca-entrar"><Marca /></h1>
   {#if page.url.searchParams.get('clave') === 'guardada'}
     <p role="status">{m.clave_guardada()}</p>
   {/if}
@@ -37,7 +34,7 @@
     font-size: 2.125rem;
   }
 
-  .marca-entrar .block {
+  .marca-entrar :global(.block) {
     font-weight: var(--peso-normal);
     color: var(--texto-apagado);
   }

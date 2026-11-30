@@ -32,7 +32,7 @@ describe('Atom OPDS', () => {
   it('incluye autor del catálogo y fallback sin inventar autor bibliográfico', () => {
     const xml = serializarAdquisiciones({ id: urlOpds(origen, '/opds/libros'), titulo: 'Libros', actualizado: fecha, enlaces: [], publicaciones: [{ ...p, autores: [] }] }, origen);
     const doc = parse(xml);
-    expect(Array.from(doc.getElementsByTagName('author')).map(n => n.textContent)).toEqual(['BlockReads', 'BlockReads']);
+    expect(Array.from(doc.getElementsByTagName('author')).map(n => n.textContent)).toEqual(['Lecturas', 'Lecturas']);
     expect(TIPO_ADQUISICION).toContain('kind=acquisition');
     expect(TIPO_NAVEGACION).toContain('kind=navigation');
   });

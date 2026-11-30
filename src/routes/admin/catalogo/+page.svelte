@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { enhance } from '$app/forms';
   import { m } from '$lib/paraglide/messages.js';
   import { fechaYHora } from '$lib/formatos';
@@ -21,7 +22,7 @@
   const mostrarValor = (valor: unknown) => Array.isArray(valor) ? valor.join(', ') : String(valor);
 </script>
 
-<svelte:head><title>{m.admin_el_catalogo()} · {m.admin_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.admin_el_catalogo()} · {m.admin_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <p class="conteo"><a href="/admin">{m.admin_volver()}</a></p>
 <h1>{m.admin_sincronizar()}</h1>

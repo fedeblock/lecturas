@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { enhance } from '$app/forms';
   import { m } from '$lib/paraglide/messages.js';
   import { fecha as formatearFecha, decimal } from '$lib/formatos';
@@ -22,7 +23,7 @@
   const admins = $derived(activas.filter((u) => u.rol === 'admin'));
 </script>
 
-<svelte:head><title>{m.admin_cuentas()} · {m.admin_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.admin_cuentas()} · {m.admin_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <p class="conteo"><a href="/admin">{m.admin_volver()}</a></p>
 <h1>{m.admin_cuentas()}</h1>

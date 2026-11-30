@@ -15,7 +15,7 @@
   const modo = $derived(page.url.searchParams.get('modo') === 'mano' ? 'mano' : 'camara');
 </script>
 
-<svelte:head><title>{m.nueva_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.nueva_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">

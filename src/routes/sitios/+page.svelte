@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { enhance } from '$app/forms';
   import { m } from '$lib/paraglide/messages.js';
   import Rotulo from '$lib/componentes/Rotulo.svelte';
@@ -29,7 +30,7 @@
 
 </script>
 
-<svelte:head><title>{m.sitios_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.sitios_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">

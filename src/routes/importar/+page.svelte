@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { enhance } from '$app/forms';
   import { m } from '$lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -30,7 +31,7 @@
   });
 </script>
 
-<svelte:head><title>{m.importar_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.importar_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">

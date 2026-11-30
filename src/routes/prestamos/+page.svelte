@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { diasEntre } from '$lib/tiempo';
   import { m } from '$lib/paraglide/messages.js';
   import { fecha as formatearFecha } from '$lib/formatos';
@@ -38,7 +39,7 @@
     formatearFecha(d, { day: 'numeric', month: 'short', year: 'numeric' });
 </script>
 
-<svelte:head><title>{m.prestamos_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.prestamos_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">

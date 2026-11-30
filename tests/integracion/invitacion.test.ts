@@ -59,12 +59,20 @@ describe('enviar el enlace de acceso', () => {
     expect(await enlaceVigente(tokenDe(enviado().texto))).toMatchObject({ usuarioId: ana });
   });
 
-  it.each([[null, 'Tu cuenta en BlockReads'], ['en' as const, 'Your BlockReads account']])(
+  it.each([[null, 'Tu cuenta en Lecturas'], ['en' as const, 'Your Lecturas account']])(
     'en el idioma de la cuenta (%s)', async (idioma, asunto) => {
       await db.update(usuario).set({ idioma }).where(eq(usuario.id, ana));
       await accion('enviarEnlace', { id: String(ana) });
       expect(enviado().asunto).toBe(asunto);
     });
+
+  it('el correo usa el nombre de la instalación', async () => {
+    vi.stubEnv('NOMBRE_APP', 'CasaLibros');
+    await db.update(usuario).set({ idioma: null }).where(eq(usuario.id, ana));
+    await accion('enviarEnlace', { id: String(ana) });
+    expect(enviado().asunto).toBe('Tu cuenta en CasaLibros');
+    expect(enviado().texto).toContain('en CasaLibros,');
+  });
 
   it('un ORIGIN con barra final no duplica la barra', async () => {
     vi.stubEnv('ORIGIN', 'https://biblioteca.ejemplo.com/');

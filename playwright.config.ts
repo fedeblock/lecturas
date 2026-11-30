@@ -79,6 +79,8 @@ export default defineConfig({
       ORIGIN: `http://localhost:${PUERTO_E2E}`,
       // Aunque el `.env` tenga SMTP de verdad: las pruebas no envían correo.
       SMTP_HOST: '',
+      // Las pruebas esperan el nombre por defecto, tenga el `.env` lo que tenga.
+      NOMBRE_APP: '',
       // El servidor bajo prueba tiene que escribir en la misma base que
       // sembró globalSetup — nunca en DATABASE_URL (dev) ni en
       // DATABASE_URL_TEST (la de vitest, que además se pisaría con esta).

@@ -1,13 +1,14 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { m } from '$lib/paraglide/messages.js';
 </script>
 
-<svelte:head><title>{m.ayuda_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.ayuda_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">
     <h1>{m.ayuda_titulo()}</h1>
-    <p class="bajada">{m.ayuda_bajada()}</p>
+    <p class="bajada">{m.ayuda_bajada({ app: page.data.nombreApp })}</p>
   </div>
 </div>
 
@@ -25,7 +26,7 @@
 <div class="guias-ayuda">
   <section id="correo-ebooks" aria-labelledby="titulo-correo">
     <h2 id="titulo-correo">{m.ayuda_correo_titulo()}</h2>
-    <p>{m.ayuda_correo_intro()}</p>
+    <p>{m.ayuda_correo_intro({ app: page.data.nombreApp })}</p>
     <ol>
       <li>{m.ayuda_correo_paso_1()}</li>
       <li>{m.ayuda_correo_paso_2()}</li>
@@ -35,11 +36,11 @@
     <p>{m.ayuda_correo_direccion()}</p>
     <p class="nota-ayuda">{m.ayuda_correo_confirmacion()}</p>
     <h3>{m.ayuda_correo_kindle_titulo()}</h3>
-    <p>{m.ayuda_correo_kindle()}</p>
+    <p>{m.ayuda_correo_kindle({ app: page.data.nombreApp })}</p>
     <p><a href="https://digprjsurvey.amazon.co.uk/csad/help/node/G7NECT4B4ZWHQ8WV">{m.ayuda_correo_kindle_fuente()}</a></p>
     <details>
       <summary>{m.ayuda_correo_problemas()}</summary>
-      <p>{m.ayuda_correo_no_llega()}</p>
+      <p>{m.ayuda_correo_no_llega({ app: page.data.nombreApp })}</p>
       <p>{m.ayuda_correo_sin_accion()}</p>
     </details>
     <p class="volver-indice"><a href="#temas">{m.ayuda_volver_indice()}</a></p>
@@ -61,12 +62,12 @@
       <li>{m.ayuda_opds_paso_4()}</li>
       <li>{m.ayuda_opds_paso_5()}</li>
     </ol>
-    <p>{m.ayuda_opds_limites()}</p>
+    <p>{m.ayuda_opds_limites({ app: page.data.nombreApp })}</p>
     <p>{m.ayuda_opds_compatibilidad()}</p>
     <p><a href="https://koreader.rocks/user_guide/">{m.ayuda_opds_fuente()}</a></p>
     <details>
       <summary>{m.ayuda_opds_problemas()}</summary>
-      <p>{m.ayuda_opds_red()}</p>
+      <p>{m.ayuda_opds_red({ app: page.data.nombreApp })}</p>
       <p>{m.ayuda_opds_clave()}</p>
     </details>
     <p class="volver-indice"><a href="#temas">{m.ayuda_volver_indice()}</a></p>

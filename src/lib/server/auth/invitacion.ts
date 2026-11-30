@@ -1,3 +1,4 @@
+import { nombreApp } from '../nombre';
 /** El correo con el enlace para elegir contraseña. */
 import { eq } from 'drizzle-orm';
 import { m } from '$lib/paraglide/messages.js';
@@ -30,8 +31,9 @@ export async function enviarEnlace(usuarioId: number): Promise<void> {
   try {
     await enviarCorreo({
       a: u.email,
-      asunto: m.correo_acceso_asunto({}, idioma),
+      asunto: m.correo_acceso_asunto({ app: nombreApp() }, idioma),
       texto: m.correo_acceso_texto({
+        app: nombreApp(),
         nombre: u.nombre,
         email: u.email,
         enlace: new URL(`/clave/${token}`, process.env.ORIGIN).href,

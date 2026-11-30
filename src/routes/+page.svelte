@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { enhance } from '$app/forms';
   import { m } from '$lib/paraglide/messages.js';
   import { fecha as formatearFecha, decimal } from '$lib/formatos';
@@ -22,7 +23,7 @@
     formatearFecha(d, { day: 'numeric', month: 'short' });
 </script>
 
-<svelte:head><title>BlockReads</title></svelte:head>
+<svelte:head><title>{page.data.nombreApp}</title></svelte:head>
 
 <!-- Toda pantalla abre igual: nombre, una línea de qué es y la raya. Acá el
      nombre es el saludo y la bajada, el resumen del catálogo — que es lo que
@@ -235,7 +236,7 @@
 <!--
   Lo que pasó: los últimos cinco hechos de todas las cuentas, la propia incluida.
 
-  «En BlockReads» y NO «En la casa», que es como se llamó primero. La familia son
+  «En la biblioteca» y NO «En la casa», que es como se llamó primero. La familia son
   las cuentas, y algunas viven en la casa y otras en sus ciudades por trabajo o
   estudio — la localización agrupa SITIOS y decide a quién se le puede dar un
   libro en la mano, no quién es de los tuyos. Un rótulo que dijera «la casa»

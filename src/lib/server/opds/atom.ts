@@ -1,3 +1,4 @@
+import { nombreApp } from '../nombre';
 import type { PublicacionLectores } from '../lectores/tipos';
 import { urlOpds } from './urls';
 export const TIPO_NAVEGACION = 'application/atom+xml;profile=opds-catalog;kind=navigation';
@@ -19,14 +20,14 @@ const elemento = (nombre: string, texto: string | number) => `<${nombre}>${escap
 const autor = (nombre: string) => `<author>${elemento('name', nombre)}</author>`;
 const enlace = (e: EnlaceOpds, extra = '') => `<link rel="${atributo(e.rel)}" href="${atributo(e.href)}" type="${atributo(e.tipo)}"${e.titulo ? ` title="${atributo(e.titulo)}"` : ''}${extra}/>`;
 type Feed = { id: string; titulo: string; actualizado: Date; enlaces: EnlaceOpds[] };
-function cabecera(d: Feed) { return elemento('id', d.id) + elemento('title', d.titulo) + elemento('updated', d.actualizado.toISOString()) + autor('BlockReads') + d.enlaces.map(e => enlace(e)).join(''); }
+function cabecera(d: Feed) { return elemento('id', d.id) + elemento('title', d.titulo) + elemento('updated', d.actualizado.toISOString()) + autor(nombreApp()) + d.enlaces.map(e => enlace(e)).join(''); }
 export function serializarNavegacion(d: Feed & { entradas: EntradaNavegacionOpds[] }): string {
   return `${DECLARACION}<feed ${NS}>${cabecera(d)}${d.entradas.map(e => `<entry>${elemento('id', e.id)}${elemento('title', e.titulo)}${elemento('updated', e.actualizado.toISOString())}${elemento('content', e.titulo)}${enlace(e.enlace)}</entry>`).join('')}</feed>`;
 }
 function entrada(p: PublicacionLectores, origen: URL): string {
   const id = urlOpds(origen, `/opds/ediciones/${p.edicionId}`);
   return elemento('id', id) + elemento('title', p.titulo) + elemento('updated', p.actualizado.toISOString())
-    + (p.autores.length ? p.autores.map(a => autor(a.nombre)).join('') : autor('BlockReads'))
+    + (p.autores.length ? p.autores.map(a => autor(a.nombre)).join('') : autor(nombreApp()))
     + elemento('dc:language', p.idioma)
     + (p.editorial ? elemento('dc:publisher', p.editorial) : '')
     + (p.anio ? elemento('dc:issued', p.anio) : '')
@@ -46,5 +47,5 @@ export function serializarEntrada(p: PublicacionLectores, origen: URL): string {
 }
 export function serializarOpenSearch(origen: URL): string {
   const plantilla = `${urlOpds(origen, '/opds/buscar')}?q={searchTerms}`;
-  return `${DECLARACION}<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/"><ShortName>BlockReads</ShortName><Description>BlockReads OPDS</Description><InputEncoding>UTF-8</InputEncoding><Url type="${atributo(TIPO_ADQUISICION)}" template="${atributo(plantilla)}"/></OpenSearchDescription>`;
+  return `${DECLARACION}<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/"><ShortName>${escapar(nombreApp())}</ShortName><Description>${escapar(nombreApp())} OPDS</Description><InputEncoding>UTF-8</InputEncoding><Url type="${atributo(TIPO_ADQUISICION)}" template="${atributo(plantilla)}"/></OpenSearchDescription>`;
 }

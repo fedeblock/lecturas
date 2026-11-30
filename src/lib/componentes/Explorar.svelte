@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import FichaLibro from './FichaLibro.svelte';
   import { cifra } from '$lib/formatos';
   import { m } from '$lib/paraglide/messages.js';
@@ -38,7 +39,7 @@
   );
 </script>
 
-<svelte:head><title>{encabezado} · {m.explorar_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{encabezado} · {m.explorar_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <div class="cabecera-pantalla">
   <div class="titulo">

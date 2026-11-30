@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { enhance } from '$app/forms';
   import { m } from '$lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -6,7 +7,7 @@
   let { data, form }: PageProps = $props();
 </script>
 
-<svelte:head><title>{m.revision_titulo()} · BlockReads</title></svelte:head>
+<svelte:head><title>{m.revision_titulo()} · {page.data.nombreApp}</title></svelte:head>
 
 <h1>{m.revision_titulo()}</h1>
 <p class="conteo">{m.revision_pendientes({ cantidad: data.total })}</p>

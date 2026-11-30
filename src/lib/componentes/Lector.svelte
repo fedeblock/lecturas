@@ -162,7 +162,7 @@
 
   // El riel arranca cerrado: el lector se fue a pantalla completa por algo. La
   // preferencia se recuerda en el navegador, como el tamaño de letra.
-  const CLAVE_RIEL = 'blockreads:riel-lector';
+  const CLAVE_RIEL = 'lecturas:riel-lector';
   let rielAbierto = $state(false);
   // La solapa vive acá y no en `RielLector` porque el riel se monta dentro de
   // un `{#if}` y se destruye al cerrarlo. Su valor inicial sí lo decide la
@@ -194,7 +194,7 @@
     preferencias de este rato, no datos del catálogo — nadie quiere que su
     elección de dos columnas viaje al servidor y aparezca en el teléfono.
   */
-  const CLAVE_AJUSTES = 'blockreads:ajustes-lector';
+  const CLAVE_AJUSTES = 'lecturas:ajustes-lector';
   type TemaLibro = 'sistema' | 'dia' | 'sepia' | 'noche';
   type Tipografia = 'libro' | 'serif' | 'sans';
   let columnas = $state<1 | 2>(2);
@@ -213,9 +213,21 @@
     }
   }
 
+  /**
+   * Lo guardado bajo `clave`, o bajo la misma terminación con otro prefijo: las
+   * claves cambiaron de nombre y nadie tiene que perder sus ajustes por eso.
+   */
+  function guardado(clave: string): string | null {
+    const actual = localStorage.getItem(clave);
+    if (actual !== null) return actual;
+    const fin = clave.slice(clave.indexOf(':'));
+    const anterior = Object.keys(localStorage).find((k) => k.endsWith(fin));
+    return anterior ? localStorage.getItem(anterior) : null;
+  }
+
   function cargarAjustes() {
     try {
-      const crudo = localStorage.getItem(CLAVE_AJUSTES);
+      const crudo = guardado(CLAVE_AJUSTES);
       if (!crudo) return;
       const a = JSON.parse(crudo) as Record<string, unknown>;
       if (typeof a.escala === 'number' && a.escala >= MIN && a.escala <= MAX) escala = a.escala;
@@ -793,7 +805,7 @@
       // Llegar por el marcador de una tarjeta manda sobre la preferencia
       // guardada: quien tocó «3 marcas» quiere verlas, tuviera el riel abierto
       // o cerrado la última vez.
-      rielAbierto = libro.verMarcas || localStorage.getItem(CLAVE_RIEL) === 'abierto';
+      rielAbierto = libro.verMarcas || guardado(CLAVE_RIEL) === 'abierto';
 
       // Con el tema en «sistema», el teléfono puede pasar a oscuro solo —de
       // noche es justo cuando pasa— y el libro tiene que seguirlo sin recargar.
