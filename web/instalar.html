@@ -77,6 +77,7 @@ docker compose exec web node --experimental-strip-types scripts/crear-admin.ts \
     <li>Al escanear un libro, sus datos se consultan en catálogos públicos. <code>GOOGLE_BOOKS_API_KEY</code> aumenta la cuota de Google Books.</li>
     <li>La ficha puede mostrar valoraciones de Goodreads, que no tiene una API pública. <code>GOODREADS_DESACTIVADO=1</code> corta toda consulta.</li>
     <li>Con <code>OPENROUTER_API_KEY</code> la búsqueda suma resultados por significado. Se envían a ese servicio datos bibliográficos, sinopsis y lo que se busca, nunca los ebooks ni datos de las personas.</li>
+    <li>La búsqueda por significado también puede calcularse en un <a href="https://ollama.com">Ollama</a> propio: <code>ollama pull bge-m3</code>, <code>EMBEDDING_PROVIDER=ollama</code> y, si no corre en el mismo equipo, <code>OLLAMA_URL</code>. Así nada de eso sale a OpenRouter. Cada proveedor guarda su índice: al cambiar, corre <code>docker compose exec web npm run indexar:semantica</code>.</li>
   </ul>
 </section>
 

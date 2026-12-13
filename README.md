@@ -65,6 +65,10 @@ El resto de las variables —volúmenes, correo, enriquecimiento— está explic
 El envío de ebooks por email se configura por SMTP; ver
 [`docs/enviar-ebooks-por-correo.md`](docs/enviar-ebooks-por-correo.md).
 
+La búsqueda por significado usa OpenRouter o, con `EMBEDDING_PROVIDER=ollama`,
+un Ollama propio; ver
+[`docs/integracion-enriquecimiento-semantica.md`](docs/integracion-enriquecimiento-semantica.md).
+
 ## Para desarrollar
 
 ```bash

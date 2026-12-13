@@ -63,6 +63,10 @@ The remaining variables (volumes, email, enrichment) are explained in
 Emailing ebooks is configured through SMTP; see
 [`docs/enviar-ebooks-por-correo.en.md`](docs/enviar-ebooks-por-correo.en.md).
 
+Search by meaning uses OpenRouter or, with `EMBEDDING_PROVIDER=ollama`, your own
+Ollama; see
+[`docs/integracion-enriquecimiento-semantica.en.md`](docs/integracion-enriquecimiento-semantica.en.md).
+
 ## Development
 
 ```bash
