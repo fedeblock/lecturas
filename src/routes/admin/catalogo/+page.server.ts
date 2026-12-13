@@ -12,7 +12,7 @@ import {
   rechazarPropuesta
 } from '$lib/server/enriquecimiento/propuestas';
 import { pendientesIndexacionSemantica } from '$lib/server/busqueda/cola-indexacion';
-import { crearClienteOpenRouter } from '$lib/server/busqueda/openrouter-embeddings';
+import { crearClienteEmbeddings, proveedorEmbeddings } from '$lib/server/busqueda/cliente-embeddings';
 import { procesarIndexacionPendiente } from '$lib/server/busqueda/procesador-indexacion';
 import { tandaValida } from '$lib/tanda-indexacion';
 import type { Actions, PageServerLoad } from './$types';
@@ -65,19 +65,15 @@ export const actions: Actions = {
 
     const cuantas = tandaValida((await request.formData()).get('cuantas'));
 
-    const apiKey = process.env.OPENROUTER_API_KEY;
-    if (!apiKey) {
-      return fail(400, {
-        error: m.cat_falta_openrouter()
-      });
-    }
-
     try {
+      if (proveedorEmbeddings() === 'openrouter' && !process.env.OPENROUTER_API_KEY) {
+        return fail(400, {
+          error: m.cat_falta_openrouter()
+        });
+      }
+
       const informe = await procesarIndexacionPendiente({
-        cliente: crearClienteOpenRouter({
-          apiKey,
-          modelo: 'openai/text-embedding-3-small'
-        }),
+        cliente: crearClienteEmbeddings({ modeloOpenRouter: 'openai/text-embedding-3-small' }),
         limite: cuantas,
         /*
           El plazo de reserva crece con la tanda.

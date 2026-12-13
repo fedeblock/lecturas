@@ -1,8 +1,8 @@
 import { indexarEnLotes } from '../src/lib/server/busqueda/indexador-lotes';
-import { crearClienteOpenRouter } from '../src/lib/server/busqueda/openrouter-embeddings';
+import { crearClienteEmbeddings } from '../src/lib/server/busqueda/cliente-embeddings';
 
-const cliente = crearClienteOpenRouter({
-  modelo: process.env.EMBEDDING_MODEL_BATCH
+const cliente = crearClienteEmbeddings({
+  modeloOpenRouter: process.env.EMBEDDING_MODEL_BATCH
     ?? 'openai/text-embedding-3-small'
 });
 

@@ -2,7 +2,8 @@ import type { Filtros } from './consulta';
 import { buscarPorEdicionIds, buscarTexto, type ResultadoBusqueda } from './texto';
 import { fusionarRrf } from './ranking-hibrido';
 import { buscarSemantica, type CoincidenciaSemantica } from './semantica';
-import { crearClienteOpenRouter, type ClienteEmbeddings } from './openrouter-embeddings';
+import { crearClienteEmbeddings } from './cliente-embeddings';
+import type { ClienteEmbeddings } from './openrouter-embeddings';
 
 export type ResultadoBusquedaHibrida = ResultadoBusqueda & { extracto?: string };
 
@@ -22,7 +23,7 @@ export async function buscarHibrida(texto: string, opciones: Opciones = {}): Pro
   if (!texto.trim()) return textual;
   try {
     const semanticos = await (opciones.buscarSemantica
-      ?? ((q) => buscarSemantica(q, opciones.cliente ?? crearClienteOpenRouter())))(texto);
+      ?? ((q) => buscarSemantica(q, opciones.cliente ?? crearClienteEmbeddings())))(texto);
     const idsSemanticos = semanticos.map(({ edicionId }) => edicionId);
     const evidenciaPorEdicion = new Map(semanticos.map(({ edicionId, extracto }) => [edicionId, extracto]));
     const porIds = opciones.buscarPorIds ?? ((ids, filtrosVigentes) =>

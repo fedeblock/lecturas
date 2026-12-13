@@ -6,8 +6,8 @@ const dobles = vi.hoisted(() => ({
   cerrarDb: vi.fn()
 }));
 
-vi.mock('../../src/lib/server/busqueda/openrouter-embeddings', () => ({
-  crearClienteOpenRouter: dobles.crearCliente
+vi.mock('../../src/lib/server/busqueda/cliente-embeddings', () => ({
+  crearClienteEmbeddings: dobles.crearCliente
 }));
 vi.mock('../../src/lib/server/busqueda/procesador-indexacion', () => ({
   procesarIndexacionPendiente: dobles.procesar

@@ -87,10 +87,10 @@ canónico cambia la huella esperada de sus fragmentos; la próxima ejecución
 incremental detecta esa diferencia y reconstruye sólo los fragmentos afectados:
 
 ```ts
-import { crearClienteOpenRouter } from '$lib/server/busqueda/openrouter-embeddings';
+import { crearClienteEmbeddings } from '$lib/server/busqueda/cliente-embeddings';
 import { indexarEdicion } from '$lib/server/busqueda/indice-semantico';
 
-await indexarEdicion(edicionId, crearClienteOpenRouter());
+await indexarEdicion(edicionId, crearClienteEmbeddings());
 ```
 
 El backfill batch recorre todas las ediciones con paginación por ID y omite los
@@ -112,22 +112,47 @@ un array en `input`; «batch» describe ese payload, no un ID de modelo distinto
 
 `buscarHibrida(texto, { filtros })` es el punto de entrada de `/buscar`.
 Combina la búsqueda textual y las coincidencias semánticas por edición. Si
-falta la clave de OpenRouter o el proveedor falla, devuelve la parte textual.
+falta la clave de OpenRouter, Ollama no responde o el proveedor falla, devuelve
+la parte textual.
 
 La búsqueda vectorial aislada recibe únicamente la consulta y un cliente:
 
 ```ts
 import { buscarSemantica } from '$lib/server/busqueda/semantica';
-import { crearClienteOpenRouter } from '$lib/server/busqueda/openrouter-embeddings';
+import { crearClienteEmbeddings } from '$lib/server/busqueda/cliente-embeddings';
 
 const coincidencias = await buscarSemantica(
   'novelas breves sobre exilio',
-  crearClienteOpenRouter()
+  crearClienteEmbeddings()
 );
 ```
 
 El lector consulta `fragmento_semantico` y devuelve el mejor fragmento de cada
 edición dentro del espacio vectorial del cliente.
+
+## Embeddings con Ollama
+
+`EMBEDDING_PROVIDER` elige quién calcula los embeddings: `openrouter` (por
+defecto) u `ollama`. Con `ollama` se usa `bge-m3` (1024 dimensiones) en
+`OLLAMA_URL`, y ni los metadatos ni las consultas salen a OpenRouter. Las
+derivaciones siguen usando OpenRouter.
+
+```bash
+ollama pull bge-m3             # en la máquina donde corre Ollama
+npm run indexar:semantica      # con EMBEDDING_PROVIDER=ollama ya puesto
+```
+
+Cada proveedor escribe en su propio espacio
+(`ollama/bge-m3:dimensions=1024:chunks=v1` para Ollama) y la búsqueda solo lee
+el del proveedor activo, así que los dos índices conviven. La cola incremental
+es una sola y la consume el proveedor activo: tras cada cambio de proveedor hay
+que correr `indexar:semantica`, que calcula solo lo que falta o cambió en ese
+índice.
+
+En Docker, `OLLAMA_URL` apunta por defecto al anfitrión
+(`http://host.docker.internal:11434`). En Linux, Ollama solo escucha en
+`127.0.0.1` salvo que se cambie `OLLAMA_HOST`; como no pide autenticación, no lo
+abras más allá de la red que necesites.
 
 ## Datos enviados y modelos permitidos
 
@@ -146,7 +171,7 @@ El ID `openai/text-embedding-3-small:batch` no existe y se rechaza antes de
 llamar al proveedor. Para procesar un lote se mantiene el modelo
 `openai/text-embedding-3-small` y se envían varios textos en el array `input`.
 
-Los embeddings tienen 1024 dimensiones y comparten el espacio
+Los embeddings tienen 1024 dimensiones. Los de OpenRouter comparten el espacio
 `openai/text-embedding-3-small:dimensions=1024:chunks=v1`. Antes de indexar o
 buscar semánticamente deben aplicarse todas las migraciones pendientes. En
 particular, `0024_smart_puma.sql`, generado desde el snapshot actual `0023`,
@@ -160,4 +185,5 @@ snapshot `0026` que ya contiene la posición y las marcas del lector. El claim s
 cerca con versión, token y lease vigente.
 
 `GOOGLE_BOOKS_API_KEY` es opcional. `OPENROUTER_API_KEY` es necesaria para las
-derivaciones y los embeddings; sin ella la búsqueda textual sigue disponible.
+derivaciones y, con el proveedor `openrouter`, para los embeddings; sin ella la
+búsqueda textual sigue disponible.

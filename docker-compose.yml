@@ -20,6 +20,10 @@ services:
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
+    # Para llegar a un Ollama que corra en el anfitrión. Docker Desktop ya
+    # resuelve este nombre; en Linux hace falta declararlo.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       DATABASE_URL: postgres://lecturas:${POSTGRES_PASSWORD}@db:5432/lecturas
       CALIBRE_LIBRARY_PATH: /books
@@ -82,6 +86,9 @@ services:
       GOODREADS_DESACTIVADO: ${GOODREADS_DESACTIVADO:-}
       GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # openrouter u ollama. Ver `.env.example`.
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-openrouter}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       EMBEDDING_MODEL_QUERY: ${EMBEDDING_MODEL_QUERY:-openai/text-embedding-3-small}
       EMBEDDING_MODEL_BATCH: ${EMBEDDING_MODEL_BATCH:-openai/text-embedding-3-small}
       EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
