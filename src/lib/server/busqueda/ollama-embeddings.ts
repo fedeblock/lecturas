@@ -8,8 +8,8 @@ const MODELO = 'bge-m3';
 // índice de OpenRouter, y compartirlo mezclaría vectores que no se comparan.
 const ESPACIO = `ollama/${MODELO}:dimensions=1024:chunks=v1`;
 const DIMENSIONES = 1024;
-// El indexador manda hasta 256 textos juntos. Un servidor sin GPU no los
-// calcula dentro del plazo de una petición; de a 16, sí.
+// El indexador manda hasta 256 textos juntos. Se reparten por precaución, para
+// que un servidor sin GPU no agote el plazo de una petición.
 const TEXTOS_POR_PETICION = 16;
 
 export function crearClienteOllama(opciones: {

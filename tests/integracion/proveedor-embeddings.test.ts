@@ -51,6 +51,7 @@ afterEach(() => {
 describe('cambio de proveedor de embeddings', () => {
   it('guarda un índice por proveedor y busca solo en el activo', async () => {
     vi.stubEnv('OPENROUTER_API_KEY', 'clave-de-prueba');
+    vi.stubEnv('OLLAMA_URL', '');
     const urls = proveedoresFalsos();
     const edicionId = await crearEdicion();
 

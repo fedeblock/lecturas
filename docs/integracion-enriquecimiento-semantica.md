@@ -165,6 +165,7 @@ Los únicos modelos habilitados por esta integración son:
 
 - `openai/text-embedding-3-small` para consultas, indexación incremental y
   backfill por lotes;
+- `bge-m3`, en Ollama, para lo mismo cuando `EMBEDDING_PROVIDER=ollama`;
 - `openai/gpt-oss-120b` para derivaciones revisables.
 
 El ID `openai/text-embedding-3-small:batch` no existe y se rechaza antes de
